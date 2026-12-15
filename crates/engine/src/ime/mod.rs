@@ -1196,6 +1196,13 @@ impl ImeSession {
         self.refresh_wubi_codes();
     }
 
+    pub(crate) fn wubi_next_words(&mut self, word: &str, limit: usize) -> Vec<(String, i64)> {
+        if self.current_scheme_type() != SchemeType::Wubi {
+            return Vec::new();
+        }
+        self.registry.wubi_next_words(word, limit)
+    }
+
     /// 宿主只在五笔方案里显示反查编码（含混输拼音的候选），其他方案的每次刷新都不必逐个候选去查五笔表。
     fn refresh_wubi_codes(&mut self) {
         if self.current_scheme_type() != SchemeType::Wubi {

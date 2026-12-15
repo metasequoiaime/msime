@@ -305,6 +305,12 @@ impl ProviderRegistry {
             .map_or_else(HashMap::new, |quanpin| quanpin.best_weights(keys))
     }
 
+    pub(super) fn wubi_next_words(&mut self, word: &str, limit: usize) -> Vec<(String, i64)> {
+        self.wubi
+            .as_mut()
+            .map_or_else(Vec::new, |wubi| wubi.next_words(word, limit))
+    }
+
     /// 为候选展示查询完整五笔编码；反查结果与候选一一对应，查不到时保留空字符串。没有构造五笔 provider 的会话（方案集合里没有五笔）一律是空字符串。
     pub fn reverse_wubi_codes(&mut self, candidates: &[WordItem], destination: &mut Vec<String>) {
         if destination.len() > candidates.len() {

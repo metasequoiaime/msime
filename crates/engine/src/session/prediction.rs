@@ -88,6 +88,7 @@ impl Prediction {
         committed: &str,
         previous: &str,
         personal: Option<&PersonalNgramStore>,
+        word_continuations: impl FnOnce(usize) -> Vec<(String, i64)>,
     ) {
         self.clear();
         if !self.enabled || !self.allowed || !is_all_han(word) {
@@ -114,18 +115,24 @@ impl Prediction {
             }
         }
         self.personal = self.rows.len();
-        if pinyin.is_empty() {
-            return;
-        }
-        let Some(database) = self.database.as_ref() else {
-            return;
-        };
         let limit = if self.pool { POOL } else { LIMIT };
-        let rows = database.query_next_words(word, pinyin, limit);
-        for row in rows {
-            let seed_word = format!("{word}{}", row.value);
-            let seed_pinyin = format!("{pinyin}'{}", row.key);
-            self.push(&row.value, &row.key, row.weight, seed_word, seed_pinyin);
+        if pinyin.is_empty() {
+            for (suffix, weight) in word_continuations(limit) {
+                self.push(
+                    &suffix,
+                    "",
+                    weight,
+                    format!("{word}{suffix}"),
+                    String::new(),
+                );
+            }
+        } else if let Some(database) = &self.database {
+            let rows = database.query_next_words(word, pinyin, limit);
+            for row in rows {
+                let seed_word = format!("{word}{}", row.value);
+                let seed_pinyin = format!("{pinyin}'{}", row.key);
+                self.push(&row.value, &row.key, row.weight, seed_word, seed_pinyin);
+            }
         }
         if self.pool
             && self.personal < LIMIT

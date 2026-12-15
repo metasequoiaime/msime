@@ -1267,7 +1267,9 @@ impl Session {
             .personal_prediction_applies()
             .then_some(self.input.personal_context.as_ref());
         self.prediction
-            .show(word, pinyin, committed, previous, personal);
+            .show(word, pinyin, committed, previous, personal, |limit| {
+                self.input.engine.wubi_next_words(word, limit)
+            });
     }
 }
 

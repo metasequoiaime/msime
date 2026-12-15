@@ -1,4 +1,5 @@
 use super::*;
+use crate::WubiProfileKind;
 
 const DICTIONARY: &str = "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);\
 INSERT INTO wubi86 VALUES('aa','式',100),('dd','大',100);";
@@ -85,5 +86,132 @@ fn wubi_does_not_record_prediction_transitions_without_allowed_prediction() {
         );
         assert!(store.next_words("式", 8).is_empty());
         assert!(store.next_words("大", 8).is_empty());
+    }
+}
+
+#[test]
+fn wubi_dictionary_prediction_continues_the_committed_prefix_on_both_layouts() {
+    let fixture = Fixture::new(
+        "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);
+         CREATE INDEX idx_wubi86_value ON wubi86(value);
+         INSERT INTO wubi86 VALUES
+             ('aa','𠮷',100),('bb','𠮷祥',90),('bc','𠮷祥',70),('cc','𠮷祥如意',80),
+             ('dd','𠮷兆',60),('ee','𠮸祥',100),('ff','𠮷abc',100);",
+    );
+    for grid in [false, true] {
+        let mut session = fixture.session_with(|options| {
+            options.scheme = SchemeType::Wubi;
+            options.next_word_prediction = true;
+            options.learning = false;
+        });
+        if grid {
+            session.set_key_grid(Some(KeyGrid::FourteenKey));
+        }
+        pick(&mut session, grid, "aa", "𠮷");
+        assert_eq!(words(&session), ["祥", "祥如意", "兆"]);
+        assert!(session
+            .snapshot()
+            .candidates
+            .iter()
+            .all(|row| row.canonical_pinyin.is_empty()));
+        assert_eq!(session.select(0).commit.as_deref(), Some("祥"));
+        assert_eq!(words(&session), ["如意"]);
+        assert_eq!(session.select(0).commit.as_deref(), Some("如意"));
+        assert!(!session.snapshot().prediction);
+    }
+}
+
+#[test]
+fn wubi_dictionary_prediction_reads_only_the_active_indexed_profile() {
+    let fixture = Fixture::new(
+        "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);
+         CREATE INDEX idx_wubi86_value ON wubi86(value);
+         INSERT INTO wubi86 VALUES ('aa','式',100),('bb','式样',100);
+         CREATE TABLE wubi98(key TEXT,value TEXT,weight INTEGER);
+         CREATE INDEX idx_wubi98_value ON wubi98(value);
+         INSERT INTO wubi98 VALUES ('aa','式',100),('bb','式微',100);
+         CREATE TABLE wubixsj(key TEXT,value TEXT,weight INTEGER);
+         CREATE INDEX idx_wubixsj_value ON wubixsj(value);
+         INSERT INTO wubixsj VALUES ('aa','式',100),('bb','式子',100);",
+    );
+    for (profile, expected) in [
+        (WubiProfileKind::Wubi86, &["样"][..]),
+        (WubiProfileKind::Wubi98, &["微"][..]),
+        (WubiProfileKind::WubiXsj, &["子"][..]),
+    ] {
+        let mut session = fixture.session_with(|options| {
+            options.scheme = SchemeType::Wubi;
+            options.wubi.profile = profile;
+            options.next_word_prediction = true;
+            options.learning = false;
+        });
+        pick(&mut session, false, "aa", "式");
+        assert_eq!(words(&session), expected);
+    }
+}
+
+#[test]
+fn unindexed_wubi_dictionary_leaves_personal_prediction_available() {
+    let fixture = Fixture::new(
+        "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);
+         INSERT INTO wubi86 VALUES ('aa','式',100),('bb','式微',100);",
+    );
+    let store =
+        crate::user_dictionary::ngram_store::PersonalNgramStore::for_journal(&fixture.journal());
+    store
+        .record(&[crate::lattice::personal::PersonalTransition {
+            earlier: String::new(),
+            previous: "式".into(),
+            word: "合成词".into(),
+            times: 3,
+        }])
+        .unwrap();
+    let mut session = fixture.session_with(|options| {
+        options.scheme = SchemeType::Wubi;
+        options.next_word_prediction = true;
+    });
+    pick(&mut session, false, "aa", "式");
+    assert_eq!(words(&session), ["合成词"]);
+}
+
+#[test]
+fn mixed_wubi_prediction_uses_the_selected_words_own_dictionary() {
+    let fixture = Fixture::new(
+        "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);
+         CREATE INDEX idx_wubi86_value ON wubi86(value);
+         INSERT INTO wubi86 VALUES ('chi','丙',100),('aa','丙甲',100),('bb','吃菜',100);
+         CREATE TABLE tbl_1_c(key TEXT,jp TEXT,value TEXT,weight INTEGER);
+         INSERT INTO tbl_1_c VALUES ('chi','c','吃',100);
+         CREATE TABLE tbl_2_c(key TEXT,jp TEXT,value TEXT,weight INTEGER);
+         INSERT INTO tbl_2_c VALUES ('chi''fan','cf','吃饭',100);",
+    );
+    let mut session = fixture.session_with(|options| {
+        options.scheme = SchemeType::Wubi;
+        options.wubi.mixed_pinyin = true;
+        options.next_word_prediction = true;
+        options.learning = false;
+    });
+    pick(&mut session, false, "chi", "吃");
+    assert_eq!(words(&session), ["饭"]);
+    pick(&mut session, false, "chi", "丙");
+    assert_eq!(words(&session), ["甲"]);
+}
+
+#[test]
+fn wubi_dictionary_prediction_respects_host_permission_and_the_switch() {
+    let fixture = Fixture::new(
+        "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);
+         CREATE INDEX idx_wubi86_value ON wubi86(value);
+         INSERT INTO wubi86 VALUES ('aa','式',100),('bb','式微',100);",
+    );
+    for (enabled, allowed) in [(false, true), (true, false), (true, true)] {
+        let mut session = fixture.session_with(|options| {
+            options.scheme = SchemeType::Wubi;
+            options.next_word_prediction = enabled;
+            options.learning = false;
+        });
+        session.set_prediction_allowed(allowed);
+        pick(&mut session, false, "aa", "式");
+        assert_eq!(session.snapshot().prediction, enabled && allowed);
     }
 }
