@@ -361,10 +361,12 @@ public final class TypingPage extends ReloadingDetailPage {
         chinese.toggle(spacing.title(), null,
             preferences.optBoolean(spacing.key(), spacing.enabledByDefault()),
             checked -> savePreferences(values -> values.put(spacing.key(), checked))).help(spacing.description());
-        JSONObject quanpin = preferences.optJSONObject("quanpin");
-        boolean autocorrect = quanpin == null || (quanpin.optBoolean("autocorrect_transposition", true)
-            && quanpin.optBoolean("autocorrect_neighbor", true));
-        chinese.toggle("拼音纠错", null, autocorrect, this::saveAutocorrect).help("纠正相邻键误触和字母顺序颠倒");
+        if (applied != KeyboardScheme.QUANPIN) {
+            JSONObject quanpin = preferences.optJSONObject("quanpin");
+            boolean autocorrect = quanpin == null || (quanpin.optBoolean("autocorrect_transposition", true)
+                && quanpin.optBoolean("autocorrect_neighbor", true));
+            chinese.toggle("拼音纠错", null, autocorrect, this::saveAutocorrect).help("纠正相邻键误触和字母顺序颠倒");
+        }
         JSONObject fuzzy = preferences.optJSONObject("fuzzy_pinyin");
         chinese.toggle("模糊音", null, fuzzy != null && fuzzy.optBoolean("enabled", false),
             checked -> savePreferences(values -> KeyboardSheets.child(values, "fuzzy_pinyin").put("enabled", checked))).help("如 z/zh、an/ang 不分");
@@ -385,6 +387,10 @@ public final class TypingPage extends ReloadingDetailPage {
         chinese.toggle("显示云候选标记", null, preferences.optBoolean(CandidateSourceMark.CLOUD_PREFERENCE, true),
             checked -> savePreferences(values -> values.put(CandidateSourceMark.CLOUD_PREFERENCE, checked)))
             .help("关闭后只隐藏云候选后面的标记，候选和选词不变");
+        if (applied == KeyboardScheme.QUANPIN) {
+            QuanpinAutocorrectCard.add(sectionColumn(target, "中文"), preferences,
+                (key, checked) -> savePreferences(values -> QuanpinAutocorrectCard.save(values, key, checked)));
+        }
         cloudProviderSettings(target, preferences);
         // 临时日语读日文词典；词典没在本机时 host-api 会关掉它，键盘菜单里也置灰，这里给出下载入口。和桌面一样，不会因为它自己去下载。
         if (edition.temporaryJapanese() && !state.packs().contains(KeyboardScheme.JAPANESE_PACK)) {
