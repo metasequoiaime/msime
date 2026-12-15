@@ -632,6 +632,23 @@ void pronunciationRow() {
           "没有读音时释义照旧");
 }
 
+// 粤拼词条的完整读音在候选字后，译文仍占独立的释义行。
+void cantoneseReadingRow() {
+  Json candidate{{"text", "你好"}, {"translation", "synthetic gloss"},
+                 {"id", Json{{"session", 1}, {"generation", 1}, {"index", 0}}}};
+  const auto check = [&](const std::string &word) {
+    const FcitxCandidate row(nullptr, candidate, false, true, std::string());
+    const auto &shown = static_cast<const fcitx::CandidateWord &>(row).text();
+    require(shown.toString() == word + "\nsynthetic gloss" &&
+                row.display().word == word && row.display().translation == "synthetic gloss" &&
+                row.text() == "你好",
+            "Fcitx5 的候选正文、粤拼注释和释义分别渲染，选词只提交正文");
+  };
+  check("你好");
+  candidate["annotation"] = "nei hou";
+  check("你好(nei hou)");
+}
+
 void emojiGroupResultFencing() {
   const Json current = Json{{"_generation", 7}, {"_category", "symbols"}};
   require(emojiGroupsResultCurrent(current, 7, "symbols"),
@@ -1492,6 +1509,7 @@ int main(int argc, char **argv) {
       translationPreferenceChangesIncludeAccount();
       reservedTranslationRow();
       pronunciationRow();
+      cantoneseReadingRow();
       const auto sentence = FcitxState::sentenceTranslationQuery(
           Json{{"generation", 17}, {"candidates", Json::array()},
                {"gloss_query", Json{{"generation", 17}, {"provider", "none"}, {"candidates", Json::array()}}}},
@@ -1529,7 +1547,8 @@ int main(int argc, char **argv) {
                                        std::string(argv[2]) == "--local-modes" ||
                                        std::string(argv[2]) == "--smart-abc" ||
                                        std::string(argv[2]) == "--punctuation-context" ||
-                                       std::string(argv[2]) == "--prediction")),
+                                       std::string(argv[2]) == "--prediction" ||
+                                       std::string(argv[2]) == "--shift-candidates")),
             "usage: fcitx5-native-test <verified-resources> [--voice-hotkey|--cloud-clipboard-hotkey|--voice-close|--ai|--ctrl-space|--modifier-focus|--mode-field-hints|--caps-lock|--app-rules|--japanese-toggle|--local-modes|--smart-abc|--punctuation-context|--prediction|--helpcode-trigger]");
     const bool ai = argc == 3 && std::string(argv[2]) == "--ai";
     const std::string suggestion = ai ? "合成候选" : "在线";
@@ -1629,6 +1648,11 @@ int main(int argc, char **argv) {
           reinterpret_cast<const uint8_t *>(document.data()), document.size()));
       std::ofstream(path) << options.dump();
     };
+    if (argc == 3 && std::string(argv[2]) == "--shift-candidates") {
+      options["preferences"]["cloud_candidates"] = false;
+      options["preferences"]["keybindings"]["switch_language_shift"] = false;
+      options["preferences"]["keybindings"]["shift_tap_select_candidates"] = true;
+    }
     const auto fixturePreferences = options.at("preferences");
     settingsPageSaves([&](Json &preferences) { preferences = fixturePreferences; });
     // Online and cloud clipboard requests arrive after earlier native checks; voice starts its listener immediately before its own key test below.
@@ -1860,6 +1884,65 @@ int main(int argc, char **argv) {
     require(state->voice_hotkey_hold_space_lock_,
             "a stored false no longer turns off the hold-to-lock space lock");
     require(state->view_.contains("candidates"), "focus must unpack transition view");
+    if (argc == 3 && std::string(argv[2]) == "--shift-candidates") {
+      const auto shiftHeld = fcitx::KeyStates(fcitx::KeyState::Shift);
+      const auto modifier = [&](fcitx::KeySym sym, bool release) {
+        fcitx::KeyEvent event(&ic, fcitx::Key(sym, release ? shiftHeld : fcitx::KeyStates()), release);
+        engine.keyEvent(entry, event);
+        return event.accepted();
+      };
+      const auto key = [&](fcitx::KeySym sym) {
+        fcitx::KeyEvent event(&ic, fcitx::Key(sym));
+        engine.keyEvent(entry, event);
+        return event.accepted();
+      };
+      require(state->shift_tap_select_candidates_ && !state->mode_shift_enabled_,
+              "Fcitx5 loads the independent Shift candidate binding");
+      const auto capsLockShift = [&] {
+        fcitx::KeyEvent event(&ic, fcitx::Key(FcitxKey_Caps_Lock, shiftHeld, 50), true);
+        engine.keyEvent(entry, event);
+        return event.accepted();
+      };
+      const auto compose = [&] {
+        require(key(FcitxKey_n) && key(FcitxKey_i), "compose a syllable for Shift selection");
+        return ic.inputPanel().candidateList();
+      };
+      auto page = compose();
+      require(page && page->size() == 2, "two visible rows before the short-page tap");
+      const auto before = ic.committed;
+      require(!modifier(FcitxKey_Shift_R, false) && !modifier(FcitxKey_Shift_R, true) &&
+                  ic.committed == before && state->input_enabled_,
+              "missing third slot leaves the composition and mode intact");
+      require(key(FcitxKey_Escape), "clear the short page");
+      engine.candidate_page_size3_.activate(&ic);
+      page = compose();
+      require(page && page->size() == 3, "three visible rows for Shift selection");
+      require(!capsLockShift() && ic.committed == before && state->input_enabled_,
+              "release-only Shift cannot select a candidate");
+      const auto rendered_generation = state->view_.at("generation");
+      state->view_["generation"] = rendered_generation.get<uint64_t>() + 1;
+      require(!modifier(FcitxKey_Shift_L, false) && !modifier(FcitxKey_Shift_L, true) &&
+                  ic.committed == before && state->input_enabled_,
+              "an old visible page cannot select from a newer candidate generation");
+      state->view_["generation"] = rendered_generation;
+      require(!modifier(FcitxKey_Shift_L, false) && !modifier(FcitxKey_Shift_R, false) &&
+                  !modifier(FcitxKey_Shift_R, true) && !modifier(FcitxKey_Shift_L, true) &&
+                  ic.committed == before,
+              "overlapping Shift keys cannot select a candidate");
+      for (const auto sym : {FcitxKey_Shift_L, FcitxKey_Shift_R}) {
+        require(page && page->size() == 3, "each Shift tap starts with three rows");
+        const auto &item = static_cast<const FcitxCandidate &>(page->candidate(sym == FcitxKey_Shift_L ? 1 : 2));
+        const auto expected = ic.committed + item.text();
+        require(!modifier(sym, false) && !modifier(sym, true) &&
+                    ic.committed == expected && state->input_enabled_,
+                "Shift tap commits the corresponding visible slot");
+        if (sym == FcitxKey_Shift_L) page = compose();
+      }
+      state->close();
+      removeFixtureTree(directory);
+      std::cout << "Fcitx5 左右 Shift 选词通过\n";
+      return 0;
+    }
     if (argc == 3 && std::string(argv[2]) == "--voice-close") {
       const auto lease = std::filesystem::path(options.at("user_data").get<std::string>()) /
                          std::string(msime::linux_host::kDictionaryQuiesceLeaseName);
@@ -3368,7 +3451,11 @@ int main(int argc, char **argv) {
           require(!action->name().empty(), "every option group entry is registered");
           if (!action->isSeparator()) ++grouped;
         }
-      require(grouped == 42, ("option groups hold the moved status actions: " + std::to_string(grouped)).c_str());
+      require(engine.cantonese_reading_action_.appliesTo(msime::linux_host::scheme::Cantonese) &&
+                  !engine.cantonese_reading_action_.appliesTo(msime::linux_host::scheme::Quanpin) &&
+                  !engine.cantonese_reading_action_.isChecked(&ic),
+              "粤拼读音仅在粤拼方案可用，默认关闭");
+      require(grouped == 43, ("option groups hold the moved status actions: " + std::to_string(grouped)).c_str());
       for (auto *menu : {&engine.scheme_menu_, &engine.desktop_tools_menu_, &engine.helpcode_schema_menu_})
         for (auto *action : menu->actions())
           require(!action->name().empty(), "scheme and desktop tools entries are registered");
@@ -4454,7 +4541,8 @@ int main(int argc, char **argv) {
                 ic.inputPanel().clientPreedit().toString() == "ni",
             "composition before voice input");
     const auto committedBeforeVoice = ic.committed;
-    auto voiceProvider = std::async(std::launch::async, [voiceServer] {
+    std::atomic<bool> releaseVoiceResult{false};
+    auto voiceProvider = std::async(std::launch::async, [voiceServer, &releaseVoiceResult] {
       pollfd ready{voiceServer, POLLIN, 0};
       if (poll(&ready, 1, kProviderAcceptMs) <= 0) { close(voiceServer); return false; }
       const int client = accept(voiceServer, nullptr, nullptr);
@@ -4466,6 +4554,13 @@ int main(int argc, char **argv) {
         generation = Json::parse(request, request + std::max<ssize_t>(count, 0))
                          .at("query").at("generation").get<uint64_t>();
       } catch (...) {}
+      const auto recording = Json{{"ok", true}, {"type", "status"}, {"generation", generation},
+                                  {"phase", "recording"}}.dump() + "\n";
+      const bool recordingSent = send(client, recording.data(), recording.size(), MSG_NOSIGNAL) ==
+                                 static_cast<ssize_t>(recording.size());
+      const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+      while (!releaseVoiceResult.load() && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
       const auto partial = Json{{"ok", true}, {"type", "partial"}, {"generation", generation},
                                 {"text", "语音中"}}.dump() + "\n";
       const auto status = Json{{"ok", true}, {"type", "status"}, {"generation", generation},
@@ -4485,14 +4580,23 @@ int main(int argc, char **argv) {
       const bool finalSent = send(client, final.data(), final.size(), MSG_NOSIGNAL) ==
                              static_cast<ssize_t>(final.size());
       close(client); close(voiceServer);
-      return valid && partialSent && statusSent && levelSent && finalSent;
+      return valid && recordingSent && partialSent && statusSent && levelSent && finalSent;
     });
     fcitx::KeyEvent voiceHotkey(&ic,
         fcitx::Key(FcitxKey_F9, fcitx::KeyStates{fcitx::KeyState::Ctrl}));
     engine.keyEvent(entry, voiceHotkey);
     require(voiceHotkey.accepted(), "Ctrl+F9 starts voice input");
-    require(!state->wave_overlay_.actions_visible() && state->wave_overlay_.listening,
-            "voice start shows the bare wave; the round actions wait for a Space lock or recognition");
+    require(!state->wave_overlay_visible_ && !state->wave_overlay_.listening &&
+                ic.inputPanel().auxUp().toString().find("正在录音") == std::string::npos,
+            "Fcitx5 在采集就绪前显示了录音状态");
+    const auto recordingDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (!state->wave_overlay_.listening && std::chrono::steady_clock::now() < recordingDeadline) {
+      state->refreshVoice();
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    require(state->wave_overlay_.listening && !state->wave_overlay_.actions_visible(),
+            "Fcitx5 在采集就绪后没有显示普通录音的波形");
+    releaseVoiceResult = true;
     bool observedVoicePartial = false;
     bool observedVoicePreedit = false;
     const auto voiceDeadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);

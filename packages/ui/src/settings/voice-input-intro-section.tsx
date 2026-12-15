@@ -1,4 +1,4 @@
-import type { useSettingsText } from "./settings-language";
+import { useSettingsText } from "./settings-language";
 import { SettingsGroupNote } from "./settings-group-note";
 import * as settings from "./settings-style";
 import { OpenPanelRow } from "./open-panel-row";
@@ -20,10 +20,19 @@ export interface VoiceInputIntroSectionProps {
 }
 
 /** 本地识别做什么，无论宿主有没有模型管理器。 */
-export function localVoiceIntro(localVoiceModelsAvailable: boolean): string {
+export function localVoiceIntro(
+  localVoiceModelsAvailable: boolean,
+  text: ReturnType<typeof useSettingsText> = (chinese) => chinese,
+): string {
   return localVoiceModelsAvailable
-    ? "录音和识别都在这台设备上完成，音频不会离开本机，也不需要任何 API Key。下载一个模型并点击“使用”即可生效；下载只会连接 GitHub 或你配置的镜像。你的用户词库会作为热词提高专有名词的识别率。可选的文本润色仍会调用你配置的云服务。"
-    : "录音和识别都在这台机器上完成，音频不会离开本机，也不需要任何 API Key。需要一个已安装模型目录（包含 msime-model.json）的绝对路径，填在「本地模型目录」里；模型越大越准也越慢，首次识别要等模型载入。可选的文本润色仍会调用你配置的云服务。";
+    ? text(
+        "录音和识别都在这台设备上完成，音频不会离开本机，也不需要任何 API Key。下载一个模型并点击“使用”即可生效；下载只会连接 GitHub 或你配置的镜像。你的用户词库会作为热词提高专有名词的识别率。可选的文本润色仍会调用你配置的云服务。",
+        "Recording and recognition happen on this device without an API key. Download a model and select Use. Downloads connect to GitHub or the configured mirror. Words from your dictionary help recognize proper names. Optional text polishing still uses your configured cloud service.",
+      )
+    : text(
+        "录音和识别都在这台机器上完成，音频不会离开本机，也不需要任何 API Key。需要一个已安装模型目录（包含 msime-model.json）的绝对路径，填在「本地模型目录」里；模型越大越准也越慢，首次识别要等模型载入。可选的文本润色仍会调用你配置的云服务。",
+        "Recording and recognition happen on this device without an API key. Enter the absolute path to a model folder containing msime-model.json. Larger models are more accurate but slower. The first request waits for the model to load. Optional text polishing still uses your configured cloud service.",
+      );
 }
 
 /** 平台自带的识别器做什么。 */
@@ -77,10 +86,11 @@ export function VoiceInputIntroSection({
   showVoiceProviderSettings,
   onOpenVoice,
 }: VoiceInputIntroSectionProps) {
+  const text = useSettingsText();
   if (localVoice) {
     return (
-      <GroupList title="本地识别">
-        <SettingsGroupNote>{localVoiceIntro(localVoiceModelsAvailable)}</SettingsGroupNote>
+      <GroupList title={text("本地识别", "On-device recognition")}>
+        <SettingsGroupNote>{localVoiceIntro(localVoiceModelsAvailable, text)}</SettingsGroupNote>
       </GroupList>
     );
   }

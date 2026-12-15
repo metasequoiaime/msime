@@ -56,10 +56,17 @@ final class BackendWindowBridge: NSObject {
     }
   }
   @objc func showEmoji(withOptions options: NSDictionary, selectionAttempt selection: @escaping (String) -> Bool) {
+    showEmoji(options: options, page: .home, selection: selection)
+  }
+  @objc func showLocalClipboard(withOptions options: NSDictionary, selectionAttempt selection: @escaping (String) -> Bool) {
+    showEmoji(options: options, page: .clipboard, selection: selection)
+  }
+  private func showEmoji(options: NSDictionary, page: MacEmojiMainPage, selection: @escaping (String) -> Bool) {
     weak var presented: NSWindowController?
     // Each presentation binds a new target; never reuse an older selection closure.
     presented = show("emoji", accountID: UUID().uuidString, title: "表情与符号", size: NSSize(width: 420, height: 560)) {
-      MacEmojiView(resources: options["resources"] as? String ?? "", preferencesDirectory: options["preferences_directory"] as? String ?? "", onSelect: { text in
+      MacEmojiView(resources: options["resources"] as? String ?? "", preferencesDirectory: options["preferences_directory"] as? String ?? "",
+        initialPage: page, onSelect: { text in
         let accepted = selection(text)
         if accepted { presented?.close() }
         return accepted
@@ -69,8 +76,9 @@ final class BackendWindowBridge: NSObject {
   private var nativeSettings: NativeSettingsWindowController?
   private var nativeSettingsInstance: NativeSettingsSingleInstance?
   /// `--native-settings[=<page>]` 进程的窗口（`NativeSettingsWindow.swift`）。同一个状态目录上已经开着一个时把页名转给它、返回 false，调用方随即退出；否则打开窗口、返回 true。`enabledInputModes` 是用户已加进系统输入法列表的方案 id。
-  @objc(showNativeSettingsWithPage:stateRoot:enabledInputModes:)
-  func showNativeSettings(page: String?, stateRoot: String, enabledInputModes: [String]) -> Bool {
+  @objc(showNativeSettingsWithPage:stateRoot:enabledInputModes:openDictionaryCollections:)
+  func showNativeSettings(page: String?, stateRoot: String, enabledInputModes: [String],
+                          openDictionaryCollections: @escaping () -> Bool) -> Bool {
     switch NativeSettingsSingleInstance.claim(stateRoot: stateRoot, page: page, onShow: { [weak self] page in
       self?.nativeSettings?.present(page: page)
     }) {
@@ -80,7 +88,8 @@ final class BackendWindowBridge: NSObject {
       nativeSettingsInstance = instance
     }
     let host = NativeSettingsHost(stateRoot: stateRoot, platform: "macos", enabledInputModes: enabledInputModes)
-    let controller = NativeSettingsWindowController(host: host, page: page, call: { BackendRustClient.nativeSettingsCall($0, $1) })
+    let controller = NativeSettingsWindowController(host: host, page: page,
+      call: { BackendRustClient.nativeSettingsCall($0, $1) }, openDictionaryCollections: openDictionaryCollections)
     nativeSettings = controller
     controller.present(page: page)
     return true

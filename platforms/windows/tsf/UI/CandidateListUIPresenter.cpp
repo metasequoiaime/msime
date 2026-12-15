@@ -57,7 +57,7 @@ std::wstring DescribeGameOverlayDecision()
 //----------------------------------------------------------------------------
 
 HRESULT CMetasequoiaIME::_HandleCandidateFinalize(TfEditCookie ec, _In_ ITfContext *pContext, uint64_t requestId,
-                                                  const std::wstring &prefetchedText)
+                                                  const std::wstring &prefetchedText, bool spaceKey)
 {
     HRESULT hr = S_OK;
     PerfTimer finalizeTimer;
@@ -146,19 +146,21 @@ HRESULT CMetasequoiaIME::_HandleCandidateFinalize(TfEditCookie ec, _In_ ITfConte
             // the replacement focus/session fence is ready.
             return HRESULT_FROM_WIN32(ERROR_BROKEN_PIPE);
         }
-        if (serverMsgType == Global::DataFromServerMsgType::OutofRange) // Candidate index out of range
+        // 只有日语方案的空格键收到导航回执才开始转换；非空格的 NavigationIgnored 与任何 OutofRange 都只保留组字，不落入下方兜底上屏原文。
+        const bool japaneseSpaceKeeps = Global::JapaneseSpaceReplyKeepsComposition(
+            serverMsgType, Global::InputModeScheme.load(std::memory_order_relaxed) ==
+                               msime::windows::scheme::Japanese);
+        switch (msime::tsf::ClassifyCandidateFinalizeNoOp(serverMsgType, spaceKey, japaneseSpaceKeeps))
         {
+        case msime::tsf::CandidateFinalizeNoOp::KeepComposition:
             return hr;
-        }
-        // 日语的空格是「変換」：Server 开始转换或移到下一个候选时回导航回执，什么也不上屏。组字留着，记下转换已经开始，之后的回车上屏高亮候选。
-        if (Global::JapaneseSpaceReplyKeepsComposition(
-                serverMsgType, Global::InputModeScheme.load(std::memory_order_relaxed) ==
-                                   msime::windows::scheme::Japanese))
-        {
+        case msime::tsf::CandidateFinalizeNoOp::StartJapaneseConversion:
             _NoteJapaneseConversionStarted();
             return hr;
+        case msime::tsf::CandidateFinalizeNoOp::None:
+            break;
         }
-        else if (serverMsgType == Global::DataFromServerMsgType::Normal) // 只有正常情况下才会上屏
+        if (serverMsgType == Global::DataFromServerMsgType::Normal) // 只有正常情况下才会上屏
         {
             GlobalIme::word_for_creating_word = L"";
             _creatingWordRestoreHistory.clear();

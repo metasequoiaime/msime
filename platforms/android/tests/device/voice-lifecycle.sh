@@ -48,7 +48,9 @@ trap restore EXIT
 bash platforms/android/tests/device/build-editor.sh
 "$adb" -s "$serial" install --no-incremental -r target/android/editor-test.apk
 fixture_ready=true
-setup=$("$adb" -s "$serial" shell am instrument -w -e enabled true -e hold "$([[ "$mode" == hold ]] && echo true || echo false)" \
+preview=false
+if [[ "$mode" == preview || "$mode" == preview-baseline ]]; then preview=true; fi
+setup=$("$adb" -s "$serial" shell am instrument -w -e enabled true -e preview "$preview" -e hold "$([[ "$mode" == hold ]] && echo true || echo false)" \
   app.msime.android.test/app.msime.android.test.SyntheticSpeechSetup)
 [[ "$setup" == *MSIME_SPEECH_SETUP_PASSED* ]]
 "$adb" -s "$serial" shell pm grant app.msime.android android.permission.RECORD_AUDIO
@@ -65,6 +67,18 @@ run_case() {
   printf '%s\n' "$result"
   [[ "$result" == *"MSIME_VOICE_LIFECYCLE_PASSED: $scenario"* ]]
 }
+if [[ "$preview" == true ]]; then
+  scenario=enabled
+  if [[ "$mode" == preview-baseline ]]; then scenario=baseline; fi
+  shot=/sdcard/Android/data/app.msime.android/files/voice-editor-preview.png
+  "$adb" -s "$serial" shell rm -f "$shot"
+  result=$("$adb" -s "$serial" shell am instrument -w -e voice-editor-preview "$scenario" \
+    app.msime.android.test/app.msime.android.test.VoiceProviderCatalogDeviceSmoke)
+  printf '%s\n' "$result"
+  [[ "$result" == *MSIME_DEVICE_SMOKE_PASSED* ]]
+  "$adb" -s "$serial" pull "$shot" "target/android/voice-editor-preview-$scenario-api$api.png"
+  exit
+fi
 if [[ "$mode" == empty ]]; then
   mkdir -p target/android
   for scenario in timeout no-match empty-result; do

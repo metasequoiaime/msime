@@ -1,3 +1,4 @@
+import type { useSettingsText } from "./settings-language";
 import type { VoiceInputPreferences } from "./voice-input-preferences";
 
 export { defaultVoiceInput } from "./voice-input-preferences";
@@ -13,6 +14,9 @@ export function isVoicePolishEnabled(
 export function voiceAsrTokenLabel(
   provider: string | undefined,
   authMode: "api_key" | "legacy",
+  text: ReturnType<typeof useSettingsText> = (chinese) => chinese,
 ): string {
-  return provider === "doubao" && authMode !== "legacy" ? "Doubao API Key" : "识别 API Token";
+  return provider === "doubao" && authMode !== "legacy"
+    ? "Doubao API Key"
+    : text("识别 API Token", "Recognition API token");
 }

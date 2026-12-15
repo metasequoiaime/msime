@@ -45,6 +45,7 @@
 #include "../src/candidates/CandidateScriptAnnotation.h"
 #include "../src/candidates/CandidateRowText.h"
 #include "../src/candidates/CandidateSources.h"
+#include "../src/core/ShiftCandidateTap.h"
 #include "../src/candidates/CandidatePalette.h"
 #include "../src/candidates/EmptyCandidatePreedit.h"
 #include "../src/candidates/CandidateColors.h"
@@ -629,6 +630,7 @@ public:
     shift_in_combination_ = shift_in_combination_ || shift_down_;
     ctrl_in_combination_ = ctrl_in_combination_ || ctrl_down_;
     shift_down_ = false;
+    shift_candidate_tap_ = {};
     ctrl_down_ = false;
     pure_shift_candidate_ = false;
     pure_ctrl_candidate_ = false;
@@ -924,6 +926,7 @@ public:
   }
   // 指针点选和翻页同样先开启新的一轮（msime_client.h 的顺序契约）：MSIME_KEY_POINTER 不出声、不画。
   void pointerTurn() {
+    shift_candidate_tap_.interrupt();
     if (!session_) return;
     syncFieldTraits();
     msime_client_key(session_, MSIME_KEY_POINTER);
@@ -2019,6 +2022,7 @@ public:
         preferences_.value("smart_punctuation_space_convert", false);
     const auto keybindings = preferences_.value("keybindings", Json::object());
     mode_shift_enabled_ = keybindings.value("switch_language_shift", true);
+    shift_tap_select_candidates_ = keybindings.value("shift_tap_select_candidates", false);
     mode_ctrl_enabled_ = keybindings.value("switch_language_ctrl", false);
     mode_ctrl_space_enabled_ = keybindings.value("switch_language_ctrl_space", true);
     mode_ctrl_alt_space_enabled_ =
@@ -2230,6 +2234,7 @@ public:
                 "smart_punctuation_space_convert", smart_punctuation_space_convert_);
             const auto reloaded = preferences_.value("keybindings", Json::object());
             mode_shift_enabled_ = reloaded.value("switch_language_shift", mode_shift_enabled_);
+            shift_tap_select_candidates_ = reloaded.value("shift_tap_select_candidates", false);
             mode_ctrl_enabled_ = reloaded.value("switch_language_ctrl", mode_ctrl_enabled_);
             mode_ctrl_space_enabled_ = reloaded.value("switch_language_ctrl_space", true);
             mode_ctrl_alt_space_enabled_ = reloaded.value(
@@ -3407,11 +3412,11 @@ public:
   }
   void updateVoiceOverlay() {
     wave_overlay_.status = voice_phase_;
-    wave_overlay_.listening = voice_loading_ && !wave_overlay_.processing();
+    wave_overlay_.listening = voice_loading_ && !voice_phase_.empty() && !wave_overlay_.processing();
     wave_overlay_.locked = voice_space_locked_ && wave_overlay_.listening;
     wave_overlay_.set_transcript(voice_transcript_);
     wave_overlay_.set_input_level(static_cast<float>(voice_level_) / 10.0f);
-    if (wave_overlay_dismissed_) {
+    if (wave_overlay_dismissed_ || voice_phase_.empty()) {
       hideVoiceOverlay();
       return;
     }
@@ -3514,7 +3519,7 @@ public:
           const char *phaseLabel[] = {msime::linux_host::kVoiceStatusRecording,
                                       msime::linux_host::kVoiceStatusRecognizing,
                                       msime::linux_host::kVoiceStatusProcessing};
-          if (phaseSeen) {
+          if (phaseSeen && (phase != 0 || !wave_overlay_.processing())) {
             voice_phase_ = phaseLabel[std::min<size_t>(phase, 2)];
             if (phase >= 2)
               wave_overlay_.compact_status =
@@ -3522,6 +3527,8 @@ public:
             else if (phase == 1)
               wave_overlay_.compact_status =
                   msime::linux_host::WaveOverlayModel::CompactStatus::Recognizing;
+          } else if (voice_phase_.empty() && (levelSeen || !partial.empty())) {
+            voice_phase_ = msime::linux_host::kVoiceStatusRecording;
           }
           if (levelSeen) voice_level_ = level;
           if (!partial.empty()) voice_transcript_ = std::move(partial);
@@ -3646,13 +3653,12 @@ public:
     voice_phase_seen_ = false;
     voice_level_seen_ = false;
     voice_transcript_.clear();
-    voice_phase_ = msime::linux_host::kVoiceStatusRecording;
+    dismissVoiceFailure();
+    voice_phase_.clear();
     voice_level_ = 0;
-    voice_failure_visible_ = false;
     wave_overlay_failed_ = false;
     wave_overlay_dismissed_ = false;
     wave_overlay_.reset();
-    wave_overlay_.listening = true;
     wave_overlay_.show_transcript = true;
     updateVoiceOverlay();
     const auto mailbox = voice_mailbox_;
@@ -4324,11 +4330,17 @@ public:
   // 变成了 Caps_Lock，于是按 sym == Shift_L 比较永远不中，四个模式快捷键在这种布局下
   // 全是死的。键码是布局无关的：X11 键码 50/62 是左右 Shift，37/105 是左右 Ctrl
   // （evdev 键码加 8），两个条件取或。
-  static bool isShiftKey(const fcitx::KeyEvent &event) {
-    const auto sym = event.key().sym();
+  static std::optional<msime::linux_host::ShiftSide> shiftSide(const fcitx::KeyEvent &event) {
+    using msime::linux_host::ShiftSide;
     const auto code = event.key().code();
-    return sym == FcitxKey_Shift_L || sym == FcitxKey_Shift_R || code == 50 || code == 62;
+    if (code == 50) return ShiftSide::Left;
+    if (code == 62) return ShiftSide::Right;
+    const auto sym = event.key().sym();
+    if (sym == FcitxKey_Shift_L) return ShiftSide::Left;
+    if (sym == FcitxKey_Shift_R) return ShiftSide::Right;
+    return std::nullopt;
   }
+  void selectShiftCandidate(const fcitx::CandidateList *page, size_t slot);
   static bool isCtrlKey(const fcitx::KeyEvent &event) {
     const auto sym = event.key().sym();
     const auto code = event.key().code();
@@ -4727,6 +4739,8 @@ public:
   bool ime_mode_chosen_ = false;
   bool mode_restore_pending_ = false;
   bool pure_shift_candidate_ = false;
+  msime::linux_host::ShiftCandidateTap shift_candidate_tap_;
+  bool shift_tap_select_candidates_ = false;
   bool pure_ctrl_candidate_ = false;
   bool shift_down_ = false;
   bool shift_in_combination_ = false;
@@ -5330,21 +5344,23 @@ private:
 
 class FcitxSchemeBooleanAction : public fcitx::Action {
 public:
-  enum class Kind { ShuangpinPreedit, WubiCodeHint, WubiAutoCommitUnique };
+  enum class Kind { ShuangpinPreedit, WubiCodeHint, WubiAutoCommitUnique, CantoneseReading };
   FcitxSchemeBooleanAction(fcitx::FactoryFor<FcitxState> *factory, Kind kind)
       : factory_(factory), kind_(kind) { setCheckable(true); }
   std::string shortText(fcitx::InputContext *) const override {
     switch (kind_) {
       case Kind::ShuangpinPreedit: return "双拼原始预编辑";
+      case Kind::CantoneseReading: return "显示粤拼读音";
       case Kind::WubiCodeHint: return "五笔剩余编码";
       case Kind::WubiAutoCommitUnique: return "五笔四码唯一自动上屏";
     }
     return {};
   }
   std::string icon(fcitx::InputContext *) const override { return ""; }
-  /// 本项所属的方案，以及它在共享偏好文档里的键；三项都属于某个方案，只有该方案生效时才列出和切换。
+  /// 本项所属的方案，以及它在共享偏好文档里的键；各项都属于某个方案，只有该方案生效时才列出和切换。
   bool appliesTo(unsigned scheme) const {
     switch (kind_) {
+      case Kind::CantoneseReading: return scheme == msime::linux_host::scheme::Cantonese;
       case Kind::ShuangpinPreedit: return scheme == 1;
       case Kind::WubiCodeHint:
       case Kind::WubiAutoCommitUnique: return scheme == 2;
@@ -5354,6 +5370,7 @@ public:
   const char *key() const {
     switch (kind_) {
       case Kind::ShuangpinPreedit: return "shuangpin_preedit_uses_raw";
+      case Kind::CantoneseReading: return "cantonese_reading";
       case Kind::WubiCodeHint: return "wubi_code_hint";
       case Kind::WubiAutoCommitUnique: return "wubi_auto_commit_unique";
     }
@@ -5364,7 +5381,7 @@ public:
     const auto *state = ic->propertyFor(factory_);
     const auto scheme = msime::linux_host::strict_json_value(state->view_, "scheme", 0u);
     if (!appliesTo(scheme)) return false;
-    return state->preferences_.value(key(), true);
+    return state->preferences_.value(key(), kind_ != Kind::CantoneseReading);
   }
   void activate(fcitx::InputContext *ic) override {
     if (!ic || !ic->propertyFor(factory_)->menuTarget()) return;
@@ -5372,7 +5389,7 @@ public:
     const auto scheme = msime::linux_host::strict_json_value(state->view_, "scheme", 0u);
     if (!appliesTo(scheme) || state->restricted() || state->privateInput()) return;
     try {
-      if (state->toggleTopLevelBoolean(key(), true)) update(ic);
+      if (state->toggleTopLevelBoolean(key(), kind_ != Kind::CantoneseReading)) update(ic);
     } catch (...) {
       state->close();
       state->clearPanel();
@@ -7654,6 +7671,7 @@ public:
     word_character_action_.registerAction(MSIME_EDITION_FCITX5_ADDON "-word-character", &instance->userInterfaceManager());
     number_row_action_.registerAction(MSIME_EDITION_FCITX5_ADDON "-number-row", &instance->userInterfaceManager());
     shuangpin_preedit_action_.registerAction(MSIME_EDITION_FCITX5_ADDON "-shuangpin-preedit", &instance->userInterfaceManager());
+    cantonese_reading_action_.registerAction(MSIME_EDITION_FCITX5_ADDON "-cantonese-reading", &instance->userInterfaceManager());
     wubi_code_hint_action_.registerAction(MSIME_EDITION_FCITX5_ADDON "-wubi-code-hint", &instance->userInterfaceManager());
     wubi_auto_commit_unique_action_.registerAction(MSIME_EDITION_FCITX5_ADDON "-wubi-auto-commit-unique", &instance->userInterfaceManager());
     helpcode_schema_action_.registerAction(MSIME_EDITION_FCITX5_ADDON "-helpcode-schema", &instance->userInterfaceManager());
@@ -7824,10 +7842,11 @@ public:
     candidate_group_action_.setMenu(&candidate_group_menu_);
     for (auto *action : std::initializer_list<fcitx::Action *>{
              &candidate_layout_action_, &candidate_page_size_action_, &candidate_theme_action_,
-             &shuangpin_preedit_action_, &wubi_code_hint_action_, &wubi_auto_commit_unique_action_,
+             &shuangpin_preedit_action_, &cantonese_reading_action_, &wubi_code_hint_action_, &wubi_auto_commit_unique_action_,
              &candidate_group_separator_, &learning_action_,
              &frequency_action_, &frequency_trigger_action_, &frequency_step_action_}) {
       // 双拼原始预编辑只在双拼下生效、五笔剩余编码和四码唯一自动上屏只在五笔下生效，本版本没有那个方案就不列。
+      if (action == &cantonese_reading_action_ && !msime::linux_host::edition_offers_scheme("cantonese")) continue;
       if (action == &shuangpin_preedit_action_ && !msime::linux_host::edition_offers_scheme("shuangpin")) continue;
       if ((action == &wubi_code_hint_action_ || action == &wubi_auto_commit_unique_action_) &&
           !msime::linux_host::edition_offers_scheme("wubi")) continue;
@@ -8553,6 +8572,7 @@ public:
   FcitxWordCharacterAction word_character_action_{&factory_};
   FcitxNumberRowAction number_row_action_{&factory_};
   FcitxSchemeBooleanAction shuangpin_preedit_action_{&factory_, FcitxSchemeBooleanAction::Kind::ShuangpinPreedit};
+  FcitxSchemeBooleanAction cantonese_reading_action_{&factory_, FcitxSchemeBooleanAction::Kind::CantoneseReading};
   FcitxSchemeBooleanAction wubi_code_hint_action_{&factory_, FcitxSchemeBooleanAction::Kind::WubiCodeHint};
   FcitxSchemeBooleanAction wubi_auto_commit_unique_action_{&factory_, FcitxSchemeBooleanAction::Kind::WubiAutoCommitUnique};
   FcitxHelpcodeSchemaAction helpcode_schema_action_{&factory_};
@@ -9677,10 +9697,32 @@ std::optional<bool> FcitxState::caretShiftHeld() const {
   return std::nullopt;
 }
 
+void FcitxState::selectShiftCandidate(const fcitx::CandidateList *page, size_t slot) {
+#ifdef MSIME_FCITX5_NATIVE_CANVAS
+  if (!expanded_.empty()) {
+    const auto columns = expandedColumns();
+    if (slot < columns && expanded_generation_ ==
+            msime::linux_host::strict_json_value(view_, "generation", uint64_t{}))
+      selectExpanded((expanded_cursor_ / columns) * columns + slot, false);
+    return;
+  }
+#endif
+  if (!page || slot >= static_cast<size_t>(page->size())) return;
+  const auto *candidate = dynamic_cast<const FcitxCandidate *>(&page->candidate(static_cast<int>(slot)));
+  if (!candidate) return;
+  select(candidate->session(), candidate->generation(), candidate->index());
+}
+
 bool FcitxState::key(fcitx::KeyEvent &event) {
   const auto &key = event.key();
   const auto sym = key.sym();
   const auto states = key.states();
+  const auto shift_side = shiftSide(event);
+  const auto raw_states = event.rawKey().states();
+  const auto shift_slot = shift_candidate_tap_.observe(shift_side, event.isRelease());
+  const bool shift_chord = raw_states.testAny(fcitx::KeyStates{fcitx::KeyState::Ctrl, fcitx::KeyState::Alt,
+      fcitx::KeyState::Super, fcitx::KeyState::Hyper, fcitx::KeyState::Meta, fcitx::KeyState::Mod5});
+  if (shift_side && shift_chord) shift_candidate_tap_.interrupt();
   if (!event.isRelease() &&
       (sym == FcitxKey_BackSpace || sym == FcitxKey_Delete || sym == FcitxKey_Left ||
        sym == FcitxKey_Right || sym == FcitxKey_Up || sym == FcitxKey_Down ||
@@ -9693,7 +9735,7 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
   if (observeCapsLockTap(event)) return false;
   // 规范化后的符号可能已丢掉 Shift 位，光标转发必须按原始事件判断。
   caret_shift_ = event.rawKey().states().test(fcitx::KeyState::Shift);
-  if (!caret_shift_ && !isShiftKey(event)) {
+  if (!caret_shift_ && !shift_side) {
     // 下一按键可能与松开事件同批到达；先回移，再处理输入，避免文字落在闭标点外。
     caret_forward_event_.reset();
     caret_forward_deadline_ = 0;
@@ -9786,7 +9828,7 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
   // A bare modifier switches on its release, which is the half this host never
   // saw: everything below returns before looking at releases.
   {
-    const bool shiftRelease = isShiftKey(event);
+    const bool shiftRelease = shift_side.has_value();
     const bool ctrlRelease = !shiftRelease && isCtrlKey(event);
     if ((shiftRelease || ctrlRelease) && event.isRelease()) {
       // 有的前端只送来松开。同一套 xkb 选项下实测：Shift 的按下事件根本不会到达引擎，
@@ -9799,7 +9841,14 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
       const bool candidate = armed || (!shift_down_ && !ctrl_down_ && !combined);
       if (shiftRelease) shift_in_combination_ = false;
       else ctrl_in_combination_ = false;
-      const bool enabled = shiftRelease ? mode_shift_enabled_ : mode_ctrl_enabled_;
+      const auto page = ic_.inputPanel().candidateList();
+      const bool select_candidates = shiftRelease && shift_tap_select_candidates_ && input_enabled_ &&
+          ((page && page->size() > 0)
+#ifdef MSIME_FCITX5_NATIVE_CANVAS
+           || !expanded_.empty()
+#endif
+          );
+      const bool enabled = shiftRelease ? mode_shift_enabled_ || select_candidates : mode_ctrl_enabled_;
       if (shiftRelease) {
         shift_down_ = false;
         pure_shift_candidate_ = false;
@@ -9807,6 +9856,9 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
         ctrl_down_ = false;
         pure_ctrl_candidate_ = false;
       }
+      const bool complete_shift_tap = shift_slot && !shift_chord;
+      if (shiftRelease && shift_tap_select_candidates_ && armed && !complete_shift_tap)
+        return false;
       // Held too long is a modifier being used, not a gesture; the other
       // modifiers being down says the same thing.
       // 按住时长这条判据来自按下事件；没有按下事件时它无从谈起，改由上面的「松开前
@@ -9824,7 +9876,11 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
           // chords: the toggle redraws the input panel, and the status area
           // re-reads its own checked state when Fcitx5 next draws it.
           // Windows toggles on the bare modifier release but still lets the application see it, so a program tracking Shift or Ctrl state does not keep it latched.
-          if (ensure()) toggleInputMode();
+          if (select_candidates) {
+            if (armed && complete_shift_tap) selectShiftCandidate(page.get(), *shift_slot);
+          } else if (ensure()) {
+            toggleInputMode();
+          }
         } catch (...) {
           close();
           clearPanel();
@@ -9839,7 +9895,7 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
   // 宿主上一次都没生效过，而设置页按能力位把它们全都显示着。切到英文之后同样要能切回
   // 来，所以也不能排在「英文透传时不处理」后面；IBus 宿主一直是这么做的。
   {
-    const bool shiftKey = isShiftKey(event);
+    const bool shiftKey = shift_side.has_value();
     const bool ctrlKey = !shiftKey && isCtrlKey(event);
     if ((shiftKey || ctrlKey) && !event.isRelease()) {
       const bool otherModifiers = states.testAny(fcitx::KeyStates{
@@ -9850,7 +9906,7 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
       if (!wasDown) {
         modifier_toggle_deadline_ =
             std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
-        pure_shift_candidate_ = shiftKey && mode_shift_enabled_ && !otherModifiers &&
+        pure_shift_candidate_ = shiftKey && (mode_shift_enabled_ || shift_tap_select_candidates_) && !otherModifiers &&
                                 !states.test(fcitx::KeyState::Ctrl);
         pure_ctrl_candidate_ = ctrlKey && mode_ctrl_enabled_ && !otherModifiers &&
                                !states.test(fcitx::KeyState::Shift);

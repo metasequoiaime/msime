@@ -606,7 +606,7 @@ file(GLOB_RECURSE MSIME_NATIVE_SETTINGS_UI_SOURCES CONFIGURE_DEPENDS "${CMAKE_CU
 list(FILTER MSIME_NATIVE_SETTINGS_UI_SOURCES EXCLUDE REGEX "/Package\\.swift$")
 set(MSIME_NATIVE_SETTINGS_UI_TEST_SOURCES ${MSIME_BACKEND_RUST_ACCOUNT_SOURCES}
   src/backend/settings/NativeSettingsRustCall.swift src/backend/settings/MacSystemShortcutProbe.swift tests/settings/NativeSettingsUITest.swift
-  tests/settings/NativeSettingsWubiPlacementTest.swift)
+  tests/settings/NativeSettingsWubiPlacementTest.swift tests/settings/NativeSettingsWebDAVTest.swift)
 list(TRANSFORM MSIME_NATIVE_SETTINGS_UI_TEST_SOURCES PREPEND "${CMAKE_CURRENT_SOURCE_DIR}/")
 add_custom_command(OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/native-settings-ui-test"
   COMMAND "${MSIME_XCRUN}" swiftc -Onone -parse-as-library
@@ -1207,8 +1207,10 @@ add_test(NAME shortcut COMMAND shortcut-test)
 add_test(NAME quick-phrase-hotkey COMMAND shortcut-test --quick-phrase-hotkey)
 add_test(NAME add-selected-word-hotkey COMMAND shortcut-test --add-selected-word-hotkey)
 add_test(NAME cloud-clipboard-hotkey COMMAND shortcut-test --cloud-clipboard-hotkey)
+add_test(NAME local-clipboard-hotkey COMMAND shortcut-test --local-clipboard-hotkey)
 add_test(NAME caps-lock COMMAND shortcut-test --caps-lock)
 add_test(NAME shortcut-expanded-scroll COMMAND shortcut-test --expanded-scroll)
+add_test(NAME shortcut-correction-display COMMAND shortcut-test --correction-display)
 add_test(NAME shortcut-vim-mode COMMAND shortcut-test --vim-mode)
 add_test(NAME shortcut-nested-commit COMMAND shortcut-test --nested-commit)
 add_test(NAME shortcut-english-punctuation COMMAND shortcut-test --english-punctuation)
@@ -1266,6 +1268,8 @@ target_link_libraries(editable-shift-focus-test PRIVATE "-framework AppKit" "-fr
 add_test(NAME editable-shift-focus COMMAND editable-shift-focus-test)
 add_test(NAME shortcut-editable-shift COMMAND shortcut-test --editable-shift)
 set_tests_properties(shortcut-editable-shift PROPERTIES ENVIRONMENT "CFFIXED_USER_HOME=${MSIME_SHORTCUT_TEST_HOME}")
+add_test(NAME shortcut-shift-candidate-selection COMMAND shortcut-test --shift-candidate-selection)
+set_tests_properties(shortcut-shift-candidate-selection PROPERTIES ENVIRONMENT "CFFIXED_USER_HOME=${MSIME_SHORTCUT_TEST_HOME}")
 get_target_property(MSIME_CONTROLLER_TEST_SOURCES shortcut-test SOURCES)
 list(REMOVE_ITEM MSIME_CONTROLLER_TEST_SOURCES tests/input/ShortcutTest.mm)
 add_executable(http-voice-controller-test tests/voice/HTTPVoiceControllerTest.mm ${MSIME_CONTROLLER_TEST_SOURCES})

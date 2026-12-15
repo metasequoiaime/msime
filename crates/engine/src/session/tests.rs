@@ -5,6 +5,8 @@ mod bilingual_glide_quality;
 mod fuzzy_heaviest;
 mod helpcode_demotion;
 mod invalid_pinyin;
+mod language_prediction;
+mod quick_phrase_positions;
 mod sentence_excluded;
 mod shuangpin_mixed_initials;
 
@@ -424,6 +426,40 @@ fn next_word_prediction_is_opt_in_and_has_no_composing_text() {
     assert!(on.snapshot().candidates.iter().any(|row| row.word == "菜"));
 }
 
+#[test]
+fn next_word_prediction_once_stops_after_a_pick_and_restarts_on_normal_commit() {
+    let fixture = prediction_fixture();
+    let mut session = fixture.session_with(|options| {
+        options.next_word_prediction = true;
+        options.learning = false;
+    });
+    session.set_prediction_once(true);
+    for _ in 0..2 {
+        type_text(&mut session, "chi");
+        assert_eq!(
+            select_word(&mut session, "吃").commit.as_deref(),
+            Some("吃")
+        );
+        assert!(session.snapshot().prediction);
+        assert_eq!(
+            select_word(&mut session, "饭").commit.as_deref(),
+            Some("饭")
+        );
+        let snapshot = session.snapshot();
+        assert!(!snapshot.prediction && snapshot.candidates.is_empty());
+    }
+
+    type_text(&mut session, "chi");
+    select_word(&mut session, "吃");
+    session.set_prediction_once(false);
+    select_word(&mut session, "饭");
+    assert!(session
+        .snapshot()
+        .candidates
+        .iter()
+        .any(|row| row.word == "菜"));
+}
+
 /// 联想按上屏的词查以它开头的长词，给的是后半截：上屏 巨 不联想出 巨乳 的 乳。
 #[test]
 fn next_word_prediction_skips_offensive_words() {
@@ -589,6 +625,41 @@ fn next_word_prediction_uses_learned_transitions_only_when_learning_is_enabled()
             learning
         );
     }
+}
+
+#[test]
+fn next_word_prediction_works_after_wubi_selection() {
+    let fixture = Fixture::new(
+        "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);\
+INSERT INTO wubi86 VALUES('aa','式',100);",
+    );
+    let store =
+        crate::user_dictionary::ngram_store::PersonalNgramStore::for_journal(&fixture.journal());
+    store
+        .record(&[crate::lattice::personal::PersonalTransition {
+            earlier: String::new(),
+            previous: "式".into(),
+            word: "合成词".into(),
+            times: 3,
+        }])
+        .unwrap();
+
+    let mut session = fixture.session_with(|options| {
+        options.scheme = SchemeType::Wubi;
+        options.next_word_prediction = true;
+        options.learning = true;
+    });
+    type_text(&mut session, "aa");
+    assert_eq!(
+        select_word(&mut session, "式").commit.as_deref(),
+        Some("式")
+    );
+    assert!(session.snapshot().prediction);
+    assert!(session
+        .snapshot()
+        .candidates
+        .iter()
+        .any(|row| row.word == "合成词"));
 }
 
 #[test]
@@ -2089,8 +2160,8 @@ fn caret_prefix_expands_its_own_initial_list() {
     let (grew, allocations) =
         crate::ime::personal_rerank::allocations::count(|| session.expand_initial_candidates());
     assert!(grew);
-    // 候选行字段是 `SharedString`：克隆行只加引用计数，新建行的每个非空字段多一个 `Arc`。
-    assert_eq!(allocations, 207, "光标前缀展开申请次数：{allocations}");
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
+    assert_eq!(allocations, 205, "光标前缀展开申请次数：{allocations}");
     let widened = words(&session);
     assert_eq!(widened.len(), 30);
     assert!(widened.contains(&"丝".to_owned()), "{widened:?}");
@@ -3460,6 +3531,50 @@ fn complete_shuangpin_and_ambiguous_direct_helpcodes_both_commit_the_whole_input
 }
 
 #[test]
+fn xiaohe_standalone_four_keys_keep_the_plain_first_word_and_commit_the_shape_match() {
+    let fixture = Fixture::new(
+        "CREATE TABLE tbl_1_q(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_1_q VALUES('qu','q','区',900),('qu','q','去',100);\
+         CREATE TABLE tbl_2_q(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_2_q VALUES('qu''tong','qt','去痛',900),('qu''tong','qt','趋同',800);",
+    );
+    let codes = Arc::new(
+        crate::helpcode::HelpcodeKeymap::from_table_bytes(include_bytes!(
+            "../../../../resources/helpcodes/xiaohe_helpcode.txt"
+        ))
+        .unwrap(),
+    );
+    for enabled in [false, true] {
+        let mut session = fixture.session_with(|options| {
+            options.scheme = SchemeType::Shuangpin;
+            options.shuangpin_profile = ShuangpinProfileKind::Xiaohe;
+            options.helpcode = true;
+            options.helpcode_table = Some(codes.clone());
+            options.shuangpin_helpcode_modes.direct_helpcode = enabled;
+            options.shuangpin_helpcode_modes.direct_helpcode_uppercase = false;
+            options.shuangpin_helpcode_modes.direct_helpcode_slash = false;
+        });
+        type_text(&mut session, "quts");
+        let candidates = words(&session);
+        assert_eq!(
+            &candidates[..2],
+            &["去痛", if enabled { "去" } else { "趋同" }]
+        );
+        if enabled {
+            assert_eq!(session.select(1).commit.as_deref(), Some("去"));
+            assert!(session.snapshot().editing_text.is_empty());
+            type_text(&mut session, "quts");
+            let alternate = index_of(&session, "趋同");
+            assert_eq!(session.select(alternate).commit.as_deref(), Some("趋同"));
+            assert!(session.snapshot().editing_text.is_empty());
+            type_text(&mut session, "quts");
+        }
+        assert_eq!(session.select(0).commit.as_deref(), Some("去痛"));
+        assert!(session.snapshot().editing_text.is_empty());
+    }
+}
+
+#[test]
 fn ziranma_shouyou_complete_phrases_keep_the_plain_reading_and_commit_once() {
     let fixture = Fixture::new(
         "CREATE TABLE tbl_3_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
@@ -4434,6 +4549,107 @@ fn a_rebuilt_session_corrects_with_its_new_profile() {
     }
 }
 
+/// #12067：全拼关闭全部纠错开关后，主切分与线上查询均改走字面切分，不再触发 `on->ong`/`ahng->hang` 别名纠错，
+/// 开启模糊音也不绕过；同时保留出厂默认（纠错开启）对照行为。
+#[test]
+fn quanpin_disabling_all_autocorrect_switches_uses_literal_segmentation_end_to_end() {
+    let fixture = Fixture::new(
+        "CREATE TABLE tbl_2_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_2_s VALUES('si''tong','st','斯通',200);\
+         CREATE TABLE tbl_2_x(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_2_x VALUES('xi''tong','xt','系统',200);\
+         CREATE TABLE tbl_2_z(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_2_z VALUES('zhong''guo','zg','中国',200);\
+         CREATE TABLE tbl_1_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_1_s VALUES('shang','s','上',200);",
+    );
+
+    // 纠错关闭（无论是否开启模糊音）：siton/xiton 走字面前缀 si'ton/xi'ton 且不标纠错；
+    // sahng/zhonguo 走字面切分、不产出纠错候选，且线上查询不发送纠错后的读音。
+    for fuzzy_rules in [
+        0,
+        crate::types::fuzzy_rule::Z_ZH | crate::types::fuzzy_rule::IN_ING,
+    ] {
+        let mut session = fixture.session_with(|options| {
+            options.autocorrect_types = 0;
+            options.fuzzy_pinyin = crate::types::FuzzyPinyinOptions { rules: fuzzy_rules };
+        });
+
+        for (typed, expected_seg, expected_word) in [
+            ("siton", "si'ton", Some("斯通")),
+            ("xiton", "xi'ton", Some("系统")),
+            ("sahng", "sa'h'n'g", None),
+            ("zhonguo", "zhon'guo", None),
+        ] {
+            type_text(&mut session, typed);
+            let snapshot = session.snapshot();
+            assert_eq!(
+                snapshot.raw_segmentation, expected_seg,
+                "{typed} fuzzy={fuzzy_rules}"
+            );
+            assert_eq!(
+                snapshot.normalized_segmentation, expected_seg,
+                "{typed} fuzzy={fuzzy_rules}"
+            );
+            assert!(
+                snapshot
+                    .candidates
+                    .iter()
+                    .all(|row| row.corrected_from.is_empty()),
+                "{typed} fuzzy={fuzzy_rules}: {:?}",
+                snapshot.candidates
+            );
+            if let Some(word) = expected_word {
+                assert!(
+                    snapshot
+                        .candidates
+                        .iter()
+                        .any(|row| row.word == word && row.pinyin == expected_seg),
+                    "{typed} fuzzy={fuzzy_rules}: {:?}",
+                    snapshot.candidates
+                );
+            } else {
+                assert!(
+                    snapshot.candidates.is_empty(),
+                    "{typed} fuzzy={fuzzy_rules}: {:?}",
+                    snapshot.candidates
+                );
+            }
+            let online = session.online_query().expect("全拼输入应产出在线查询");
+            assert_eq!(
+                online.query_text, expected_seg,
+                "{typed} online_query fuzzy={fuzzy_rules}"
+            );
+            session.command(Command::Cancel);
+        }
+    }
+
+    // 出厂默认（纠错开启）对照：别名纠错继续按预期工作并标记 corrected_from。
+    let default_types = crate::types::request_autocorrect_mask(true, true);
+    let mut enabled_session = fixture.session_with(|options| {
+        options.autocorrect_types = default_types;
+    });
+    for (typed, expected_seg, expected_word) in [
+        ("siton", "si'tong", "斯通"),
+        ("xiton", "xi'tong", "系统"),
+        ("sahng", "shang", "上"),
+        ("zhonguo", "zhong'guo", "中国"),
+    ] {
+        type_text(&mut enabled_session, typed);
+        let snapshot = enabled_session.snapshot();
+        assert_eq!(snapshot.raw_segmentation, expected_seg, "{typed}");
+        assert!(
+            snapshot
+                .candidates
+                .iter()
+                .any(|row| row.word == expected_word && row.corrected_from == typed),
+            "{typed}: {:?}",
+            snapshot.candidates
+        );
+        enabled_session.command(Command::Cancel);
+    }
+}
+
 // ---- wubi mixed routing (overlays.md §3.3) ----
 
 /// 同一词面在简码和全码各有一行：固定后显示行的编码换成全码，取消仍须作用于同一词面。
@@ -4533,8 +4749,8 @@ fn ignored_scheme_key_does_not_clone_preedit_for_change_detection() {
     });
 
     assert!(!result.handled);
-    // 候选行字段是 `SharedString`：克隆行只加引用计数，新建行的每个非空字段多一个 `Arc`。
-    assert_eq!(allocations, 19);
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
+    assert_eq!(allocations, 10);
 }
 
 #[test]
@@ -4555,8 +4771,8 @@ fn typing_at_the_end_does_not_build_the_preedit_twice_for_caret_detection() {
         .filter(|row| row.pinyin == "ni'h")
         .count();
     assert_eq!(matched_rows, 5);
-    // SharedString 克隆只增加引用计数，候选行重建的分配预算低于旧实现。
-    assert_eq!(allocations, 98);
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
+    assert_eq!(allocations, 96);
 }
 
 #[test]
@@ -4569,8 +4785,8 @@ fn backspacing_at_the_end_does_not_build_the_preedit_twice_for_caret_detection()
         crate::ime::personal_rerank::allocations::count(|| session.command(Command::Backspace));
 
     assert!(result.handled);
-    // 候选行字段是 `SharedString`：克隆行只加引用计数，新建行的每个非空字段多一个 `Arc`。
-    assert_eq!(allocations, 11);
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
+    assert_eq!(allocations, 9);
 }
 
 #[test]
@@ -4631,8 +4847,8 @@ fn setting_the_caret_does_not_build_editing_text_to_clamp_it() {
     });
 
     assert_eq!(session.snapshot().caret_position, 2);
-    // 候选行字段是 `SharedString`：克隆行只加引用计数，新建行的每个非空字段多一个 `Arc`。
-    assert_eq!(allocations, 18);
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
+    assert_eq!(allocations, 15);
 }
 
 #[test]
@@ -4645,9 +4861,9 @@ fn moving_the_caret_does_not_build_the_preedit_twice() {
         crate::ime::personal_rerank::allocations::count(|| session.command(Command::MoveLeft));
 
     assert!(result.handled);
-    // 候选行字段是 `SharedString`：克隆行只加引用计数，新建行的每个非空字段多一个 `Arc`。
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
     assert_eq!(
-        allocations, 18,
+        allocations, 15,
         "光标移动复用编辑文本长度后的分配次数：{allocations}"
     );
 }
@@ -4663,8 +4879,8 @@ fn typing_at_a_caret_reuses_the_editing_text_length() {
         crate::ime::personal_rerank::allocations::count(|| session.character(b'x', false));
 
     assert!(result.handled);
-    // 候选行字段是 `SharedString`：克隆行只加引用计数，新建行的每个非空字段多一个 `Arc`。
-    assert_eq!(allocations, 164, "光标处输入的分配次数：{allocations}");
+    // 纠错关闭时直接走字面切分，省去纠错别名动态规划分配。
+    assert_eq!(allocations, 158, "光标处输入的分配次数：{allocations}");
 }
 
 #[test]
@@ -11254,6 +11470,62 @@ fn cantonese_without_its_dictionary_is_unavailable() {
 }
 
 #[test]
+fn cantonese_nine_key_decodes_and_preserves_the_unselected_suffix() {
+    let fixture = Fixture::new(QUANPIN_FIXTURE);
+    let cantonese = cantonese_dictionary(fixture.path());
+    Connection::open(&cantonese).unwrap().execute_batch(
+        "INSERT INTO syllables VALUES ('ng'),('mei'),('me');\
+         INSERT INTO entries VALUES ('ng','唔',500),('mei','美',600),('me','咩',500),('mei hou','美好',300);",
+    ).unwrap();
+    let mut session = fixture.session_with(|options| {
+        options.scheme = SchemeType::Cantonese;
+        options.cantonese_dictionary = cantonese.clone();
+    });
+    assert!(!session.character(b'6', false).handled);
+    session.set_key_grid(Some(KeyGrid::NineKey));
+    type_text(&mut session, "64");
+    assert!(words(&session).contains(&"唔".to_owned()));
+    session.command(Command::Cancel);
+    type_text(&mut session, "63446");
+    let completion = session
+        .snapshot()
+        .candidates
+        .into_iter()
+        .find(|item| item.word == "你好")
+        .unwrap();
+    assert_eq!(completion.canonical_pinyin, "nei hou");
+    assert_eq!(completion.pinyin, "63446");
+    type_text(&mut session, "8");
+    let view = session.snapshot();
+    assert!(session.grid_composing());
+    assert_eq!(view.editing_text, "634468");
+    assert_eq!(view.nine_key_reading, "nei'hou");
+    assert!(words(&session).contains(&"美好".to_owned()));
+    assert_eq!(
+        select_word(&mut session, "你").commit.as_deref(),
+        Some("你")
+    );
+    assert_eq!(session.snapshot().editing_text, "468");
+    assert_eq!(
+        select_word(&mut session, "好").commit.as_deref(),
+        Some("好")
+    );
+    type_text(&mut session, "634'468");
+    assert_eq!(
+        select_word(&mut session, "你好").commit.as_deref(),
+        Some("你好")
+    );
+    type_text(&mut session, "neihou");
+    assert!(!session.grid_composing());
+    assert_eq!(
+        select_word(&mut session, "你好").commit.as_deref(),
+        Some("你好")
+    );
+    session.set_key_grid(None);
+    assert!(!session.character(b'6', false).handled);
+}
+
+#[test]
 fn cantonese_double_pinyin_uses_the_existing_dictionary_and_spelling_symbols() {
     let fixture = Fixture::new(QUANPIN_FIXTURE);
     let cantonese = cantonese_dictionary(fixture.path());
@@ -13340,6 +13612,23 @@ fn url_scheme_colon_in_quanpin_and_shuangpin() {
             "{scheme:?}"
         );
         assert_eq!(session.snapshot().local_mode, LocalInputMode::None);
+
+        // `http:` 与 `www.` 是双拼中文状态下输入网址的常用入口。
+        for (prefix, key) in [("http", b':'), ("www", b'.')] {
+            type_text(&mut session, prefix);
+            assert!(session.punctuation(key).handled);
+            assert_eq!(session.snapshot().local_mode, LocalInputMode::Url);
+            assert_eq!(
+                session.snapshot().preedit,
+                format!("{prefix}{}", key as char)
+            );
+            type_url(&mut session, "example.com");
+            assert_eq!(
+                session.snapshot().preedit,
+                format!("{prefix}{}example.com", key as char)
+            );
+            session.command(Command::Cancel);
+        }
 
         // `ftp` 用 `.` 和 `:` 都能进入。
         for key in *b".:" {

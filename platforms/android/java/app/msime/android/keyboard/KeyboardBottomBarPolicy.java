@@ -3,7 +3,7 @@ package app.msime.android;
 /**
  * 键盘底栏：手势导航的手机上，键盘最下一行离屏幕底边只有手势条那一截（常见 16–24 dp，隐藏手势条时是 0），按底行容易碰到系统上滑回桌面的手势区。底栏垫在键区下面，把整块键区抬高 {@link #BAR_HEIGHT_DP}：左边切换输入法，右边剪贴板，中间左右滑动移动光标。
  *
- * <p>只在导航栏是一条细手势条、并且系统没有在那条手势条上自己画输入法按钮时出现。三键导航的导航栏有 48 dp，下面已经有一条够高、带切换按钮的栏。Android 13 起原生系统（Pixel、AOSP 模拟器）在手势导航下，在输入法窗口底部那条 24 dp 的手势条两端画「收起键盘」和「切换输入法」两个按钮；这时导航栏的高度和没有按钮的国产系统一样，只能另外判断，再垫一条底栏按钮会和系统的重复。
+ * <p>默认只在导航栏是一条细手势条、并且系统没有在那条手势条上自己画输入法按钮时出现。三键导航的导航栏有 48 dp，下面已经有一条够高、带切换按钮的栏。Android 13 起原生系统（Pixel、AOSP 模拟器）在手势导航下，在输入法窗口底部那条 24 dp 的手势条两端画「收起键盘」和「切换输入法」两个按钮；这时导航栏的高度和没有按钮的国产系统一样，只能另外判断，再垫一条底栏按钮会和系统的重复。
  *
  * <p>手机横屏时不出现：横屏的竖向空间本来就紧，键盘高度已经按窗口封顶。浮动键盘悬在应用上面、外接键盘的候选条模式收起了键区，也都不出现。
  */
@@ -34,10 +34,17 @@ public final class KeyboardBottomBarPolicy {
      */
     public static boolean shown(boolean enabled, boolean systemImeButtons, boolean navigationKnown,
             boolean floating, boolean keysCollapsed, boolean phoneLandscape, float navigationBottomDp) {
-        if (!enabled || systemImeButtons || !navigationKnown || floating || keysCollapsed || phoneLandscape)
-            return false;
+        return shown(enabled, systemImeButtons, navigationKnown, floating, keysCollapsed, phoneLandscape,
+            navigationBottomDp, false);
+    }
+
+    /** 常用语模式不重复系统的切换键，三键导航和系统自带输入法按钮时也能用。 */
+    public static boolean shown(boolean enabled, boolean systemImeButtons, boolean navigationKnown,
+            boolean floating, boolean keysCollapsed, boolean phoneLandscape, float navigationBottomDp,
+            boolean phraseShortcut) {
+        if (!enabled || !navigationKnown || floating || keysCollapsed || phoneLandscape) return false;
         return Float.isFinite(navigationBottomDp) && navigationBottomDp >= 0
-            && navigationBottomDp < THIN_NAVIGATION_MAX_DP;
+            && (phraseShortcut || (!systemImeButtons && navigationBottomDp < THIN_NAVIGATION_MAX_DP));
     }
 
     /**
@@ -53,7 +60,7 @@ public final class KeyboardBottomBarPolicy {
     /**
      * 「底部留白」此刻垫不垫（#6392）：键区下面垫一段 {@link #BAR_HEIGHT_DP} 高、不可点的空白，把回车、空格这些底行键抬离屏幕底边。
      *
-     * <p>不看导航方式：键盘底栏只在细手势条、系统不画输入法按钮时出现，其余设备（系统自己画按钮的 Pixel 一类、Android 11 及以前读不到导航栏高度、三键导航）想抬高底行只能靠它。底栏画着时不再叠加，底栏本身已经把键区抬高了同样的距离。浮动键盘、外接键盘收起键区、手机横屏时同底栏一样不垫。
+     * <p>不看导航方式：键盘默认底栏只在细手势条、系统不画输入法按钮时出现，其余设备（系统自己画按钮的 Pixel 一类、Android 11 及以前读不到导航栏高度、三键导航）想抬高底行只能靠它。底栏画着时不再叠加，底栏本身已经把键区抬高了同样的距离。浮动键盘、外接键盘收起键区、手机横屏时同底栏一样不垫。
      *
      * @param enabled 本地设置 `platform.android.bottom_padding`
      * @param barShown 键盘底栏此刻画着（{@link #shown}）
@@ -86,5 +93,16 @@ public final class KeyboardBottomBarPolicy {
         inset = Math.min(inset, navigation);
         return inset
             + BoundsPolicy.nonNegative(gestureBottom - navigation);
+    }
+
+    /**
+     * 工具栏这一行隐藏时，打开的面板是否需要把工具栏临时显示出来以提供「返回键盘」入口。
+     * 底栏画着时，剪贴板面板以及启用底栏常用语后的常用语面板都可以直接再点底栏按钮关闭，不需要拉出工具栏。
+     */
+    public static boolean toolbarExitNeeded(boolean anyToolbarPanelOpen, boolean bottomBarShown,
+            boolean clipboardOpen, boolean phraseOpen, boolean phraseShortcut) {
+        if (!anyToolbarPanelOpen) return false;
+        if (!bottomBarShown) return true;
+        return !(clipboardOpen || (phraseOpen && phraseShortcut));
     }
 }

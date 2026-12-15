@@ -2,6 +2,9 @@
 
 use super::*;
 
+#[path = "wubi_prediction.rs"]
+mod wubi_prediction;
+
 /// 六个单字加两个二字词的 86/98 双表。词组码按各表单字全码推导（86 甲 aaaa…己 ffff、98 甲 ffff…己 kkkk）：
 /// 甲乙甲乙 → 86 `abab` / 98 `fgfg`，丙丁丙丁 → 86 `cdcd` / 98 `hihi`，甲乙丙丁 → 86 `abcd` / 98 `fghi`，
 /// 12 字段 甲乙丙丁甲乙丙丁甲乙丙丁 → 86 `abcd` / 98 `fghi`（取前三字与末字的首码）。

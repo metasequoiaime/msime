@@ -29,6 +29,41 @@ final class KeyboardSkinTests: XCTestCase {
     XCTAssertNil(KeyboardTheme.designed(design).palette)
   }
 
+  func testCustomDesignKeepsItsKeysAndArtworkWhenUsingTheSystemBackdrop() throws {
+    let original = try XCTUnwrap(CustomKeyboardSkin.templates.first { $0.1.gradientEnd != nil }?.1)
+    let surface = KeyboardSkinBackgroundView(frame: CGRect(x: 0, y: 0, width: 320, height: 230))
+    surface.skin = .designed(original)
+    XCTAssertFalse(surface.skin.drawsNativeBackground)
+    XCTAssertFalse(surface.subviews.isEmpty)
+    XCTAssertNil(CustomKeyboardSkin.documentValue(original)?["iosNativeBackground"])
+
+    var design = original
+    design.iosNativeBackground = true
+    let document = ["custom_theme": ["keyboard": try XCTUnwrap(CustomKeyboardSkin.documentValue(design))]]
+    let restored = try XCTUnwrap(GlobalThemePreference.design(in: document))
+    XCTAssertEqual(restored, design)
+    surface.skin = .designed(restored)
+    XCTAssertTrue(surface.skin.drawsNativeBackground)
+    XCTAssertFalse(surface.skin.isNative)
+    XCTAssertGreaterThan(surface.skin.nativeBackgroundFill.cgColor.alpha, 0)
+    XCTAssertEqual(surface.skin.keyBackground, CustomKeyboardSkin.color(original.keyBackground))
+    XCTAssertEqual(surface.skin.accent, CustomKeyboardSkin.color(original.accent))
+    XCTAssertEqual(surface.backgroundColor, SystemKeyboardTokens.background)
+    for mode in [UIUserInterfaceStyle.light, .dark] {
+      let traits = UITraitCollection(userInterfaceStyle: mode)
+      let background = packed(surface.skin.background.resolvedColor(with: traits))
+      for foreground in [surface.skin.panelForeground, surface.skin.panelAccent] {
+        XCTAssertGreaterThanOrEqual(CustomKeyboardSkin.contrast(packed(foreground.resolvedColor(with: traits)), background), 4.5)
+      }
+    }
+    XCTAssertTrue(surface.subviews.isEmpty)
+
+    design.iosNativeBackground = nil
+    surface.skin = .designed(design)
+    XCTAssertEqual(design, original)
+    XCTAssertFalse(surface.subviews.isEmpty)
+  }
+
   /// 「原生」不跟季节：背景交给系统底板，回车、候选和标识使用柔和水杉绿。
   func testNativeDrawsTheSystemKeyboardAndLeavesTheBackgroundToTheSystemBackdrop() throws {
     selectAppTheme("qiushan")
