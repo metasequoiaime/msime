@@ -29,6 +29,7 @@ import {
   translationEndpointIssue,
 } from "./translation-validation";
 import { tencentSecretConfigured } from "./credential-utils";
+import type { SettingsText } from "./settings-language";
 
 type ProviderCredentials = ReturnType<typeof useProviderCredentials>;
 
@@ -36,6 +37,7 @@ export interface TranslationProviderSettingsOptions {
   grouped?: boolean;
   client: Pick<SettingsClient, "providerCredentials">;
   candidateTranslations: boolean;
+  text?: SettingsText;
   linux: boolean;
   windows: boolean;
   macos: boolean;
@@ -68,6 +70,7 @@ export function createTranslationProviderSettings({
   grouped = false,
   client,
   candidateTranslations,
+  text,
   linux,
   windows,
   macos,
@@ -93,6 +96,7 @@ export function createTranslationProviderSettings({
     tencentTranslation.secret_id,
     tencentTranslation.secret_key,
     tencentTranslation.region,
+    text,
   );
 
   return {

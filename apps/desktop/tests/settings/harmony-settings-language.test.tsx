@@ -362,6 +362,78 @@ test("鸿蒙二合一的候选译文语言保留桌面目录及第二语言字�
   );
 });
 
+test("鸿蒙二合一在翻译服务页用英语配置腾讯云并保存原有字段", async () => {
+  const client = clientFor("harmony", false);
+  vi.mocked(client.load).mockResolvedValue({
+    ...initial,
+    preferences: {
+      ...initial.preferences,
+      tencent_tmt: { enabled: false, secret_id: "", secret_key: "", region: "ap-guangzhou" },
+    },
+  });
+  vi.mocked(client.save).mockImplementation(async (revision, preferences) => ({
+    ...initial,
+    revision: revision + 1,
+    preferences,
+  }));
+  const view = (language: "en" | "zh-CN") => (
+    <SettingsPage client={client} initialPage="expression" language={language} />
+  );
+  const { rerender } = render(view("en"));
+  await settingsFormReady();
+  fireEvent.click(screen.getByRole("tab", { name: "Translation services" }));
+  const services = within(screen.getByRole("tabpanel", { name: "Translation services" }));
+  const select = services.getByRole("combobox", { name: "Candidate translation service" });
+  expect(select).toHaveProperty("value", "none");
+  expect(within(select).getByRole("option", { name: "No online service" })).toHaveProperty(
+    "value",
+    "none",
+  );
+  fireEvent.change(select, { target: { value: "tencent" } });
+  const credential = within(
+    services.getByRole("group", { name: "Tencent Cloud Machine Translation" }),
+  );
+  expect(credential.getByText(/Online translation requires a Tencent Cloud SecretId/)).toBeTruthy();
+  fireEvent.change(credential.getByLabelText("Tencent Cloud SecretId"), {
+    target: { value: "synthetic-id" },
+  });
+  const secret = credential.getByLabelText("Tencent Cloud SecretKey");
+  expect(secret).toHaveProperty("type", "password");
+  fireEvent.change(secret, { target: { value: "synthetic-key" } });
+  const region = credential.getByLabelText("Tencent Cloud region");
+  const details = region.closest("details");
+  if (!details) throw new Error("找不到地域所在的更多选项");
+  details.open = true;
+  fireEvent.change(region, { target: { value: "test region" } });
+  expect(
+    credential.getByText("A region may contain only letters, digits, and hyphens."),
+  ).toBeTruthy();
+
+  rerender(view("zh-CN"));
+  expect(screen.getByRole("tabpanel", { name: "翻译服务" })).toBeTruthy();
+  expect(screen.getByLabelText("腾讯云地域")).toBe(region);
+  expect(region).toHaveProperty("value", "test region");
+  expect(details).toHaveProperty("open", true);
+  expect(screen.getByText("地域只能包含字母、数字和连字符。")).toBeTruthy();
+  expect(screen.getByLabelText("腾讯云 SecretKey")).toBe(secret);
+  expect(secret).toHaveProperty("type", "password");
+  expect(secret).toHaveProperty("value", "synthetic-key");
+
+  fireEvent.change(region, { target: { value: "ap-singapore" } });
+  await waitFor(() =>
+    expect(vi.mocked(client.save).mock.lastCall?.[1].tencent_tmt).toEqual({
+      enabled: true,
+      secret_id: "synthetic-id",
+      secret_key: "synthetic-key",
+      region: "ap-singapore",
+    }),
+  );
+  const saves = vi.mocked(client.save).mock.calls.length;
+  rerender(view("en"));
+  expect(screen.getByLabelText("Tencent Cloud region")).toHaveProperty("value", "ap-singapore");
+  expect(client.save).toHaveBeenCalledTimes(saves);
+});
+
 test("鸿蒙标点选择面板与帮助跟随语言，并保存同一个引号样式字段", async () => {
   const client = clientFor("harmony", true);
   client.host = testHost({ platform: "harmony", mobile_settings: true, english_suggestions: true });

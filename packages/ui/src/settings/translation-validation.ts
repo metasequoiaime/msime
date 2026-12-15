@@ -1,19 +1,29 @@
 import { utf8ByteLength } from "../core/text";
+import type { SettingsText } from "./settings-language";
 
 export function tencentCredentialIssue(
   secretId: string,
   secretKey: string,
   region: string,
+  text: SettingsText = (chinese) => chinese,
 ): string {
-  if (secretId.length > 4096 || secretKey.length > 4096) return "凭据过长。";
+  if (secretId.length > 4096 || secretKey.length > 4096)
+    return text("凭据过长。", "The credentials are too long.");
   if (secretId && !/^[A-Za-z0-9_-]+$/.test(secretId)) {
-    return "SecretId 只能包含字母、数字、下划线和连字符。";
+    return text(
+      "SecretId 只能包含字母、数字、下划线和连字符。",
+      "SecretId may contain only letters, digits, underscores, and hyphens.",
+    );
   }
   // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(secretKey)) return "SecretKey 不能包含控制字符。";
-  if (region.length > 64) return "地域过长。";
+  if (/[\u0000-\u001f\u007f]/.test(secretKey))
+    return text("SecretKey 不能包含控制字符。", "SecretKey cannot contain control characters.");
+  if (region.length > 64) return text("地域过长。", "The region is too long.");
   if (region && !/^[A-Za-z0-9-]+$/.test(region)) {
-    return "地域只能包含字母、数字和连字符。";
+    return text(
+      "地域只能包含字母、数字和连字符。",
+      "A region may contain only letters, digits, and hyphens.",
+    );
   }
   return "";
 }
