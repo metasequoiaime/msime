@@ -88,8 +88,8 @@ jobs:
               Cargo.toml|Cargo.lock|rust-toolchain.toml|.cargo/*|crates/host-api/*|crates/path-trust/*|crates/client-base/*|crates/client-core/*|crates/client-providers/*|crates/client-services/*|crates/engine/*|crates/input-runtime/*|crates/onnx-rerank/*)
                 echo "build=true" >> "$GITHUB_OUTPUT"; echo "Rust 输入改动: $path"; exit 0 ;;
               # 同 ci-macos.yml:scripts/ 下只有真正进得了这条构建的才触发。run_ui_tests.sh 在 platforms/ios/scripts/ 下,已由 platforms/ios/* 覆盖。
-              # fetch_voice_runtime.py 与它读的 lock 决定 MSIMEApp 嵌入的 sherpa-onnx 运行时；fetch_onnxruntime.py 与 fetch_rerank_model.py 和各自的 lock 决定 host 库链接的精简 ONNX Runtime 和键盘扩展带的两档逐键重排模型。
-              scripts/rustup-install.sh|scripts/test-ios-doubao-session-lifecycle.py|scripts/test-ios-crash-signal-recorder.py|scripts/fetch_voice_runtime.py|resources/voice-runtime.lock.json|resources/opencc.lock.json|resources/licenses/OpenCC-Apache-2.0.txt|scripts/fetch_opencc.py|scripts/download_retry.py|scripts/fetch_onnxruntime.py|resources/onnxruntime-minimal.lock.json|scripts/fetch_rerank_model.py|resources/rerank-model.lock.json)
+              # 语音运行时、ONNX Runtime、逐键重排模型和键盘测试用的语言词库由对应脚本和锁文件决定。
+              scripts/rustup-install.sh|scripts/test-ios-doubao-session-lifecycle.py|scripts/test-ios-crash-signal-recorder.py|scripts/fetch_voice_runtime.py|resources/voice-runtime.lock.json|resources/opencc.lock.json|resources/licenses/OpenCC-Apache-2.0.txt|scripts/fetch_opencc.py|scripts/download_retry.py|scripts/fetch_onnxruntime.py|resources/onnxruntime-minimal.lock.json|scripts/fetch_rerank_model.py|resources/rerank-model.lock.json|scripts/fetch_language_dictionaries.py|resources/language-dictionaries.lock.json)
                 echo "build=true" >> "$GITHUB_OUTPUT"; echo "构建脚本改动: $path"; exit 0 ;;
             esac
           done <<< "$changed"
@@ -166,7 +166,8 @@ jobs:
         run: |
           mkdir -p target/resources
           resource_dir="$(cargo run --quiet -p msime-client-core --example install_resources -- target/resources)"
-          bash platforms/ios/stage-resources.sh "$resource_dir"
+          python3 scripts/fetch_language_dictionaries.py
+          MSIME_REQUIRE_LANGUAGE_DICTIONARIES=1 bash platforms/ios/stage-resources.sh "$resource_dir"
       # project.yml gives the unit targets `LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]: $(SRCROOT)/../../target/ios/simulator` and `-lmsime_host_api`, and nothing in this job produced that directory, so the test build reached the linker and stopped at "library 'msime_host_api' not found". build-native.sh is what fills it; it needs only the Rust simulator target installed. Not added to the Intel handwriting job: that simulator is x86_64 and build-native.sh's simulator variant is aarch64-apple-ios-sim.
       - name: Build the iOS host library
         run: |

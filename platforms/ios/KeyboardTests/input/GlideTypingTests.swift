@@ -40,7 +40,8 @@ final class GlideTypingTests: XCTestCase {
   }()
 
   private static func center(_ letter: Character, in frames: [CGRect] = frames) -> CGPoint {
-    let frame = frames[GlideTyping.letters.firstIndex(of: letter)!]
+    let key = letter == ";" ? GlideTyping.letters.count : GlideTyping.letters.firstIndex(of: letter)!
+    let frame = frames[key]
     return CGPoint(x: frame.midX, y: frame.midY)
   }
 
@@ -275,15 +276,6 @@ final class GlideTypingTests: XCTestCase {
     XCTAssertFalse(try gesture(keyboard(.quanpin, glide: false)).isArmed(), "默认关")
     XCTAssertFalse(try gesture(keyboard(.nineKey, glide: true)).isArmed())
     XCTAssertFalse(try gesture(keyboard(.shuangpin, glide: true)).isArmed())
-    XCTAssertFalse(try gesture(keyboard(.cantonese, glide: true)).isArmed(), "完整粤拼不走粤语双拼解码")
-    let cantonese = keyboard(.cantoneseShuangpin, glide: true)
-    let cantoneseGlide = try gesture(cantonese)
-    XCTAssertTrue(cantoneseGlide.isArmed())
-    let final = try XCTUnwrap(nodes(cantonese.view).first { $0.accessibilityIdentifier == "microsoftFinalKey" })
-    XCTAssertNil(cantoneseGlide.letterIndex(final), "只能从字母键起笔")
-    XCTAssertEqual(cantoneseGlide.keyFrames().last, KeyAreaStackView.layoutFrame(of: final, in: try keyArea(cantonese)))
-    XCTAssertEqual(cantoneseGlide.keyFrames().count, GlideTyping.cantoneseKeyCount)
-    XCTAssertFalse(try gesture(keyboard(.cantoneseShuangpin, glide: false)).isArmed())
     XCTAssertFalse(try gesture(keyboard(.korean, glide: true)).isArmed(), "韩文键帽")
 
     // 切到 123 符号层后不滑行。
@@ -298,6 +290,48 @@ final class GlideTypingTests: XCTestCase {
     XCTAssertFalse(try gesture(english).isArmed())
     language.sendActions(for: .primaryActionTriggered)
     XCTAssertTrue(try gesture(english).isArmed())
+  }
+
+  func testCantoneseShuangpinGlidesToTheSemicolonWithoutArmingPlainJyutping() throws {
+    let previous = InputSchemePreference.scheme
+    defer { InputSchemePreference.scheme = previous }
+    let plain = keyboard(.cantonese, glide: true)
+    defer { plain.viewDidDisappear(false) }
+    XCTAssertEqual(InputSchemePreference.scheme, .cantonese, "测试宿主须带锁定的粤语词库")
+    XCTAssertFalse(try gesture(plain).isArmed(), "普通粤拼不接管滑行")
+
+    let stored = MetasequoiaInputSessionBridge.loadSharedPreferences()
+    let fields = ["scheme", "last_chinese_scheme", "touch_keyboard_layout", "touch_keyboard_schemes"]
+    defer {
+      MetasequoiaInputSessionBridge.updateSharedPreferences { preferences in
+        for field in fields { preferences[field] = stored?[field] }
+      }
+    }
+    let configured = try XCTUnwrap(MetasequoiaInputSessionBridge.schemeMapping(
+      .cantoneseShuangpin, enabledSchemes: InputSchemePreference.enabledSchemes))
+    XCTAssertTrue(MetasequoiaInputSessionBridge.updateSharedPreferences(configured))
+    let cantonese = keyboard(.cantoneseShuangpin, glide: true)
+    defer { cantonese.viewDidDisappear(false) }
+    XCTAssertEqual(InputSchemePreference.scheme, .cantoneseShuangpin)
+    let glide = try gesture(cantonese)
+    XCTAssertTrue(glide.isArmed())
+    let final = try XCTUnwrap(nodes(cantonese.view).first { $0.accessibilityIdentifier == "microsoftFinalKey" })
+    let frames = glide.keyFrames()
+    XCTAssertNil(glide.letterIndex(final), "只能从字母键起笔")
+    XCTAssertEqual(frames.last, KeyAreaStackView.layoutFrame(of: final, in: try keyArea(cantonese)))
+    guard frames.count == GlideTyping.cantoneseKeyCount else {
+      return XCTFail("粤语双拼滑行应包含分号中心")
+    }
+    XCTAssertFalse(frames.contains { $0.isEmpty })
+    glide.onEnded(Self.stroke("m;", in: frames), frames)
+    cantonese.view.layoutIfNeeded()
+    let candidates = nodes(cantonese.view).compactMap { $0 as? UIButton }
+      .filter { $0.accessibilityIdentifier?.hasPrefix("candidate-") == true && !$0.isHidden }
+      .compactMap { $0.configuration?.attributedTitle.map { String($0.characters) } ?? $0.configuration?.title }
+    XCTAssertTrue(candidates.contains { ["名", "明", "覓", "冪"].contains($0) }, "m; 应生成 ming 或 mik 候选")
+    let disabled = keyboard(.cantoneseShuangpin, glide: false)
+    defer { disabled.viewDidDisappear(false) }
+    XCTAssertFalse(try gesture(disabled).isArmed())
   }
 
   func testTheKeyboardMapsItsLetterKeysAndTypesTheStrokeOnLift() throws {
