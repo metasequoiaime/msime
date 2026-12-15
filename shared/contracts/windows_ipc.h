@@ -347,7 +347,9 @@ constexpr std::uint32_t HostOnlineCandidates = 36;
 constexpr std::uint32_t PreferenceTransition = 37;
 // 中文标点下保留英文的键（偏好 `preserve_english_punctuation`，标点契约第 7 版 `preserveEnglish` 段）。载荷 "p" 后跟集合里的键，按契约顺序；空集合是 "p"。TIP 的标点表对这些键出键本身。旧版 TIP 丢弃这个帧，这些键照旧出中文标点。
 constexpr std::uint32_t PreserveEnglishPunctuationChanged = 38;
-constexpr std::uint32_t MaxKnown = PreserveEnglishPunctuationChanged;
+// 大写锁定时使用英文标点（偏好 `caps_lock_ascii_punctuation`，#11789）。载荷 "0"/"1"；打开且大写锁定开启时，中文模式空闲态标点按英文标点输出，标点锁为始终中文标点时不受影响。旧版 TIP 丢弃这个帧，保持关闭。
+constexpr std::uint32_t CapsLockAsciiPunctuationChanged = 39;
+constexpr std::uint32_t MaxKnown = CapsLockAsciiPunctuationChanged;
 // Source compatibility for the Server's historical spellings.
 constexpr std::uint32_t SwitchToEn = SwitchToEnglish;
 constexpr std::uint32_t SwitchToCn = SwitchToChinese;

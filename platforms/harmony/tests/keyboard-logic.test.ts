@@ -1534,6 +1534,8 @@ group("an empty Doubao address or resource ID takes the defaults the settings pa
 
 group("keeps desktop-only chrome off touch devices", () => {
   check(KeyboardFormFactorPolicy.isDesktop("2in1"), "a 2-in-1 gets the desktop candidate window");
+  check(KeyboardFormFactorPolicy.isDesktop("pc"), "KaihongOS PC 设备也走桌面候选窗");
+  check(KeyboardFormFactorPolicy.isDesktop("PC"), "deviceType 大小写不敏感");
   check(!KeyboardFormFactorPolicy.isDesktop("phone"), "a phone keeps the touch keyboard");
   check(!KeyboardFormFactorPolicy.isDesktop("tablet"), "a tablet keeps the touch keyboard");
   check(!KeyboardFormFactorPolicy.isDesktop("default"), "an unknown form factor fails closed");
@@ -2164,6 +2166,30 @@ group("a report says which release it came from, or says nothing", () => {
   check(OsVersionPolicy.release("OpenHarmony-release") === null, "nor a version with no digit");
   check(OsVersionPolicy.release("x".repeat(65)) === null, "an implausibly long value is refused");
   check(OsVersionPolicy.release("6.0\u00001") === null, "and so is one with a control character");
+});
+group("设置和反馈优先使用软件更新页的版本号", () => {
+  const base = "HarmonyOS-7.0.0.109";
+  for (const display of ["SYN-AL00 7.0.0.115(SP11C00E115R1P1)", "7.0.0.115 SP11", "7.0.0.115"]) {
+    check(OsVersionPolicy.settingsVersion(display, base) === "7.0.0.115", "只显示产品版本数字");
+  }
+  for (const display of [
+    undefined,
+    "   ",
+    "SYN-AL00",
+    "SYN-AL00 7.0.0.115 x",
+    "SYN-AL00 7.0.0.115\u0000(SP11)",
+    "SYN-AL00 7.0.0.115(" + "x".repeat(64) + ")",
+  ]) {
+    check(
+      OsVersionPolicy.settingsVersion(display, base) === "7.0.0.109",
+      "异常产品版本回退到系统构建版本",
+    );
+  }
+  check(
+    OsVersionPolicy.settingsVersion("7.0.0.115", undefined) === "7.0.0.115",
+    "产品版本可独立使用",
+  );
+  check(OsVersionPolicy.settingsVersion(undefined, undefined) === null, "无可用字段时省略版本");
 });
 group("spacing clamps to its range and falls back on a negative", () => {
   check(

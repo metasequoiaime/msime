@@ -1,4 +1,5 @@
 #pragma once
+#include "CandidateCorrectionDisplay.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <filesystem>
@@ -21,17 +22,20 @@ struct CandidateLayoutSettings {
   unsigned reserved_gloss_lines = 0;
   // 共享偏好 `show_candidate_page_number`：首行画不画「1 / 3」和 ‹ › 两个翻页箭头，文档里没有这个键时按开处理。关掉时两者一起不画，首行也不为它们留高度；键盘和滚轮照常翻页，和 macOS 一致。
   bool show_page_number = true;
+  CandidateCorrectionDisplay correction_display = CandidateCorrectionDisplay::Full;
   // The switches travel in one atomic value between monitor and UI threads.
   constexpr unsigned encode() const {
     return (horizontal ? 1u : 0u) | (show_preedit ? 2u : 0u) |
            (show_preedit_area ? 128u : 0u) | (wubi_code_hint ? 4u : 0u) |
            (show_app_logo ? 8u : 0u) | ((reserved_gloss_lines > 2u ? 2u : reserved_gloss_lines) << 4) |
-           (show_page_number ? 64u : 0u);
+           (show_page_number ? 64u : 0u) |
+           (static_cast<unsigned>(correction_display) << 9);
   }
   static constexpr CandidateLayoutSettings decode(unsigned value) {
     return {(value & 1u) != 0, (value & 2u) != 0, (value & 128u) != 0,
             (value & 4u) != 0, (value & 8u) != 0, (value >> 4) & 3u,
-            (value & 64u) != 0};
+            (value & 64u) != 0,
+            static_cast<CandidateCorrectionDisplay>((value >> 9) & 3u)};
   }
 };
 
@@ -156,6 +160,15 @@ candidate_layout_settings(const nlohmann::json &preferences,
     const auto page_number = preferences.find("show_candidate_page_number");
     if (page_number != preferences.end() && !page_number->is_boolean() && !page_number->is_null())
       return std::nullopt;
+    CandidateCorrectionDisplay correction_display = CandidateCorrectionDisplay::Full;
+    const auto correction = preferences.find("candidate_correction_display");
+    if (correction != preferences.end() && !correction->is_string() && !correction->is_null())
+      return std::nullopt;
+    if (correction != preferences.end() && correction->is_string()) {
+      const auto value = correction->get<std::string>();
+      if (value == "marker") correction_display = CandidateCorrectionDisplay::Marker;
+      else if (value == "hidden") correction_display = CandidateCorrectionDisplay::Hidden;
+    }
     return CandidateLayoutSettings{layout == "horizontal", preedit != "empty",
                                    preedit_area == preferences.end() || preedit_area->is_null() ||
                                        preedit_area->get<bool>(),
@@ -163,7 +176,7 @@ candidate_layout_settings(const nlohmann::json &preferences,
                                    logo != preferences.end() && logo->is_boolean() && logo->get<bool>(),
                                    candidate_reserved_gloss_lines(preferences, offline_languages),
                                    page_number == preferences.end() || page_number->is_null() ||
-                                       page_number->get<bool>()};
+                                       page_number->get<bool>(), correction_display};
   } catch (...) {
     return std::nullopt;
   }

@@ -35,6 +35,622 @@
     {
       "name": "entry_ability_label",
       "value": "水杉输入法"
+    },
+    {
+      "name": "settings_keyboard_layout",
+      "value": "键盘布局"
+    },
+    {
+      "name": "settings_shuangpin_layout",
+      "value": "双拼方案"
+    },
+    {
+      "name": "settings_custom_shuangpin",
+      "value": "自定义双拼"
+    },
+    {
+      "name": "settings_nine_key_swipes",
+      "value": "九键四向滑动"
+    },
+    {
+      "name": "settings_webdav_sync",
+      "value": "设置同步"
+    },
+    {
+      "name": "settings_webdav_connection",
+      "value": "WebDAV 连接"
+    },
+    {
+      "name": "settings_webdav_server",
+      "value": "服务器地址"
+    },
+    {
+      "name": "settings_webdav_username",
+      "value": "账号"
+    },
+    {
+      "name": "settings_webdav_password",
+      "value": "应用密码"
+    },
+    {
+      "name": "settings_webdav_password_saved",
+      "value": "已保存应用密码"
+    },
+    {
+      "name": "settings_webdav_save",
+      "value": "保存连接"
+    },
+    {
+      "name": "settings_webdav_reload",
+      "value": "重新载入"
+    },
+    {
+      "name": "settings_webdav_stop",
+      "value": "停止同步"
+    },
+    {
+      "name": "settings_webdav_stop_title",
+      "value": "停止设置同步？"
+    },
+    {
+      "name": "settings_webdav_stop_message",
+      "value": "本机连接将被清除。网盘中已经同步的设置会保留。"
+    },
+    {
+      "name": "settings_webdav_stopped",
+      "value": "已停止同步"
+    },
+    {
+      "name": "settings_webdav_connection_saved",
+      "value": "已保存连接"
+    },
+    {
+      "name": "settings_webdav_devices",
+      "value": "同步设备"
+    },
+    {
+      "name": "settings_webdav_device",
+      "value": "设备"
+    },
+    {
+      "name": "settings_webdav_verification_code",
+      "value": "本机核对码 %1$s"
+    },
+    {
+      "name": "settings_webdav_enroll",
+      "value": "登记此设备"
+    },
+    {
+      "name": "settings_webdav_refresh_devices",
+      "value": "刷新设备"
+    },
+    {
+      "name": "settings_webdav_sync_now",
+      "value": "立即同步"
+    },
+    {
+      "name": "settings_webdav_waiting_approval",
+      "value": "等待设备批准"
+    },
+    {
+      "name": "settings_webdav_device_current",
+      "value": "本机 · %1$s"
+    },
+    {
+      "name": "settings_webdav_device_approved",
+      "value": "已批准 · %1$s"
+    },
+    {
+      "name": "settings_webdav_device_pending",
+      "value": "待批准 · %1$s"
+    },
+    {
+      "name": "settings_webdav_approve",
+      "value": "批准"
+    },
+    {
+      "name": "settings_webdav_reject",
+      "value": "拒绝"
+    },
+    {
+      "name": "settings_webdav_approve_title",
+      "value": "批准此设备？"
+    },
+    {
+      "name": "settings_webdav_approve_message",
+      "value": "请核对另一台设备显示的核对码 %1$s。"
+    },
+    {
+      "name": "settings_webdav_busy",
+      "value": "正在处理…"
+    },
+    {
+      "name": "settings_webdav_synced",
+      "value": "设置已同步"
+    },
+    {
+      "name": "settings_webdav_offline",
+      "value": "本轮未联网，请稍后重试"
+    },
+    {
+      "name": "settings_webdav_conflict",
+      "value": "本机和网盘修改了同一设置，已保留两份设置"
+    },
+    {
+      "name": "settings_webdav_consent_required",
+      "value": "同意隐私政策后才能联网同步"
+    },
+    {
+      "name": "settings_webdav_error_revision",
+      "value": "设置已变化，请重新载入后再保存"
+    },
+    {
+      "name": "settings_webdav_error_connection",
+      "value": "请检查 WebDAV 地址、账号和应用密码"
+    },
+    {
+      "name": "settings_webdav_error_not_configured",
+      "value": "请先保存 WebDAV 连接"
+    },
+    {
+      "name": "settings_webdav_error_not_enrolled",
+      "value": "请先登记此设备"
+    },
+    {
+      "name": "settings_webdav_error_not_approved",
+      "value": "请在已批准的设备上核对并批准此设备"
+    },
+    {
+      "name": "settings_webdav_error_recovery_conflict",
+      "value": "本机和网盘均有未完成的设置变更，请保留两份设置"
+    },
+    {
+      "name": "settings_webdav_error_log_full",
+      "value": "网盘的设置同步日志已满"
+    },
+    {
+      "name": "settings_webdav_error_generic",
+      "value": "设置同步操作失败，请检查连接后重试"
+    },
+    {
+      "name": "settings_dictionary_groups",
+      "value": "词库分组"
+    },
+    {
+      "name": "settings_back",
+      "value": "返回"
+    },
+    {
+      "name": "settings_ok",
+      "value": "好"
+    },
+    {
+      "name": "settings_retry",
+      "value": "重试"
+    },
+    {
+      "name": "settings_refresh",
+      "value": "刷新"
+    },
+    {
+      "name": "settings_read_failed",
+      "value": "读取设置失败，请重试"
+    },
+    {
+      "name": "settings_save_or_conflict",
+      "value": "保存失败或设置已变化，请重试"
+    },
+    {
+      "name": "settings_double_space_period",
+      "value": "双击空格输入句号"
+    },
+    {
+      "name": "settings_double_space_period_accessibility_help",
+      "value": "双击空格输入句号的说明：没有组字时，快速点两次空格输入句号。中文输入「。」，英文输入句点和空格。开启后，点按空格会收起上屏后的联想。"
+    },
+    {
+      "name": "settings_double_space_period_help",
+      "value": "没有组字时，快速点两次空格输入句号。中文输入「。」，英文输入句点和空格。开启后，点按空格会收起上屏后的联想。"
+    },
+    {
+      "name": "settings_letter_widths",
+      "value": "14/18 键字母宽度"
+    },
+    {
+      "name": "settings_letter_widths_title",
+      "value": "字母宽度"
+    },
+    {
+      "name": "settings_letter_widths_accessibility_help",
+      "value": "字母宽度说明"
+    },
+    {
+      "name": "settings_letter_widths_help",
+      "value": "宽窄布局中，双字母键比单字母键更宽。适用于全拼和双拼的 14 键、18 键。"
+    },
+    {
+      "name": "settings_letter_widths_equal",
+      "value": "等宽"
+    },
+    {
+      "name": "settings_letter_widths_mixed",
+      "value": "宽窄"
+    },
+    {
+      "name": "settings_flick_distance",
+      "value": "滑动距离"
+    },
+    {
+      "name": "settings_flick_accessibility",
+      "value": "九键滑动距离"
+    },
+    {
+      "name": "settings_flick_help",
+      "value": "滑动超过此距离后输入字母：上滑第一个、左滑第二个、右滑第三个。距离越小越容易触发；数字用长按输入。"
+    },
+    {
+      "name": "settings_flick_distance_invalid",
+      "value": "滑动距离须为 14–48 之间的偶数"
+    },
+    {
+      "name": "settings_shuangpin_help",
+      "value": "选择后切换为该双拼，并添加到已启用输入方式；其他输入方式保留。"
+    },
+    {
+      "name": "settings_shuangpin_current_custom",
+      "value": "当前方案：自定义"
+    },
+    {
+      "name": "settings_shuangpin_unavailable",
+      "value": "当前版本不提供双拼"
+    },
+    {
+      "name": "settings_shuangpin_read_failed",
+      "value": "读取双拼设置失败，请重试"
+    },
+    {
+      "name": "settings_shuangpin_conflict",
+      "value": "设置已在其他位置更新，请重新选择"
+    },
+    {
+      "name": "settings_shuangpin_save_failed",
+      "value": "保存失败，请重试"
+    },
+    {
+      "name": "settings_shuangpin_xiaohe",
+      "value": "小鹤双拼"
+    },
+    {
+      "name": "settings_shuangpin_ziranma",
+      "value": "自然码双拼"
+    },
+    {
+      "name": "settings_shuangpin_microsoft",
+      "value": "微软双拼"
+    },
+    {
+      "name": "settings_shuangpin_shoudao",
+      "value": "首道双拼"
+    },
+    {
+      "name": "settings_shuangpin_sogou",
+      "value": "搜狗双拼"
+    },
+    {
+      "name": "settings_shuangpin_jiajia",
+      "value": "加加双拼"
+    },
+    {
+      "name": "settings_shuangpin_ziguang",
+      "value": "紫光双拼"
+    },
+    {
+      "name": "settings_shuangpin_smart_abc",
+      "value": "智能 ABC 双拼"
+    },
+    {
+      "name": "settings_shuangpin_guobiao",
+      "value": "国标双拼"
+    },
+    {
+      "name": "settings_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "settings_delete",
+      "value": "删除"
+    },
+    {
+      "name": "settings_import",
+      "value": "导入…"
+    },
+    {
+      "name": "settings_export",
+      "value": "导出…"
+    },
+    {
+      "name": "settings_file_read_failed",
+      "value": "读取文件失败，请重新选择"
+    },
+    {
+      "name": "settings_file_write_failed",
+      "value": "写入文件失败，请重试"
+    },
+    {
+      "name": "settings_file_exported",
+      "value": "已导出"
+    },
+    {
+      "name": "settings_discard_edits",
+      "value": "放弃未保存的修改？"
+    },
+    {
+      "name": "settings_keep_editing",
+      "value": "继续编辑"
+    },
+    {
+      "name": "settings_discard",
+      "value": "放弃"
+    },
+    {
+      "name": "settings_replace_draft_with_template",
+      "value": "用模板替换当前草稿？"
+    },
+    {
+      "name": "settings_replace",
+      "value": "替换"
+    },
+    {
+      "name": "settings_replace_draft_with_import",
+      "value": "导入并替换当前草稿？"
+    },
+    {
+      "name": "settings_continue",
+      "value": "继续"
+    },
+    {
+      "name": "settings_remove_custom_shuangpin",
+      "value": "删除自定义双拼方案？"
+    },
+    {
+      "name": "settings_remove_custom_shuangpin_body",
+      "value": "删除已保存的自定义表和当前草稿；正在使用时回退小鹤。内置方案、九键双拼表和个人词库会保留。"
+    },
+    {
+      "name": "settings_edit_shuangpin_help",
+      "value": "导入不超过 16 KB 的 JSON 码表，或选择内置模板后修改。保存并使用会切换到普通双拼入口；未保存的草稿不影响键盘。"
+    },
+    {
+      "name": "settings_unsaved",
+      "value": "尚未保存"
+    },
+    {
+      "name": "settings_using_custom_shuangpin",
+      "value": "正在使用自定义方案"
+    },
+    {
+      "name": "settings_key_hints",
+      "value": "键位提示"
+    },
+    {
+      "name": "settings_shuangpin_key_hints_help",
+      "value": "在 26 键双拼字母键底部显示对应的声母或韵母。"
+    },
+    {
+      "name": "settings_shuangpin_initials",
+      "value": "声母"
+    },
+    {
+      "name": "settings_shuangpin_finals",
+      "value": "韵母"
+    },
+    {
+      "name": "settings_shuangpin_zero_initials",
+      "value": "零声母音节"
+    },
+    {
+      "name": "settings_shuangpin_key_for",
+      "value": "%1$s 的按键"
+    },
+    {
+      "name": "settings_shuangpin_key_preview",
+      "value": "按键提示"
+    },
+    {
+      "name": "settings_shuangpin_save_and_use",
+      "value": "保存并使用"
+    },
+    {
+      "name": "settings_dictionary_busy",
+      "value": "正在处理…"
+    },
+    {
+      "name": "settings_dictionary_source_conflict",
+      "value": "此分组不能接收该来源，请新建分组导入"
+    },
+    {
+      "name": "settings_dictionary_name_invalid",
+      "value": "分组名称须为 1–32 个字"
+    },
+    {
+      "name": "settings_dictionary_corrupt",
+      "value": "分组数据损坏，原文件未改动"
+    },
+    {
+      "name": "settings_dictionary_failed",
+      "value": "词库操作失败，请重试"
+    },
+    {
+      "name": "settings_dictionary_import_counts",
+      "value": "导入 %1$d 条，跳过重复 %2$d 条，失败 %3$d 条"
+    },
+    {
+      "name": "settings_dictionary_import_full",
+      "value": "导入 %1$d 条，跳过重复 %2$d 条，失败 %3$d 条；分组已满"
+    },
+    {
+      "name": "settings_dictionary_new_group",
+      "value": "新建分组"
+    },
+    {
+      "name": "settings_file_size_invalid",
+      "value": "文件为空或超出容量限制"
+    },
+    {
+      "name": "settings_file_changed",
+      "value": "文件在读取时发生变化，请重试"
+    },
+    {
+      "name": "settings_dictionary_select_first",
+      "value": "请先选择词库"
+    },
+    {
+      "name": "settings_dictionary_remove_selected",
+      "value": "删除所选词库？"
+    },
+    {
+      "name": "settings_dictionary_remove_body",
+      "value": "删除分组及其词条；其他已启用分组和原有个人词条会保留。"
+    },
+    {
+      "name": "settings_dictionary_choose",
+      "value": "选择「%1$s」"
+    },
+    {
+      "name": "settings_dictionary_status_enabled",
+      "value": "%1$d 条 · 已启用"
+    },
+    {
+      "name": "settings_dictionary_status_disabled",
+      "value": "%1$d 条 · 已停用"
+    },
+    {
+      "name": "settings_dictionary_pending",
+      "value": " · %1$d 条待写入"
+    },
+    {
+      "name": "settings_dictionary_user",
+      "value": "自建词库"
+    },
+    {
+      "name": "settings_dictionary_imported",
+      "value": "文件导入"
+    },
+    {
+      "name": "settings_dictionary_community",
+      "value": "社区词库"
+    },
+    {
+      "name": "settings_dictionary_empty",
+      "value": "还没有分组"
+    },
+    {
+      "name": "settings_dictionary_group_name",
+      "value": "分组名称（导入时默认文件名）"
+    },
+    {
+      "name": "settings_dictionary_pinyin",
+      "value": "拼音"
+    },
+    {
+      "name": "settings_dictionary_wubi86",
+      "value": "86 五笔"
+    },
+    {
+      "name": "settings_dictionary_wubi98",
+      "value": "98 五笔"
+    },
+    {
+      "name": "settings_dictionary_wubixsj",
+      "value": "新世纪五笔"
+    },
+    {
+      "name": "settings_dictionary_english",
+      "value": "英文"
+    },
+    {
+      "name": "settings_dictionary_phrases",
+      "value": "快捷短语"
+    },
+    {
+      "name": "settings_dictionary_cantonese",
+      "value": "粤语"
+    },
+    {
+      "name": "settings_dictionary_term_first",
+      "value": "词在前（TSV）"
+    },
+    {
+      "name": "settings_dictionary_code_first",
+      "value": "编码在前（TSV）"
+    },
+    {
+      "name": "settings_dictionary_han",
+      "value": "汉字词表"
+    },
+    {
+      "name": "settings_dictionary_scel",
+      "value": "搜狗细胞词库"
+    },
+    {
+      "name": "settings_dictionary_create",
+      "value": "新建"
+    },
+    {
+      "name": "settings_dictionary_rename",
+      "value": "改名"
+    },
+    {
+      "name": "settings_dictionary_rename_one",
+      "value": "改名时请选择一个词库"
+    },
+    {
+      "name": "settings_dictionary_enable_selected",
+      "value": "启用所选"
+    },
+    {
+      "name": "settings_dictionary_disable_selected",
+      "value": "停用所选"
+    },
+    {
+      "name": "settings_dictionary_delete_selected",
+      "value": "删除所选"
+    },
+    {
+      "name": "settings_shuangpin_template_xiaohe",
+      "value": "小鹤模板"
+    },
+    {
+      "name": "settings_shuangpin_template_ziranma",
+      "value": "自然码模板"
+    },
+    {
+      "name": "settings_shuangpin_template_microsoft",
+      "value": "微软模板"
+    },
+    {
+      "name": "settings_shuangpin_template_shoudao",
+      "value": "首道模板"
+    },
+    {
+      "name": "settings_shuangpin_template_sogou",
+      "value": "搜狗模板"
+    },
+    {
+      "name": "settings_shuangpin_template_jiajia",
+      "value": "加加模板"
+    },
+    {
+      "name": "settings_shuangpin_template_ziguang",
+      "value": "紫光模板"
+    },
+    {
+      "name": "settings_shuangpin_template_smart_abc",
+      "value": "智能 ABC 模板"
+    },
+    {
+      "name": "settings_shuangpin_template_guobiao",
+      "value": "国标模板"
     }
   ]
 }

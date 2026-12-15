@@ -11,6 +11,44 @@ enum SkinKeyMaterial: String, Codable, CaseIterable, Sendable {
   var title: String { switch self { case .flat: return "哑光"; case .raised: return "立体"; case .glass: return "玻璃"; case .paper: return "纸张" } }
 }
 
+struct KeyboardSkinLayout: Codable, Hashable, Sendable {
+  static let keySpacingRange: ClosedRange<Double> = 3...6
+  static let rowSpacingRange: ClosedRange<Double> = 4...10
+  static let horizontalPaddingRange: ClosedRange<Double> = 0...16
+  static let verticalPaddingRange: ClosedRange<Double> = 0...12
+
+  var keySpacing: Double?
+  var rowSpacing: Double?
+  var horizontalPadding: Double?
+  var verticalPadding: Double?
+
+  var normalized: Self? {
+    func bounded(_ value: Double?, to range: ClosedRange<Double>) -> Double? {
+      guard let value, value.isFinite else { return nil }
+      return SharedNumber.clamped(value, to: range)
+    }
+    let result = Self(keySpacing: bounded(keySpacing, to: Self.keySpacingRange),
+                      rowSpacing: bounded(rowSpacing, to: Self.rowSpacingRange),
+                      horizontalPadding: bounded(horizontalPadding, to: Self.horizontalPaddingRange),
+                      verticalPadding: bounded(verticalPadding, to: Self.verticalPaddingRange))
+    return result == Self() ? nil : result
+  }
+
+  func applying(to geometry: KeyboardGeometry) -> KeyboardGeometry {
+    var result = geometry
+    result.keySpacing = keySpacing ?? geometry.keySpacing
+    result.rowSpacing = rowSpacing ?? geometry.rowSpacing
+    return result
+  }
+
+  func applying(to padding: NSDirectionalEdgeInsets) -> NSDirectionalEdgeInsets {
+    NSDirectionalEdgeInsets(top: verticalPadding.map { CGFloat($0) } ?? padding.top,
+                            leading: horizontalPadding.map { CGFloat($0) } ?? padding.leading,
+                            bottom: verticalPadding.map { CGFloat($0) } ?? padding.bottom,
+                            trailing: horizontalPadding.map { CGFloat($0) } ?? padding.trailing)
+  }
+}
+
 struct CustomKeyboardSkin: Codable, Equatable, Hashable, Sendable {
   var background: UInt32 = 0xE8F0EB
   var keyBackground: UInt32 = 0xFFFFFF
@@ -33,6 +71,8 @@ struct CustomKeyboardSkin: Codable, Equatable, Hashable, Sendable {
   var photo: Data?
   var photoShade: Double?
   var photoPosition: Double?
+  var iosNativeBackground: Bool?
+  var iosLayout: KeyboardSkinLayout?
 
 
   var normalized: Self {
@@ -51,6 +91,8 @@ struct CustomKeyboardSkin: Codable, Equatable, Hashable, Sendable {
     result.patternOpacity = patternOpacity.map { $0.isFinite ? SharedNumber.clamped($0, to: 0...0.5) : 0.15 }
     result.photoShade = photoShade.map { $0.isFinite ? SharedNumber.clamped($0, to: 0...0.8) : 0.25 }
     result.photoPosition = photoPosition.map { $0.isFinite ? SharedNumber.clamped($0, to: 0...1) : 0.5 }
+    result.iosNativeBackground = iosNativeBackground == true ? true : nil
+    result.iosLayout = iosLayout?.normalized
     if let photo, photo.count > 512_000 { result.photo = nil }
     result.pattern = (0...3).contains(pattern) ? pattern : 0
     return result
@@ -242,15 +284,32 @@ enum SkinPhotoData {
     return nil
   }
 
-  // Synced or downloaded photos skip `thumbnail`; never decode them at full size in the extension.
-  static func image(from data: Data, maxPixelSize: Int = 1536) -> UIImage? {
-    guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-          let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+  // 同步或下载的照片不会经过导入缩图。键盘仍限制长边，选择器只解码铺满缩略图需要的像素。
+  static func image(from data: Data, maxPixelSize: Int = 1536, filling pixels: CGSize? = nil) -> UIImage? {
+    guard maxPixelSize > 0,
+          let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary)
+    else { return nil }
+    let limit = pixels.map { fillLimit(source, pixels: $0, maximum: maxPixelSize) } ?? maxPixelSize
+    guard let cg = CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceThumbnailMaxPixelSize: limit,
             kCGImageSourceShouldCacheImmediately: true
           ] as CFDictionary) else { return nil }
     return UIImage(cgImage: cg)
+  }
+
+  // 壁纸按比例铺满后裁剪。竖图或全景图的短边也要铺满画布，不能只取格子的长边。
+  private static func fillLimit(_ source: CGImageSource, pixels: CGSize, maximum: Int) -> Int {
+    guard pixels.width > 0, pixels.height > 0,
+          let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+          let width = info[kCGImagePropertyPixelWidth] as? NSNumber,
+          let height = info[kCGImagePropertyPixelHeight] as? NSNumber else { return maximum }
+    var w = CGFloat(width.doubleValue), h = CGFloat(height.doubleValue)
+    if (5...8).contains((info[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1) { swap(&w, &h) }
+    guard w > 0, h > 0 else { return maximum }
+    let longest = (max(pixels.width / w, pixels.height / h) * max(w, h)).rounded(.up)
+    guard longest > 0, longest < CGFloat(maximum) else { return maximum }
+    return Int(longest)
   }
 }

@@ -18,6 +18,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 mod jianpin_slash;
+mod sentence_readings;
 
 pub enum Action {
     ResetCache,
@@ -109,6 +110,10 @@ pub struct Runtime<E: InputEngine = Session> {
     ///
     /// `rerank`, `demote_runner_up_readings` and `normalize_online_slots` reorder the cached list, but the Engine knows nothing of that and selects by its own order. Every call that names a candidate to the Engine goes through [`Self::engine_index`]; without it, an AI candidate seated in slot 1 committed whatever the Engine held at 1.
     pub(crate) engine_order: Vec<usize>,
+    /// 由 Android 宿主启用，避免 26 键全拼的备选切分挤满展开候选。
+    compact_sentence_readings: bool,
+    /// 超长备选读法保存在快照尾部，不占显示座位。
+    pub(crate) hidden_sentence_readings: usize,
     /// 在线候选座位整理的排列与固定英文临时缓冲，跨次刷新保留容量。
     pub(crate) online_order_scratch: Vec<usize>,
     pub(crate) online_fixed_english_scratch: Vec<usize>,
@@ -1274,6 +1279,8 @@ impl<E: InputEngine> Runtime<E> {
             // presentation reorder actually needs it; engine_index falls back to the seat while
             // the list remains untouched.
             engine_order: Vec::new(),
+            compact_sentence_readings: false,
+            hidden_sentence_readings: 0,
             online_order_scratch: Vec::new(),
             online_fixed_english_scratch: Vec::new(),
             settled_order_scratch: Vec::new(),
@@ -1625,6 +1632,8 @@ impl<E: InputEngine> Runtime<E> {
         // 重排必须推进候选代次，避免旧身份选到新座位；代次耗尽时不得重排。
         !self.settled_rerank_enabled
             || self.settled_reranker.is_none()
+            // 若开关在组字中途打开，仍等下一份未整理的快照，保证比较窗口不变。
+            || self.hidden_sentence_readings != 0
             // 逐键打分器比落定模型强时，它排出的就是最终顺序，见 `CandidateScorer::supersedes_settled_rerank`。
             || self
                 .reranker
@@ -1886,6 +1895,10 @@ impl<E: InputEngine> Runtime<E> {
             // 暂存词段后不开放新模式；Tab 仅在剩余拼写能接收末尾辅助码时由引擎公布。
             spelling_symbols: if self.phrase_prefix.is_empty() || self.cached.local_mode != "none" {
                 self.cached.spelling_symbols.clone()
+            } else if self.grid_spells_helpcode_slash(b'/')
+                && self.cached.spelling_symbols.contains('/')
+            {
+                "/".into()
             } else if self.cached.spelling_symbols.contains('\t') {
                 "\t".to_owned()
             } else {
@@ -2528,6 +2541,7 @@ impl<E: InputEngine> Runtime<E> {
         // An empty mapping means the cached order is the Engine's order; build it lazily only if
         // one of the presentation reorderings below actually moves a candidate.
         self.engine_order.clear();
+        self.hidden_sentence_readings = 0;
         self.cached = snapshot;
         self.forget_inserted_rows();
         self.refresh_clipboard_commit_texts();
@@ -3237,6 +3251,7 @@ impl<E: InputEngine> Runtime<E> {
         moved |= self.rerank(true);
         moved |= self.demote_runner_up_readings();
         moved |= self.normalize_online_slots();
+        moved |= self.compact_sentence_readings();
         moved
     }
 
@@ -3587,6 +3602,7 @@ impl<E: InputEngine> Runtime<E> {
         self.translations.clear();
         self.highlight_translations.clear();
         self.engine_order.clear();
+        let previous_hidden_sentence_readings = std::mem::take(&mut self.hidden_sentence_readings);
         let previous_highlight = self.highlighted;
         self.highlighted = 0;
         self.order_prediction();
@@ -3709,6 +3725,7 @@ impl<E: InputEngine> Runtime<E> {
         let cached = &self.cached;
         if had_translations
             || plugin_marks_changed
+            || self.hidden_sentence_readings != previous_hidden_sentence_readings
             || self.highlighted != previous_highlight
             || cached.candidates != previous.candidates
             || cached.candidate_codes != previous.candidate_codes
@@ -3796,7 +3813,9 @@ impl<E: InputEngine> Runtime<E> {
     fn punctuation(&mut self, value: u8) -> Result<EngineResult, RuntimeError> {
         // A symbol the Engine spells with (an operator in the expression mode) or opens a mode with (`/` with nothing composed) is input, whichever route the host chose for the key: finishing first would commit the half-typed spelling. A phrase still being held is a composition too, and the mark has to end it rather than open a mode after it.
         if self.cached.spelling_symbols.as_bytes().contains(&value)
-            && (self.cached.local_mode != "none" || self.phrase_prefix.is_empty())
+            && (self.cached.local_mode != "none"
+                || self.phrase_prefix.is_empty()
+                || self.grid_spells_helpcode_slash(value))
         {
             return self.engine.character(value, false);
         }
@@ -3809,6 +3828,14 @@ impl<E: InputEngine> Runtime<E> {
             return self.engine.punctuation(value);
         }
         self.finish_with_punctuation(value)
+    }
+
+    fn grid_spells_helpcode_slash(&self, value: u8) -> bool {
+        value == b'/'
+            && matches!(
+                self.cached.key_grid,
+                Some(KeyGrid::FourteenKeyShuangpin(_) | KeyGrid::EighteenKeyShuangpin(_))
+            )
     }
 
     /// 从宿主高亮的那一行结束组字，再把标点接在后面：普通标点键走到最后就是这一步，撤回 `/` 转出来的超级简拼之后的 `//` 也直接走这一步（`jianpin_slash`）。
@@ -3883,7 +3910,9 @@ impl<E: InputEngine> Runtime<E> {
                     .is_some_and(|scheme| !scheme.opens_table_modes())
                     || (!self.cached.editing_text.is_empty()
                         && !matches!(value, b'/' | b'@' | b'.' | b':'))));
-        if spells && self.cached.spelling_symbols.as_bytes().contains(&value) {
+        if (spells || self.grid_spells_helpcode_slash(value))
+            && self.cached.spelling_symbols.as_bytes().contains(&value)
+        {
             return self.engine.character(value, false);
         }
         if value == b'\'' && self.engine.takes_local_separator() {
@@ -4270,6 +4299,7 @@ impl<E: InputEngine> Runtime<E> {
                 if value != b'\t'
                     && !self.phrase_prefix.is_empty()
                     && self.cached.local_mode == "none"
+                    && !self.grid_spells_helpcode_slash(value)
                     && self.cached.spelling_symbols.as_bytes().contains(&value) =>
             {
                 self.punctuation(value)

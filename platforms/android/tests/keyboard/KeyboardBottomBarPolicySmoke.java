@@ -8,6 +8,8 @@ public final class KeyboardBottomBarPolicySmoke {
         navigationHeight();
         systemImeButtonsHeight();
         otherStates();
+        phraseShortcut();
+        toolbarExit();
         bottomMargin();
         bottomPadding();
         System.out.println("KeyboardBottomBarPolicySmoke ok");
@@ -47,6 +49,38 @@ public final class KeyboardBottomBarPolicySmoke {
         check(!KeyboardBottomBarPolicy.shown(true, false, true, false, true, false, 16f),
             "not while a hardware keyboard collapses the keys");
         check(!KeyboardBottomBarPolicy.shown(true, false, true, false, false, true, 16f), "not on a phone in landscape");
+    }
+
+    private static void phraseShortcut() {
+        for (float height : new float[] {0f, 24f, 48f}) {
+            for (boolean system : new boolean[] {true, false}) {
+                check(KeyboardBottomBarPolicy.shown(true, system, true, false, false, false, height, true),
+                    "常用语不重复系统按钮，允许显示");
+            }
+        }
+        check(!KeyboardBottomBarPolicy.shown(false, false, true, false, false, false, 16f, true), "总开关优先");
+        check(!KeyboardBottomBarPolicy.shown(true, false, false, false, false, false, 16f, true), "未知导航高度");
+        check(!KeyboardBottomBarPolicy.shown(true, false, true, true, false, false, 16f, true), "浮动时隐藏");
+        check(!KeyboardBottomBarPolicy.shown(true, false, true, false, true, false, 16f, true), "键区收起时隐藏");
+        check(!KeyboardBottomBarPolicy.shown(true, false, true, false, false, true, 16f, true), "手机横屏隐藏");
+        check(!KeyboardBottomBarPolicy.shown(true, false, true, false, false, false, Float.NaN, true), "无效高度");
+    }
+
+    private static void toolbarExit() {
+        check(!KeyboardBottomBarPolicy.toolbarExitNeeded(false, false, false, false, false),
+            "无面板打开时不需要临时显示工具栏");
+        check(!KeyboardBottomBarPolicy.toolbarExitNeeded(true, true, true, false, false),
+            "底栏画着时剪贴板面板可直接由底栏关闭");
+        check(KeyboardBottomBarPolicy.toolbarExitNeeded(true, false, true, false, false),
+            "底栏未画时剪贴板面板需要工具栏返回键");
+        check(!KeyboardBottomBarPolicy.toolbarExitNeeded(true, true, false, true, true),
+            "开启底栏常用语且底栏画着时，常用语面板不拉出隐藏的工具栏");
+        check(KeyboardBottomBarPolicy.toolbarExitNeeded(true, true, false, true, false),
+            "未开启底栏常用语时，底栏左侧是切换输入法键，常用语面板仍需工具栏返回键");
+        check(KeyboardBottomBarPolicy.toolbarExitNeeded(true, false, false, true, true),
+            "底栏未画时常用语面板仍需工具栏返回键");
+        check(KeyboardBottomBarPolicy.toolbarExitNeeded(true, true, false, false, true),
+            "其他面板（如表情）没有底栏开关，仍需临时显示工具栏");
     }
 
     private static void bottomMargin() {

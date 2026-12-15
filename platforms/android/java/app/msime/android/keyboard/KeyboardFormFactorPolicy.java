@@ -53,7 +53,7 @@ public final class KeyboardFormFactorPolicy {
     /**
      * 单手模式下「侧栏 + 键区」这一块有多宽，单位 dp。结果为 0 表示手机：照旧铺满整行，按 {@link OneHandGutterView#GUTTER_FRACTION} 切出侧栏。
      *
-     * <p>大屏上沿用手机的比例会让键区有六七百 dp 宽，单手够不着（#10202）。所以大屏上这一块按键区 {@link #ONE_HANDED_KEYS_MAX_WIDTH_DP} 加同样比例的侧栏算，再贴到所选的那一侧，另一侧空着；窗口窄到放不下时整行都给它。工具栏与候选条不在这一块里，保持全宽。
+     * <p>大屏上沿用手机的比例会让键区有六七百 dp 宽，单手够不着（#10202）。所以大屏上这一块按键区 {@link #ONE_HANDED_KEYS_MAX_WIDTH_DP} 加同样比例的侧栏算，再贴到所选的那一侧，另一侧空着；窗口窄到放不下时整行都给它。工具栏和候选条对齐其中的键区，不占侧栏。
      */
     public static int oneHandedBlockWidthDp(int smallestWidthDp, int screenWidthDp) {
         if (!expanded(smallestWidthDp)) return 0;

@@ -36,6 +36,16 @@ public final class ms_w4_kpb_KeyboardExtrasSmoke {
             "the gutter sits opposite the keyboard");
         check(OneHandGutterView.keysWidth(1000) == 850 && OneHandGutterView.gutterWidth(1000) == 150,
             "keys keep 85% of the width");
+        check(ImeFrame.CandidateInsets.fromKeys(true, false, false, 721, 612, 0, 0)
+            .equals(new ImeFrame.CandidateInsets(0, 109, 0, 109)), "左手模式使用键列实测宽度");
+        check(ImeFrame.CandidateInsets.fromKeys(true, true, false, 721, 613, 8, 19)
+            .equals(new ImeFrame.CandidateInsets(108, 0, 116, 19)), "右手模式不重复扣系统栏留白");
+        check(ImeFrame.CandidateInsets.fromKeys(true, true, true, 1280, 360, 0, 0)
+            .equals(new ImeFrame.CandidateInsets(0, 920, 0, 920)), "大屏从右到左布局保留数字键盘与侧栏的空间");
+        check(ImeFrame.CandidateInsets.fromKeys(false, true, false, 800, 360, 12, 0)
+            .equals(ImeFrame.CandidateInsets.FULL), "单手让位或按键收起时清掉两层偏移");
+        check(ImeFrame.CandidateInsets.fromKeys(true, false, false, 320, 360, 0, 0)
+            .equals(ImeFrame.CandidateInsets.FULL), "窄窗口不产生负边距");
 
         check(ImeKeyFeedback.volumeFor(50) == .5f && ImeKeyFeedback.volumeFor(-3) == 0f
             && ImeKeyFeedback.volumeFor(400) == 1f, "volume is 0-100 mapped to 0-1");

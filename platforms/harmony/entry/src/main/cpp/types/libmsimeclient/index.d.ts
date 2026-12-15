@@ -143,6 +143,8 @@ export const relayCloudClipboard: (request: string) => Promise<string>;
 export const cloudClipboardWebDavProbe: (request: string) => Promise<string>;
 /** `msime_client_dictionary_sync` 在工作线程上：`{options, directory, device_name?, action}`，「我的词条」经 WebDAV 网盘同步的一个动作。只有设置应用调用，键盘扩展不调。 */
 export const dictionarySync: (request: string) => Promise<string>;
+/** `msime_client_settings_sync` 的原生设置应用入口，连接读写、设备管理及手动同步在工作线程上执行。 */
+export const settingsWebDavSync: (request: string) => Promise<string>;
 /** `msime_client_account_harmony_settings_export` 在工作线程上：`{preferences_directory, feedback, schema, cloud?}`，不联网、不读会话。 */
 export const harmonySettingsExport: (request: string) => Promise<string>;
 /** `msime_client_account_harmony_settings_apply` 在工作线程上：`{preferences_directory, cloud, schema, feedback}`，按读到的修订号比较并交换写回偏好。 */
@@ -315,6 +317,8 @@ export const gridKey: (handle: number, letter: number) => string;
  */
 export const glide: (handle: number, request: string) => string;
 export const punctuationWithContext: (handle: number, ascii: number, preceding: number) => string;
+/** 确认双击间隔及原空格前的字符后，返回替换文本或 null。 */
+export const doubleSpacePeriod: (elapsed: number, preceding: number, english: boolean) => string;
 export const balancePairedPunctuationAfterAutoClose: (handle: number, opening: number) => string;
 export const command: (handle: number, command: number) => string;
 /**

@@ -2,11 +2,11 @@ param(
     [Parameter(Mandatory)][string]$Installer,
     # 安装包所属的版本（shared/contracts/editions.json 里有 Windows 段的 id）。安装目录、管道名和 TIP 都按它取。
     [ValidatePattern('^[a-z][a-z0-9]*$')][string]$Edition = 'full',
-    # 同一版本、同一架构编出的 windows7-tsf-desktop.exe（tests/ui/windows7_tsf_desktop.cpp），它在自己起的编辑器进程里激活本版本的 TIP，用真实虚拟键输入拼音，等装好的 Server 弹出候选窗，再按空格核对上屏的中文。
+    # 同一版本、同一架构编出的 windows7-tsf-desktop.exe，在自有编辑器里激活本版本的 TIP，用真实虚拟键核对上屏文字。
     [Parameter(Mandatory)][string]$Probe,
     [ValidateRange(30, 600)][int]$TimeoutSeconds = 180
 )
-# Installs the package on a disposable interactive Windows machine, starts the installed Server the way the logon task does, and types through the installed TIP into an editor the probe owns: the keys go through TSF to the Server, which shows its candidate window and commits the selected text. On Windows on Arm everything here runs natively: the probe and its editor load the ARM64 half of the Arm64X TIP, and the Server is the ARM64 one. install-smoke.ps1 checks what the package leaves on disk and in the registry and that it uninstalls cleanly; this script only checks that typing works, so a TIP still loaded somewhere after it does not matter, and the uninstall at the end is best effort. Requires an elevated session; the release runner is one.
+# 在一次性的交互式 Windows 会话中安装、启动 Server，并在自有编辑器里通过已安装的 TIP 输入各版本的验收文字。在 Windows on Arm 上，编辑器加载 Arm64X TIP 的 ARM64 半边，Server 也是原生 ARM64。安装文件、注册表和卸载由 install-smoke.ps1 核对。本脚本结束后尽量卸载，需要提升权限。
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $Installer = (Resolve-Path -LiteralPath $Installer).Path
@@ -85,7 +85,7 @@ try {
     foreach ($output in $stdout, $stderr) {
         if (Test-Path -LiteralPath $output) { Get-Content -LiteralPath $output | ForEach-Object { Write-Output "probe: $_" } }
     }
-    if ($null -eq $failure) { Write-Output 'ok: real keys through the installed TIP reached the installed Server and committed Chinese text' }
+    if ($null -eq $failure) { Write-Output "ok: real keys through the installed $Edition TIP committed the expected text" }
 } catch {
     $failure = $_.Exception.Message
 } finally {

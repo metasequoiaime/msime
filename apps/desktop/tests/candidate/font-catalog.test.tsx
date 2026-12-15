@@ -169,3 +169,40 @@ test("the English font field carries the catalog status and refresh while the ma
   fireEvent.focus(english);
   await screen.findByRole("option", { name: "Alpha" });
 });
+
+test("中文字体优先，预览和保存使用原族名", async () => {
+  const fonts = [
+    { family: "Alpha", label: "Alpha", chinese: false },
+    { family: "Sample SC", label: "示例简体", chinese: true },
+    { family: "Sample TC", label: "示例繁体", chinese: true },
+  ];
+  const changed = vi.fn();
+  render(
+    <CandidateFontControls
+      value={{ candidate_font_family: "Sample SC" }}
+      readFonts={async () => fonts}
+      onChange={changed}
+    />,
+  );
+  const primary = screen.getByRole("combobox", { name: "主字体" });
+  fireEvent.focus(primary);
+  const sample = await screen.findByRole("option", { name: "示例简体" });
+  expect(screen.getAllByRole("option").at(-1)?.textContent).toBe("Alpha");
+  expect((primary as HTMLInputElement).value).toBe("示例简体");
+  expect(sample.style.fontFamily).toContain("Sample SC");
+  expect(changed).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("option", { name: "示例繁体" }));
+  expect(changed.mock.calls.at(-1)?.[0]).toMatchObject({ candidate_font_family: "Sample TC" });
+});
+
+test("中文显示名重复时保留不同族名，拒绝格式错误的显示信息", () => {
+  const first = { family: "A", label: "示例", chinese: true };
+  const second = { ...first, family: "B" };
+  expect(normalizeFontCatalog([second, first, first])).toEqual([first, second]);
+  for (const invalid of [
+    { ...first, family: "" },
+    { ...first, label: "坏\0名" },
+    { ...first, chinese: 1 },
+  ])
+    expect(() => normalizeFontCatalog([invalid])).toThrow("invalid font catalog");
+});

@@ -18,12 +18,25 @@ struct InputPage: View {
             .accessibilityIdentifier("quanpin.componentFilterBacktick")
         }
       }
+      if let control = controls.control(SettingsKey.candidateCorrectionDisplay), control.offered {
+        Section {
+          SelectRow(title: "候选纠错标注", info: "选择拼音纠错候选是否显示星号和括号中的原始拼写。辅助码和其他注释仍照常显示。", enabled: control.enabled,
+                    options: [.init(value: "full", title: "完整标注"), .init(value: "marker", title: "仅显示星号"), .init(value: "hidden", title: "关闭")],
+                    selection: correctionDisplay)
+            .accessibilityIdentifier("candidateCorrectionDisplay")
+        }
+      }
       WubiPhrasePlacementSection(store: store, controls: controls)
       if let failure = store.saveFailure {
         Section { Text(failure).foregroundStyle(.red) }
       }
     }
     .formStyle(.grouped)
+  }
+
+  var correctionDisplay: Binding<String> {
+    let key = SettingsKey.candidateCorrectionDisplay
+    return Binding(get: { store.value(key) as? String ?? "full" }, set: { store.write(key, $0 == "full" ? nil : $0) })
   }
 
   private func toggle(_ key: String) -> Binding<Bool> {

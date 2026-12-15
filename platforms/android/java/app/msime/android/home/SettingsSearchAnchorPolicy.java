@@ -2,6 +2,7 @@ package app.msime.android.home;
 
 import app.msime.android.TextPolicy;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /**
  * 设置首页搜索结果带着命中的设置项打开详情页时，不碰 Android 视图的那几条规则。
@@ -12,6 +13,14 @@ import java.util.List;
  */
 public final class SettingsSearchAnchorPolicy {
     private SettingsSearchAnchorPolicy() {}
+
+    /** 用宿主提供的转换器把搜索词归一化；转换失败时保留用户输入。 */
+    public static String normalizeQuery(String query, UnaryOperator<String> converter) {
+        String trimmed = query == null ? "" : query.trim();
+        if (trimmed.isEmpty()) return "";
+        String converted = converter.apply(trimmed);
+        return converted == null ? trimmed : converted;
+    }
 
     /** 第一个包含查询（去掉首尾空白、忽略大小写，与 `PageId#matches` 相同）的关键词，原样返回；没有或查询为空时为 null。搜索结果的副标题和打开时定位的目标都用它。 */
     public static String anchor(List<String> keywords, String query) {

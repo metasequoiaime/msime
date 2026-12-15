@@ -115,9 +115,29 @@ jobs:
       - name: Use a short Cargo home
         shell: pwsh
         run: ./platforms/windows/Use-ShortCargoHome.ps1
+      - name: Restore pinned Windows Vulkan SDK dependencies
+        if: matrix.arch == 'x64' && contains(format(',{0},', needs.source.outputs.editions), ',full,')
+        id: vulkan-sdk
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/msime-vulkan-sdk
+          key: windows-x64-translation-vulkan-${{ hashFiles('platforms/windows/vulkan/vcpkg.json') }}
+      - name: Prepare pinned Windows Vulkan SDK dependencies
+        if: matrix.arch == 'x64' && contains(format(',{0},', needs.source.outputs.editions), ',full,') && steps.vulkan-sdk.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./platforms/windows/vulkan/Prepare-Sdk.ps1 -WorkDirectory $env:RUNNER_TEMP -InstallDirectory (Join-Path $env:RUNNER_TEMP 'msime-vulkan-sdk')
+      - name: Cache pinned Windows Vulkan SDK dependencies
+        if: matrix.arch == 'x64' && contains(format(',{0},', needs.source.outputs.editions), ',full,') && steps.vulkan-sdk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/msime-vulkan-sdk
+          key: ${{ steps.vulkan-sdk.outputs.cache-primary-key }}
       - name: Build the Rust half
         shell: pwsh
-        env: {VERSION: "${{ needs.source.outputs.version }}", ARCH: "${{ matrix.arch }}"}
+        env:
+          VERSION: ${{ needs.source.outputs.version }}
+          ARCH: ${{ matrix.arch }}
+          TRANSLATION_VULKAN: ${{ matrix.arch == 'x64' && contains(format(',{0},', needs.source.outputs.editions), ',full,') }}
         run: |
           $ErrorActionPreference = 'Stop'
           # rust-toolchain.toml pins the compiler; adding the target from the repository root installs that toolchain first.
@@ -136,7 +156,15 @@ jobs:
             if ($clang.Count -lt 1) { throw 'no clang on PATH or in the Visual Studio installation' }
             $env:PATH = "$(Split-Path -Parent $clang[0]);$env:PATH"
           }
-          ./platforms/windows/Build-RustOutputs.ps1 -Architecture $env:ARCH -OutputDirectory (Join-Path $env:RUNNER_TEMP 'msime-rust') -TargetVersion $env:VERSION
+          $rustOutput = @{
+            Architecture = $env:ARCH
+            OutputDirectory = (Join-Path $env:RUNNER_TEMP 'msime-rust')
+            TargetVersion = $env:VERSION
+          }
+          if ($env:TRANSLATION_VULKAN -eq 'true') {
+            $rustOutput.VulkanSdk = (Join-Path $env:RUNNER_TEMP 'msime-vulkan-sdk/x64-windows-static')
+          }
+          ./platforms/windows/Build-RustOutputs.ps1 @rustOutput
           Get-ChildItem -LiteralPath (Join-Path $env:RUNNER_TEMP "msime-rust/$env:ARCH") | Format-Table Name, Length
       # Not msime-windows-*: the coexistence and publish jobs download that pattern as the installers.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
