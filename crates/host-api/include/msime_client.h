@@ -1185,6 +1185,10 @@ char *msime_client_translation_gloss_save(const uint8_t *request, size_t request
  * single-item sentence request (up to 512 Unicode characters); ordinary
  * candidate gloss requests retain their normal limits. */
 #if defined(_WIN32)
+/* 将十八键全拼组码交给当前 Windows TIP。letter 为 ASCII 小写字母。
+ * 1 表示已入队，0 表示当前目标不可用，-1 表示未能确认投递。
+ * 不重试、不退回普通 SendInput。输入目标和租约由宿主核对。 */
+int32_t msime_client_windows_grouped_panel_key(uint8_t letter);
 /* Windows 原生手写面板，阻塞调用，只能放在工作线程，不依赖 WebView。
  * 请求为 <=262144 字节的 JSON；{operation:"status"} 返回 {system_recognizer:bool}。
  * {operation:"recognize",request:{language?:"zh-CN",strokes:[{points:[{x,y},...]}]},model?:绝对路径}

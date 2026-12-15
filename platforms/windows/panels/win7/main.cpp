@@ -51,9 +51,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
 #endif
   }
   if (route == "keyboard") {
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+    return msime::windows::win7::KeyboardWindow::run_modern(instance, show);
+#else
     msime::windows::win7::KeyboardWindow window;
     if (!window.create(instance)) return 1;
     return window.run(show);
+#endif
   }
   if (route == "emoji") {
     msime::windows::win7::EmojiWindow window;

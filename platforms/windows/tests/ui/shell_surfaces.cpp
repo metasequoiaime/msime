@@ -108,7 +108,8 @@ int main() {
       const bool native_by_default = command == TrayMenuCommand::OpenCloudClipboard ||
                                      command == TrayMenuCommand::OpenCloudDictionary ||
                                      command == TrayMenuCommand::OpenVocabulary ||
-                                     command == TrayMenuCommand::OpenHandwritingPanel;
+                                     command == TrayMenuCommand::OpenHandwritingPanel ||
+                                     command == TrayMenuCommand::OpenKeyboardPanel;
       const auto automatic_file = native_by_default ? native_panels_file : panels_file;
       require(shell_executable_names(*request, PanelHost::Shared) ==
               std::vector<std::wstring>{automatic_file});
@@ -265,6 +266,9 @@ int main() {
             (std::wstring_view(native_panels_file) == panels_file));
     require(shell_executable(root, {}, voice, PanelHost::Shared).has_value() ==
             (std::wstring_view(native_panels_file) == panels_file));
+    const auto keyboard = *shell_surface_request(TrayMenuCommand::OpenKeyboardPanel);
+    require(shell_executable(root, {}, keyboard, PanelHost::Shared).has_value() ==
+            (std::wstring_view(native_panels_file) == panels_file));
     std::ofstream(root / native_panels_file) << "fixture";
     require(shell_executable(root, {}, *cloud, PanelHost::Shared) == root / native_panels_file);
     require(shell_executable(root, {}, *cloud_dictionary, PanelHost::Shared) == root / native_panels_file);
@@ -274,6 +278,7 @@ int main() {
       require(shell_executable(root, {}, *vocabulary, PanelHost::Shared) == root / native_panels_file);
       require(shell_executable(root, {}, *handwriting, PanelHost::Shared) == root / native_panels_file);
       require(shell_executable(root, {}, voice, PanelHost::Shared) == root / native_panels_file);
+      require(shell_executable(root, {}, keyboard, PanelHost::Shared) == root / native_panels_file);
       require(shell_executable(root, {}, *cloud_dictionary, PanelHost::Shared) == root / native_panels_file);
       require(!shell_executable(root, {}, emoji, PanelHost::Shared));
       std::ofstream(root / panels_file) << "fixture";
