@@ -43,7 +43,11 @@ const introductions: Partial<Record<SettingsPageId, SettingsMascotIntro>> = {
     description: "调整候选窗口的布局、字体和显示方式；皮肤与配色在「主题」中设置。",
   },
   "floating-toolbar": { scene: "settings", description: "设置工具栏的显示与常用功能。" },
-  "typing-statistics": { scene: "notes", description: "查看输入统计与使用习惯。" },
+  "typing-statistics": {
+    scene: "notes",
+    description: "查看输入统计与使用习惯。",
+    englishDescription: "View typing activity and habits.",
+  },
   plugins: { scene: "settings", description: "管理插件与功能扩展。" },
   ai: { scene: "notes", description: "配置候选辅助与文本处理服务。" },
   account: {

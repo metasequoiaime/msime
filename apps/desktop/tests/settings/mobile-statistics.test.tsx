@@ -465,6 +465,53 @@ test("the summary is read again with the statistics and the menu keeps retention
   await waitFor(() => expect(value.summary).toHaveBeenCalledTimes(3));
 });
 
+test("English statistics keep authentication, retention and clear actions under user control", async () => {
+  const authenticate = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("cancelled"))
+    .mockResolvedValue(undefined);
+  const value = client({
+    authentication: {
+      authenticate,
+      cancel: vi.fn(),
+      onLock: () => () => {},
+      onResume: () => () => {},
+    },
+  });
+  render(
+    <SettingsLanguageContext.Provider value="en">
+      <ToastProvider>
+        <TypingStatisticsPage client={value} mobile look="harmony" />
+      </ToastProvider>
+    </SettingsLanguageContext.Provider>,
+  );
+
+  await screen.findByText("Verification was not completed. Try again.");
+  expect(value.load).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Verify identity" }));
+  await screen.findByRole("region", { name: "7-day overview" });
+  expect(authenticate).toHaveBeenCalledTimes(2);
+
+  const menu = screen.getByLabelText("Statistics options", { selector: "summary" });
+  fireEvent.click(menu);
+  expect(screen.getByRole("option", { name: "Last 90 days" }).getAttribute("value")).toBe("90d");
+  fireEvent.change(screen.getByRole("combobox", { name: "Keep history for" }), {
+    target: { value: "90d" },
+  });
+  await waitFor(() => expect(value.setRetention).toHaveBeenCalledWith("90d"));
+
+  const clear = screen.getByRole("menuitem", { name: "Clear statistics" });
+  fireEvent.click(clear);
+  const dialog = screen.getByRole("alertdialog", { name: "Clear typing statistics" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(value.reset).not.toHaveBeenCalled();
+  fireEvent.click(clear);
+  fireEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", { name: "Clear", exact: true }),
+  );
+  await waitFor(() => expect(value.reset).toHaveBeenCalledOnce());
+});
+
 test("a recording switch that is off says so above the summary", async () => {
   const off = { ...statistics(), enabled: false };
   renderPage(client({ load: vi.fn().mockResolvedValue(status(off)) }));

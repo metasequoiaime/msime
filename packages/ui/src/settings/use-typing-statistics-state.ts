@@ -16,7 +16,7 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
   const [status, setStatus] = useState<TypingStatisticsStatus>();
   const [today, setToday] = useState(() => recentDays(1)[0]);
   const [busy, setBusy] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"update" | "openDirectory">();
   const requestRef = useRef<Promise<TypingStatisticsStatus> | null>(null);
   // 写操作尚未完成时保留占位，不能按读取超时释放，否则其结果与错误都会被丢弃。
   const writeRequestRef = useRef<Promise<TypingStatisticsStatus> | null>(null);
@@ -57,7 +57,7 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
     summaryDayRef.current = "";
     summaryDirtyRef.current = true;
     setBusy(false);
-    setError("");
+    setError(undefined);
   }, [client]);
 
   /**
@@ -108,7 +108,7 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
     refreshDay();
     const generation = clientGeneration.current;
     setBusy(true);
-    setError("");
+    setError(undefined);
     const request = operation();
     requestRef.current = request;
     writeRequestRef.current = overview ? null : request;
@@ -131,7 +131,7 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
         clientGeneration.current === generation &&
         requestRef.current === request
       )
-        setError("无法读取或保存统计，请稍后重试。原有统计不会被自动重置。");
+        setError("update");
     } finally {
       if (requestRef.current === request) {
         requestRef.current = null;
@@ -156,7 +156,7 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
       )
         return;
       lastRequestAtRef.current = now;
-      setError("");
+      setError(undefined);
       const request = client.load();
       requestRef.current = request;
       requestStartedAtRef.current = now;
@@ -173,7 +173,7 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
         })
         .catch(() => {
           if (clientGeneration.current === generation && requestRef.current === request)
-            setError("无法读取或保存统计，请稍后重试。原有统计不会被自动重置。");
+            setError("update");
         })
         .finally(() => {
           if (requestRef.current === request) {
@@ -194,11 +194,11 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
   async function openDataDirectory() {
     const openDirectory = client.openDirectory;
     if (!openDirectory) return;
-    setError("");
+    setError(undefined);
     try {
       await openDirectory();
     } catch {
-      setError("无法打开数据目录，可能是文件管理器不可用。");
+      setError("openDirectory");
     }
   }
 
