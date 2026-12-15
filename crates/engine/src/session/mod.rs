@@ -231,8 +231,11 @@ impl Session {
         self.input.engine.set_touch_tuning(tuning);
     }
 
-    /// 滑过字母键的一笔：它最可能拼出的全拼字母写到光标处，与已有组字之间用 `'` 隔开。不是全拼、在本地模式或专用英文里、九键数字正在组字，以及没有串跟得上这一笔时，不处理。
+    /// 滑过 26 键字母区的一笔：把当前全拼或普通话双拼方案解码的组码写到光标处，与已有组字之间用 `'` 隔开。本地模式、专用英文、字母组网格和九键数字组字不处理。
     pub fn glide(&mut self, keyboard: &GlideKeyboard, points: &[GlidePoint]) -> KeyResult {
+        if self.key_grid.is_some() {
+            return KeyResult::unhandled();
+        }
         self.candidates_may_change();
         self.prediction.clear();
         self.input.pending_touch = None;
@@ -240,6 +243,22 @@ impl Session {
             return KeyResult::unhandled();
         }
         self.input.glide(keyboard, points)
+    }
+
+    /// 带分号韵母键的一笔，按当前双拼方案的码表写入组字。
+    pub fn glide_with_final_key(
+        &mut self,
+        keyboard: &GlideKeyboard,
+        semicolon: (f32, f32),
+        points: &[GlidePoint],
+    ) -> KeyResult {
+        if self.key_grid.is_some() || self.nine_key.active() {
+            return KeyResult::unhandled();
+        }
+        self.candidates_may_change();
+        self.prediction.clear();
+        self.input.pending_touch = None;
+        self.input.glide_with_final_key(keyboard, semicolon, points)
     }
 
     /// 一笔同时提供全拼与英文的完整候选；只在全拼字母层使用，不改变会话模式。

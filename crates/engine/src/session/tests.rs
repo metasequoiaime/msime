@@ -2,12 +2,14 @@
 
 mod bilingual_glide;
 mod bilingual_glide_quality;
+mod cantonese_glide;
 mod fuzzy_heaviest;
 mod helpcode_demotion;
 mod invalid_pinyin;
 mod language_prediction;
 mod quick_phrase_positions;
 mod sentence_excluded;
+mod shuangpin_glide;
 mod shuangpin_mixed_initials;
 
 use std::path::{Path, PathBuf};

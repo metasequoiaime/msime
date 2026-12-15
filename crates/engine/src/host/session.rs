@@ -764,6 +764,18 @@ impl Session {
         Ok(result_for(self.inner.glide(keyboard, points)))
     }
 
+    /// 见 [`crate::Session::glide_with_final_key`]。
+    pub fn glide_with_final_key(
+        &mut self,
+        keyboard: &GlideKeyboard,
+        semicolon: (f32, f32),
+        points: &[GlidePoint],
+    ) -> Result<EngineResult> {
+        Ok(result_for(
+            self.inner.glide_with_final_key(keyboard, semicolon, points),
+        ))
+    }
+
     /// 可选的中英混合滑行；共享内核持有候选与选词状态。
     pub fn bilingual_glide(
         &mut self,

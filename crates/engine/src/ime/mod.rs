@@ -295,6 +295,13 @@ impl ImeSession {
             .is_some_and(crate::cantonese::CantoneseScheme::is_shuangpin)
     }
 
+    pub(crate) fn cantonese_glide_codes(&self) -> Option<impl Iterator<Item = [u8; 2]> + '_> {
+        self.scheme
+            .as_cantonese()
+            .filter(|_| self.force_cantonese_shuangpin)
+            .map(crate::cantonese::CantoneseScheme::glide_codes)
+    }
+
     /// 粤语双拼组字展开成粤拼的显示文字，见 `CantoneseScheme::jyutping_display`；不在粤语双拼时为 `None`。
     pub fn cantonese_jyutping_display(&self, leading: Option<(&str, usize)>) -> Option<String> {
         self.scheme

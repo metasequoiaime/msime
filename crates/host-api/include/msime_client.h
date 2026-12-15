@@ -1094,6 +1094,8 @@ char *msime_client_set_nine_key_filter(uint64_t session, bool single_character,
 /* 请求可选 bilingual 布尔值（缺省 false）：开启时同笔提供全拼和英文完整词候选。
  * View.requires_candidate_selection 为 true 时，组字等待用户明确选词；缺省 false。
  * 宿主确认键可发送 MSIME_COMMIT_CANDIDATE 选择高亮项，不能发送原文提交或结束组字代替选词。 */
+/* 粤语双拼宿主附加 "semicolon":[x,y]，坐标与 keys 一致。会话须已选择粤语双拼。
+ * 这一笔按粤语双拼码表写入组字，不得同时启用 bilingual。 */
 char *msime_client_glide(uint64_t session, const uint8_t *request, size_t length);
 enum MsimeCandidateEdge { MSIME_FIRST_HAN = 0, MSIME_LAST_HAN = 1 };
 /* Engine selects one Han character and clears composition on success.
