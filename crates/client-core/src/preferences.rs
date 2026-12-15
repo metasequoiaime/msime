@@ -163,7 +163,7 @@ impl CandidateTranslationScope {
     }
 }
 
-/// Windows 候选窗如何显示引擎纠错候选的星号与原始拼写注释。默认保留现有的完整标注，其他宿主暂时保留该偏好，待各自候选窗接线。
+/// 候选窗如何显示引擎纠错候选的星号与原始拼写注释。默认保留完整标注。
 #[cfg_attr(feature = "preferences-schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Default)]
 #[serde(rename_all = "snake_case")]
