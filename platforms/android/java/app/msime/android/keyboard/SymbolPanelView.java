@@ -38,6 +38,7 @@ public final class SymbolPanelView extends LinearLayout {
         void loadCatalog(SymbolPanelModel.Category category, int offset, CatalogPages pages);
         void delete();
         void close();
+        void returnToKeyboard();
         /** 按当前皮肤重画一个控件：按钮的选中状态变了时必须调，键帽颜色只在上色时读一次 `isSelected()`，只改选中状态的话高亮会一直停在上一次上色时的那个按钮上；换分类后新建的提示文字也要靠它拿到皮肤的字色。 */
         void restyle(View view);
     }
@@ -51,6 +52,7 @@ public final class SymbolPanelView extends LinearLayout {
     private final ButtonFactory buttons;
     private final Listener listener;
     private final LinearLayout categories;
+    private final Button directReturn;
     private final ImageView[] headerMascots = {new ImageView(getContext()), new ImageView(getContext())};
     private final GridLayout grid = new GridLayout(getContext()) {
         @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -174,6 +176,11 @@ public final class SymbolPanelView extends LinearLayout {
         view.setVisibility(image == null ? View.GONE : View.VISIBLE);
     }
 
+    /** 从数字层或扩展符号层进入时，左下角提供一步返回主键盘。 */
+    public void setDirectReturnVisible(boolean visible) {
+        ViewPolicy.setVisible(directReturn, visible);
+    }
+
     public SymbolPanelView(Context context, ButtonFactory buttons, Listener listener) {
         super(context);
         this.buttons = buttons;
@@ -231,6 +238,10 @@ public final class SymbolPanelView extends LinearLayout {
         radicalRailScroll.setVisibility(View.GONE);
 
         LinearLayout bottom = LayoutPolicy.row(context);
+        directReturn = buttons.create("返回", "返回主键盘", listener::returnToKeyboard, true);
+        styleFooterButton(directReturn, 14);
+        bottom.addView(directReturn, footerKeyParams(48));
+        directReturn.setVisibility(View.GONE);
         categoryScroll.setHorizontalScrollBarEnabled(false);
         categoryScroll.setContentDescription("符号分类栏，左右滑动查看更多分类");
         categoryScroll.addView(categories, LayoutPolicy.frameWrapParams());
@@ -284,7 +295,7 @@ public final class SymbolPanelView extends LinearLayout {
         }
     }
 
-    /** 返回文字不画键帽，底栏只保留固定删除与可滚动分类。 */
+    /** 顶部的返回文字不画键帽。 */
     private void styleHeaderButton(Button button) {
         KeyboardTypographyPolicy.normalizeKeyCap(button);
         ViewPolicy.clearPadding(button);

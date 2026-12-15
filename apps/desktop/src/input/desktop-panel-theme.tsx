@@ -1,5 +1,6 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import type { SettingsClient } from "../../../../packages/ui/src/core/settings-client";
+import { subscribeMediaQuery } from "../../../../packages/ui/src/core/media-query";
 import { usePreferencesSnapshot } from "../../../../packages/ui/src/settings/use-preferences-snapshot";
 import { useCandidatePreviewTheme } from "../../../../packages/ui/src/candidate/candidate-preview-theme";
 import { panelSurfaceTheme, usePanelHost } from "./panel-host";
@@ -25,4 +26,25 @@ export function DesktopPanelTheme({
   return children(
     useCandidatePreviewTheme(snapshot?.preferences.theme, panelSurfaceTheme(host, surfaceTheme)),
   );
+}
+
+/** 独立云面板的页面和传送到文档根部的对话框共用系统配色。 */
+export function DesktopCloudPanelTheme({ children }: { children: ReactNode }) {
+  useLayoutEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(prefers-color-scheme: light)");
+    const root = document.documentElement;
+    const previous = root.getAttribute("data-theme");
+    const apply = () => {
+      root.dataset.theme = media.matches ? "light" : "dark";
+    };
+    apply();
+    const unsubscribe = subscribeMediaQuery(media, apply);
+    return () => {
+      unsubscribe();
+      if (previous === null) root.removeAttribute("data-theme");
+      else root.setAttribute("data-theme", previous);
+    };
+  }, []);
+  return children;
 }

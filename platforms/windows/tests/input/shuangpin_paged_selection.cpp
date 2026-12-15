@@ -3,9 +3,11 @@
 #include "../../tsf/EngineSessionAdapter.h"
 #include "../../tsf/HostServerSelection.h"
 #include "../../tsf/CandidateNumberDispatch.h"
+#include "../../tsf/Global/CandidateNavigationPolicy.h"
 #include "../../common/SecondThirdCandidatePolicy.h"
 #include "../../tsf/IPC/ReplyWaitPolicy.h"
 #include "../../../../shared/contracts/quick_phrase_cursor_pipe.h"
+#include "../../../../shared/contracts/uiless_page.h"
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -78,6 +80,20 @@ struct Sessions {
     packet.keycode = keycode; packet.wch = wch;
     auto reply = composer.basic_key(server, packet, 1, TsfPreeditStyle::Local);
     require(reply.has_value(), "Server handles the key");
+    composer.confirm_delivery(42, 1, request);
+    return *reply;
+  }
+  PendingReply candidate_key(uint32_t keycode, uint32_t modifiers,
+                             const NavigationBindings &bindings) {
+    FanyImeNamedpipeData packet{};
+    packet.client_id = 42;
+    packet.event_type = FanyImePipeEventType::KeyEvent;
+    packet.request_id = ++request;
+    packet.keycode = keycode;
+    packet.modifiers_down = PipeMetadata::CandidateActive | modifiers;
+    const auto reply = composer.configured_key(server, packet, 1,
+                                               TsfPreeditStyle::Local, bindings);
+    require(reply && reply->encoded && *reply->encoded, "the candidate key has a wire reply");
     composer.confirm_delivery(42, 1, request);
     return *reply;
   }
@@ -176,6 +192,63 @@ void scenario(Paging how, unsigned steps, char digit, const char *expected, bool
   s.same();
 }
 
+// 从同一份双拼候选页出发，经 Server 回执同步两份会话的高亮，再由空格选词。
+void tab_moves_candidate() {
+  phase = "tab moves the shuangpin candidate highlight";
+  const auto root = std::filesystem::temp_directory_path() /
+      ("msime-shuangpin-tab-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+  std::filesystem::create_directories(root);
+  struct Cleanup { std::filesystem::path root;
+    ~Cleanup() { std::error_code error; std::filesystem::remove_all(root, error); }
+  } cleanup{root};
+  Sessions s(make_options(root));
+  s.type("nihc");
+  auto bindings = preference_navigation(json::object());
+  const auto follow_navigation = [&](uint32_t modifiers, uint32_t expected) {
+    const auto reply = s.candidate_key(0x09, modifiers, bindings);
+    const auto command = msime::windows::tsf::CandidateNavigationCommand(reply.encoded->packet.msg_type);
+    require(command == expected && s.tip.command(command, &s.raw, &s.error),
+            "the host follows the Server navigation reply");
+  };
+  follow_navigation(0, MSIME_NEXT_PAGE);
+  follow_navigation(1, MSIME_PREVIOUS_PAGE);
+  const auto page = s.server.view().at("candidates");
+  require(page.size() >= 2, "the synthetic page has two candidates");
+  bindings.tab_moves_candidate = true;
+  const auto require_highlight = [&](size_t row) {
+    const auto shown = s.server.view().at("candidates");
+    require(shown.size() == page.size() && shown.at(row).at("text") == page.at(row).at("text") &&
+                shown.at(row).at("highlighted").get<bool>() && s.tip_view().candidates.at(row).highlighted,
+            "both sessions highlight the expected row on the original page");
+  };
+  follow_navigation(0, MSIME_NEXT_CANDIDATE);
+  require_highlight(1);
+  follow_navigation(1, MSIME_PREVIOUS_CANDIDATE);
+  require_highlight(0);
+  follow_navigation(0, MSIME_NEXT_CANDIDATE);
+  const auto chosen = s.candidate_key(0x20, 0, bindings);
+  json selected;
+  require(s.follow(chosen, &selected) == HostSelectionOutcome::Selected &&
+              chosen.committed_text == page.at(1).at("text").get<std::string>() &&
+              selected.at("commit") == page.at(1).at("text"),
+          "Space commits the candidate highlighted by Tab in both sessions");
+  s.same();
+
+  // UI-less 宿主读取带高亮下标的候选页，Server 再按这一行处理空格。
+  s.type("nihc");
+  const auto uiless_page = s.server.view().at("candidates");
+  const auto moved = s.candidate_key(0x09, FanyImePipeFlags::UiLess, bindings);
+  const auto &frame = moved.encoded->packet;
+  const std::basic_string_view<FanyImeWireChar> wire(frame.candidate_string);
+  const auto published = FanyImeUiLessPage::Parse(std::wstring(wire.begin(), wire.end()));
+  require(frame.msg_type == FanyImeReplyType::UiLessComposition &&
+              published.hasPage && published.selection == 1,
+          "the UI-less host sees the second row highlighted");
+  const auto uiless_choice = s.candidate_key(0x20, FanyImePipeFlags::UiLess, bindings);
+  require(uiless_choice.committed_text == uiless_page.at(1).at("text").get<std::string>(),
+          "UI-less Space commits the row chosen by Tab");
+}
+
 // Server 最后一页只有一个候选，按 3 什么都不选；宿主会话第一页上第 3 个是整词，以前照样选中它上屏。
 void ignored_past_last_page() {
   phase = "digit past the last page";
@@ -208,31 +281,40 @@ void ignored_past_configured_page() {
   } cleanup{root};
   Sessions s(make_options(root));
   s.type("nihc");
-  for (const auto key : {static_cast<unsigned>('9'), 0x69u}) {
-    const auto before = s.tip_view();
-    require(before.candidates.size() <= 5, "the host page has no ninth candidate");
-    const auto slot = candidate_selection_slot(static_cast<unsigned>(key), '9');
-    require(slot == std::optional<std::size_t>(8), "both digit rows request slot nine");
-    const auto local = tip_candidate_selection_index(static_cast<unsigned>(key), '9', true, 5);
-    require(!local, "the configured local page has no ninth slot");
-    const auto reply = s.key(static_cast<unsigned>(key), L'9');
-    require(reply.encoded && reply.encoded->packet.msg_type == FanyImeReplyType::NavigationIgnored,
-            "the server acknowledges a no-op without committing text");
-    bool consumed = false;
-    const int result = msime::tsf::DispatchCandidateNumber(-1, true, true, 1,
-        [](int) { throw std::runtime_error("An absent slot was selected"); return false; },
-        [] { throw std::runtime_error("An absent slot was converted"); return 1; }, [&] {
-          consumed = true;
-          return msime::tsf::CompleteServerCandidateSelection(reply.encoded->packet.msg_type, 0,
-              [] { throw std::runtime_error("An acknowledged no-op edited composition"); return 1; });
-        });
-    require(consumed && result == 0, "the key completes without dirtying the session or replaying");
-    require(s.tip_view().editing_text == before.editing_text &&
-            s.tip_view().phrase_prefix == before.phrase_prefix && !reply.committed_text,
-            "an ignored ninth candidate keeps the composition and commits nothing");
-    s.same();
-    s.type("ni");
-  }
+  const auto before = s.tip_view();
+  require(before.candidates.size() <= 5, "the host page has no ninth candidate");
+  const auto slot = candidate_selection_slot('9', '9');
+  require(slot == std::optional<std::size_t>(8), "the main-row digit requests slot nine");
+  const auto local = tip_candidate_selection_index('9', '9', true, 5);
+  require(!local, "the configured local page has no ninth slot");
+  const auto reply = s.key('9', L'9');
+  require(reply.encoded && reply.encoded->packet.msg_type == FanyImeReplyType::NavigationIgnored,
+          "the server acknowledges a no-op without committing text");
+  bool consumed = false;
+  bool edited = false;
+  const int result = msime::tsf::DispatchCandidateNumber(-1, true, true, 1,
+      [&](int) { edited = true; return false; },
+      [&] { edited = true; return 1; }, [&] {
+        consumed = true;
+        return msime::tsf::CompleteServerCandidateSelection(reply.encoded->packet.msg_type, 0,
+            [&] { edited = true; return 1; });
+      });
+  require(consumed && !edited && result == 0, "the key completes without dirtying the session or replaying");
+  require(s.tip_view().editing_text == before.editing_text &&
+          s.tip_view().phrase_prefix == before.phrase_prefix && !reply.committed_text,
+          "an ignored ninth candidate keeps the composition and commits nothing");
+  s.same();
+
+  phase = "numpad digit with a five-item page";
+  const auto digit = s.key(0x69u, L'9');
+  require(digit.committed_text == std::optional<std::string>("nihc9") &&
+          digit.encoded && digit.encoded->packet.msg_type == FanyImeReplyType::NavigationIgnored,
+          "Server consumes the raw spelling and does not send a second document insertion");
+  require(s.tip.panel_character('9', false, false, &s.raw, &s.error, 0x69u) &&
+          json::parse(s.raw).at("value").at("commit") == "nihc9",
+          "TIP commits the raw spelling and numpad digit exactly once");
+  s.same();
+  s.type("ni");
 }
 
 // 数字键的回复没在软等待里到（#10826：CPU 吃紧时 Server 回包超过 100ms）。按键已经送到 Server，它照样选中并上屏了这个词；TIP 读到的是 SoftReplyMiss，必须按「读不到回复」退回本地这一页上按键位置的那一项（_HandleCandidateWorker），两边各上屏一次同一个词。以前软等待的结果帧是 Normal、文字为空，被当成 Server 的决定：宿主会话找不到空文字，选词返回 S_FALSE，延迟队列把整段读音连同数字键重放一遍，CPU 一直吃紧就一遍遍重来，最多八次后丢掉。
@@ -276,6 +358,7 @@ int main(int argc, char **argv) {
     // 键盘翻页两边一起翻，同一页上照样能选。
     scenario(Paging::Keyboard, 2, '3', "拟", true);
     scenario(Paging::Keyboard, 1, '5', "鲵好", false);
+    tab_moves_candidate();
     ignored_past_last_page();
     ignored_past_configured_page();
     reply_missed_selects_local_slot();

@@ -91,7 +91,7 @@ import { DesktopKeyboard } from "./input/desktop-keyboard";
 import { createDesktopPanelClients } from "./input/desktop-panel-clients";
 import { createDesktopClipboardClient } from "./input/desktop-clipboard-client";
 import { useHostPlatform, usePanelHost } from "./input/panel-host";
-import { DesktopPanelTheme } from "./input/desktop-panel-theme";
+import { DesktopCloudPanelTheme, DesktopPanelTheme } from "./input/desktop-panel-theme";
 import { DesktopEmojiPanel } from "./input/desktop-emoji-panel";
 import { DesktopHandwriting } from "./input/desktop-handwriting";
 import { DesktopCloudDictionary } from "./dictionary/desktop-cloud-dictionary";
@@ -1251,9 +1251,13 @@ const content =
       {(theme) => <VoicePanel client={panelClients.voice} theme={theme} />}
     </DesktopPanelTheme>
   ) : panel === "cloud-clipboard" ? (
-    <CloudClipboardPanel client={panelClients.cloudClipboard} />
+    <DesktopCloudPanelTheme>
+      <CloudClipboardPanel client={panelClients.cloudClipboard} />
+    </DesktopCloudPanelTheme>
   ) : panel === "cloud-dictionary" ? (
-    <DesktopCloudDictionarySurface />
+    <DesktopCloudPanelTheme>
+      <DesktopCloudDictionarySurface />
+    </DesktopCloudPanelTheme>
   ) : panel === "clipboard" ? (
     <DesktopPanelTheme preferences={client} surface="emoji">
       {(theme) => <DesktopEmojiSurface theme={theme} initialPage="clipboard" />}

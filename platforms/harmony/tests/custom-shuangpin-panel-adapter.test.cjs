@@ -8,6 +8,8 @@ const root = path.resolve(__dirname, "../../..");
 const source = path.join(root, "platforms/harmony/entry/src/main/ets");
 const staging = path.join(root, "target/harmony-tests/custom-shuangpin-adapter");
 fs.mkdirSync(staging, { recursive: true });
+const labels = new Map(JSON.parse(fs.readFileSync(path.join(source, "../resources/en/element/string.json"), "utf8"))
+  .string.map(({ name, value }) => [name, value]));
 function evaluate(text, modules) {
   const input = path.join(staging, "production.ts");
   fs.writeFileSync(input, text);
@@ -28,6 +30,11 @@ function evaluate(text, modules) {
     exports: module.exports,
     ArrayBuffer,
     Uint8Array,
+    $r(id) {
+      const label = labels.get(id.replace("app.string.", ""));
+      assert.ok(label, id);
+      return label;
+    },
     require(id) {
       assert.ok(id in modules, id);
       return Object.assign({ __esModule: true }, modules[id]);
@@ -202,7 +209,10 @@ async function main() {
   panel.model.dirty = true;
   panel.askBack();
   assert.equal(left, 1);
-  dialogs.pop().primaryButton.action();
+  const backConfirmation = dialogs.pop();
+  assert.equal(backConfirmation.title, "Discard unsaved changes?");
+  assert.equal(backConfirmation.primaryButton.value, "Keep editing");
+  backConfirmation.primaryButton.action();
   assert.equal(left, 1);
   panel.askBack();
   dialogs.pop().secondaryButton.action();
@@ -221,7 +231,7 @@ async function main() {
   const beforeImport = actions.slice();
   panel.requestImport();
   const importConfirmation = dialogs.pop();
-  assert.match(importConfirmation.title, /替换当前草稿/);
+  assert.equal(importConfirmation.title, "Import and replace this draft?");
   importConfirmation.primaryButton.action();
   assert.deepEqual(actions, beforeImport);
   await panel.importFile();

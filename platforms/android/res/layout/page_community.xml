@@ -125,7 +125,7 @@
         android:layout_height="wrap_content"
         android:layout_marginStart="@dimen/ms_large_title_padding_horizontal"
         android:layout_marginTop="12dp"
-        android:text="重试"
+        android:text="@string/community_retry"
         android:visibility="gone"
         app:cornerRadius="20dp" />
 

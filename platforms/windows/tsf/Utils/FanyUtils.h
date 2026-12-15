@@ -35,6 +35,7 @@ void RefreshPunctuationLockFromConfig();
 struct SwitchLanguageHotkeys
 {
     bool shift = true;
+    bool shift_select_candidates = false;
     bool ctrl = false;
     bool ctrl_alt_space = true;
     bool character_set_ctrl_shift_f = true;

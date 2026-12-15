@@ -10,8 +10,9 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.text.InputType;
+import android.view.KeyEvent;
 import android.view.View;
-import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.LinearLayout;
 import androidx.activity.result.ActivityResultLauncher;
@@ -32,7 +33,7 @@ import java.util.Locale;
  *
  * <p>内置词库里自己加的词点按后可以修改词、编码和权重，或者删除（规则见 {@link LexiconEntryPolicy}）；随词库安装的和输入时学到的词标「内置」，只读。
  *
- * <p>集合接口没有列出单个集合词条的操作，所以命名词库只显示条数，搜索和导出只对内置词库提供。
+ * <p>内置词库和命名词库都在词条页分页和搜索；导出只对内置词库提供。
  */
 public final class LexiconDetailPage extends ReloadingDetailPage {
     @Override protected java.util.List<String> sectionTitles() {
@@ -46,15 +47,25 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
 
     /** 内置词库时 `collection` 为空、`count` 是总条数；命名词库时 `collection` 非空。 */
     private record Model(@Nullable DictionaryCollectionsStore.Collection collection, long count,
-                         List<DictionaryCollectionsStore.Word> words, String failure) {}
+                         EntryPage firstPage) {}
+
+    /** 内置词库只提供还有没有下一页；命名词库还提供总页数。 */
+    private record EntryPage(List<DictionaryCollectionsStore.Word> words, int index, int pageCount,
+                             boolean hasMore, String failure) {
+        static EntryPage failed(String message) {
+            return new EntryPage(List.of(), 0, 0, false, message);
+        }
+    }
 
     private final Handler main = MainThreadPolicy.mainHandler();
     private final ActivityResultLauncher<String> createDocument =
         registerForActivityResult(new ActivityResultContracts.CreateDocument("text/plain"), this::onExportPicked);
     @Nullable private GroupCard entries;
     @Nullable private Model model;
+    @Nullable private EntryPage displayed;
     private List<DictionaryCollectionsStore.Word> shown = new ArrayList<>(PAGE_SIZE);
     private String query = "";
+    private String displayedQuery = "";
     private int searchGeneration;
 
     @Override protected CharSequence title() {
@@ -69,6 +80,7 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
 
     @Override protected void onContentDestroyed() {
         main.removeCallbacksAndMessages(null);
+        searchGeneration++;
         entries = null;
     }
 
@@ -102,10 +114,10 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
                 return;
             }
             model = result;
-            shown = new ArrayList<>(result.words());
+            setPage(result.firstPage(), "");
             render();
             // 搜索着时刷新（例如刚改完一条），按同一个搜索词重新查，列表不跳回自己的词。
-            if (!query.isEmpty()) search(++searchGeneration, query);
+            if (!query.isEmpty()) loadPage(++searchGeneration, query, 0, false);
         });
     }
 
@@ -113,17 +125,36 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
         if (builtin) {
             String kind = builtinKind(id);
             DictionaryCollectionsStore.Result<Long> count = DictionaryCollectionsStore.builtinCount(context, kind);
-            DictionaryCollectionsStore.Result<DictionaryCollectionsStore.WordPage> page =
-                DictionaryCollectionsStore.words(context, kind, "", 0, PAGE_SIZE);
-            return new Model(null, count.ok() ? count.value() : -1,
-                page.ok() ? page.value().words() : List.of(), page.ok() ? "" : page.failure());
+            return new Model(null, count.ok() ? count.value() : -1, readBuiltinPage(context, kind, "", 0));
         }
         // 和词库列表页一样，打开时顺手送一批待写入的词条，显示的剩余条数也就是最新的。
         DictionaryCollectionsStore.Result<DictionaryCollectionsStore.View> view = DictionaryCollectionsStore.flush(context);
-        if (!view.ok()) return new Model(null, -1, List.of(), view.failure());
+        if (!view.ok()) return new Model(null, -1, EntryPage.failed(view.failure()));
         DictionaryCollectionsStore.Collection collection = view.value().find(id);
-        if (collection == null) return new Model(null, -1, List.of(), DictionaryCollectionsStore.failureMessage("collections_not_found"));
-        return new Model(collection, collection.entryCount(), List.of(), "");
+        if (collection == null) return new Model(null, -1,
+            EntryPage.failed(DictionaryCollectionsStore.failureMessage("collections_not_found")));
+        return new Model(collection, collection.entryCount(), readCollectionPage(context, id, "", 0));
+    }
+
+    private static EntryPage readBuiltinPage(Context context, String kind, String code, int page) {
+        DictionaryCollectionsStore.Result<DictionaryCollectionsStore.WordPage> result =
+            DictionaryCollectionsStore.words(context, kind, code, page * PAGE_SIZE, PAGE_SIZE);
+        if (!result.ok()) return EntryPage.failed(result.failure());
+        return new EntryPage(result.value().words(), page, 0, result.value().hasMore(), "");
+    }
+
+    private static EntryPage readCollectionPage(Context context, String id, String text, int page) {
+        DictionaryCollectionsStore.Result<DictionaryCollectionsStore.CollectionWordPage> result =
+            DictionaryCollectionsStore.collectionWords(context, id, text, page);
+        if (!result.ok()) return EntryPage.failed(result.failure());
+        DictionaryCollectionsStore.CollectionWordPage words = result.value();
+        return new EntryPage(words.words(), words.page(), words.pageCount(), words.page() + 1 < words.pageCount(), "");
+    }
+
+    private void setPage(EntryPage page, String text) {
+        displayed = page;
+        displayedQuery = text;
+        shown = new ArrayList<>(page.words());
     }
 
     // ---- 渲染 ----
@@ -136,7 +167,7 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
         boolean builtin = builtin();
         DictionaryCollectionsStore.Collection collection = current.collection();
         if (!builtin && collection == null) {
-            GroupCard.add(target, null).note(current.failure());
+            GroupCard.add(target, null).note(current.firstPage().failure());
             return;
         }
         if (collection != null) setTitle(collection.name());
@@ -150,17 +181,24 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
             builtin || collection.enabled(), this::setEnabled);
         if (builtin) toggle.setEnabled(false);
 
-        if (builtin) {
-            SearchPill search = new SearchPill(requireContext());
-            search.setHint("搜索词条");
-            search.field().setText(query);
-            search.setOnQueryChange(this::onQuery);
-            LinearLayout.LayoutParams params = LayoutPolicy.matchWidthWrapParams();
-            params.topMargin = DimensionPolicy.pixels(requireContext(), Ui.GROUP_GAP);
-            sectionColumn(target, "管理").addView(search, params);
-        }
-
-        entries = GroupCard.add(sectionColumn(target, "词条"), null).withDividers(0);
+        LinearLayout terms = sectionColumn(target, "词条");
+        SearchPill search = new SearchPill(requireContext());
+        search.setHint("搜索词条");
+        search.field().setText(query);
+        search.setOnQueryChange(this::onQuery);
+        search.field().setOnEditorActionListener((field, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_SEARCH
+                    && (event == null || event.getKeyCode() != KeyEvent.KEYCODE_ENTER)) return false;
+            if (event != null && event.getAction() != KeyEvent.ACTION_UP) return true;
+            main.removeCallbacksAndMessages(null);
+            loadPage(++searchGeneration, query, 0, false);
+            hideKeyboard();
+            return true;
+        });
+        LinearLayout.LayoutParams params = LayoutPolicy.matchWidthWrapParams();
+        params.bottomMargin = DimensionPolicy.pixels(requireContext(), Ui.GROUP_GAP);
+        terms.addView(search, params);
+        entries = GroupCard.add(terms, null).withDividers(0);
         renderEntries();
 
         if (builtin) {
@@ -175,13 +213,14 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
     private void renderEntries() {
         GroupCard card = entries;
         Model current = model;
-        if (card == null || current == null) return;
+        EntryPage page = displayed;
+        if (card == null || current == null || page == null) return;
         card.card().removeAllViews();
         if (builtin()) {
-            if (!current.failure().isEmpty() && query.isEmpty()) {
-                card.note(current.failure());
+            if (!page.failure().isEmpty()) {
+                card.note(page.failure());
             } else if (shown.isEmpty()) {
-                card.note(!query.isEmpty() ? "没有找到相关词条。" : cantonese()
+                card.note(!displayedQuery.isEmpty() ? "没有找到相关词条。" : cantonese()
                     ? "还没有自己加的粤语词。加进来的词在粤语方案里打同样的粤拼时出现。"
                     : "还没有自己添加或学到的词。输入拼音可以搜索内置词条。");
             }
@@ -191,12 +230,31 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
             if (collection != null) {
                 String total = "这个词库有 " + NumberPolicy.groupedCount(collection.entryCount());
                 // 待写入的词由键盘在每次收起后自动分批写完（MSIMEInputService 的空闲同步），这里只告诉用户正在进行、不用做什么。
-                card.note(collection.pending() > 0
+                String notice = collection.pending() > 0
                     ? total + "，其中 " + collection.pending() + " 条正在写入键盘。每次用完键盘、收起后会自动接着写，不需要手动操作。"
-                    : total + "。新加的词在下次打开键盘时生效。");
+                    : total + "。新加的词在下次打开键盘时生效。";
+                if (!page.failure().isEmpty()) notice = page.failure();
+                else if (shown.isEmpty()) notice = displayedQuery.isEmpty() ? "还没有词条。" : "没有找到相关词条。";
+                card.note(notice);
+                for (DictionaryCollectionsStore.Word word : shown) {
+                    card.value(word.value(), DictionaryCollectionsStore.displayCode(word.key()),
+                        String.format(Locale.ROOT, "%d", word.weight()));
+                }
             }
         }
+        if (page.index() > 0 || page.hasMore()) {
+            String pageLabel = "第 " + (page.index() + 1)
+                + (page.pageCount() > 0 ? " / " + page.pageCount() : "") + " 页";
+            card.nav("上一页", null, pageLabel, page.index() > 0 ? () -> turnPage(page.index() - 1) : null);
+            card.nav("下一页", null, pageLabel, page.hasMore() ? () -> turnPage(page.index() + 1) : null);
+        }
         card.addView(accentRow("+", "添加词条", this::showAddDialog));
+    }
+
+    /** 翻页只换词条，管理页与当前搜索词都保留。 */
+    private void turnPage(int page) {
+        if (!displayedQuery.equals(query)) return;
+        loadPage(++searchGeneration, query, page, true);
     }
 
     private View accentRow(@Nullable String glyph, String title, Runnable action) {
@@ -210,35 +268,48 @@ public final class LexiconDetailPage extends ReloadingDetailPage {
         query = text;
         int generation = ++searchGeneration;
         main.removeCallbacksAndMessages(null);
-        main.postDelayed(() -> search(generation, text), SEARCH_DELAY_MILLIS);
+        main.postDelayed(() -> loadPage(generation, text, 0, false), SEARCH_DELAY_MILLIS);
     }
 
-    /** 拼音按编码前缀问 Engine（连内置词一起）；粤语词库按粤拼前缀查自己的粤语词；汉字在当前列表里按包含过滤；清空时回到自己的词。 */
-    private void search(int generation, String text) {
+    private void loadPage(int generation, String text, int page, boolean turning) {
         Model current = model;
         if (current == null || contentColumn() == null) return;
+        if (text.isEmpty() && page == 0 && !turning) {
+            setPage(current.firstPage(), "");
+            renderEntries();
+            return;
+        }
+        String id = collectionId();
+        boolean builtin = builtin();
         boolean cantonese = cantonese();
-        String kind = builtinKind(collectionId());
+        String kind = builtinKind(id);
         String code = cantonese ? DictionaryCollectionsStore.normalizeCantonese(text)
             : DictionaryCollectionsStore.normalizePinyin(text).replace("'", "");
-        if (text.isEmpty()) {
-            shown = new ArrayList<>(current.words());
-            renderEntries();
-            return;
-        }
-        if (cantonese ? !DictionaryCollectionsStore.validCantonese(code) : !DictionaryCollectionsStore.validPinyin(code)) {
-            List<DictionaryCollectionsStore.Word> filtered = new ArrayList<>(current.words().size());
-            for (DictionaryCollectionsStore.Word word : current.words()) {
+        boolean validCode = cantonese ? DictionaryCollectionsStore.validCantonese(code) : DictionaryCollectionsStore.validPinyin(code);
+        if (builtin && !text.isEmpty() && !validCode) {
+            // 内置词库继续在个人词条首页里匹配非编码文本。
+            List<DictionaryCollectionsStore.Word> filtered = new ArrayList<>();
+            for (DictionaryCollectionsStore.Word word : current.firstPage().words()) {
                 if (word.value().contains(text)) filtered.add(word);
             }
-            shown = filtered;
+            setPage(new EntryPage(filtered, 0, 0, false, ""), text);
             renderEntries();
             return;
         }
-        HostTask.run(this, context -> DictionaryCollectionsStore.words(context, kind, code, 0, PAGE_SIZE), page -> {
-            if (generation != searchGeneration) return;
-            shown = page != null && page.ok() ? new ArrayList<>(page.value().words()) : new ArrayList<>();
+        HostTask.run(this, context -> builtin ? readBuiltinPage(context, kind, code, page)
+            : readCollectionPage(context, id, text, page), result -> {
+            if (generation != searchGeneration || model != current) return;
+            EntryPage next = result == null ? EntryPage.failed(DictionaryCollectionsStore.failureMessage("")) : result;
+            if (turning && !next.failure().isEmpty()) {
+                MsToast.show(requireContext(), next.failure());
+                return;
+            }
+            setPage(next, text);
             renderEntries();
+            if (turning) {
+                View scroll = scrollView();
+                scroll.post(() -> scroll.scrollTo(0, 0));
+            }
         });
     }
 

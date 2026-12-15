@@ -2,10 +2,12 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import {
+  SettingsLanguageContext,
   WelcomeFlowPage,
   type ImeSetupClient,
   type ImeSetupState,
   type OnboardingActions,
+  type SettingsLanguage,
 } from "@msime/ui";
 
 afterEach(() => {
@@ -819,4 +821,35 @@ test("the splash gives way to the flow on its own", () => {
   act(() => vi.advanceTimersByTime(1));
   expect(screen.queryByRole("button", { name: "跳过开屏" })).toBeNull();
   expect(screen.getByRole("heading", { name: "把水杉加进键盘" })).toBeTruthy();
+});
+
+test("鸿蒙欢迎流程切换语言时保留已选方案和释义", async () => {
+  const actions = makeActions({ platform: "harmony" });
+  const onComplete = vi.fn().mockResolvedValue(undefined);
+  const flow = (language: SettingsLanguage) => (
+    <SettingsLanguageContext.Provider value={language}>
+      <WelcomeFlowPage actions={actions} onComplete={onComplete} signedIn />
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(flow("zh-CN"));
+  fireEvent.click(screen.getByRole("button", { name: "下一步" }));
+  await screen.findByRole("heading", { name: "选一套输入方案" });
+  fireEvent.click(screen.getByRole("radio", { name: /双拼/ }));
+  rerender(flow("en"));
+  expect(screen.getByRole("heading", { name: "Choose an input scheme" })).toBeTruthy();
+  expect(screen.getByRole("radio", { name: /Double Pinyin/ }).getAttribute("aria-checked")).toBe(
+    "true",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Show English definitions" }));
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(screen.getByRole("heading", { name: "Sync across your devices" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Get started" }));
+  await waitFor(() => {
+    expect(onComplete).toHaveBeenCalledWith("xiaohe", {
+      candidateEnglishGloss: true,
+      openAccount: false,
+    });
+  });
+  expect(actions.prepareResources).toHaveBeenCalledOnce();
 });

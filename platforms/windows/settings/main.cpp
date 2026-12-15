@@ -84,6 +84,7 @@
 #include "PunctuationSettings.h"
 #include "QuickPhraseClearModel.h"
 #include "QuickPhraseSettingsModel.h"
+#include "ShiftCandidateSettingsModel.h"
 #include "SentencePackModel.h"
 #include "SchemeResourcePackCatalog.h"
 #include "SettingsDocumentFile.h"
@@ -377,7 +378,7 @@ std::optional<std::string> runtime_options_document() {
 }
 
 bool dictionary_write(std::string const &action);
-fire_and_forget note_dictionary_sync_change(std::string options);
+fire_and_forget note_dictionary_sync_change(std::string options, bool reset = false);
 
 // One request of the 词库 page through msime_client_settings_dictionary, the same code the Tauri settings page runs: a write first has the Server let go of its sessions, and a refusal comes back as the page's code. Blocks, so only off the UI thread.
 Response settings_dictionary_call(std::string const &options, std::string const &action) {
@@ -634,8 +635,25 @@ bool dictionary_write(std::string const &action) {
 }
 
 // 以 local_change 记一次本机改动：只记录、不联网，Rust 按防抖稍后发送；没配网盘时 Rust 只答 dictionary_sync_not_configured。另放到线程池上跑，词库页不等它：Server 的自动同步正在联网时它要等那把文件锁。
-fire_and_forget note_dictionary_sync_change(std::string options) {
+fire_and_forget note_dictionary_sync_change(std::string options, bool reset) {
   co_await resume_background();
+  if (const auto account = account_directory(); !account.empty()) {
+    JsonObject document;
+    document.SetNamedValue(L"state_directory", JsonValue::CreateStringValue(hstring(account.wstring())));
+    JsonObject action;
+    if (reset) {
+      action.SetNamedValue(L"operation", JsonValue::CreateStringValue(L"windows_dictionary_reset"));
+      document.SetNamedValue(L"options", JsonObject::Parse(text(options)));
+    } else {
+      action.SetNamedValue(L"operation", JsonValue::CreateStringValue(L"mark_dirty"));
+      action.SetNamedValue(L"section", JsonValue::CreateStringValue(L"dictionary"));
+    }
+    document.SetNamedValue(L"action", action);
+    const auto body = utf8(document.Stringify());
+    auto result = take_response(msime_client_cloud_sync(
+        reinterpret_cast<const uint8_t *>(body.data()), body.size()));
+    (void)result;
+  }
   (void)dictionary_sync_call(options, R"({"operation":"run","trigger":"local_change"})");
 }
 
@@ -6567,6 +6585,9 @@ private:
   }
 
   void account_signed_out() {
+    account_dictionary_sync_enabled_.reset();
+    account_dictionary_sync_requested_ = false;
+    account_dictionary_sync_line_.clear();
     account_user_.reset();
     account_providers_linked_.clear();
     account_provider_names_.clear();
@@ -6585,6 +6606,9 @@ private:
   }
 
   void enter_account_page() {
+    account_dictionary_sync_enabled_.reset();
+    account_dictionary_sync_requested_ = false;
+    account_dictionary_sync_line_.clear();
     ++account_generation_;
     account_stale_ = true;
     account_loading_ = true;
@@ -7546,6 +7570,7 @@ private:
       record(L"编辑资料", L"社区昵称");
       record(L"设置同步", std::wstring(am::sync_description));
       record(L"绑定 QQ 群助手", std::wstring(am::qq_link_note));
+      record(L"合并用户词库", L"同步自造词和快捷短语");
       record(L"云剪贴板", L"");
       record(L"退出登录", L"");
       record(L"退出所有设备", L"");
@@ -8032,9 +8057,22 @@ private:
       rename_account();
   }
 
-  // 「云端」：云剪贴板是输入工具的面板，仍由共享应用打开（本窗口只剩这几处会拉起共享应用，另外是「词库」页的云词库和屏幕键盘、语音输入和手写的面板）。云词库与共享页一样只在「词库」页给入口。
+  fire_and_forget merge_user_dictionary();
+  static Response call_account_dictionary_sync(std::string const &body);
+  static std::string account_dictionary_sync_body(
+      JsonObject const &action, std::optional<std::string> const &options = std::nullopt);
+  void read_account_dictionary_sync();
+  bool apply_account_dictionary_sync_status(JsonValue const &value);
+  void set_account_dictionary_sync(bool enabled);
+  void run_account_dictionary_sync(std::wstring const &trigger, std::wstring const &choice = {});
+  fire_and_forget choose_account_dictionary_sync(bool cleared);
+  void build_account_dictionary_sync(StackPanel const &group);
+
   void build_account_cloud(StackPanel const &page) {
     auto group = add_group(page, L"云端");
+    build_account_dictionary_sync(group);
+    auto merge = link_row(group, L"合并用户词库", L"", false, [this] { merge_user_dictionary(); });
+    merge.IsEnabled(!account_busy_);
     // 共享页的 MeRow：整行是按钮，行尾「›」。
     auto row = link_row(group, L"云剪贴板", L"", false,
                         [this] { open_shell(nav::shell_links::cloud_clipboard); });
@@ -10999,7 +11037,7 @@ private:
   template <typename Item> StackPanel community_detail_frame(StackPanel const &page) {
     auto &gallery = gallery_for<Item>();
     auto back = button_control(L"← 社区", [this] { gallery_close<Item>(); }, !gallery.action_busy)
-                    .as<Button>();
+                    .template as<Button>();
     A11y::SetName(back, L"返回社区");
     back.HorizontalAlignment(HorizontalAlignment::Left);
     page.Children().Append(back);
@@ -11083,7 +11121,7 @@ private:
     StackPanel actions;
     actions.Orientation(Orientation::Horizontal);
     actions.Spacing(8);
-    auto yes = button_control(confirm_label, std::move(confirm), !busy).as<Button>();
+    auto yes = button_control(confirm_label, std::move(confirm), !busy).template as<Button>();
     yes.Foreground(brush(danger_color()));
     actions.Children().Append(yes);
     actions.Children().Append(button_control(L"取消", std::move(cancel), !busy));
@@ -11118,7 +11156,7 @@ private:
         auto button = button_control(std::to_wstring(value) + L" 星",
                                      [this, value] { gallery_rate<Item>(value); },
                                      !gallery.action_busy)
-                          .as<Button>();
+                          .template as<Button>();
         A11y::SetName(button, hstring(L"评 " + std::to_wstring(value) + L" 星"));
         stars.Children().Append(button);
       }
@@ -11130,7 +11168,7 @@ private:
       auto button = button_control(unpublish_label, [this] {
         gallery_for<Item>().confirm_unpublish = true;
         redraw_gallery<Item>();
-      }, !gallery.action_busy).as<Button>();
+      }, !gallery.action_busy).template as<Button>();
       button.Foreground(brush(danger_color()));
       body.Children().Append(button);
     }
@@ -11151,7 +11189,7 @@ private:
       auto button = button_control(L"举报", [this] {
         gallery_for<Item>().report_open = true;
         redraw_gallery<Item>();
-      }, !gallery.action_busy).as<Button>();
+      }, !gallery.action_busy).template as<Button>();
       button.Foreground(brush(danger_color()));
       body.Children().Append(button);
       return;
@@ -11190,7 +11228,7 @@ private:
     actions.Spacing(8);
     auto submit = button_control(L"提交举报", [this] { gallery_report<Item>(); },
                                  !gallery.action_busy && !gallery.report_reason.empty())
-                      .as<Button>();
+                      .template as<Button>();
     submit.Foreground(brush(danger_color()));
     actions.Children().Append(submit);
     actions.Children().Append(button_control(L"取消", [this] {
@@ -13238,6 +13276,12 @@ private:
                   {{L"horizontal", L"横向"}, {L"vertical", L"纵向"}},
                   L"vertical");
       candidate_page_size_row(layout);
+      // 纠错标注三档仅在 Windows 候选窗接线；缺字段按完整标注，保持旧文档外观不变。
+      select_row(layout, 0xE8D4, L"纠错标注",
+                 L"关闭星号和括号中的原始拼写，或只保留星号。辅助码等其他候选注释照常显示。",
+                 L"candidate_correction_display",
+                 {{L"full", L"完整标注"}, {L"marker", L"仅显示星号"}, {L"hidden", L"关闭"}},
+                 L"full", true);
       // 与共享设置「候选窗口」页的同名开关相同（`HostCapabilities::candidate_page_number`，`candidate-page-number-section.tsx`）：候选窗首行的「1 / 3」和 ‹ › 一起隐藏（`CandidateLayoutSettings.h`），缺值读成开（#10709）。预览只画一页样例，没有页码，不用重画。
       bool_row(layout, 0xE8A9, L"显示页码和翻页按钮",
                L"关闭后候选窗不再显示「1 / 3」和 ‹ ›，仍可用键盘翻页；鼠标滚轮翻页默认关闭，需要时在「输入 › 选词与翻页」里打开。",
@@ -14673,14 +14717,23 @@ private:
                                 }, true);
                               }));
 
+    bool_row(word, 0xE8C1, msime::settings::shift_candidate::title,
+             msime::settings::shift_candidate::help,
+             msime::settings::shift_candidate::field, false);
     bool_row(word, 0xE8AB, L"退格键回退已选候选词",
              L"关闭后，退格只删除剩余拼写，保留已选文字；拼写删空时上屏已选文字。",
              L"backspace_reverts_selection", true);
+    bool_row(word, 0xE8C1, L"二三候选",
+             L"开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。",
+             L"second_third_candidate.enabled", false, true);
     bool_row(word, 0xE8AB, L"Esc 保留已选词",
              L"造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消。",
              L"escape_keeps_selected_word", false);
 
-    // Tab 和 PageUp/PageDown 两组固定开启，不再列出（NavigationPolicy.h 的 preference_navigation，HostCapabilities.tab_page_paging_switches）：关掉只会让它们在组字时被吃掉，并不交还应用。
+    bool_row(word, 0xE765, ism::tab_moves_candidate_title,
+             ism::tab_moves_candidate_help, L"navigation.tab_moves_candidate", false);
+
+    // PageUp/PageDown 始终翻页，Tab 的动作由上面的开关选择。
     const std::array<std::pair<const wchar_t *, const wchar_t *>, 6> paging_keys{{
         {L"minus_equal", L"- / ="},
         {L"comma_period", L", / ."},
@@ -14707,8 +14760,7 @@ private:
              }, word_group);
            }});
     }
-    add_row(word, 0xE8AB, L"翻页方式",
-            L"Shift+Tab / Tab 和 PageUp / PageDown 在候选窗口显示时始终翻页", nullptr,
+    add_row(word, 0xE8AB, L"翻页方式", L"", nullptr,
             checks_panel(std::move(paging_checks), 190));
   }
 
@@ -15402,15 +15454,16 @@ private:
 
     if (in_tab(tab, L"output")) {
       auto output = add_group(page, L"输出");
-      // 「中文输出」与共享页 TraditionalChineseOutputSection 一样是简体 / 繁体两段；粤拼的存储值是简体开关，其他方案仍是繁体开关。
+      // 「中文输出」主行保持简体 / 繁体两段；选繁体时再显示共享偏好里的变体行。
       const auto scheme = document_.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W);
       const bool cantonese = scheme == L"cantonese";
       const bool traditional = cantonese
                                    ? !document_.Boolean(L"cantonese_simplified_output", false)
                                    : document_.Boolean(L"traditional_chinese_output", false);
+      const auto stored_variant = document_.String(L"traditional_chinese_variant", L"s2t");
+      const auto variant = stored_variant == L"s2tw" || stored_variant == L"s2twp" ? stored_variant : L"s2t";
       add_row(output, 0xE8C1, L"中文输出",
-              ism::chinese_output_description(
-                  traditional, scheme),
+              ism::chinese_output_description(traditional, scheme, variant),
               segmented_control(L"中文输出", {{L"simplified", L"简体"}, {L"s2t", L"繁体"}},
                                 traditional ? L"s2t" : L"simplified",
                                 [this, cantonese](std::wstring const &value) {
@@ -15421,6 +15474,19 @@ private:
                                       doc.SetBoolean(L"traditional_chinese_output", value == L"s2t");
                                   }, true);
                                 }));
+      if (traditional && !cantonese) {
+        add_row(output, 0xE8C1, L"繁体变体",
+                L"选择标准繁体、台湾正体或台湾惯用词；切换简体时保留此选择",
+                segmented_control(L"繁体变体",
+                                  {{L"s2t", L"标准繁体"}, {L"s2tw", L"台湾正体"},
+                                   {L"s2twp", L"台湾用词"}},
+                                  variant,
+                                  [this](std::wstring const &value) {
+                                    change([&](PreferencesDocument &doc) {
+                                      doc.SetString(L"traditional_chinese_variant", value);
+                                    }, true);
+                                  }));
+      }
       bool_row(output, 0xE8D2, L"中英文之间加空格",
                L"一次上屏的文字里，汉字与英文字母、数字相邻处自动加一个空格，如「用Rust写」上屏为「用 Rust 写」。两次上屏之间不加；网址、日期等快捷模式和全角输入不受影响，译文和释义上屏、常用语、剪贴板和语音结果也不加",
                L"chinese_english_spacing", false);
@@ -15740,16 +15806,20 @@ private:
     bool_row(punctuation, 0xE943, L"成对标点自动补全",
              L"输入左侧符号时自动补全右侧符号，并将光标置于中间",
              L"paired_punctuation", false);
-    // 「更多选项」：方头括号样式、智能标点总开关和它的四个细分开关。细分开关只在智能标点打开时才起作用，所以总开关关着时变灰，值不动。搜索落在其中任何一行时展开。Windows 没有「大写锁定时使用英文标点」一行（HostCapabilities 的 caps_lock_punctuation 只在 macOS 为真）。
+    // 「更多选项」：方头括号样式、智能标点总开关和它的四个细分开关，以及大写锁定时使用英文标点。细分开关只在智能标点打开时才起作用，所以总开关关着时变灰，值不动。搜索落在其中任何一行时展开。
     auto rows = add_fold(
         punctuation, L"更多选项",
-        punctuation_more_open_ || focus_row_ == L"方头括号样式" || focus_row_ == L"保留英文的标点" ||
+        punctuation_more_open_ || focus_row_ == L"方头括号样式" || focus_row_ == L"大写锁定时使用英文标点" ||
+            focus_row_ == L"保留英文的标点" ||
             focus_row_ == L"智能标点" ||
             focus_row_ == L"重复标点转中文" || focus_row_ == L"中文标点后按空格转换" ||
             focus_row_ == L"数字后直出" || focus_row_ == L"字母后直出",
         [this](bool expanded) { punctuation_more_open_ = expanded; });
     select_row(rows, 0xE8C1, L"方头括号样式", L"中文标点下 [ ] 键输出的括号",
                L"bracket_style", {{L"solid", L"实心 【 】"}, {L"hollow", L"空心 〖 〗"}}, L"solid");
+    bool_row(rows, 0xE8EE, L"大写锁定时使用英文标点",
+             L"大写锁定打开时，中文模式下没有组字的标点按英文标点输出",
+             L"caps_lock_ascii_punctuation", false);
     // 保留英文的标点（#11890）：21 个键各一个复选框，规则在 PunctuationSettings.h，与 iOS、Android 相同。
     {
       const auto stored = document_.Strings(ps::preserve_english_key);
@@ -16511,15 +16581,16 @@ private:
             toggle_hotkey_recorder({L"add_selected_word", L"选中文字造词", L"add-selected-word-recorder", false}));
   }
 
-  // 「按键速查」组（共享页 CandidateShortcutReference 加 PanelShortcutRow）：候选窗口显示时各键做什么，只读。翻页的几组按现在生效的列出（Tab 和 PageUp / PageDown 固定算开），只有一组时和其他行一样放在行尾，多组时排到标题下方；鼠标滚轮、上下键、左右键和以词定字只在开着时列出。Windows 没有「数字键选词」开关，数字键总能选词。
+  // 按当前设置列出候选窗口中的键位。翻页有多组键时，键帽放在标题下方。
   void build_shortcut_reference(StackPanel const &page) {
     auto group = add_group(page, L"按键速查");
     add_row(group, 0xE765, L"选择候选", L"", key_cap(L"Space 或 1–9"));
+    const bool tab_moves_candidate = document_.Boolean(L"navigation.tab_moves_candidate", false);
     std::vector<std::wstring> paging;
     for (auto const &keys : ism::paging_keys) {
       const bool stored = document_.Boolean(L"navigation." + std::wstring(keys.id),
                                             keys.id != L"brackets");
-      if (ism::paging_keys_on(keys, stored))
+      if (ism::paging_keys_on(keys, stored, tab_moves_candidate))
         paging.emplace_back(keys.chord);
     }
     if (paging.size() == 1) {
@@ -16537,6 +16608,8 @@ private:
     }
     if (document_.Boolean(L"navigation.mouse_wheel", false))
       add_row(group, 0xE765, L"候选窗口翻页", L"", key_cap(L"鼠标滚轮"));
+    if (tab_moves_candidate)
+      add_row(group, 0xE765, L"移动候选项", L"", key_cap(L"Shift+Tab / Tab"));
     if (document_.Boolean(L"navigation.arrows", true))
       add_row(group, 0xE765, L"移动候选项", L"", key_cap(L"↑ / ↓"));
     // 打开左右键移动候选时，左右键先编辑输入串，光标到了这一端才移高亮。
@@ -16649,7 +16722,7 @@ private:
             request.SetNamedValue(L"options", JsonValue::Parse(text(options)));
             auto response = account_call(account_body(request));
             if (response.ok)
-              note_dictionary_sync_change(options);
+              note_dictionary_sync_change(options, true);
             return response;
           }
           return settings_dictionary_call(options, body);
@@ -27693,7 +27766,7 @@ private:
     std::vector<std::pair<std::wstring, std::wstring>> rows;
   };
 
-  // 帮助视图的内容，照 macOS「帮助」子页（`help-settings-page.tsx` 的 `macosHelpCards`）的三张卡片和问法写 Windows 自己的：按键用 Windows 的（Win+Space、Ctrl+Shift+Space、Alt+Shift+H），设置的位置写本窗口的页名，系统路径是 Windows 设置的「语言和区域」。「候选词释义」一张对应 GlossColumnPolicy.h 的释义列快捷键：macOS 的 Option / Control 加数字在 Windows 上是 Alt / Ctrl 加数字，Tab / Shift+Tab 在高亮候选有释义时换列、没有释义时照常翻页。默认方案取本版本的 `MSIME_EDITION_DEFAULT_SCHEME_W`（五笔、日语、越南语、藏文各版不是全拼）。翻页的默认键组取共享偏好的默认值（`NavigationPreferences::default`）。
+  // 帮助视图的内容，照 macOS「帮助」子页（`help-settings-page.tsx` 的 `macosHelpCards`）的三张卡片和问法写 Windows 自己的：按键用 Windows 的（Win+Space、Ctrl+Shift+Space、Alt+Shift+H），设置的位置写本窗口的页名，系统路径是 Windows 设置的「语言和区域」。「候选词释义」一张对应 GlossColumnPolicy.h 的释义列快捷键：macOS 的 Option / Control 加数字在 Windows 上是 Alt / Ctrl 加数字，默认情况下，Tab / Shift+Tab 在高亮候选有释义时换列、没有释义时翻页。默认方案取本版本的 `MSIME_EDITION_DEFAULT_SCHEME_W`（五笔、日语、越南语、藏文各版不是全拼）。翻页的默认键组取共享偏好的默认值（`NavigationPreferences::default`）。
   static std::vector<HelpCard> const &help_cards() {
     static const std::vector<HelpCard> cards{
         {L"开始输入",
@@ -27702,14 +27775,14 @@ private:
                                  MSIME_EDITION_DEFAULT_SCHEME_W)) +
                              L"输入法。"},
           {L"Shift", L"在中文和英文之间切换。切换时光标附近会短暂显示「中」或「英」，可以在「输入 › 中英文」里关掉。"},
-          {L"数字键 1–9", L"选中候选窗口里对应位置的词，空格上屏第一个。"},
-          {L"翻页", L"默认是减号和等号（- / =）以及逗号和句号（, / .），PageUp / PageDown 在候选窗口显示时也能翻页，Tab / Shift+Tab 在高亮的候选没有释义时也能翻页。在「输入 › 选词与翻页」的翻页方式里可以换成方括号（[ / ]）。"},
+          {L"数字键 1–9", L"选中候选窗口里对应位置的词，空格上屏高亮项。"},
+          {L"翻页", L"默认是减号和等号（- / =）以及逗号和句号（, / .），PageUp / PageDown 在候选窗口显示时也能翻页，默认情况下，高亮的候选没有释义时，Tab / Shift+Tab 也能翻页。在「输入 › 选词与翻页」的翻页方式里可以换成方括号（[ / ]）。"},
           {L"Ctrl+Shift+Space", L"切换全角与半角。中文模式下也可以按 Alt+Shift+H，在「快捷键」页可以关掉它。"}}},
         {L"候选词释义",
          {{L"离线优先", L"常见词直接用本机的离线词库，不联网、没有延迟。选了在线服务后，生僻字和多字词的释义可能要等半秒左右才出现。"},
           {L"在线释义", L"默认不联网。只有在「标点与翻译」页的「翻译服务」标签里选了腾讯云、小牛翻译、自定义服务或「水杉账号」后，才会把当前页的中文候选词发给所选服务；选「水杉账号」会发到 api.msime.app，没有登录时用本机的匿名账号。"},
           {L"两种语言", L"可以同时显示两种语言的释义，在标点与翻译页「候选词翻译」的「更多选项」里选第二种语言。"},
-          {L"Tab", L"在候选词和它的释义之间切换要上屏的那一列，Shift+Tab 反向。切到哪一列，那一列就会加下划线，数字键和空格上屏的都是它。高亮的候选没有释义时，Tab 照常翻页。"},
+          {L"Tab", L"在候选词和它的释义之间切换要上屏的那一列，Shift+Tab 反向。切到哪一列，那一列就会加下划线，数字键和空格上屏的都是它。开启「Tab 移动候选」后，Tab 和 Shift+Tab 移动候选高亮。"},
           {L"Alt / Ctrl + 数字", L"不切换，直接上屏那一格的释义：Alt 是目标语言，Ctrl 是第二种语言。"}}},
         {L"遇到问题",
          {{L"输入法列表里没有", L"到 Windows「设置 › 时间和语言 › 语言和区域」，在这门语言的「语言选项」里添加水杉输入法；没添加时本窗口顶上也会提示「去添加」。刚安装或刚更新过时，可能需要切到别的输入法再切回来。"},
@@ -28673,6 +28746,9 @@ private:
   std::optional<Response> account_pending_status_;
   std::optional<Response> account_pending_providers_;
   std::optional<AccountUser> account_user_;
+  std::optional<bool> account_dictionary_sync_enabled_;
+  bool account_dictionary_sync_requested_ = false;
+  std::wstring account_dictionary_sync_line_;
   std::vector<std::wstring> account_providers_linked_;
   am::ProviderNames account_provider_names_;
   bool account_email_ = false;
@@ -28972,6 +29048,9 @@ private:
   bool refresh_after_pointer_ = false;
   Microsoft::UI::Dispatching::DispatcherQueueTimer pointer_timer_{nullptr};
 };
+
+#include "AccountDictionaryMerge.inl"
+#include "AccountDictionarySync.inl"
 
 // Without a XAML compiler the application supplies the metadata provider itself; the WinUI controls' own provider answers for every type this window uses.
 struct App : ApplicationT<App, Markup::IXamlMetadataProvider> {

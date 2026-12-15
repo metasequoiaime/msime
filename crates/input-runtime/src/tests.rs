@@ -5554,6 +5554,7 @@ fn real_engine_options(root: &std::path::Path) -> msime_engine::host::EngineOpti
         shuangpin_preedit_separated: false,
         force_cantonese_shuangpin: false,
         cantonese_output_conversion: None,
+        cantonese_reading: false,
         single_character_only: false,
         caret_edit_suffix: false,
         learning: false,
@@ -11071,6 +11072,7 @@ mod date_time_menu_order;
 mod deferred_scorer;
 mod grid_helpcode;
 mod sentence_pool;
+mod sentence_readings;
 mod sentence_start;
 
 mod settled_async;
