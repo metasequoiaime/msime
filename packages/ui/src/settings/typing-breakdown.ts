@@ -71,16 +71,19 @@ const notInputMethods = new Set([
 /**
  * 统计概览上的「输入方式」：26 键（九宫格和 14 键以外的所有键盘方案）、14 键、9 键、语音和手写。AI 改写、回复和未分类字符不算输入方式，不计入。分组方式与 Android 的 `TypingStatisticsSummary.methods` 一致。
  */
-export function summaryMethods(sources: Record<string, number>): BreakdownShare[] {
+export function summaryMethods(
+  sources: Record<string, number>,
+  text: SettingsText = (chinese) => chinese,
+): BreakdownShare[] {
   const full = Object.keys(sources)
     .filter((key) => !notInputMethods.has(key))
     .reduce((sum, key) => sum + count(sources, key), 0);
   return shares([
-    ["26 键", full],
-    ["14 键", count(sources, "fourteenKey")],
-    ["18 键", count(sources, "eighteenKey")],
-    ["9 键", count(sources, "nineKey")],
-    ["语音", count(sources, "voice")],
-    ["手写", count(sources, "handwriting")],
+    [text("26 键", "26-key"), full],
+    [text("14 键", "14-key"), count(sources, "fourteenKey")],
+    [text("18 键", "18-key"), count(sources, "eighteenKey")],
+    [text("9 键", "9-key"), count(sources, "nineKey")],
+    [text("语音", "Voice"), count(sources, "voice")],
+    [text("手写", "Handwriting"), count(sources, "handwriting")],
   ]);
 }

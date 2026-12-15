@@ -131,12 +131,18 @@ export function speedDelta(
 }
 
 /** 每字按键数与上周相比；两周都有值时才有值，否则为 null。 */
-export function perKeyDelta(current: number | null, previous: number | null): string | null {
+export function perKeyDelta(
+  current: number | null,
+  previous: number | null,
+  text = chineseText,
+): string | null {
   if (current === null || previous === null) return null;
   const difference = Math.round(current * 10) - Math.round(previous * 10);
-  if (difference === 0) return "和上周持平";
+  if (difference === 0) return text("和上周持平", "Same as last week");
   const amount = tenths(Math.abs(difference) / 10);
-  return difference < 0 ? `比上周少 ${amount} 次` : `比上周多 ${amount} 次`;
+  return difference < 0
+    ? text(`比上周少 ${amount} 次`, `Down ${amount} from last week`)
+    : text(`比上周多 ${amount} 次`, `Up ${amount} from last week`);
 }
 
 const hoursPerDay = 24;
@@ -169,9 +175,16 @@ export function peakLabel(window: PeakWindow | null, text = chineseText): string
 }
 
 /** 把 `2026-09-28` 写成 `9 月 28 日`；其他输入原样返回。 */
-export function monthDay(day: string): string {
-  const match = /^\d{4}-(\d{2})-(\d{2})$/.exec(day);
-  return match ? `${Number(match[1])} 月 ${Number(match[2])} 日` : day;
+export function monthDay(day: string, text = chineseText): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!match) return day;
+  const month = Number(match[2]);
+  const date = Number(match[3]);
+  const english = new Date(Number(match[1]), month - 1, date).toLocaleDateString("en", {
+    month: "short",
+    day: "numeric",
+  });
+  return text(`${month} 月 ${date} 日`, english);
 }
 
 /** `YYYY-MM-DD` 本地日是星期几，`一` … `日`；日期格式不对时为空串。 */
