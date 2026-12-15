@@ -617,6 +617,79 @@ test("the 2-in-1 handwriting instructions sit on the merged screen keyboard page
   expect(groupTitles(handwriting)).toEqual(["HarmonyOS 键盘手写"]);
 });
 
+test("鸿蒙手机手写页用英语保留预览、颜色枚举及识别延迟", async () => {
+  const loadFeedback = vi.fn().mockResolvedValue(padFeedback);
+  const saveFeedback = vi.fn(async (next: MobileKeyboardFeedback) => next);
+  const client: SettingsClient = {
+    load: vi.fn().mockResolvedValue(snapshot()),
+    save: vi.fn(),
+    host: testHost({ platform: "harmony", mobile_settings: true }),
+    home: { openKeyboard: vi.fn() },
+    mobileKeyboardFeedback: { load: loadFeedback, save: saveFeedback },
+  };
+  const view = (language: SettingsLanguage) => (
+    <SettingsPage initialPage="handwriting" client={client} language={language} />
+  );
+  const { rerender } = render(view("en"));
+  await settingsFormReady();
+  const page = screen.getByRole("group", { name: "Handwriting" });
+  await waitFor(() => expect(groupTitles(page)).toEqual(["Preview", "Writing", "Strokes"]));
+  expect(
+    within(page).getByRole("button", { name: /Help for Strokes: Handwriting uses the system/ }),
+  ).toBeTruthy();
+  const preview = page.querySelector("[data-handwriting-preview]");
+  expect(preview?.querySelectorAll("path")).toHaveLength(4);
+  const delay = within(page).getByRole("slider", { name: "Recognition delay" });
+  expect(delay).toHaveProperty("value", "600");
+  const loads = loadFeedback.mock.calls.length;
+  const picker = openSheet("Stroke color");
+  expect(within(picker).getByRole("button", { name: "Follow skin" })).toBeTruthy();
+  rerender(view("zh-CN"));
+  expect(screen.getByRole("dialog", { name: "笔迹颜色" })).toBe(picker);
+  expect(within(picker).getByRole("button", { name: "蓝色" })).toBeTruthy();
+  expect(loadFeedback).toHaveBeenCalledTimes(loads);
+  expect(saveFeedback).not.toHaveBeenCalled();
+  rerender(view("en"));
+  fireEvent.click(within(picker).getByRole("button", { name: "Blue" }));
+  await waitFor(() =>
+    expect(saveFeedback).toHaveBeenCalledExactlyOnceWith({
+      ...padFeedback,
+      handwritingStrokeColor: "blue",
+    }),
+  );
+  expect(preview?.querySelector("svg")?.getAttribute("stroke")).toBe("#2F6FDB");
+  fireEvent.change(delay, { target: { value: "900" } });
+  await waitFor(() =>
+    expect(saveFeedback).toHaveBeenLastCalledWith({
+      ...padFeedback,
+      handwritingStrokeColor: "blue",
+      handwritingDelayMs: 900,
+    }),
+  );
+  expect(client.save).not.toHaveBeenCalled();
+});
+
+test("鸿蒙二合一的英语手写标签显示 OpenHarmony 主机名与启用说明", async () => {
+  const { saveFeedback } = renderSettings({
+    page: "handwriting",
+    mobile: false,
+    osName: "OpenHarmony",
+    feedback: padFeedback,
+    language: "en",
+  });
+  await settingsFormReady();
+  const page = within(screen.getByRole("group", { name: "Keyboard & Handwriting" }));
+  fireEvent.click(page.getByRole("tab", { name: "Handwriting" }));
+  const panel = within(page.getByRole("tabpanel", { name: "Handwriting" }));
+  expect(screen.getByText("Set up handwriting recognition and input.")).toBeTruthy();
+  const section = within(panel.getByRole("region", { name: "OpenHarmony keyboard handwriting" }));
+  expect(section.getByText(/Open the on-screen keyboard from the floating toolbar/)).toBeTruthy();
+  expect(section.getByText(/Your strokes stay on this device/)).toBeTruthy();
+  expect(section.getByRole("button", { name: "Open system input settings" })).toBeTruthy();
+  expect(section.queryByRole("slider")).toBeNull();
+  expect(saveFeedback).not.toHaveBeenCalled();
+});
+
 // ---- 键盘 ----
 
 test("the phone keyboard page opens with 布局 and its Chinese keyboard choice", async () => {

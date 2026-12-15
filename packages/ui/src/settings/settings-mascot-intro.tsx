@@ -27,7 +27,11 @@ const introductions: Partial<Record<SettingsPageId, SettingsMascotIntro>> = {
     description: "设置标点、候选释义与翻译服务。",
     englishDescription: "Configure punctuation, candidate definitions, and translation services.",
   },
-  handwriting: { scene: "notes", description: "设置手写识别与输入方式。" },
+  handwriting: {
+    scene: "notes",
+    description: "设置手写识别与输入方式。",
+    englishDescription: "Set up handwriting recognition and input.",
+  },
   skin: {
     scene: "welcome",
     description: "选择皮肤与配色；候选窗口的布局、字体和显示方式在「候选窗口」中设置。",
@@ -66,8 +70,16 @@ const tabIntroductions: {
     recording: { scene: "settings", description: "调整录音提示音与录音期间的静音行为。" },
   },
   "screen-keyboard": {
-    keyboard: { scene: "input", description: "调整屏幕键盘布局与外观。" },
-    handwriting: { scene: "notes", description: "设置手写识别与输入方式。" },
+    keyboard: {
+      scene: "input",
+      description: "调整屏幕键盘布局与外观。",
+      englishDescription: "Adjust the on-screen keyboard layout and appearance.",
+    },
+    handwriting: {
+      scene: "notes",
+      description: "设置手写识别与输入方式。",
+      englishDescription: "Set up handwriting recognition and input.",
+    },
   },
   tools: {
     clipboard: { scene: "sync", description: "设置剪贴板历史的保存与云端同步。" },
