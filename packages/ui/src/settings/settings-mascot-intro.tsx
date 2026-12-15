@@ -34,7 +34,11 @@ const introductions: Partial<Record<SettingsPageId, SettingsMascotIntro>> = {
   "typing-statistics": { scene: "notes", description: "查看输入统计与使用习惯。" },
   plugins: { scene: "settings", description: "管理插件与功能扩展。" },
   ai: { scene: "notes", description: "配置候选辅助与文本处理服务。" },
-  account: { scene: "sync", description: "管理账号与跨设备设置同步。" },
+  account: {
+    scene: "sync",
+    description: "管理账号与跨设备设置同步。",
+    englishDescription: "Manage your account and sync settings across devices.",
+  },
   community: {
     scene: "welcome",
     description: "发现主题、词库与社区作品。",

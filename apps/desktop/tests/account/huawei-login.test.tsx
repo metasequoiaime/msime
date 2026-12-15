@@ -5,10 +5,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, expect, test, vi } from "vitest";
 import {
   AccountPage,
+  SettingsPage,
   type AccountClient,
   type AccountProviders,
   type AccountUser,
 } from "@msime/ui";
+import { testHost } from "../support/host";
 import { termsUrl, privacyUrl } from "../../../../packages/ui/src/settings/app-resources";
 import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 import { LoginSheet } from "../../../../packages/ui/src/account/login-sheet";
@@ -193,6 +195,41 @@ test("别的平台不变：没有 huaweiLogin 的宿主即使服务端开着华�
   const { dialog } = sheet(desktopClient());
   expect(dialog.queryByRole("button", { name: "华为账号登录" })).toBeNull();
   expect(dialog.getByRole("button", { name: "使用 Google 登录" })).not.toBeNull();
+});
+
+test("鸿蒙二合一的英文账号入口按已有能力显示并沿用同意门", async () => {
+  const account = harmonyClient();
+  render(
+    <SettingsPage
+      initialPage="account"
+      language="en"
+      client={{
+        host: testHost({ platform: "harmony", mobile_settings: false, panel_windows: true }),
+        load: vi.fn().mockResolvedValue({ format_version: 1, revision: 1, preferences: {} }),
+        save: vi.fn(),
+        account,
+      }}
+    />,
+  );
+  expect(await screen.findByRole("heading", { name: "Welcome to Metasequoia" })).toBeTruthy();
+  expect(screen.getByText("Manage your account and sync settings across devices.")).toBeTruthy();
+  expect(screen.getByText("Sign in to sync dictionaries across devices.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Continue with email" }));
+  expect(screen.getByRole("heading", { name: "Email sign-in" })).toBeTruthy();
+  fireEvent.change(screen.getByRole("textbox", { name: "Email address" }), {
+    target: { value: "synthetic@example.test" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Get code" }));
+  expect(account.requestCode).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Get code" }));
+  const code = await screen.findByRole("textbox", { name: "6-digit code" });
+  fireEvent.change(code, { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(await screen.findByRole("button", { name: "Edit profile" })).toBeTruthy();
+  expect(account.requestCode).toHaveBeenCalledExactlyOnceWith("email", "synthetic@example.test");
+  expect(account.login).toHaveBeenCalledExactlyOnceWith("synthetic-challenge", "123456");
 });
 
 test("桌面式账号页（鸿蒙 2in1）同样给出华为账号登录、要先勾选同意，登录后读个人资料", async () => {

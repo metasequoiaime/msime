@@ -19,6 +19,7 @@ import { useToast } from "../core/toast";
 import { useTemporaryFlag } from "../core/use-temporary-flag";
 import { privacyUrl } from "../settings/app-resources";
 import type { SettingsPageId } from "../settings/settings-page-registry";
+import { useLatestRef } from "../core/use-latest-ref";
 import { useSettingsText } from "../settings/settings-language";
 import * as account from "./account-style";
 import { AccountAvatar } from "./account-avatar";
@@ -241,6 +242,7 @@ function AccountDetailsPage({
   onReplayOnboarding?: () => void;
 }) {
   const text = useSettingsText();
+  const currentText = useLatestRef(text);
   const mobile =
     mobileOverride ?? (platform === "android" || platform === "ios" || platform === "harmony");
   // 鸿蒙手机画重新设计的「我的」；它的 2-in-1 保留桌面页，其他触屏宿主保留各自原来的页面。
@@ -312,7 +314,7 @@ function AccountDetailsPage({
     onClearedExpired: () => {
       clearSession();
       setSessionUnreadable(false);
-      setNotice("已清除失效登录状态。");
+      setNotice(currentText.current("已清除失效登录状态。", "Cleared the expired sign-in."));
     },
   });
   const refreshProviders = () => {
@@ -383,7 +385,8 @@ function AccountDetailsPage({
       if (!mounted.current || generation !== clientGeneration.current) return;
       const [status, available] = results;
       if (available.status === "fulfilled") applyProviders(available.value);
-      else if (!isAccountCancellation(available.reason)) setError(accountMessage(available.reason));
+      else if (!isAccountCancellation(available.reason))
+        setError(accountMessage(available.reason, currentText.current));
       if (status.status === "fulfilled") {
         setSessionUnreadable(false);
         const nextUser = status.value.user ?? null;
@@ -399,18 +402,18 @@ function AccountDetailsPage({
               generation === clientGeneration.current &&
               !isAccountCancellation(profileError)
             )
-              setError(accountMessage(profileError));
+              setError(accountMessage(profileError, currentText.current));
           }
         }
       } else {
         if (!isAccountCancellation(status.reason)) {
-          setError(accountMessage(status.reason));
+          setError(accountMessage(status.reason, currentText.current));
           setSessionUnreadable(true);
         }
       }
       if (mounted.current && generation === clientGeneration.current) setLoading(false);
     });
-  }, [client, clientGeneration, mounted]);
+  }, [client, clientGeneration, currentText, mounted]);
 
   const chooseChannel = (value: AccountChannel) => {
     cancelGoogle();
@@ -434,7 +437,7 @@ function AccountDetailsPage({
       setCode("");
       await loadProfile(result.generation);
       if (!mounted.current || result.generation !== clientGeneration.current) return;
-      setNotice("登录成功。");
+      setNotice(currentText.current("登录成功。", "Signed in."));
       onLoginComplete?.();
     });
   };
@@ -556,7 +559,7 @@ function AccountDetailsPage({
       setUser(result.user);
       await loadProfile(generation);
       if (!mounted.current || generation !== clientGeneration.current) return;
-      setNotice("登录成功。");
+      setNotice(currentText.current("登录成功。", "Signed in."));
       onLoginComplete?.();
     });
   };
@@ -573,7 +576,7 @@ function AccountDetailsPage({
       setUser(result.user);
       await loadProfile(generation);
       if (!mounted.current || generation !== clientGeneration.current) return;
-      setNotice("登录成功。");
+      setNotice(currentText.current("登录成功。", "Signed in."));
       onLoginComplete?.();
     });
   };
@@ -586,7 +589,7 @@ function AccountDetailsPage({
       setUser(result.user);
       await loadProfile(result.generation);
       if (!mounted.current || result.generation !== clientGeneration.current) return;
-      setNotice("登录成功。");
+      setNotice(currentText.current("登录成功。", "Signed in."));
       onLoginComplete?.();
     });
   };
@@ -736,6 +739,20 @@ function AccountDetailsPage({
     );
   }
 
+  const accountIntro =
+    platform === "harmony"
+      ? client.settingsSync
+        ? text(
+            "登录后在设备之间同步设置和词库",
+            "Sign in to sync settings and dictionaries across devices.",
+          )
+        : text("登录后在设备之间同步词库", "Sign in to sync dictionaries across devices.")
+      : mobile
+        ? "登录，分享你的键盘设计"
+        : client.settingsSync
+          ? "登录后在设备之间同步设置和词库，还可以发布你的候选窗口皮肤"
+          : "登录后在设备之间同步词库，还可以发布你的候选窗口皮肤";
+
   return (
     <div className={account.page}>
       {!user && onCancelLogin && (
@@ -747,9 +764,9 @@ function AccountDetailsPage({
             }}
             className="secondary"
             disabled={busy && !(googleWaiting && client.googleCancel)}
-            label="取消"
+            label={text("取消", "Cancel")}
           />
-          <h2 className={account.heading}>登录水杉</h2>
+          <h2 className={account.heading}>{text("登录水杉", "Sign in to Metasequoia")}</h2>
         </div>
       )}
       <AccountStatusMessages
@@ -762,7 +779,7 @@ function AccountDetailsPage({
           type="button"
           className={`${account.section} ${account.hero} ${account.profileCard}`}
           disabled={busy}
-          aria-label="编辑个人资料"
+          aria-label={text("编辑个人资料", "Edit profile")}
           onClick={() => {
             if (mobile && typeof window !== "undefined") {
               openSubpage("profile");
@@ -775,7 +792,9 @@ function AccountDetailsPage({
           <AccountAvatar user={user} load={client.avatar} size="medium" />
           <div>
             <h2 className={account.heading}>{user.preferredName}</h2>
-            <p className={account.note}>{user.email ?? "水杉账号已登录"}</p>
+            <p className={account.note}>
+              {user.email ?? text("水杉账号已登录", "Signed in to Metasequoia")}
+            </p>
           </div>
           <span className={account.profileChevron} aria-hidden="true">
             ›
@@ -790,20 +809,18 @@ function AccountDetailsPage({
             <div>
               <h2 className={account.heading}>
                 {channel === "email"
-                  ? "邮箱登录"
+                  ? text("邮箱登录", "Email sign-in")
                   : channel === "phone"
-                    ? "手机号登录"
-                    : "欢迎来到水杉"}
+                    ? text("手机号登录", "Phone sign-in")
+                    : text("欢迎来到水杉", "Welcome to Metasequoia")}
               </h2>
               <p className={account.note}>
                 {channel
-                  ? "我们会发送一个 6 位验证码完成登录"
-                  : mobile
-                    ? "登录，分享你的键盘设计"
-                    : // 宿主接了设置同步（`settingsSync`）才许诺同步设置；三个桌面宿主都接了。
-                      client.settingsSync
-                      ? "登录后在设备之间同步设置和词库，还可以发布你的候选窗口皮肤"
-                      : "登录后在设备之间同步词库，还可以发布你的候选窗口皮肤"}
+                  ? text(
+                      "我们会发送一个 6 位验证码完成登录",
+                      "We’ll send a 6-digit code to sign you in.",
+                    )
+                  : accountIntro}
               </p>
             </div>
           </div>
@@ -823,7 +840,7 @@ function AccountDetailsPage({
                     action={signInWithApple}
                     className={account.provider}
                     disabled={busy}
-                    label="使用 Apple 登录"
+                    label={text("使用 Apple 登录", "Continue with Apple")}
                   />
                 )}
                 {googleAvailable && (
@@ -831,37 +848,50 @@ function AccountDetailsPage({
                     action={signInWithGoogle}
                     className={account.provider}
                     disabled={busy}
-                    label={googleWaiting ? "正在等待浏览器完成 Google 登录…" : "使用 Google 登录"}
+                    label={
+                      googleWaiting
+                        ? text(
+                            "正在等待浏览器完成 Google 登录…",
+                            "Waiting for Google sign-in in your browser…",
+                          )
+                        : text("使用 Google 登录", "Continue with Google")
+                    }
                   />
                 )}
                 {googleWaiting && client.googleCancel && (
                   <ActionButton
                     action={cancelGoogle}
                     className={account.link}
-                    label="取消 Google 登录"
+                    label={text("取消 Google 登录", "Cancel Google sign-in")}
                   />
                 )}
                 {providers.email && (
                   <ActionButton
                     action={() => chooseChannel("email")}
                     className={account.provider}
-                    label="邮箱登录"
+                    label={text("邮箱登录", "Continue with email")}
                   />
                 )}
                 {providers.phone && (
                   <ActionButton
                     action={() => chooseChannel("phone")}
                     className={account.provider}
-                    label="手机号登录"
+                    label={text("手机号登录", "Continue with phone number")}
                   />
                 )}
                 {enabledProviders === 0 && (
                   <p className={`${account.muted} text-center`}>
                     {providersLoaded
-                      ? "当前没有可用的验证码登录方式，请稍后重试。"
+                      ? text(
+                          "当前没有可用的验证码登录方式，请稍后重试。",
+                          "No verification methods are available. Try again later.",
+                        )
                       : busy
-                        ? "正在加载登录方式…"
-                        : "登录方式加载失败，请重试。"}
+                        ? text("正在加载登录方式…", "Loading sign-in methods…")
+                        : text(
+                            "登录方式加载失败，请重试。",
+                            "Could not load sign-in methods. Try again.",
+                          )}
                   </p>
                 )}
               </div>
@@ -873,7 +903,7 @@ function AccountDetailsPage({
                       action={refreshProviders}
                       className={account.link}
                       disabled={busy}
-                      label="刷新登录方式"
+                      label={text("刷新登录方式", "Refresh sign-in methods")}
                     />
                   )}
                   {sessionUnreadable && (
@@ -881,7 +911,7 @@ function AccountDetailsPage({
                       action={clearExpired}
                       className={account.link}
                       disabled={busy}
-                      label="清除失效登录状态"
+                      label={text("清除失效登录状态", "Clear expired sign-in")}
                     />
                   )}
                 </div>
@@ -901,7 +931,7 @@ function AccountDetailsPage({
                   action={() => setChannel(null)}
                   className={account.link}
                   disabled={busy}
-                  label="取消"
+                  label={text("取消", "Cancel")}
                 />
               </div>
             </div>
@@ -927,7 +957,7 @@ function AccountDetailsPage({
             className={account.modal}
             role="dialog"
             aria-modal="true"
-            aria-label="编辑个人资料"
+            aria-label={text("编辑个人资料", "Edit profile")}
           >
             <div className={account.modalHeading}>
               <h2 className={account.heading}>编辑资料</h2>
