@@ -143,6 +143,7 @@ public final class MSIMEInputService extends InputMethodService {
     ImePanelLayout imePanelLayout;
     /** 输入法窗口里画在面板之上的层，见 {@link ImeOverlayHost}。 */
     ImeOverlayHost imeOverlayHost;
+    final ImeFloatingAppearance imeFloatingAppearance = new ImeFloatingAppearance(this);
     ImeLayoutRows imeLayoutRows;
     ImeStyler imeStyler;
     ImeFrame imeFrame;
@@ -2346,6 +2347,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     @Override public void onFinishInputView(boolean finishingInput) {
+        imeFloatingAppearance.close();
         imePanels.autoCloudClipboard.active(false);
         operationNotice.cancel();
         spaceCopyNotice.cancel();
@@ -2429,6 +2431,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     @Override public void onConfigurationChanged(Configuration configuration) {
+        imeFloatingAppearance.close();
         int previousSmallestWidthDp = keyboardSmallestScreenWidthDp == Integer.MIN_VALUE
             ? getResources().getConfiguration().smallestScreenWidthDp : keyboardSmallestScreenWidthDp;
         boolean heightFormFactorChanged = KeyboardFormFactorPolicy.expanded(previousSmallestWidthDp)
@@ -3176,6 +3179,7 @@ public final class MSIMEInputService extends InputMethodService {
         touchRowSpacingTenths = KeyboardSpacingPolicy.rowSpacing(preferences == null ? -1
             : NumberPolicy.strictInt(preferences, "touch_row_spacing_tenths", -1));
         adoptSavedHeightAdjustment(heightAdjustmentFrom(preferences));
+        imeFloatingAppearance.read(preferences);
         touchVoiceShortcutEnabled = preferences != null
             && preferences.optBoolean("touch_voice_shortcut", false);
         shuangpinKeyHintsEnabled = shuangpinKeyHintsFrom(preferences);
@@ -4065,6 +4069,7 @@ public final class MSIMEInputService extends InputMethodService {
         touchKeySpacingTenths = nextKeySpacing;
         touchRowSpacingTenths = nextRowSpacing;
         touchKeyboardHeightAdjustment = nextHeightAdjustment;
+        imeFloatingAppearance.read(preferences);
         splitKeyboardPortrait = nextSplitPortrait;
         touchVoiceShortcutEnabled = nextVoiceShortcut;
         // 键面提示在 render() 的 updateShuangpinKeyHints 里按它重画；它进了 touchGeometryKey，变了就会触发 render()。
@@ -6778,6 +6783,7 @@ public final class MSIMEInputService extends InputMethodService {
 
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         finishPendingCompositionMarkerLoss();
+        if (keyCode == KeyEvent.KEYCODE_BACK && imeFloatingAppearance.close()) return true;
         // Every physical press counts once, whoever ends up handling it; the OS's auto-repeat does not.
         if (event.getRepeatCount() == 0) countKey(KeyPressIds.forKeyCode(keyCode));
         if (event.getRepeatCount() == 0 && physicalKeyboardEvent(event)) noteHardwareTyping();
@@ -11288,6 +11294,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     @Override public View onCreateInputView() {
+        imeFloatingAppearance.close();
         long createStartedAt = SystemClock.uptimeMillis();
         imeFunctionPanel.close();
         operationNotice.cancel();
@@ -11319,6 +11326,7 @@ public final class MSIMEInputService extends InputMethodService {
         keyboardSurface = surface;
         keyboardRoot.addView(keyboardSurface);
         imeOverlayHost.attach(keyboardRoot);
+        imeFloatingAppearance.attached();
         keyboardSurface.addOnLayoutChangeListener((changed, left, top, right, bottom,
                 oldLeft, oldTop, oldRight, oldBottom) -> {
             if (keyboardAdjustActive && !overlayDrawn()
@@ -11896,6 +11904,11 @@ public final class MSIMEInputService extends InputMethodService {
         }
         closeToolbarPanels();
         closeCandidatePanel();
+        if (floatingDrawn()) {
+            imeFloatingAppearance.open();
+            render();
+            return;
+        }
         // 拖动期间不让输入法窗口跟着键盘变高（#10025）：每次改窗口高度，应用都要按新 insets 重排，新尺寸的窗口在键区画好前先露出白底，拖动时整块闪白、应用上下跳。进入时铺满成透明全高窗口，应用的避让边界固定在键盘此刻的上沿，拖动只在窗口里伸缩、移动键盘；结束时才恢复停靠窗口，只改一次高度。
         // 功能面板盖在键区上、与键区同高，此刻的上沿就是应用正在避让的边界；面板收起后的布局还没发生，所以在这里记。浮动键盘不让应用避让，它的屏幕上沿不是边界，不记；调整中途停靠后由外框布局重新记下。
         if (overlayDrawn()) {
@@ -12111,8 +12124,8 @@ public final class MSIMEInputService extends InputMethodService {
         }
     };
 
-    /** 触控板模式保存后接回统一快照；密码等直通编辑器没有 Engine 会话，也能保存面板选择。 */
-    void acceptTextTrackpadPreferences(JSONObject snapshot) {
+    /** 键盘面板保存后接回统一快照；直通编辑器没有引擎会话，也能保存面板选择。 */
+    void acceptKeyboardPanelPreferences(JSONObject snapshot) {
         try {
             long revision = PreferencesRevisionPolicy.read(snapshot.opt("revision"), -1);
             long current = preferencesSnapshot == null ? -1
@@ -12125,7 +12138,7 @@ public final class MSIMEInputService extends InputMethodService {
                 applyEditorPreferences(preferences);
             }
         } catch (JSONException | LinkageError error) {
-            notice("触控板设置已保存，重新打开键盘后生效");
+            notice("设置已保存，重新打开键盘后生效");
         }
         render();
     }
@@ -12374,7 +12387,9 @@ public final class MSIMEInputService extends InputMethodService {
         }
         // 拖动条只属于浮动键盘；跟随光标的候选栏由光标位置决定，不能拖。
         if (floatingBar != null) ViewPolicy.setVisible(floatingBar, floating && !caret);
+        if (!floating || caret) imeFloatingAppearance.close();
         imeStyler.applyKeyboardSurfaceGeometry();
+        if (imeFloatingAppearance.value().heightPercent() > 0) imeStyler.applyKeyboardGeometry();
         if (imeFrame.keyboard != null) imeFrame.keyboard.requestApplyInsets();
         positionKeyboardSurface();
     }
@@ -12440,6 +12455,7 @@ public final class MSIMEInputService extends InputMethodService {
         }
         outInsets.touchableRegion.set(floatingLocation[0], floatingLocation[1],
             floatingLocation[0] + keyboardSurface.getWidth(), floatingLocation[1] + keyboardSurface.getHeight());
+        if (floatingDrawn()) imeFloatingAppearance.addTouchableRegion(outInsets.touchableRegion);
     }
 
     /** 可移动的水平 / 竖直像素范围：系统栏之间的区域减去面板大小。 */
@@ -12464,6 +12480,7 @@ public final class MSIMEInputService extends InputMethodService {
             + FloatingKeyboardPolicy.offset(floatingX, floatingFreeWidth()));
         keyboardSurface.setTranslationY(systemBarInsets.top
             + FloatingKeyboardPolicy.offset(floatingY, floatingFreeHeight()));
+        imeFloatingAppearance.position();
     }
 
     /** 按当前布局摆放键盘外框：跟随光标的候选栏按光标摆，其余情况交给浮动键盘（停靠时清掉平移）。 */
@@ -12634,6 +12651,7 @@ public final class MSIMEInputService extends InputMethodService {
         keyboardSurface.setTranslationY(systemBarInsets.top + y);
         floatingX = FloatingKeyboardPolicy.fractionOf(x, freeWidth);
         floatingY = FloatingKeyboardPolicy.fractionOf(y, freeHeight);
+        imeFloatingAppearance.dragged(dx, dy);
     }
 
     /** 松手：重新布局一次让可触摸区域跟到新位置，再把位置写进本地设置。 */

@@ -40,16 +40,20 @@ public final class KeyboardHeightDeviceSmoke extends DeviceSmoke {
     private boolean splitGapOnly;
     private boolean panelFitOnly;
     private String panelShotPrefix;
+    private String floatingAppearance;
 
     @Override public void onCreate(Bundle arguments) {
         portraitOnly = arguments != null && "true".equals(arguments.getString("portrait-split"));
         splitGapOnly = arguments != null && "true".equals(arguments.getString("split-gap"));
         panelFitOnly = arguments != null && "true".equals(arguments.getString("panel-fit"));
         panelShotPrefix = arguments == null ? null : arguments.getString("panel-shots");
+        floatingAppearance = arguments == null ? null : arguments.getString("floating-appearance");
         super.onCreate(arguments);
     }
 
     @Override protected String successDescription() {
+        if ("before".equals(floatingAppearance)) return "改前浮动键盘拖动和布局设置截图";
+        if (floatingAppearance != null) return "浮动键盘外观入口、键位实时预览、窗口边界和偏好持久化";
         if (splitGapOnly) return "大屏分离空隙 40% 与 60% 实测";
         if (portraitOnly) return "portrait split live setting, native control and narrow cover window fallback";
         if (panelFitOnly) return "function panel and input-scheme picker fit without vertical scrolling at every keyboard height";
@@ -57,6 +61,10 @@ public final class KeyboardHeightDeviceSmoke extends DeviceSmoke {
     }
 
     @Override protected void runChecks() throws Exception {
+        if (floatingAppearance != null) {
+            new FloatingKeyboardAppearanceDeviceChecks(this).run(floatingAppearance);
+            return;
+        }
         PortraitSplitDeviceChecks.run(this, splitGapOnly);
         if (portraitOnly || splitGapOnly) return;
         File root = getTargetContext().getFilesDir();
@@ -264,6 +272,8 @@ public final class KeyboardHeightDeviceSmoke extends DeviceSmoke {
             if (originalLocal == null) Files.deleteIfExists(localSettings.toPath());
             else publish(localSettings, originalLocal);
         }
+        if (android.os.Build.VERSION.SDK_INT >= 35)
+            new FloatingKeyboardAppearanceDeviceChecks(this).run("check");
     }
 
     /**

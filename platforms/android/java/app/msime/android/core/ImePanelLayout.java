@@ -129,8 +129,11 @@ final class ImePanelLayout {
 
     /** 键区：按 tag 上的 {@link KeyboardHeightRole} 给整棵树里的每一行、每一块定高。整棵树用同一个当前窗口里实际要画的高度调整。 */
     void applyKeyRows(View node) {
+        int height = s.floatingDrawn() && !s.keyboardAdjustActive
+            ? s.imeFloatingAppearance.value().heightAdjustment(s.touchKeyboardHeightAdjustment)
+            : s.touchKeyboardHeightAdjustment;
         applyKeyRows(node, KeyboardHeightPolicy.windowHeightAdjustment(
-                s.touchKeyboardHeightAdjustment, s.getResources().getConfiguration().screenHeightDp),
+                height, s.getResources().getConfiguration().screenHeightDp),
             s.imeLayoutRows.nineKeyGridDrawn(), DimensionPolicy.density(s),
             s.halfSpacingPixels(s.touchRowSpacingTenths));
     }

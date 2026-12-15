@@ -18,6 +18,8 @@ pub mod candidate_color;
 mod clipboard_retention;
 pub mod controls;
 mod document;
+mod floating_keyboard;
+pub use floating_keyboard::FloatingKeyboardPreferences;
 mod patch;
 mod reporting_authority;
 #[cfg(feature = "preferences-schema")]
@@ -2277,6 +2279,9 @@ pub struct Preferences {
     /// 仅 Android 使用，其他宿主原样保留。
     #[serde(default)]
     pub android_text_trackpad: TextTrackpadPreferences,
+    /// Android 浮动键盘的宽高与透明度。停靠键盘仍使用原有高度和宽度。
+    #[serde(default)]
+    pub android_floating_keyboard: FloatingKeyboardPreferences,
     /// 中文触屏键盘的快捷符号，单个字素、去重，最多十二项；宿主只负责显示与提交。
     #[serde(default = "default_touch_quick_symbols")]
     pub touch_quick_punctuation_symbols: Vec<String>,
@@ -5150,6 +5155,7 @@ impl Default for Preferences {
             touch_keyboard_schemes: TouchKeyboardSchemePreferences::default(),
             touch_key_spacing_tenths: default_touch_key_spacing_tenths(),
             android_text_trackpad: TextTrackpadPreferences::default(),
+            android_floating_keyboard: FloatingKeyboardPreferences::default(),
             touch_row_spacing_tenths: default_touch_row_spacing_tenths(),
             touch_keyboard_height_adjustment: 0,
             touch_voice_shortcut: false,
@@ -6201,6 +6207,9 @@ impl Preferences {
         if !self.android_text_trackpad.validate() {
             return Err(PreferencesError::InvalidTextTrackpad);
         }
+        if !self.android_floating_keyboard.validate() {
+            return Err(PreferencesError::InvalidFloatingKeyboardAppearance);
+        }
         if !(30..=60).contains(&self.touch_key_spacing_tenths)
             || !(40..=100).contains(&self.touch_row_spacing_tenths)
             || !(-12..=48).contains(&self.touch_keyboard_height_adjustment)
@@ -6463,6 +6472,8 @@ pub enum PreferencesError {
     InvalidNineKeyFlickThreshold,
     #[error("触控板水平步长须为 4–48 dp，垂直步长须为 8–96 dp")]
     InvalidTextTrackpad,
+    #[error("浮动键盘的宽度、高度或透明度超出范围")]
+    InvalidFloatingKeyboardAppearance,
     #[error("快捷符号必须是去重的单字素列表，最多十二项且不含空白或控制字符")]
     InvalidTouchQuickSymbols,
     #[error("返回主键盘的符号必须是去重的单字素列表，最多十二项且不含空白或控制字符")]

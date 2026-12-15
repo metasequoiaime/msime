@@ -494,6 +494,20 @@ pub extern "C" fn msime_client_text_trackpad_options() -> *mut c_char {
     })
 }
 
+/// 浮动键盘外观控件的范围与默认值。结果用 `msime_client_string_free` 释放。
+#[no_mangle]
+pub extern "C" fn msime_client_floating_keyboard_options() -> *mut c_char {
+    use msime_client_core::preferences::FloatingKeyboardPreferences as Floating;
+    response(|| {
+        Ok(json!({
+            "defaults": Floating::default(),
+            "width_dp": {"minimum": Floating::MIN_WIDTH_DP, "maximum": Floating::MAX_WIDTH_DP},
+            "height_percent": {"minimum": Floating::MIN_HEIGHT_PERCENT, "maximum": Floating::MAX_HEIGHT_PERCENT},
+            "transparency_percent": {"minimum": 0, "maximum": Floating::MAX_TRANSPARENCY_PERCENT},
+        }))
+    })
+}
+
 /// The transcription provider and the optional rewrite, resolved from a preferences directory.
 ///
 /// The Android keyboard has its own voice entry and never goes through the desktop shell, so the

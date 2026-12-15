@@ -603,10 +603,13 @@ final class ImeStyler {
     void applyKeyboardSurfaceGeometry() {
         if (s.keyboardSurface == null) return;
         Configuration configuration = s.getResources().getConfiguration();
+        FloatingKeyboardAppearance appearance = s.floatingDrawn() ? s.imeFloatingAppearance.value()
+            : FloatingKeyboardAppearance.DEFAULT;
+        s.keyboardSurface.setAlpha(appearance.alpha());
         if (s.overlayDrawn()) {
             // 浮动：缩窄成圆角面板贴在根视图左上角，位置由 MSIMEInputService.positionKeyboardSurface 用平移决定（浮动键盘按拖到的位置，跟随光标的候选栏按光标）；高度包裹内容，不能是 MATCH_PARENT，否则键盘列会被撑到整屏高。
             s.keyboardSurface.setLayoutParams(LayoutPolicy.frameParamsPx(
-                s.pixels(FloatingKeyboardPolicy.widthDp(configuration.screenWidthDp)),
+                s.pixels(appearance.surfaceWidth(configuration.screenWidthDp)),
                 FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
             ViewPolicy.setElevation(s.keyboardSurface, s.pixels(ImeOverlayHost.PANEL_ELEVATION_DP));
             s.keyboardSurface.setOutlineProvider(floatingOutline);
