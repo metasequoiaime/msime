@@ -39,8 +39,8 @@ function StatisticsFooter({ uploading }: { uploading: boolean }) {
             "Daily counts are uploaded to your Metasequoia account without typed text.",
           )
         : text(
-            "统计只保存在本机，不包含输入内容",
-            "Counts stay on this device and exclude typed text.",
+            "新的统计只保存在本机，不包含输入内容",
+            "New counts stay on this device and exclude typed text.",
           )}
     </p>
   );

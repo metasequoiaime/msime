@@ -171,7 +171,7 @@ function renderPage(value: TypingStatisticsClient, look: "harmony" | "hm2" = "ha
   );
 }
 
-const footer = "统计只保存在本机，不包含输入内容";
+const footer = "新的统计只保存在本机，不包含输入内容";
 
 function tile(name: string): HTMLElement {
   return screen.getByRole("group", { name: new RegExp(`^${name} `) });
@@ -256,7 +256,7 @@ test.each(["harmony", "hm2"] as const)(
         name: "Character breakdown: Han characters 82%, Latin letters 11%, Symbols 5%, Emoji 2%",
       }),
     ).toBeTruthy();
-    expect(screen.getByText("Counts stay on this device and exclude typed text.")).toBeTruthy();
+    expect(screen.getByText("New counts stay on this device and exclude typed text.")).toBeTruthy();
 
     view.rerender(page("zh-CN"));
     expect(screen.getByRole("tab", { name: "习惯" }).getAttribute("aria-selected")).toBe("true");
