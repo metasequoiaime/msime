@@ -70,6 +70,7 @@ import app.msime.android.candidate.EnglishSuggestionGlossPolicy;
 import app.msime.android.CandidateTranslationPolicy;
 import app.msime.android.keyboard.EnglishSuggestionPolicy;
 import app.msime.android.policy.CompositionStopPolicy;
+import app.msime.android.policy.DoubleSpacePeriodPolicy;
 import app.msime.android.policy.HostOptionsPolicy;
 import app.msime.android.policy.QuickPhrasePreferencePolicy;
 import app.msime.android.core.InputViewValuePolicy;
@@ -425,6 +426,7 @@ public final class MSIMEInputService extends InputMethodService {
     Button symbolShortcutButton;
     Button voiceShortcutButton;
     Button randomDigitsShortcutButton;
+    Button localInputShortcutButton;
     Button aiPolishShortcutButton;
     Button replyShortcutButton;
     Button phraseShortcutButton;
@@ -506,6 +508,7 @@ public final class MSIMEInputService extends InputMethodService {
     boolean toolbarUndo;
     boolean toolbarRedo;
     boolean toolbarDismiss;
+    boolean toolbarLocalInput;
     /** 收起键没选为常驻、「收起键盘」开关也关着时仍必须露出来的几种状态，每次 render 更新：候选条模式里它是展开软键盘的唯一入口；「显示方式：隐藏」时长空格样式留着的那一行、面板临时露出的那一行，都靠它返回键盘。这时 {@link ImeToolbar} 把它放到右端。 */
     boolean dismissKeyForced;
     /** 浮动键盘（本地设置 FLOATING_KEYBOARD，{@link FloatingKeyboardPolicy}）与它在可移动范围里的位置（千分比）。 */
@@ -991,6 +994,8 @@ public final class MSIMEInputService extends InputMethodService {
     /** Editor-owned smart-punctuation snapshots; never persisted or sent to the UI. */
     private JSONObject smartRepeatSnapshot;
     private JSONObject smartSpaceSnapshot;
+    /** 上一次确认上屏的普通空格，用于 Android 本地双击空格句号。 */
+    private long lastSpaceCommitAt;
     SharedPreferences emojiPreferences;
     java.util.List<String> emojiRecents = java.util.List.of();
     java.util.List<EmojiCatalogModel.Item> emojiItems = java.util.List.of();
@@ -1617,6 +1622,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     boolean commitText(String text, TypingSource source) {
+        lastSpaceCommitAt = 0L;
         clearQuickDeleteUndo();
         dropDeferredToolbarTaps();
         editorReads.invalidate();
@@ -1639,6 +1645,7 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 删光标前 `length` 个 UTF-16 单元，并记下删完后的选区预期，免得这次删除迟到的回报把紧接着开始的新组字取消掉。有选区或组字区时删的位置由编辑器决定，追踪器会自己作废预期。 */
     boolean deleteBeforeCursor(int length) {
+        lastSpaceCommitAt = 0L;
         clearQuickDeleteUndo();
         editorReads.invalidate();
         pairedPunctuationStack.clear();
@@ -3282,12 +3289,13 @@ public final class MSIMEInputService extends InputMethodService {
         return !toolbarEmoji || toolbarHidden;
     }
 
-    /** 空闲时没有工具按钮就隐藏整行；中文 26 键选了长空格时始终给顶部符号入口留一行，切到英文也留着（{@link #longSpaceToolbarRowKept}）。 */
+    /** 空闲时没有工具按钮就隐藏整行；中文 26 键选了长空格并开启顶部符号入口时给它留一行，切到英文也留着（{@link #longSpaceToolbarRowKept}）。 */
     boolean toolbarRowHidden() {
         if (longSpaceToolbarRowKept()) return false;
         return toolbarHidden || !(toolbarEmoji || toolbarPhrase || toolbarClipboard || toolbarSkin
             || toolbarScheme || toolbarFloating || toolbarTextEdit || toolbarUndo || toolbarRedo
             || imeLayoutRows.randomDigitsKeepsToolbarRow() || touchVoiceShortcutEnabled || toolbarDismiss
+            || toolbarLocalInput
             || imeToolbar != null && (imeToolbar.hasEditShortcuts()
                 || imeToolbar.pinnedItem() != ToolbarOrderPolicy.Item.DISMISS));
     }
@@ -3332,6 +3340,7 @@ public final class MSIMEInputService extends InputMethodService {
         toolbarPhrase = localSettings.bool(AndroidLocalSettings.TOOLBAR_PHRASE);
         toolbarScheme = localSettings.bool(AndroidLocalSettings.TOOLBAR_SCHEME);
         toolbarHidden = localSettings.bool(AndroidLocalSettings.TOOLBAR_HIDDEN);
+        if (symbolPanel != null) imeStickers.bindSymbolHeader(symbolPanel);
         clipboardColumns = ClipboardLayoutPolicy.columns(
             localSettings.choice(AndroidLocalSettings.CLIPBOARD_COLUMNS));
         clipboardDetailActionsRight = ClipboardDetailActionPolicy.isRight(
@@ -3345,6 +3354,7 @@ public final class MSIMEInputService extends InputMethodService {
         toolbarFloating = localSettings.bool(AndroidLocalSettings.TOOLBAR_FLOATING);
         toolbarTextEdit = localSettings.bool(AndroidLocalSettings.TOOLBAR_TEXT_EDIT);
         toolbarDismiss = localSettings.bool(AndroidLocalSettings.TOOLBAR_DISMISS);
+        toolbarLocalInput = localSettings.bool(AndroidLocalSettings.TOOLBAR_LOCAL_INPUT);
         floatingKeyboard = AppFloatingKeyboard.enabled(localSettings, currentEditorPackage);
         floatingKeyboardAutoLandscape = localSettings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE);
         caretCandidates = localSettings.bool(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES);
@@ -4208,6 +4218,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     boolean apply(String response) throws JSONException {
+        lastSpaceCommitAt = 0L;
         JSONObject result = value(response);
         JSONObject next = result.getJSONObject("view");
         // 偏好改了样式时，引擎在空闲重建后的那次转换里才换样式，键面在这里跟上。
@@ -5653,6 +5664,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     private void clearSmartPunctuationSnapshots() {
+        lastSpaceCommitAt = 0L;
         clearQuickDeleteUndo();
         smartRepeatSnapshot = null;
         smartSpaceSnapshot = null;
@@ -5746,10 +5758,16 @@ public final class MSIMEInputService extends InputMethodService {
 
     void space() {
         if (connection == null) return;
-        if (commitFirstHandwritingCandidate()) return;
+        if (commitFirstHandwritingCandidate()) {
+            lastSpaceCommitAt = 0L;
+            return;
+        }
         // Space on a composing Zhuyin conversion is tone 1 or opens its list, as on a hardware keyboard; the commit command below would end the conversion and drop the pending syllable.
         if (session != 0 && view != null && ZhuyinInputPolicy.spaceIsEngineKey(zhuyinSchemeActive(),
-                InputViewValuePolicy.textOr(view, "spelling_symbols", "")) && character(' ', false)) return;
+                InputViewValuePolicy.textOr(view, "spelling_symbols", "")) && character(' ', false)) {
+            lastSpaceCommitAt = 0L;
+            return;
+        }
         JSONObject spaceDecision = smartPunctuationDecision(' ', getTextBeforeCursor());
         if (spaceDecision != null && !spaceDecision.isNull("space_ascii")) {
             int ascii = InputViewValuePolicy.integer(spaceDecision, "space_ascii", 0);
@@ -5766,6 +5784,7 @@ public final class MSIMEInputService extends InputMethodService {
             JSONObject first = count > 0 ? candidates.optJSONObject(0) : null;
             int firstSource = InputViewValuePolicy.integer(first, "source", -1);
             if (!editingText.isEmpty() && JapaneseSpacePolicy.converts(count, firstSource)) {
+                lastSpaceCommitAt = 0L;
                 if (japaneseConversionIndex == null
                         || !editingText.equals(japaneseConversionEditingText)) {
                     japaneseConversionIndex = 0;
@@ -5779,15 +5798,40 @@ public final class MSIMEInputService extends InputMethodService {
                 return;
             }
         }
+        long previousSpaceAt = lastSpaceCommitAt;
+        lastSpaceCommitAt = 0L;
+        if (previousSpaceAt > 0L && !hasEngineComposition()) {
+            String doubleSpaceReplacement = DoubleSpacePeriodPolicy.replacement(
+                localSettings.bool(AndroidLocalSettings.SPACE_DOUBLE_TAP_PERIOD),
+                SystemClock.uptimeMillis(), previousSpaceAt,
+                DoubleSpacePeriodPolicy.isReplaceableSpaceContext(getTextBeforeCursor()), dedicatedEnglish);
+            if (doubleSpaceReplacement != null && deleteBeforeCursor(1)) {
+                commitText(doubleSpaceReplacement);
+                return;
+            }
+        }
         if (directEnglishActive()) {
             commitEnglishLiteral(' ');
+            if (DoubleSpacePeriodPolicy.isReplaceableSpaceContext(getTextBeforeCursor())) {
+                lastSpaceCommitAt = SystemClock.uptimeMillis();
+            }
             return;
         }
         if (dedicatedEnglish) {
             if (session != 0) command(1);
-            if (connection != null) commitText(fullWidthOutput(" "));
+            if (connection != null) {
+                String spaceText = fullWidthOutput(" ");
+                if (commitText(spaceText) && DoubleSpacePeriodPolicy.canArm(spaceText)
+                        && DoubleSpacePeriodPolicy.isReplaceableSpaceContext(getTextBeforeCursor())) {
+                    lastSpaceCommitAt = SystemClock.uptimeMillis();
+                }
+            }
         } else if (!command(1)) {
-            commitText(fullWidthOutput(" "));
+            String spaceText = fullWidthOutput(" ");
+            if (commitText(spaceText) && DoubleSpacePeriodPolicy.canArm(spaceText)
+                    && DoubleSpacePeriodPolicy.isReplaceableSpaceContext(getTextBeforeCursor())) {
+                lastSpaceCommitAt = SystemClock.uptimeMillis();
+            }
         }
     }
 
@@ -6278,8 +6322,9 @@ public final class MSIMEInputService extends InputMethodService {
             && bottomRowStyle(layout) == TouchKeyStyle.Row.LONG_SPACE;
     }
 
-    /** 长空格样式让工具栏那一行一直留着（{@link TouchKeyStyle.Styles#keepsToolbarRow}）：看这块键盘中文时的键面，不看此刻的中/英，切换时键盘高度不跳。英文模式下 {@link #displayedTouchLayout} 一律是 26 键，中文键面取最后一次中文时记下的那块（{@link #touchLayoutHint}，只在中文时更新），样式仍按该中文方案读取。数字字段和密码框保留标准底行，不留。 */
+    /** 长空格样式开启「符」键时让工具栏那一行一直留着（{@link TouchKeyStyle.Styles#keepsToolbarRow}）：看这块键盘中文时的键面，不看此刻的中/英，切换时键盘高度不跳。英文模式下 {@link #displayedTouchLayout} 一律是 26 键，中文键面取最后一次中文时记下的那块（{@link #touchLayoutHint}，只在中文时更新），样式仍按该中文方案读取。数字字段和密码框保留标准底行，不留。 */
     boolean longSpaceToolbarRowKept() {
+        if (!localSettings.bool(AndroidLocalSettings.TOOLBAR_SYMBOL)) return false;
         if (directNumberPad() || EditorPolicy.password(editorInputType)) return false;
         int chineseLayout = dedicatedEnglish ? touchLayoutHint() : displayedTouchLayout(view);
         return touchKeyStyles.keepsToolbarRow(chineseLayout, view == null ? -1 : InputViewValuePolicy.scheme(view, -1));
@@ -7041,7 +7086,10 @@ public final class MSIMEInputService extends InputMethodService {
                 render();
             } catch (JSONException | LinkageError error) { fail(error); }
         }
-        if (!ownEcho && selectionChanged) englishCorrectionRejectedPrefix = "";
+        if (!ownEcho && selectionChanged) {
+            englishCorrectionRejectedPrefix = "";
+            lastSpaceCommitAt = 0L;
+        }
         if (!ownEcho && quickDeleteUndo != null && !quickDeleteUndo.atSelection(newStart, newEnd)) {
             // 分段删除的中间选区回报可能迟到；按编辑器此刻的真实位置核对，不能仅凭旧回报丢掉备份。
             canUndoQuickDelete();
@@ -11505,6 +11553,19 @@ public final class MSIMEInputService extends InputMethodService {
             deferrablePanelToggle(ToolbarOrderPolicy.Item.SKIN,
                 imeToolbar.panelToggle(() -> skinScroll, () -> imePanels.showSkinMenu(skinButton))));
         skinButton.setContentDescription("切换键盘皮肤");
+        localInputShortcutButton = shortcutButton(controls, "本地输入",
+            KeyboardShortcutIconPolicy.Icon.LOCAL_INPUT, () -> {
+                if (!supportsLocalTools()) return;
+                boolean open = ViewPolicy.isVisible(moreToolsScroll) && localInputToolsOpen;
+                closeToolbarPanels();
+                if (!open) {
+                    imePanels.showFeedbackMenu();
+                    localInputToolsOpen = true;
+                    imeFunctionPanel.renderMoreTools();
+                }
+                render();
+            });
+        localInputShortcutButton.setContentDescription("本地输入");
         layoutSettingsButton = shortcutButton(controls, "设置",
             KeyboardShortcutIconPolicy.Icon.SETTINGS, this::showLayoutSettings);
         layoutSettingsButton.setContentDescription("键盘设置");
@@ -13134,7 +13195,8 @@ public final class MSIMEInputService extends InputMethodService {
             symbolPanelButton.setContentDescription(imeLayoutRows.symbolPanelContentDescription());
         }
         if (symbolShortcutButton != null) {
-            ViewPolicy.setVisible(symbolShortcutButton, longSpaceLayoutActive());
+            ViewPolicy.setVisible(symbolShortcutButton,
+                longSpaceLayoutActive() && localSettings.bool(AndroidLocalSettings.TOOLBAR_SYMBOL));
             ViewPolicy.setEnabled(symbolShortcutButton, SymbolPanelEntryPolicy.opens(connection != null, symbolPanel != null));
             ViewPolicy.setSelected(symbolShortcutButton, ViewPolicy.isVisible(symbolPanel));
         }
@@ -13198,6 +13260,13 @@ public final class MSIMEInputService extends InputMethodService {
         if (redoShortcutButton != null) {
             ViewPolicy.setVisible(redoShortcutButton, toolbarItemVisible(toolbarRedo, ToolbarOrderPolicy.Item.REDO));
             ViewPolicy.setEnabled(redoShortcutButton, imeToolbar.canDispatchHistory());
+        }
+        if (localInputShortcutButton != null) {
+            ViewPolicy.setVisible(localInputShortcutButton,
+                toolbarItemVisible(toolbarLocalInput, ToolbarOrderPolicy.Item.LOCAL_INPUT));
+            ViewPolicy.setEnabled(localInputShortcutButton, supportsLocalTools());
+            ViewPolicy.setSelected(localInputShortcutButton,
+                ViewPolicy.isVisible(moreToolsScroll) && localInputToolsOpen);
         }
         if (textEditShortcutButton != null) {
             ViewPolicy.setVisible(textEditShortcutButton,

@@ -14,6 +14,9 @@ static_assert(classify_foreground(true, false) ==
               ForegroundPresentation::Fullscreen);
 static_assert(classify_foreground(true, true) ==
               ForegroundPresentation::ExclusiveFullscreen);
+static_assert(!fullscreen_window_mutes_typing_audio(WS_MAXIMIZE | WS_OVERLAPPEDWINDOW));
+static_assert(fullscreen_window_mutes_typing_audio(WS_POPUP | WS_MAXIMIZE));
+static_assert(fullscreen_window_mutes_typing_audio(WS_POPUP));
 namespace {
 [[noreturn]] void require_failed(int line) {
   throw std::runtime_error("Fullscreen foreground test failed at line " +

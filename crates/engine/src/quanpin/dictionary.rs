@@ -54,14 +54,16 @@ use crate::user_dictionary::journal::{has_matching_user_weight, record_user_inse
 use crate::user_dictionary::ngram_store::PersonalNgramStore;
 use crate::user_dictionary::typo_profile::PersonalTypoProfile;
 
-use super::fuzzy_completion_order::lead_whole_fuzzy_before_completion;
+use super::fuzzy_completion_order::{
+    lead_whole_fuzzy_before_completion, mark_fuzzy_tail_completions,
+};
 use super::series::{
     append_unique_words, defer_pooled_sentences, fold_reading, has_corrected_cut,
     lead_literal_abbreviation_phrases, mark_autocorrect_candidates, merge_alternative_rows,
     merge_alternative_segmentations, merge_series_by_coverage, resolve_series_query,
-    series_cache_key, SeriesResolution, ALTERNATIVE_SEGMENTATION_CANDIDATE_LIMIT,
-    AUTOCORRECT_CUT_KBEST, LONGER_PHRASE_EXTRA_SYLLABLES, LONGER_PHRASE_LIMIT,
-    MAX_SYLLABLES_FOR_MULTIPLE_SEGMENTATIONS,
+    series_cache_key, trailing_er_abbreviation, SeriesResolution,
+    ALTERNATIVE_SEGMENTATION_CANDIDATE_LIMIT, AUTOCORRECT_CUT_KBEST, LONGER_PHRASE_EXTRA_SYLLABLES,
+    LONGER_PHRASE_LIMIT, MAX_SYLLABLES_FOR_MULTIPLE_SEGMENTATIONS,
 };
 use super::typo_edges::{collect_typo_edges, EditWindowCache, EDIT_WINDOW_CACHE_CAPACITY};
 
@@ -381,6 +383,7 @@ impl QuanpinDictionary {
             };
             let typed = fuzzy_segmentation(segmentation, &normalized_segments);
             let rows = self.fuzzy_candidates(typed.as_ref(), fuzzy);
+            mark_fuzzy_tail_completions(&mut result, &rows, raw);
             // 同词的字面前缀不能遮住覆盖更多输入的模糊整词。
             merge_series_by_coverage(&mut result, rows);
             promote_learned_fuzzy_rows(&mut result, &self.paths.user(USER_JOURNAL));
@@ -1132,6 +1135,11 @@ impl QuanpinDictionary {
                 append_unique_words(&mut result, rows);
             }
         }
+        if let Some(abbreviation) =
+            trailing_er_abbreviation(&segments).filter(|_| is_literal_segmentation(raw, &segments))
+        {
+            self.merge_tail_abbreviation(&mut result, &abbreviation);
+        }
         let (cached, projected) = match cold {
             ColdRows::Transfer => {
                 let cached = result.clone();
@@ -1177,6 +1185,20 @@ impl QuanpinDictionary {
             self.remember_personal_scored_key(slot);
         }
         projected
+    }
+
+    /// 补查末字的简拼读法，首页仍留给完整字面读法及其原候选。
+    fn merge_tail_abbreviation(&self, result: &mut Vec<WordItem>, segments: &[String]) {
+        let rows = self.database.query_segments_keyed_flat(
+            segments,
+            ALTERNATIVE_SEGMENTATION_CANDIDATE_LIMIT,
+            QuerySource::Quanpin,
+        );
+        let original_count = result.len();
+        append_unique_words(result, matched_items(rows, &join_segments(segments)));
+        let extra_count = result.len() - original_count;
+        let seat = self.first_page_rows.get().min(original_count);
+        result[seat..].rotate_right(extra_count);
     }
 
     /// 完整词继续按词频合并，字面备选另外补齐前缀和整句，不能叠加一层纠错。

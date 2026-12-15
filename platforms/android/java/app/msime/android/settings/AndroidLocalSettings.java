@@ -55,6 +55,8 @@ public final class AndroidLocalSettings {
     public static final String LETTER_CORNER_HINTS = "platform.android.letter_corner_hints";
     public static final String SPACE_CURSOR = "platform.android.space_cursor";
     public static final String SPACE_VOICE = "platform.android.space_voice";
+    /** 双击空格在句末输入句号，默认关，只在本机保存。 */
+    public static final String SPACE_DOUBLE_TAP_PERIOD = "platform.android.space_double_tap_period";
     public static final String KEY_ANIMATION = "platform.android.key_animation";
     public static final String TOOLBAR_PHRASE = "platform.android.toolbar_phrase";
     public static final String TOOLBAR_SCHEME = "platform.android.toolbar_scheme";
@@ -115,6 +117,8 @@ public final class AndroidLocalSettings {
     public static final String NINE_KEY_SWIPE = "platform.android.nine_key_swipe";
     /** 旧版的「九键滑动距离」（dp，{@link NineKeySwipePolicy#MIN_THRESHOLD_DP}..{@link NineKeySwipePolicy#MAX_THRESHOLD_DP}，默认 {@link NineKeySwipePolicy#DEFAULT_THRESHOLD_DP}），只在本机。现在由三端共用的共享偏好 `touch_nine_key_flick_threshold`（{@link NineKeyFlickPolicy#PREFERENCE}）接替，这个键只由 {@link KeyLayoutStyleMigration} 读一次、迁完即删；留着声明是为了读出升级前写下的值。 */
     public static final String NINE_KEY_SWIPE_DISTANCE = "platform.android.nine_key_swipe_distance";
+    /** 拼音九键空闲时滑动输入字母，关闭后越过阈值也按原键点按。 */
+    public static final String NINE_KEY_FLICK_LETTERS = "platform.android.nine_key_flick_letters";
     /** 拼音九键组字时 1 键的动作：`separate` 分词（默认），`rewrite` 重输；只在本机，不随账号同步。 */
     public static final String NINE_KEY_COMPOSITION_ACTION = "platform.android.nine_key_composition_action";
     /** 旧版的九键左侧符号（字母键面那张表，用空格分开），只在本机。现在由共享偏好 `touch_nine_key_sidebar_symbols`（{@link NineKeySidebarPolicy#LETTER_PREFERENCE}）接替，这个键只由 {@link KeyLayoutStyleMigration} 读一次、迁完即删；留着声明是为了读出升级前写下的值（不认识的键在读取时会被丢掉）。同步的 `platform.android.nine_key_symbols` 与它同名，但走共享偏好，不经这个文件。 */
@@ -150,6 +154,12 @@ public final class AndroidLocalSettings {
     public static final String SYMBOL_CATEGORY_ORDER = "platform.android.symbol_category_order";
     /** 中文工具栏上的「随」入口，默认不显示；这里只保存入口可见性，运行时随机开关不持久化。 */
     public static final String TOOLBAR_RANDOM_DIGITS = "platform.android.toolbar_random_digits";
+    /** 工具栏上的「本地输入」入口，默认关闭，可在工具栏设置中打开。 */
+    public static final String TOOLBAR_LOCAL_INPUT = "platform.android.toolbar_local_input";
+    /** 中文 26 键长空格样式的工具栏「符」键。 */
+    public static final String TOOLBAR_SYMBOL = "platform.android.toolbar_symbol";
+    /** 符号面板整行返回按钮两端的装饰。 */
+    public static final String SYMBOL_RETURN_MASCOTS = "platform.android.symbol_return_mascots";
     /** 工具栏上的「文本编辑」按钮（#6351），点按开关文本编辑面板，默认不显示；同步字段表里没有这个键，先只在本机。 */
     public static final String TOOLBAR_TEXT_EDIT = "platform.android.toolbar_text_edit";
     public static final String TOOLBAR_SELECT_ALL = "platform.android.toolbar_select_all";
@@ -263,6 +273,7 @@ public final class AndroidLocalSettings {
         bool(LETTER_CORNER_HINTS, true, true);
         bool(SPACE_CURSOR, true, true);
         bool(SPACE_VOICE, true, true);
+        bool(SPACE_DOUBLE_TAP_PERIOD, false, false);
         choice(KEY_ANIMATION, "none", true, "none", "bounce", "ripple", "glow", "lift");
         bool(TOOLBAR_PHRASE, true, true);
         bool(TOOLBAR_SCHEME, true, true);
@@ -307,6 +318,7 @@ public final class AndroidLocalSettings {
             SwipeHintPolicy.DOWN);
         integer(NINE_KEY_SWIPE_DISTANCE, NineKeySwipePolicy.DEFAULT_THRESHOLD_DP, false,
             NineKeySwipePolicy.MIN_THRESHOLD_DP, NineKeySwipePolicy.MAX_THRESHOLD_DP, NineKeySwipePolicy.THRESHOLD_STEP_DP);
+        bool(NINE_KEY_FLICK_LETTERS, true, false);
         choice(NINE_KEY_COMPOSITION_ACTION, NineKeyCompositionActionPolicy.SEPARATE, false,
             NineKeyCompositionActionPolicy.SEPARATE, NineKeyCompositionActionPolicy.REWRITE);
         text(NINE_KEY_SYMBOLS, NineKeySidebarPolicy.format(NineKeySidebarPolicy.DEFAULT_LETTER_SYMBOLS), false,
@@ -332,6 +344,9 @@ public final class AndroidLocalSettings {
         bool(TOOLBAR_COPY, false, false);
         bool(TOOLBAR_PASTE, false, false);
         bool(TOOLBAR_RANDOM_DIGITS, false, false);
+        bool(TOOLBAR_LOCAL_INPUT, false, false);
+        bool(TOOLBAR_SYMBOL, true, false);
+        bool(SYMBOL_RETURN_MASCOTS, true, false);
         text(TOOLBAR_ORDER, ToolbarOrderPolicy.format(ToolbarOrderPolicy.DEFAULT_ORDER), false,
             ToolbarOrderPolicy::normalize);
         choice(TOOLBAR_PINNED, ToolbarPinnedPolicy.DEFAULT.id, false, ToolbarPinnedPolicy.choices());

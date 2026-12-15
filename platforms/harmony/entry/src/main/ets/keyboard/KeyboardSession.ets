@@ -2180,6 +2180,19 @@ export class KeyboardSession implements HardwareKeyTarget {
       KeyboardSkin.resolveDark(surfaceTheme, appMode, this.systemDark));
   }
 
+  /** 系统明暗变化时只重新解析受影响的皮肤，保留当前输入会话和组字。 */
+  updateSystemAppearance(dark: boolean): void {
+    if (this.systemDark === dark) return;
+    this.systemDark = dark;
+    const preferences: PreparedPreferences | undefined = this.preparedPreferences;
+    if (this.handle === 0 || preferences === undefined) return;
+    if (this.appearance.dark === this.themeDarkFor('follow', preferences.theme)
+      && this.appearance.candidateDark === this.themeDarkFor(preferences.candidate_theme, preferences.theme)) return;
+    this.applyAppearance(preferences);
+    this.refreshToolbar();
+    this.onViewPreferencesReloaded?.();
+  }
+
   /** 全局主题固定了明暗时为 `light` 或 `dark`：两种明暗的解析结果一致才算，见 `GlobalTheme.fixedAppearance`。 */
   private fixedAppearance(): string | null {
     return GlobalTheme.fixedAppearance(this.themeLight, this.themeDark);
