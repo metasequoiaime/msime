@@ -1,6 +1,18 @@
 {
   "string": [
     {
+      "name": "settings_view_typing_statistics",
+      "value": "View typing statistics"
+    },
+    {
+      "name": "settings_enable_screen_capture_protection",
+      "value": "Enable screen capture protection"
+    },
+    {
+      "name": "settings_disable_screen_capture_protection",
+      "value": "Disable screen capture protection"
+    },
+    {
       "name": "module_desc",
       "value": "Metasequoia IME"
     },

@@ -180,13 +180,19 @@ export function TouchKeyboardGeometrySection({
     />
   );
   // 只列这一页上看得到的几项：工具栏按钮只在触屏宿主的「工具栏」组里出现，以前桌面上也写着它。
-  const resetSubjects = touchKeyboardResetSubjects({
-    height: showHeight,
-    spacing: showSpacing,
-    voiceShortcut: showVoiceShortcut,
-    toolbar: toolbarComponents || harmonyToolbar !== undefined,
-  });
-  const resetDescription = `${resetSubjects}回到默认`;
+  const resetSubjects = touchKeyboardResetSubjects(
+    {
+      height: showHeight,
+      spacing: showSpacing,
+      voiceShortcut: showVoiceShortcut,
+      toolbar: toolbarComponents || harmonyToolbar !== undefined,
+    },
+    text,
+  );
+  const resetDescription = text(
+    `${resetSubjects}回到默认`,
+    `Restore default values for ${resetSubjects}.`,
+  );
 
   return (
     <>
@@ -243,7 +249,7 @@ export function TouchKeyboardGeometrySection({
               aria-label={text("恢复屏幕键盘默认设置", "Restore keyboard defaults")}
               onClick={() => onReset(resetSubjects)}
             >
-              恢复默认
+              {text("恢复默认", "Restore defaults")}
             </button>
           </GroupList>
         </>

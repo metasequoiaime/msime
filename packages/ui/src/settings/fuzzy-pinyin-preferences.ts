@@ -2,7 +2,7 @@ export type FuzzyPinyinPreferences = { enabled: boolean; rules: string[]; seeded
 
 export const defaultFuzzyPinyin: FuzzyPinyinPreferences = { enabled: false, rules: [] };
 
-export const fuzzyPinyinGroups: [string, [string, string][]][] = [
+export const fuzzyPinyinGroups: [string, [string, string][], string][] = [
   [
     "平翘舌",
     [
@@ -10,6 +10,7 @@ export const fuzzyPinyinGroups: [string, [string, string][]][] = [
       ["c-ch", "c ↔ ch"],
       ["s-sh", "s ↔ sh"],
     ],
+    "Retroflex initials",
   ],
   [
     "声母",
@@ -18,6 +19,7 @@ export const fuzzyPinyinGroups: [string, [string, string][]][] = [
       ["f-h", "f ↔ h"],
       ["r-l", "r ↔ l"],
     ],
+    "Other initials",
   ],
   [
     "前后鼻音",
@@ -26,6 +28,7 @@ export const fuzzyPinyinGroups: [string, [string, string][]][] = [
       ["en-eng", "en ↔ eng"],
       ["in-ing", "in ↔ ing"],
     ],
+    "Nasal finals",
   ],
   [
     "其他韵母",
@@ -34,6 +37,7 @@ export const fuzzyPinyinGroups: [string, [string, string][]][] = [
       ["uan-uang", "uan ↔ uang"],
       ["un-ong", "un ↔ ong"],
     ],
+    "Other finals",
   ],
 ];
 

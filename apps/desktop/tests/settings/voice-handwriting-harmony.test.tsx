@@ -53,6 +53,7 @@ function renderSettings({
   aiGeneration,
   osName,
   language,
+  splitKeyboard = false,
   testApiCredential,
 }: {
   page: string;
@@ -68,6 +69,7 @@ function renderSettings({
   /** 宿主自报的系统显示名（非华为设备报 `OpenHarmony`）。 */
   osName?: string;
   language?: SettingsLanguage;
+  splitKeyboard?: boolean;
   testApiCredential?: SettingsClient["testApiCredential"];
 }) {
   const save = vi.fn().mockImplementation(async (_revision: number, next: unknown) => ({
@@ -90,6 +92,7 @@ function renderSettings({
           panel_windows: !mobile,
           // 鸿蒙的设置桥只在手机上报告工具栏的显示方式和工具开关（`SettingsFormFactorCapabilities`）。
           touch_toolbar_tools: mobile,
+          touch_keyboard_split: splitKeyboard,
           voice_capture_devices: devices,
           ...(voiceHotkeys === undefined ? {} : { voice_hotkeys: voiceHotkeys }),
           ...(aiGeneration === undefined ? {} : { ai_generation: aiGeneration }),
@@ -896,6 +899,40 @@ test("the phone keyboard page edits which toolbar tools are shown and whether th
     skin: true,
     scheme: true,
     hidden: true,
+  });
+});
+
+test("英语触屏工具栏和分体设置保留原开关及保存字段", async () => {
+  const { save } = renderSettings({
+    page: "screen-keyboard",
+    language: "en",
+    splitKeyboard: true,
+    feedback: padFeedback,
+    preferences: { harmony_toolbar: { clipboard: false } },
+  });
+  await settingsFormReady();
+  const toolbar = screen.getByRole("region", { name: "Toolbar" });
+  fireEvent.click(within(toolbar).getByRole("switch", { name: "Toolbar: Quick phrases" }));
+  fireEvent.click(within(openSheet("Visibility")).getByRole("button", { name: "Hidden" }));
+  expect(within(toolbar).getByText(/The hidden toolbar makes the keyboard shorter/)).toBeTruthy();
+  const split = screen.getByRole("switch", { name: "Split keyboard" });
+  const portrait = screen.getByRole("switch", { name: "Split in portrait" });
+  expect(portrait).toHaveProperty("disabled", true);
+  fireEvent.click(split);
+  fireEvent.click(portrait);
+  saveSettingsNow();
+  await waitFor(() => expect(save).toHaveBeenCalled());
+  expect(save.mock.calls.at(-1)?.[1]).toMatchObject({
+    harmony_toolbar: {
+      emoji: true,
+      phrase: false,
+      clipboard: false,
+      skin: true,
+      scheme: true,
+      hidden: true,
+    },
+    touch_keyboard_split: true,
+    touch_keyboard_split_portrait: true,
   });
 });
 
