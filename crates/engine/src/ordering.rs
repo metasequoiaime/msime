@@ -342,6 +342,8 @@ pub struct OrderRow<'a> {
 pub struct StaticEvidence {
     pub log_prob_milli_nats: i64,
     pub characters: usize,
+    /// 这条路径中最长词边的字数，缺少词边时为零。
+    pub longest_word_characters: usize,
 }
 
 impl StaticEvidence {
@@ -1226,6 +1228,7 @@ mod tests {
                 Some(StaticEvidence {
                     log_prob_milli_nats: -1000 - 100 * index as i64,
                     characters: 1,
+                    longest_word_characters: 0,
                 })
             })
             .collect();
@@ -1441,10 +1444,12 @@ mod tests {
             Some(StaticEvidence {
                 log_prob_milli_nats: -1000,
                 characters: 1,
+                longest_word_characters: 0,
             }),
             Some(StaticEvidence {
                 log_prob_milli_nats: -2000,
                 characters: 1,
+                longest_word_characters: 0,
             }),
         ];
         let scored = ScoredOrderRows::new(&rows, &scores);
@@ -1935,6 +1940,7 @@ mod tests {
         let evidence = [Some(StaticEvidence {
             log_prob_milli_nats: -5000,
             characters: 5,
+            longest_word_characters: 0,
         }); 3];
         let rows = ParallelOrderRows::new(&texts, &sources, &answers, &corrected)
             .with_static_evidence(&evidence);
