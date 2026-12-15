@@ -32,7 +32,7 @@ export function CommunityCardMetrics({
   return (
     <span className={style.cardMetrics}>
       <span>↓ {formatZhNumber(downloads)}</span>
-      <span>☆ {communityRating(ratingCount, ratingAverage)}</span>
+      <span>☆ {communityRating(ratingCount, ratingAverage, text)}</span>
     </span>
   );
 }

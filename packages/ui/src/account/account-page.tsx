@@ -1014,7 +1014,11 @@ function AccountDetailsPage({
             </Row>
           )}
           {user && openPublishedSkins && (
-            <AccountMeRow title="我发布的皮肤" disabled={busy} onClick={openPublishedSkins} />
+            <AccountMeRow
+              title={text("我发布的皮肤", "Published skins")}
+              disabled={busy}
+              onClick={openPublishedSkins}
+            />
           )}
           {user && onOpenCommunity && (
             <>
@@ -1133,7 +1137,11 @@ function AccountDetailsPage({
                 />
               )}
               {user && openPublishedSkins && (
-                <AccountMeRow title="我发布的皮肤" disabled={busy} onClick={openPublishedSkins} />
+                <AccountMeRow
+                  title={text("我发布的皮肤", "Published skins")}
+                  disabled={busy}
+                  onClick={openPublishedSkins}
+                />
               )}
               {user && onOpenCommunity && (
                 <>

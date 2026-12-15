@@ -172,13 +172,25 @@ export function CommunitySkinsPage({
     />
   );
 
+  const shown = skins.filter((skin) => !mineOnly || skin.owned);
+  const searchLabel = text("搜索皮肤设计", "Search keyboard skins");
+  const mineLabel = text("我的作品", "My posts");
+  const loadingText = text("正在读取社区皮肤…", "Loading community skins…");
+  const emptyText = mineOnly
+    ? hasMore
+      ? text(
+          "当前页没有你的作品，请继续加载查看更多。",
+          "No posts of yours on this page. Load more to keep looking.",
+        )
+      : text("还没有已发布的皮肤。", "You have no published skins yet.")
+    : text("暂时没有匹配的皮肤。", "No matching skins.");
+
   if (harmony) {
-    const shown = skins.filter((skin) => !mineOnly || skin.owned);
     return (
       <div className={style.harmonyPage}>
         <CommunitySearchForm
           look="harmony"
-          label={text("搜索皮肤设计", "Search keyboard skins")}
+          label={searchLabel}
           value={search}
           onChange={setSearch}
           onSubmit={() => void requestList(search, false)}
@@ -219,7 +231,7 @@ export function CommunitySkinsPage({
               changeMineOnly(!mineOnly);
             }}
           >
-            {text("我的作品", "My posts")}
+            {mineLabel}
           </button>
           {publishable && (
             <button
@@ -237,16 +249,7 @@ export function CommunitySkinsPage({
           onLogin={onLogin}
           empty={
             !listBusy && shown.length === 0 ? (
-              <p className={style.harmonyNotice}>
-                {mineOnly
-                  ? hasMore
-                    ? text(
-                        "当前页没有你的作品，请继续加载查看更多。",
-                        "No posts of yours on this page. Load more to keep looking.",
-                      )
-                    : text("还没有已发布的皮肤。", "You have no published skins yet.")
-                  : text("暂时没有匹配的皮肤。", "No matching skins.")}
-              </p>
+              <p className={style.harmonyNotice}>{emptyText}</p>
             ) : undefined
           }
         />
@@ -272,7 +275,7 @@ export function CommunitySkinsPage({
           look="harmony"
           hasMore={hasMore}
           busy={listBusy}
-          loadingText={text("正在读取社区皮肤…", "Loading community skins…")}
+          loadingText={loadingText}
           onLoadMore={() => void requestList(activeSearch, true)}
         />
         {publishDialog}
@@ -283,30 +286,41 @@ export function CommunitySkinsPage({
   return (
     <CommunityPageShell>
       <CommunityGalleryHeader
-        searchLabel="搜索皮肤设计"
+        searchLabel={searchLabel}
         search={search}
         onSearchChange={setSearch}
         onSearchSubmit={() => void requestList(search, false)}
-        title={mineOnly ? "你的公开设计" : "换个心情，从键盘开始"}
-        note={mineOnly ? "管理你发布到社区的皮肤" : "发现创作者的配色与巧思，找到你的那一款"}
+        title={
+          mineOnly
+            ? text("你的公开设计", "Your published skins")
+            : text("换个心情，从键盘开始", "Keyboard skins")
+        }
+        note={
+          mineOnly
+            ? text("管理你发布到社区的皮肤", "Manage the skins you shared with the community")
+            : text(
+                "发现创作者的配色与巧思，找到你的那一款",
+                "Discover palettes and designs from community creators",
+              )
+        }
       >
         <CommunityScopeButtons
-          ariaLabel="社区皮肤范围"
+          ariaLabel={text("社区皮肤范围", "Filter keyboard skins")}
           mineOnly={mineOnly}
-          allLabel="全部皮肤"
-          mineLabel="我的作品"
+          allLabel={text("全部皮肤", "All skins")}
+          mineLabel={mineLabel}
           onMineOnlyChange={changeMineOnly}
         />
         {publishable && (
           <ActionButton
             action={() => setPublishOpen(true)}
             className="primary"
-            label="发布我的设计"
+            label={text("发布我的设计", "Publish skin")}
           />
         )}
       </CommunityGalleryHeader>
       <CommunitySkinCategoryFilter
-        ariaLabel="键盘皮肤分类"
+        ariaLabel={text("键盘皮肤分类", "Keyboard skin categories")}
         value={categoryFilter.category}
         onChange={(next) => void changeCategory(next)}
       />
@@ -316,35 +330,26 @@ export function CommunitySkinsPage({
         onLogin={onLogin}
         notice={actionNotice && <CommunityActionNotice>{actionNotice}</CommunityActionNotice>}
         empty={
-          !listBusy && skins.filter((skin) => !mineOnly || skin.owned).length === 0 ? (
-            <CommunityNotice>
-              {mineOnly
-                ? hasMore
-                  ? "当前页没有你的作品，请继续加载查看更多。"
-                  : "还没有已发布的皮肤。"
-                : "暂时没有匹配的皮肤。"}
-            </CommunityNotice>
+          !listBusy && shown.length === 0 ? (
+            <CommunityNotice>{emptyText}</CommunityNotice>
           ) : undefined
         }
       />
       <CommunityGalleryGrid>
-        {skins
-          .filter((skin) => !mineOnly || skin.owned)
-          .map((skin) => (
-            <CommunitySkinCard
-              key={skin.id}
-              skin={skin}
-              theme={theme}
-              phonePreview={mobile}
-              touchRows={harmony ? harmonyTouchRowsForPreferences(preferences) : undefined}
-              open={() => open(skin)}
-            />
-          ))}
+        {shown.map((skin) => (
+          <CommunitySkinCard
+            key={skin.id}
+            skin={skin}
+            theme={theme}
+            phonePreview={mobile}
+            open={() => open(skin)}
+          />
+        ))}
       </CommunityGalleryGrid>
       <CommunityGalleryLoadMore
         hasMore={hasMore}
         busy={listBusy}
-        loadingText="正在读取社区皮肤…"
+        loadingText={loadingText}
         onLoadMore={() => void requestList(activeSearch, true)}
       />
       {publishDialog}
