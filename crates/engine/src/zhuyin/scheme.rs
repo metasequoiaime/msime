@@ -10,6 +10,7 @@ use super::conversion::{self, Span, MAX_SYLLABLES};
 use super::layout::{self, DACHEN_SYMBOLS, IDLE_SYMBOLS, SHIFT_PUNCTUATION};
 use super::nine_key::{self, NineKeyIndex};
 use super::syllable::PendingSyllable;
+use crate::dictionary::DictRow;
 use crate::error::Result;
 use crate::language_dictionary::{LanguageDictionary, LanguageEntry};
 use crate::types::{QueryRequest, SchemeType};
@@ -297,6 +298,24 @@ impl ZhuyinScheme {
 
     pub fn converted_text(&self) -> String {
         build_converted_text(&self.conversion)
+    }
+
+    /// 已转换的各段实际采用的读音。确认上屏时，最后一个未完成的音节不会提交。
+    pub(crate) fn converted_key(&self) -> String {
+        let mut key = String::new();
+        for span in &self.conversion {
+            if !key.is_empty() {
+                key.push(' ');
+            }
+            key.push_str(&span.key);
+        }
+        key
+    }
+
+    pub(crate) fn next_words(&self, key: &str, word: &str, limit: usize) -> Vec<DictRow> {
+        self.dictionary
+            .next_words(key, word, limit)
+            .unwrap_or_default()
     }
 
     pub fn list_open(&self) -> bool {

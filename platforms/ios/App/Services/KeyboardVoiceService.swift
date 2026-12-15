@@ -5,8 +5,9 @@ import Security
 struct KeyboardVoiceConfiguration: Codable, Equatable, Sendable {
   var endpoint: String
   var model: String
-  /// 百炼的 chat_audio 请求（录音作为 Base64 放进 Chat Completions），否则是 multipart 转写接口。
+  /// 录音放在 Chat Completions 消息里。旧快照只有数据 URL。
   var chatAudio: Bool
+  var rawWav: Bool? = nil
   /// 转写请求的 `language` 字段，按服务规则换算过（`VoicePolishSettings.transcriptionLanguage`）；nil 时不带。
   var language: String?
   /// 开始和结束录音的提示音，已经并上「录音提示音」总开关。

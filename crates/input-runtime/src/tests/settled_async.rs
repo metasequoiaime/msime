@@ -82,6 +82,7 @@ fn async_score_keeps_static_evidence_on_the_promoted_row() {
         Some(msime_engine::ordering::StaticEvidence {
             log_prob_milli_nats: total,
             characters: 1,
+            longest_word_characters: 0,
         })
     };
     synchronous.cached.candidate_static_evidence = vec![evidence(-40000), evidence(-1000)];

@@ -163,6 +163,7 @@ public final class MSIMEInputService extends InputMethodService {
     ImeStickers imeStickers;
     /** 「我的词条」经 WebDAV 网盘同步在键盘进程里的触发（改词后记录、按 Rust 给的间隔定时），见 {@link ImeDictionarySync}。 */
     private ImeDictionarySync imeDictionarySync;
+    private ImeSettingsWebDavSync imeSettingsWebDavSync;
     long session;
     InputConnection connection;
     private EditorBridge bridge = new EditorBridge();
@@ -1885,6 +1886,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     @Override public void onStartInput(EditorInfo info, boolean restarting) {
+        imeVoiceEntry.inputChanged();
         // restart 保留组字也属于新的焦点边界，旧照片和识别回调不能跨过去。
         if (imeOcr != null) imeOcr.close();
         editorDelete.abandon();
@@ -2220,6 +2222,8 @@ public final class MSIMEInputService extends InputMethodService {
         clearClipboardImages();
         imeDictionarySync = new ImeDictionarySync(this, main);
         imeDictionarySync.start();
+        imeSettingsWebDavSync = new ImeSettingsWebDavSync(this, main);
+        imeSettingsWebDavSync.start();
         // 键盘进程被系统回收后，下一次弹出键盘先要走这里（#9916）。这时还没进输入框，隐私判断没有依据，耗时先留着，进了允许记录的输入框再写（onStartInput）。
         imeDebugOverlay.holdServiceCreate(SystemClock.uptimeMillis() - createStartedAt);
     }
@@ -2364,6 +2368,7 @@ public final class MSIMEInputService extends InputMethodService {
             return;
         }
         if (!finishingInput) finishInputViewPresentation();
+        else imeVoiceEntry.inputChanged();
         super.onFinishInputView(finishingInput);
     }
 
@@ -2555,6 +2560,7 @@ public final class MSIMEInputService extends InputMethodService {
         // 还欠着的快照处理（刚离开输入框还在等空闲的，或被后面的输入框取消、一直没做成的）在关掉工作线程前排进去，与原来失焦即排队时一样不丢这一轮。
         if (dictionarySnapshotBacklog.owed()) scheduleDictionarySnapshotProcessing(true);
         if (imeDictionarySync != null) imeDictionarySync.stop();
+        if (imeSettingsWebDavSync != null) imeSettingsWebDavSync.stop();
         preferencesWorker.shutdown();
         // Queued before the shutdown, so the worker still writes it.
         flushKeyPresses();
@@ -7079,6 +7085,7 @@ public final class MSIMEInputService extends InputMethodService {
         }
         // 迟到的回报可能只是输入法自己上一次写入的回声（例如上屏之后用户已经按下了下一个键），那不是光标移动，不能把新开始的组字取消掉；对不上任何预期的才按原来的规则处理。
         boolean ownEcho = selectionEcho.acknowledge(newStart, newEnd, composingStart, composingEnd);
+        if (!ownEcho && selectionChanged) imeVoiceEntry.editorSelectionMoved();
         if (!ownEcho && selectionChanged && session != 0 && view != null && view.optBoolean("prediction", false)) {
             try {
                 // 新位置也切断个人词序与重排上下文，不能把随后选中的词记成旧位置的后续词。
@@ -8349,6 +8356,8 @@ public final class MSIMEInputService extends InputMethodService {
             && InputViewValuePolicy.editingText(view).isEmpty()
             && InputViewValuePolicy.textOr(view, "local_mode", "none").equals("none");
     }
+
+    void voicePreviewTextChanged() { editorReads.invalidate(); }
 
     boolean aiPolishReady() { return voiceInsertionReady(); }
 

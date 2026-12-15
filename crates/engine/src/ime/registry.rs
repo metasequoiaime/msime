@@ -178,6 +178,34 @@ impl ProviderRegistry {
         self.cantonese_originals.word(key, text)
     }
 
+    pub(super) fn cantonese_next_words(
+        &self,
+        display_word: &str,
+        key: &str,
+        dictionary_word: &str,
+        limit: usize,
+    ) -> Vec<(String, crate::dictionary::DictRow)> {
+        self.cantonese
+            .as_ref()
+            .and_then(|dictionary| {
+                dictionary
+                    .dictionary()
+                    .next_words(key, dictionary_word, limit)
+                    .ok()
+            })
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|row| {
+                let converted = self
+                    .cantonese_output
+                    .map(|conversion| conversion.apply(&row.value));
+                let text = converted.as_deref().unwrap_or(&row.value);
+                let suffix = text.strip_prefix(display_word)?.to_owned();
+                Some((suffix, row))
+            })
+            .collect()
+    }
+
     /// The syllable inventory of the open `msime-cantonese.db`; `None` until Cantonese has been activated.
     pub fn cantonese_inventory(&self) -> Option<Arc<Inventory>> {
         self.cantonese.as_ref().map(CantoneseDictionary::inventory)
@@ -303,6 +331,12 @@ impl ProviderRegistry {
         self.quanpin
             .as_ref()
             .map_or_else(HashMap::new, |quanpin| quanpin.best_weights(keys))
+    }
+
+    pub(super) fn wubi_next_words(&mut self, word: &str, limit: usize) -> Vec<(String, i64)> {
+        self.wubi
+            .as_mut()
+            .map_or_else(Vec::new, |wubi| wubi.next_words(word, limit))
     }
 
     /// 为候选展示查询完整五笔编码；反查结果与候选一一对应，查不到时保留空字符串。没有构造五笔 provider 的会话（方案集合里没有五笔）一律是空字符串。

@@ -5,6 +5,7 @@ mod bilingual_glide_quality;
 mod fuzzy_heaviest;
 mod helpcode_demotion;
 mod invalid_pinyin;
+mod language_prediction;
 mod quick_phrase_positions;
 mod sentence_excluded;
 mod shuangpin_mixed_initials;
@@ -425,6 +426,40 @@ fn next_word_prediction_is_opt_in_and_has_no_composing_text() {
     assert!(on.snapshot().candidates.iter().any(|row| row.word == "菜"));
 }
 
+#[test]
+fn next_word_prediction_once_stops_after_a_pick_and_restarts_on_normal_commit() {
+    let fixture = prediction_fixture();
+    let mut session = fixture.session_with(|options| {
+        options.next_word_prediction = true;
+        options.learning = false;
+    });
+    session.set_prediction_once(true);
+    for _ in 0..2 {
+        type_text(&mut session, "chi");
+        assert_eq!(
+            select_word(&mut session, "吃").commit.as_deref(),
+            Some("吃")
+        );
+        assert!(session.snapshot().prediction);
+        assert_eq!(
+            select_word(&mut session, "饭").commit.as_deref(),
+            Some("饭")
+        );
+        let snapshot = session.snapshot();
+        assert!(!snapshot.prediction && snapshot.candidates.is_empty());
+    }
+
+    type_text(&mut session, "chi");
+    select_word(&mut session, "吃");
+    session.set_prediction_once(false);
+    select_word(&mut session, "饭");
+    assert!(session
+        .snapshot()
+        .candidates
+        .iter()
+        .any(|row| row.word == "菜"));
+}
+
 /// 联想按上屏的词查以它开头的长词，给的是后半截：上屏 巨 不联想出 巨乳 的 乳。
 #[test]
 fn next_word_prediction_skips_offensive_words() {
@@ -590,6 +625,41 @@ fn next_word_prediction_uses_learned_transitions_only_when_learning_is_enabled()
             learning
         );
     }
+}
+
+#[test]
+fn next_word_prediction_works_after_wubi_selection() {
+    let fixture = Fixture::new(
+        "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);\
+INSERT INTO wubi86 VALUES('aa','式',100);",
+    );
+    let store =
+        crate::user_dictionary::ngram_store::PersonalNgramStore::for_journal(&fixture.journal());
+    store
+        .record(&[crate::lattice::personal::PersonalTransition {
+            earlier: String::new(),
+            previous: "式".into(),
+            word: "合成词".into(),
+            times: 3,
+        }])
+        .unwrap();
+
+    let mut session = fixture.session_with(|options| {
+        options.scheme = SchemeType::Wubi;
+        options.next_word_prediction = true;
+        options.learning = true;
+    });
+    type_text(&mut session, "aa");
+    assert_eq!(
+        select_word(&mut session, "式").commit.as_deref(),
+        Some("式")
+    );
+    assert!(session.snapshot().prediction);
+    assert!(session
+        .snapshot()
+        .candidates
+        .iter()
+        .any(|row| row.word == "合成词"));
 }
 
 #[test]
@@ -13542,6 +13612,23 @@ fn url_scheme_colon_in_quanpin_and_shuangpin() {
             "{scheme:?}"
         );
         assert_eq!(session.snapshot().local_mode, LocalInputMode::None);
+
+        // `http:` 与 `www.` 是双拼中文状态下输入网址的常用入口。
+        for (prefix, key) in [("http", b':'), ("www", b'.')] {
+            type_text(&mut session, prefix);
+            assert!(session.punctuation(key).handled);
+            assert_eq!(session.snapshot().local_mode, LocalInputMode::Url);
+            assert_eq!(
+                session.snapshot().preedit,
+                format!("{prefix}{}", key as char)
+            );
+            type_url(&mut session, "example.com");
+            assert_eq!(
+                session.snapshot().preedit,
+                format!("{prefix}{}example.com", key as char)
+            );
+            session.command(Command::Cancel);
+        }
 
         // `ftp` 用 `.` 和 `:` 都能进入。
         for key in *b".:" {

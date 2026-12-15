@@ -387,6 +387,24 @@ final class CustomServiceTests: XCTestCase {
       "完整转写")
   }
 
+  func testGeminiSendsTranscriptionInstructionAndRawWAV() throws {
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: "msime-gemini-\(UUID().uuidString)"))
+    let configuration = CustomServiceConfiguration.loadVoicePreset(.gemini, defaults: defaults)
+    let request = try CustomServiceClient.makeRequest(kind: .voice, configuration: configuration, prompt: "",
+                                                      text: "", wav: Data("RIFF".utf8), token: "synthetic-token")
+    XCTAssertEqual(request.url?.absoluteString, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")
+    XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+    let body = try XCTUnwrap(request.httpBody)
+    let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+    XCTAssertEqual(json["model"] as? String, "gemini-4-hydrogen")
+    XCTAssertEqual(json["stream"] as? Bool, false)
+    let messages = try XCTUnwrap(json["messages"] as? [[String: Any]])
+    let parts = try XCTUnwrap(messages.first?["content"] as? [[String: Any]])
+    XCTAssertEqual(parts.map { $0["type"] as? String }, ["text", "input_audio"])
+    XCTAssertTrue(try XCTUnwrap(parts.first?["text"] as? String).contains("转写"))
+    XCTAssertEqual(parts.last?["input_audio"] as? [String: String], ["format": "wav", "data": "UklGRg=="])
+  }
+
   func testBailianSendsTheRecordingAsChatAudioAndReadsTheMessage() throws {
     XCTAssertTrue(VoiceProviderPreset.bailian.usesChatAudio)
     XCTAssertFalse(VoiceProviderPreset.openAI.usesChatAudio)

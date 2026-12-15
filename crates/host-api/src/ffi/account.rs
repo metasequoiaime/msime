@@ -811,9 +811,28 @@ pub unsafe extern "C" fn msime_client_account(request: *const u8, length: usize)
                         .map_err(code);
                 }
                 let session = session_with_agent(directory, legacy, agent).map_err(code)?;
+                #[cfg(windows)]
+                let clear_dictionary_sync = |owner: Option<&str>| {
+                    crate::cloud_sync::windows::clear_on_account_exit(directory, owner);
+                };
                 match request.action {
+                    #[cfg(windows)]
+                    Action::Account(AccountAction::Logout { all }) => session
+                        .logout_with_cleanup(all, clear_dictionary_sync)
+                        .map(|()| Value::Null)
+                        .map_err(code),
+                    #[cfg(windows)]
+                    Action::Account(AccountAction::Forget) => session
+                        .forget_with_cleanup(clear_dictionary_sync)
+                        .map(|()| Value::Null)
+                        .map_err(code),
                     // 注销成功以后尽力删掉本机匿名账号的语音样本（#8201 的决定 12 后续 2），结果在 voice_samples 里，不影响注销本身。
                     Action::Account(AccountAction::Delete) => {
+                        #[cfg(windows)]
+                        session
+                            .delete_account_with_cleanup(clear_dictionary_sync)
+                            .map_err(code)?;
+                        #[cfg(not(windows))]
                         run(&session, AccountAction::Delete)?;
                         Ok(crate::account_ops::account_deleted(
                             || anonymous_session_with_agent(directory, agent),

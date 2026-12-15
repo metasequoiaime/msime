@@ -862,6 +862,12 @@ impl WordItem {
         Some(crate::ordering::StaticEvidence {
             log_prob_milli_nats: self.weight.saturating_sub(bonus),
             characters: self.word.chars().count(),
+            longest_word_characters: self
+                .sentence_words
+                .iter()
+                .map(|word| word.chars().count())
+                .max()
+                .unwrap_or(0),
         })
     }
 
@@ -2437,9 +2443,11 @@ mod tests {
         let mut item = WordItem::new("xian", "西安", 36000, CandidateSource::Generated, "xi'an");
         assert_eq!(item.static_evidence(), None);
         item.sentence_association = true;
+        item.sentence_words = vec!["西安".into()];
         let expected = Some(crate::ordering::StaticEvidence {
             log_prob_milli_nats: -4000,
             characters: 2,
+            longest_word_characters: 2,
         });
         assert_eq!(item.static_evidence(), expected);
         item.source = CandidateSource::NeuralKeyboard;

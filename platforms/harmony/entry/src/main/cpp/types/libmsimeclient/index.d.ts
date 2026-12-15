@@ -317,6 +317,8 @@ export const gridKey: (handle: number, letter: number) => string;
  */
 export const glide: (handle: number, request: string) => string;
 export const punctuationWithContext: (handle: number, ascii: number, preceding: number) => string;
+/** 确认双击间隔及原空格前的字符后，返回替换文本或 null。 */
+export const doubleSpacePeriod: (elapsed: number, preceding: number, english: boolean) => string;
 export const balancePairedPunctuationAfterAutoClose: (handle: number, opening: number) => string;
 export const command: (handle: number, command: number) => string;
 /**
