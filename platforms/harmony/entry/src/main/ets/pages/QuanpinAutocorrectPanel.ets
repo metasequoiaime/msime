@@ -43,8 +43,17 @@ export struct QuanpinAutocorrectPanel {
     return $r('app.string.settings_save_or_conflict');
   }
 
+  private checked(key: QuanpinAutocorrectKey): boolean {
+    switch (key) {
+      case 'autocorrect_neighbor': return this.values?.autocorrect_neighbor === true;
+      case 'autocorrect_transposition': return this.values?.autocorrect_transposition === true;
+      case 'autocorrect_missing': return this.values?.autocorrect_missing === true;
+      case 'autocorrect_extra': return this.values?.autocorrect_extra === true;
+    }
+  }
+
   @Builder
-  private row(title: ResourceStr, help: ResourceStr, key: QuanpinAutocorrectKey, enabled: boolean) {
+  private row(title: Resource, help: Resource, key: QuanpinAutocorrectKey) {
     Row({ space: 8 }) {
       Text(title).fontSize(17).fontColor($r('sys.color.font_primary'))
       Button('?').type(ButtonType.Circle).width(28).height(28)
@@ -56,11 +65,11 @@ export struct QuanpinAutocorrectPanel {
           });
         })
       Blank()
-      Toggle({ type: ToggleType.Switch, isOn: enabled })
+      Toggle({ type: ToggleType.Switch, isOn: this.checked(key) })
         .enabled(this.values !== undefined)
         .accessibilityText(title)
         .onChange((value: boolean): void => {
-          if (value !== enabled) this.change(key, value);
+          if (value !== this.checked(key)) this.change(key, value);
         })
     }.width('100%').padding(16)
   }
@@ -77,19 +86,19 @@ export struct QuanpinAutocorrectPanel {
           Column() {
             this.row($r('app.string.settings_quanpin_autocorrect_neighbor'),
               $r('app.string.settings_quanpin_autocorrect_neighbor_help'),
-              'autocorrect_neighbor', this.values?.autocorrect_neighbor === true)
+              'autocorrect_neighbor')
             Divider().margin({ left: 16, right: 16 })
             this.row($r('app.string.settings_quanpin_autocorrect_transposition'),
               $r('app.string.settings_quanpin_autocorrect_transposition_help'),
-              'autocorrect_transposition', this.values?.autocorrect_transposition === true)
+              'autocorrect_transposition')
             Divider().margin({ left: 16, right: 16 })
             this.row($r('app.string.settings_quanpin_autocorrect_missing'),
               $r('app.string.settings_quanpin_autocorrect_missing_help'),
-              'autocorrect_missing', this.values?.autocorrect_missing === true)
+              'autocorrect_missing')
             Divider().margin({ left: 16, right: 16 })
             this.row($r('app.string.settings_quanpin_autocorrect_extra'),
               $r('app.string.settings_quanpin_autocorrect_extra_help'),
-              'autocorrect_extra', this.values?.autocorrect_extra === true)
+              'autocorrect_extra')
           }.width('100%').borderRadius(12).backgroundColor($r('sys.color.comp_background_primary'))
           if (this.message.length > 0) {
             Row({ space: 12 }) {
