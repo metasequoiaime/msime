@@ -54,6 +54,8 @@ RUST_ONLY: dict[str, set[str]] = {
         "touch_quanpin_shift",
         # 全拼九键精确拼写只在 Android 与 iOS 的原生键盘设置页提供。
         "touch_nine_key_precise",
+        # 浮动键盘外观只在 Android 原生键盘设置页提供。
+        "android_floating_keyboard",
         "touch_space_double_tap_period",  # iOS 与鸿蒙原生触屏键盘设置。
         # 词库 WebDAV 同步（#9880）的核心先合入，各平台的设置界面随之后的平台 PR 接入。
         "dictionary_sync_webdav",
