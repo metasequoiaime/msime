@@ -521,7 +521,8 @@ final class ImeLetterRows {
     /**
      * 分离式数字九宫格的底行：按 {@link SplitKeyboardPolicy#numberPadActionRowSplit} 缩放左右两段各键份额并在 0 / 空格前插入中缝，使左段、中缝与右段和上方数字九宫格前三行垂直对齐，且 0 始终留在右侧 1–9 下方。
      */
-    void splitNumberPadActionRow(LinearLayout row, java.util.List<KeyboardActionRow.DesignEntry> entries) {
+    void splitNumberPadActionRow(LinearLayout row, java.util.List<KeyboardActionRow.DesignEntry> entries,
+            LanguageCyclePosition cycle, NineKeySplitPolicy.Columns cycleColumns, boolean symbolFirst) {
         if (entries == null || entries.isEmpty() || row.getChildCount() != entries.size()) {
             splitRow(row);
             return;
@@ -529,6 +530,7 @@ final class ImeLetterRows {
         SplitKeyboardPolicy.NumberPadActionRowSplit plan = SplitKeyboardPolicy.numberPadActionRowSplit(
             entries, splitWidthDp(), s.splitKeyboardGapPercent(), s.splitKeyboardGapExplicit());
         float[] weights = plan.keyWeights();
+        cycle.alignBorrowedSplitNumberPad(entries, weights, plan.gapWeight(), cycleColumns, symbolFirst);
         for (int index = 0; index < weights.length; index++) {
             row.getChildAt(index).setLayoutParams(LayoutPolicy.weightedMatchParentParams(weights[index]));
         }
