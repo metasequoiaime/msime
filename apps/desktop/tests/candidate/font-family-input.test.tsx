@@ -114,3 +114,30 @@ test("页面滚动时菜单收起，菜单自身滚动不收起", () => {
   expect(input.getAttribute("aria-expanded")).toBe("false");
   expect(screen.queryByRole("listbox")).toBeNull();
 });
+
+test.each(["简体", "sample sc"])("用 %s 搜索同一字体，键盘选中后写回系统族名", (query) => {
+  const onChange = vi.fn();
+  const fonts = [
+    { family: "Sample SC", label: "示例简体", chinese: true },
+    { family: "Sample TC", label: "示例繁体", chinese: true },
+  ];
+  const field = (value: string) => (
+    <FontFamilyInput
+      label="主字体"
+      value={value}
+      fonts={fonts}
+      enabled
+      ready
+      request={() => {}}
+      onChange={onChange}
+    />
+  );
+  const view = render(field(""));
+  const box = screen.getByRole("combobox");
+  fireEvent.change(box, { target: { value: query } });
+  view.rerender(field(query));
+  expect(screen.getAllByRole("option").map((item) => item.textContent)).toEqual(["示例简体"]);
+  fireEvent.keyDown(box, { key: "ArrowDown" });
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(onChange).toHaveBeenLastCalledWith("Sample SC");
+});

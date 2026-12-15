@@ -1,6 +1,7 @@
 import { Row } from "../core/platform-controls";
 import { ControlledInput } from "../core/controlled-input";
 import { ActionButton } from "./action-button";
+import { useSettingsText } from "./settings-language";
 
 export interface VoiceModelPathSectionProps {
   path: string;
@@ -10,11 +11,16 @@ export interface VoiceModelPathSectionProps {
 
 /** Manual model directory input shared by voice hosts with and without a model store. */
 export function VoiceModelPathSection({ path, pickPath, onChange }: VoiceModelPathSectionProps) {
-  const description = "已安装模型所在文件夹的绝对路径（包含 msime-model.json）";
+  const text = useSettingsText();
+  const title = text("本地模型目录", "On-device model directory");
+  const description = text(
+    "已安装模型所在文件夹的绝对路径（包含 msime-model.json）",
+    "Absolute path to the installed model folder containing msime-model.json.",
+  );
   const editor = (
     <span className="flex items-center gap-2 [&>input]:min-w-0 [&>input]:flex-1">
       <ControlledInput
-        aria-label="本地模型目录"
+        aria-label={title}
         value={path}
         placeholder="/path/to/voice-models/<model>"
         onChange={onChange}
@@ -27,13 +33,13 @@ export function VoiceModelPathSection({ path, pickPath, onChange }: VoiceModelPa
             const chosen = await pickPath();
             if (chosen) onChange(chosen);
           }}
-          label="选择…"
+          label={text("选择…", "Choose…")}
         />
       )}
     </span>
   );
   return (
-    <Row title="本地模型目录" description={description}>
+    <Row title={title} description={description}>
       {editor}
     </Row>
   );

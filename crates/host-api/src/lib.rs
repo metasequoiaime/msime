@@ -925,6 +925,7 @@ impl HostSession {
         options.shuangpin_preedit_separated = preferences.shuangpin_preedit_separated;
         options.force_cantonese_shuangpin = force_cantonese_shuangpin(scheme, &preferences);
         options.cantonese_output_conversion = cantonese_output_conversion(&preferences);
+        options.cantonese_reading = preferences.cantonese_reading;
         options.single_character_only = preferences.single_character_only;
         options.caret_edit_suffix = caret_edit_suffix_applies(&preferences);
         options.learning = preferences.learning && !self.read_only_state;
@@ -2682,6 +2683,7 @@ impl HostOptions {
             shuangpin_preedit_separated: self.preferences.shuangpin_preedit_separated,
             force_cantonese_shuangpin: force_cantonese_shuangpin(scheme, &self.preferences),
             cantonese_output_conversion: cantonese_output_conversion(&self.preferences),
+            cantonese_reading: self.preferences.cantonese_reading,
             single_character_only: self.preferences.single_character_only,
             caret_edit_suffix: caret_edit_suffix_applies(&self.preferences),
             learning: self.preferences.learning,
@@ -3689,7 +3691,7 @@ fn reject_symlinked_options_parent(path: &Path) -> std::io::Result<()> {
 ///
 /// A package upgrade replaces the resource bundle in place but leaves each user's options pointing at working dictionaries copied from the previous bundle, so the new dictionary never reaches the Engine and the user-dictionary replay the Windows installer runs after an upgrade never happens. When the recorded dictionaries directory is not the generation the installed lock describes, this prepares that generation (the Engine copies the new dictionaries and replays the user journal into them) and rewrites only `resources` and `dictionaries`, keeping every other key a setup or the settings app wrote. A current file is only read.
 ///
-/// Returns whether the file was rewritten. Run it before the caller's own sessions exist. The previous generation is never modified, so a host still using it keeps working until it restarts. A symlink, or a document whose paths do not follow the layout `prepare_host_configuration` produces, is left alone rather than guessed at. When the recorded resources do not match the compiled lock the error is [`DictionaryOutdated`] and the file is left as it was.
+/// 返回配置文件是否改写，在调用方建会话前执行。Android 会在配置发布且所记代次就绪后，回收未受保留规则保护、也没有租约占用的旧工作词库。符号链接和不符合 `prepare_host_configuration` 布局的配置原样保留。配置所记的资源与编译时内嵌的词库锁不匹配时，返回 [`DictionaryOutdated`]，保留原配置。
 pub fn refresh_host_options(path: &std::path::Path) -> Result<bool, Box<dyn std::error::Error>> {
     refresh_options_file(path, false, None)
 }
@@ -3803,11 +3805,16 @@ fn refresh_options_file(
             return Err(error);
         }
     };
-    let Some(refreshed) = languages.or(prepared) else {
-        return Ok(false);
-    };
-    replace_options_file(&directory, name, &metadata, &refreshed)?;
-    Ok(true)
+    let refreshed = languages.or(prepared);
+    if let Some(refreshed) = &refreshed {
+        replace_options_file(&directory, name, &metadata, refreshed)?;
+    }
+    #[cfg(target_os = "android")]
+    dictionary_updates::reclaim_after_android_refresh(
+        refreshed.as_ref().unwrap_or(&document),
+        &baseline,
+    );
+    Ok(refreshed.is_some())
 }
 
 /// 用已打开的父目录句柄原子替换配置文件，保留原有权限。

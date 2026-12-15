@@ -155,6 +155,7 @@ struct KeyboardSkinPreview: View {
       Image(systemName: "chevron.down").font(.system(size: 15 * toolbarContentScale, weight: .semibold))
         .frame(maxWidth: .infinity)
     }
+    .foregroundStyle(color(skin.panelForeground))
     .lineLimit(1)
     .frame(height: Self.toolbarStripHeight * stripScale)
   }

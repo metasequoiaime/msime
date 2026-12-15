@@ -620,11 +620,8 @@ fn install_system_bundle(
     let output = bounded_command_output(&mut command, 128);
     system_install_result(output.as_deref())?;
     validate_bundle(target)?;
-    // Installer 已完成系统目录事务。登记失败时保留已签名的新副本，等待当前用户下次登录。
-    if register_installed_bundle(target).is_err() {
-        return Err(InstallError::RegistrationPending);
-    }
-    Ok(())
+    // 系统目录事务已经完成。登记持续失败也保留已签名的新副本。
+    register_system_bundle(target)
 }
 
 /// The path LaunchServices records bundles through, when it is where macOS keeps it.
@@ -711,6 +708,10 @@ fn remove_competing_launch_services_records(bundle: &Path) {
 
 fn register_installed_bundle(bundle: &Path) -> Result<(), InstallError> {
     remove_competing_launch_services_records(bundle);
+    register_once(bundle)
+}
+
+fn register_once(bundle: &Path) -> Result<(), InstallError> {
     refresh_launch_services(bundle);
     let executable = bundle
         .join("Contents/MacOS")
@@ -723,6 +724,40 @@ fn register_installed_bundle(bundle: &Path) -> Result<(), InstallError> {
         Ok(())
     } else {
         Err(InstallError::Registration)
+    }
+}
+
+/// 设置应用装到系统目录后，登记进程退出成功仍可能在别的进程里查不到输入源（#12302）。
+/// 每次都用新进程复查。用户目录有自己的回滚规则，不用登记后的短暂空窗判断要不要回滚。
+fn register_system_bundle(bundle: &Path) -> Result<(), InstallError> {
+    remove_competing_launch_services_records(bundle);
+    register_system_bundle_with(
+        || register_once(bundle),
+        || registry_lookup(bundle),
+        || std::thread::sleep(REGISTRY_PROBE_PAUSE),
+    )
+}
+
+fn register_system_bundle_with(
+    mut register: impl FnMut() -> Result<(), InstallError>,
+    mut probe: impl FnMut() -> Option<bool>,
+    pause: impl FnMut(),
+) -> Result<(), InstallError> {
+    let listed = registered_after_retries(
+        || {
+            if register().is_err() {
+                return Some(false);
+            }
+            probe()
+        },
+        REGISTRY_PROBE_ATTEMPTS,
+        pause,
+    );
+    // 查询超时或旧版本不认识参数时仍以登记命令的结果为准。
+    if listed == Some(false) {
+        Err(InstallError::RegistrationPending)
+    } else {
+        Ok(())
     }
 }
 
@@ -939,13 +974,10 @@ fn refresh_system_install_silently(source: &Path, target: &Path) -> Result<(), I
     )?;
     // 顺序与授权安装一致（`install_system_bundle` 之后才在 `install_unlocked` 里停进程）：先登记再停旧进程。反过来的话，系统会在 LaunchServices 记录还指着旧副本时重新拉起输入法。
     validate_bundle(target)?;
-    let registered = register_installed_bundle(target);
+    let registered = register_system_bundle(target);
     stop_running_copies(target);
     refresh_system_input_source_lists();
-    if registered.is_err() {
-        return Err(InstallError::RegistrationPending);
-    }
-    Ok(())
+    registered
 }
 
 /// 装好之后要不要停掉旧进程、刷新系统设置的输入源缓存。`RegistrationPending` 也要：bundle 已经留在原处，而登记后查不到源不一定是「新标识符要等下次登录」，也可能只是 platforms/macos/README.md 记的那段登记后分钟级的注册表空窗；那时源过一会儿就进了注册表，系统设置「添加」对话框读的却仍是登录时写下的旧缓存，不清掉就要等到下次登录才列得出来。
@@ -1392,12 +1424,10 @@ pub(crate) fn migrate_to_system(resource_directory: &Path) -> Result<RefreshOutc
         stop_running_copies,
     )?;
     // 用户副本移走之后再登记一次：安装时那次登记是在两份并存的情况下做的。
-    let registered = register_installed_bundle(&system);
+    let registered = register_system_bundle(&system);
     stop_running_copies(&system);
     refresh_system_input_source_lists();
-    if registered.is_err() {
-        return Err(InstallError::RegistrationPending);
-    }
+    registered?;
     Ok(outcome)
 }
 
@@ -3109,6 +3139,56 @@ mod tests {
         assert_eq!(registered_from_exit_code(3), Some(false));
         assert_eq!(registered_from_exit_code(1), None);
         assert_eq!(registered_from_exit_code(2), None);
+    }
+
+    #[test]
+    fn system_install_waits_for_registration_visible_to_another_process() {
+        let mut registrations = 0;
+        let mut probes = 0;
+        let mut pauses = 0;
+        let result = register_system_bundle_with(
+            || {
+                registrations += 1;
+                if registrations == 1 {
+                    return Err(InstallError::Registration);
+                }
+                Ok(())
+            },
+            || {
+                probes += 1;
+                Some(probes == 2)
+            },
+            || pauses += 1,
+        );
+        assert!(result.is_ok());
+        assert_eq!((registrations, probes, pauses), (3, 2, 2));
+    }
+
+    #[test]
+    fn system_install_distinguishes_missing_and_unknown_registration() {
+        for (answer, attempts) in [(Some(false), 3), (Some(true), 1), (None, 1)] {
+            let mut registrations = 0;
+            let result = register_system_bundle_with(
+                || {
+                    registrations += 1;
+                    Ok(())
+                },
+                || answer,
+                || {},
+            );
+            assert_eq!(registrations, attempts);
+            if answer == Some(false) {
+                assert!(matches!(result, Err(InstallError::RegistrationPending)));
+            } else {
+                assert!(result.is_ok());
+            }
+        }
+        let result = register_system_bundle_with(
+            || Err(InstallError::Registration),
+            || panic!("登记命令失败时不能把已有输入源误当作登记成功"),
+            || {},
+        );
+        assert!(matches!(result, Err(InstallError::RegistrationPending)));
     }
 
     #[test]

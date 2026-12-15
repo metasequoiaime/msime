@@ -157,6 +157,8 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
     let mut runtime =
         Runtime::new_with_touch_layout(engine, page_size, applied.touch_keyboard_layout)
             .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "android")]
+    runtime.enable_compact_sentence_readings();
     runtime.set_english_first_page_count(applied.mixed_input.first_page_count);
     runtime
         .set_english_online_candidates_enabled(applied.english_online_candidates)

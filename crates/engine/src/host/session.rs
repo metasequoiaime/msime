@@ -392,6 +392,20 @@ impl Session {
                     }
                 }
             }
+            // 候选自己的词典键已补全末音节，也保留粤语双拼展开后的音节边界。
+            // 原始按键仍留在 code，避免把显示用读音写进上屏或学习路径。
+            if self.options.cantonese_reading
+                && value.scheme == SchemeType::Cantonese
+                && value.local_mode == LocalInputMode::None
+                && !value.dedicated_english
+                && candidate.scheme == SchemeType::Cantonese
+                && !candidate.canonical_pinyin.is_empty()
+            {
+                if !annotation.is_empty() {
+                    annotation.push(' ');
+                }
+                annotation.push_str(&candidate.canonical_pinyin);
+            }
             output.candidate_annotations.push(annotation);
             output.candidate_sources.push(candidate.source as u8);
             output

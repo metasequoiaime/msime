@@ -471,7 +471,8 @@ void verify_decoration_overlay(CandidateWindow &window, CandidateSkinDecoration 
 
 // 画一张截图并写进 output。成功返回 true；失败时日志里写清楚是哪一步。
 bool render_shot(const GalleryShot &shot, const Look &look, const Defaults &defaults, POINT anchor,
-                 Backdrop &backdrop, const std::filesystem::path &output, bool verify_images) {
+                 Backdrop &backdrop, const std::filesystem::path &output, bool verify_images,
+                 bool mixed_font_sample = false) {
   const auto label = gallery::shot_label(shot);
   const uint32_t backdrop_color = shot.dark ? dark_backdrop : light_backdrop;
   // 要系统材质的皮肤铺条纹，先截下候选窗出现之前的屏幕，空白和裁边的自检拿它比，而不是和纯色比。
@@ -489,6 +490,7 @@ bool render_shot(const GalleryShot &shot, const Look &look, const Defaults &defa
     }
   }
   auto presentation = gallery::gallery_presentation(anchor.x, anchor.y);
+  if (mixed_font_sample) presentation.candidates.front().text = "输入 input";
   const auto expanded =
       std::make_shared<const std::vector<ExpandedCandidate>>(gallery::gallery_expanded_candidates());
   // Server 那一侧：展开打开后快照带上 expansion_open 和这一代的完整候选（CandidateMailbox::snapshot）。
@@ -808,6 +810,28 @@ int wmain(int argc, wchar_t **argv) {
     try {
       Backdrop backdrop(work);
       size_t written = 0, skipped = 0, failed = 0;
+      // 两张截图用同一候选页和英文字体。显式移除主字体时复现修复前的字体分配。
+      constexpr const char *english_font = "Microsoft YaHei";
+      constexpr const char *han_font = "SimSun";
+      if (font_installed(english_font) && font_installed(han_font)) {
+        const GalleryShot font_shot{"", true, false, false};
+        Look look;
+        look.palette = candidate_native_palette(false);
+        auto fonts = defaults;
+        fonts.fonts.family = english_font;
+        fonts.fonts.fallback = {han_font};
+        for (const bool routed : {false, true}) {
+          fonts.fonts.han_family = routed ? std::optional<std::string>{han_font} : std::nullopt;
+          const auto directory = output / (routed ? "han-font-after" : "han-font-before");
+          std::filesystem::create_directories(directory);
+          if (render_shot(font_shot, look, fonts, anchor, backdrop, directory, false, true))
+            ++written;
+          else
+            ++failed;
+        }
+      } else {
+        report("skipped: Microsoft YaHei or SimSun missing for the candidate font comparison");
+      }
       std::vector<std::string> targets{std::string{}};
       targets.insert(targets.end(), ids.begin(), ids.end());
       for (const auto &skin : targets) {

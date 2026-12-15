@@ -70,7 +70,7 @@ inline InputMethodState input_method_state() {
     return InputMethodState::unknown;
   std::vector<LayoutOrTipProfile> profiles(count);
   const UINT copied =
-      std::min(enumerate(nullptr, nullptr, nullptr, profiles.data(), count), count);
+      (std::min)(enumerate(nullptr, nullptr, nullptr, profiles.data(), count), count);
   if (copied == 0)
     return InputMethodState::unknown;
   for (UINT i = 0; i < copied; ++i) {

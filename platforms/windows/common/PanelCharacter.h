@@ -1,11 +1,24 @@
 #pragma once
 
 #include "msime_client.h"
+#include "InputSchemeTraits.h"
 #include "../../common/HostApiString.h"
+#include "../src/input/InputKeyPolicy.h"
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 
 namespace msime::windows {
+inline bool numpad_digit_commits_raw(const nlohmann::json &view, uint32_t keycode,
+                                    uint32_t character) {
+  return is_numpad_digit_character(keycode, character) &&
+         scheme::NumpadCommitsRaw(static_cast<int>(view.value("scheme", 0u))) &&
+         view.value("local_mode", std::string{"none"}) == "none" &&
+         !view.value("dedicated_english", false) && !view.value("prediction", false) &&
+         view.value("key_grid", std::string{"none"}) == "none" &&
+         (!view.at("editing_text").get_ref<const std::string &>().empty() ||
+          !view.value("phrase_prefix", std::string{}).empty());
+}
+
 inline nlohmann::json panel_response(char *raw) {
   auto owned = msime::host_api::own_string(raw);
   if (!owned) throw std::runtime_error("Missing panel host response");
@@ -16,7 +29,18 @@ inline nlohmann::json panel_response(char *raw) {
 
 // TIP 与 Server 复用同一个来源/布局切换规则；候选与多义解码仍只由共享引擎负责。
 inline nlohmann::json panel_character(uint64_t session, const nlohmann::json &current,
-                                      uint8_t letter, bool shift, bool grouped) {
+                                      uint8_t letter, bool shift, bool grouped,
+                                      uint32_t keycode = 0) {
+  if (!shift && !grouped && numpad_digit_commits_raw(current, keycode, letter)) {
+    // 小键盘数字结束普通拼写，保留用户键入的字母和半角数字。
+    auto result = panel_response(msime_client_command(session, MSIME_COMMIT_RAW_WITHOUT_LEARNING));
+    const auto prefix = result.at("commit").is_string()
+                            ? result.at("commit").get<std::string>()
+                            : std::string{};
+    result["commit"] = prefix + static_cast<char>(letter);
+    result["handled"] = true;
+    return result;
+  }
   const bool empty = current.at("editing_text").get_ref<const std::string &>().empty() &&
                      current.value("phrase_prefix", std::string{}).empty();
   const auto grid = current.value("key_grid", std::string{"none"});
