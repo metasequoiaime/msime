@@ -8,7 +8,9 @@
 import { relativeLuminance } from "../core/color";
 import { clamp } from "../core/number";
 import { utf8ByteLength } from "../core/text";
+import type { SettingsLanguage, SettingsText } from "../settings/settings-language";
 import {
+  globalThemeTitle,
   normalizedColor,
   themeEntry,
   themeCatalog,
@@ -28,13 +30,13 @@ export type DecorationAlign = "left" | "center" | "right";
 
 /** msime-windows 的内置外观，清单 `base` 可以写它们（`catalog::WINDOWS_LOOK_IDS`）。`fluent` 就是 Windows 的原生配色，与 `system` 相同。 */
 export const windowsLooks = [
-  { id: "fluent", title: "Fluent" },
-  { id: "wechat", title: "微信" },
-  { id: "wechat_scroll", title: "微信（滚动）" },
-  { id: "graphite", title: "石墨" },
-  { id: "willow_green", title: "柳绿" },
-  { id: "autumn_osmanthus", title: "秋桂" },
-  { id: "microsoft", title: "微软" },
+  { id: "fluent", title: "Fluent", englishTitle: "Fluent" },
+  { id: "wechat", title: "微信", englishTitle: "WeChat" },
+  { id: "wechat_scroll", title: "微信（滚动）", englishTitle: "WeChat (scrolling)" },
+  { id: "graphite", title: "石墨", englishTitle: "Graphite" },
+  { id: "willow_green", title: "柳绿", englishTitle: "Willow Green" },
+  { id: "autumn_osmanthus", title: "秋桂", englishTitle: "Autumn Osmanthus" },
+  { id: "microsoft", title: "微软", englishTitle: "Microsoft" },
 ] as const;
 export type WindowsLookId = (typeof windowsLooks)[number]["id"];
 /** 清单的 `base`：`system`、内置主题或 Windows 外观。编辑器不提供 `canvas`（全贴图基底），那是以后的事。 */
@@ -57,9 +59,14 @@ export function isCandidateSkinBase(value: unknown): value is CandidateSkinBase 
 }
 
 /** 底色在设置页上的名字。 */
-export function candidateSkinBaseTitle(base: CandidateSkinBase): string {
+export function candidateSkinBaseTitle(
+  base: CandidateSkinBase,
+  language: SettingsLanguage = "zh-CN",
+): string {
   const look = windowsLooks.find((entry) => entry.id === base);
-  return look ? look.title : themeEntry(base).title;
+  return language === "en"
+    ? (look?.englishTitle ?? globalThemeTitle(base, language))
+    : (look?.title ?? themeEntry(base).title);
 }
 
 /** 画包时用的全局主题：Windows 外观画在 `system` 上，扫描也这样报告它们（`catalog::load`）。 */
@@ -605,23 +612,39 @@ export function checkSkinId(
   id: string,
   installed: ReadonlyMap<string, string>,
   own: string | null,
+  text: SettingsText = (chinese) => chinese,
 ): IdCheck {
-  if (!id) return { kind: "error", message: "请填写皮肤 ID。" };
+  if (!id) return { kind: "error", message: text("请填写皮肤 ID。", "Enter a skin ID.") };
   if (utf8ByteLength(id) > limits.idBytes)
-    return { kind: "error", message: "皮肤 ID 最多 64 个字符。" };
+    return {
+      kind: "error",
+      message: text("皮肤 ID 最多 64 个字符。", "The skin ID can contain up to 64 characters."),
+    };
   if (!/^[a-z0-9][a-z0-9._-]*$/.test(id))
     return {
       kind: "error",
-      message: "皮肤 ID 只能用小写英文字母、数字和 . _ -，并以字母或数字开头。",
+      message: text(
+        "皮肤 ID 只能用小写英文字母、数字和 . _ -，并以字母或数字开头。",
+        "Use lowercase letters, digits, periods, underscores, or hyphens. Start the skin ID with a letter or digit.",
+      ),
     };
   if (reservedSkinIds.includes(id))
-    return { kind: "error", message: `“${id}”是内置主题或外观的名字，请换一个 ID。` };
+    return {
+      kind: "error",
+      message: text(
+        `“${id}”是内置主题或外观的名字，请换一个 ID。`,
+        `“${id}” is reserved for a built-in theme or appearance. Choose another ID.`,
+      ),
+    };
   const existing = installed.get(id);
   if (existing !== undefined && id !== own)
     return {
       kind: "replaces",
       name: existing,
-      message: `本地已有 ID 为“${id}”的皮肤「${existing}」，保存时会先问你是否替换它。`,
+      message: text(
+        `本地已有 ID 为“${id}”的皮肤「${existing}」，保存时会先问你是否替换它。`,
+        `“${existing}” already uses the ID “${id}”. Saving asks before replacing it.`,
+      ),
     };
   return { kind: "ok" };
 }
@@ -639,34 +662,63 @@ export function draftProblems(
   draft: CandidateSkinDraft,
   installed: ReadonlyMap<string, string>,
   own: string | null,
+  text: SettingsText = (chinese) => chinese,
 ): DraftProblem[] {
   const problems: DraftProblem[] = [];
   const name = draft.name.trim();
-  if (!name) problems.push({ field: "name", message: "请给皮肤起个名字。" });
+  if (!name)
+    problems.push({ field: "name", message: text("请给皮肤起个名字。", "Enter a skin name.") });
   else if (utf8ByteLength(name) > limits.nameBytes)
-    problems.push({ field: "name", message: "名称太长了：最多 80 个字节（约 26 个汉字）。" });
-  const id = checkSkinId(draft.id, installed, own);
+    problems.push({
+      field: "name",
+      message: text(
+        "名称太长了：最多 80 个字节（约 26 个汉字）。",
+        "The skin name can contain up to 80 bytes.",
+      ),
+    });
+  const id = checkSkinId(draft.id, installed, own, text);
   if (id.kind === "error") problems.push({ field: "id", message: id.message });
   if (utf8ByteLength(draft.description.trim()) > limits.descriptionBytes)
     problems.push({
       field: "description",
-      message: "说明太长了：最多 500 个字节（约 166 个汉字）。",
+      message: text(
+        "说明太长了：最多 500 个字节（约 166 个汉字）。",
+        "The description can contain up to 500 bytes.",
+      ),
     });
   if (!draft.layouts.length)
-    problems.push({ field: "layouts", message: "至少选择一种候选排列（横排或竖排）。" });
+    problems.push({
+      field: "layouts",
+      message: text(
+        "至少选择一种候选排列（横排或竖排）。",
+        "Choose at least one candidate layout, horizontal or vertical.",
+      ),
+    });
   if (!draft.modes.length)
-    problems.push({ field: "modes", message: "至少选择一种明暗模式（浅色或深色）。" });
+    problems.push({
+      field: "modes",
+      message: text(
+        "至少选择一种明暗模式（浅色或深色）。",
+        "Choose at least one color mode, light or dark.",
+      ),
+    });
   const images = draftImages(draft);
   for (const [, image] of images) {
     if (image.byteLength > limits.imageBytes)
       problems.push({
         field: "images",
-        message: `图片「${image.fileName}」超过 1 MB，请换一张小一些的。`,
+        message: text(
+          `图片「${image.fileName}」超过 1 MB，请换一张小一些的。`,
+          `“${image.fileName}” is larger than 1 MB. Choose a smaller image.`,
+        ),
       });
     if (image.width > limits.imageSide || image.height > limits.imageSide)
       problems.push({
         field: "images",
-        message: `图片「${image.fileName}」的边长超过 2048 像素，请换一张小一些的。`,
+        message: text(
+          `图片「${image.fileName}」的边长超过 2048 像素，请换一张小一些的。`,
+          `“${image.fileName}” exceeds 2048 pixels on one side. Choose a smaller image.`,
+        ),
       });
   }
   const total = images.reduce((sum, [, image]) => sum + image.byteLength, 0);
@@ -674,7 +726,10 @@ export function draftProblems(
   if (total + limits.previewBytes > limits.packageBytes)
     problems.push({
       field: "images",
-      message: "背景图和装饰图合计太大：连同自动生成的预览图不能超过 2 MB。",
+      message: text(
+        "背景图和装饰图合计太大：连同自动生成的预览图不能超过 2 MB。",
+        "The background, decoration, and generated preview must total 2 MB or less.",
+      ),
     });
   return problems;
 }

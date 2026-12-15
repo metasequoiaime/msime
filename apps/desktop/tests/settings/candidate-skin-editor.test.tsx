@@ -3,7 +3,13 @@ import { testHost } from "../support/host";
 import { settingsFormReady } from "../support/settings-form";
 import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { SettingsPage, type HostCapabilities, type SkinCatalog, type Snapshot } from "@msime/ui";
+import {
+  SettingsLanguageContext,
+  SettingsPage,
+  type HostCapabilities,
+  type SkinCatalog,
+  type Snapshot,
+} from "@msime/ui";
 import { CandidateSkinEditor } from "../../../../packages/ui/src/skin/candidate-skin-editor";
 import type { CandidateSkinEditorClient } from "../../../../packages/ui/src/skin/candidate-skin-draft";
 import type { ExternalSkin } from "../../../../packages/ui/src/skin/external-skins";
@@ -335,4 +341,84 @@ test("the preview shows both modes and says why a mode is not drawn", () => {
   expect((screen.getByRole("button", { name: "播放动效" }) as HTMLButtonElement).disabled).toBe(
     false,
   );
+});
+
+test("英语候选皮肤制作器保留原清单、草稿和宿主拒绝原因", async () => {
+  const client = editorClient();
+  client.create.mockRejectedValueOnce({
+    code: "candidate_skin_package",
+    detail: "invalid background",
+  });
+  const onUse = vi.fn();
+  const onShowLocal = vi.fn();
+  const renderPreview = vi.fn(async () => [0x89, 0x50, 0x4e, 0x47]);
+  const tree = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <CandidateSkinEditor
+        client={client}
+        catalog={catalog}
+        onUse={onUse}
+        inUse={() => false}
+        onShowLocal={onShowLocal}
+        renderPreview={renderPreview}
+      />
+    </SettingsLanguageContext.Provider>
+  );
+  const view = render(tree("en"));
+  const preview = screen.getByRole("region", { name: "Live preview" });
+  expect(within(preview).getByRole("group", { name: "Light preview" })).toBeTruthy();
+  const start = screen.getByRole("combobox", { name: "Start from" });
+  expect(within(start).getByRole("option", { name: "WeChat" })).toHaveProperty(
+    "value",
+    "look:wechat",
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save skin" }));
+  expect(screen.getByRole("alert").textContent).toContain("Enter a skin name.");
+  expect(screen.getByRole("alert").textContent).toContain("Enter a skin ID.");
+  expect(client.create).not.toHaveBeenCalled();
+  const name = screen.getByRole("textbox", { name: "Skin name" });
+  fireEvent.change(name, { target: { value: "Synthetic Slate" } });
+  expect(screen.getByRole("textbox", { name: "Skin ID" })).toHaveProperty(
+    "value",
+    "synthetic-slate",
+  );
+  fireEvent.change(screen.getByRole("textbox", { name: "Skin description" }), {
+    target: { value: "合成说明" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: "Base theme" }), {
+    target: { value: "paper" },
+  });
+  const dark = within(preview).getByRole("group", { name: "Dark preview" });
+  expect(
+    within(dark).getByText("The base theme uses light colors. This skin is used in light mode."),
+  ).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Save skin" }));
+  await screen.findByText(
+    "Skin validation failed. Set the background image opacity between 0 and 1.",
+  );
+  view.rerender(tree("zh-CN"));
+  expect(
+    screen.getByText("皮肤没有通过校验：背景图的设置无效：不透明度要在 0 到 1 之间。"),
+  ).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "皮肤名称" })).toBe(name);
+  expect(name).toHaveProperty("value", "Synthetic Slate");
+  expect(client.create).toHaveBeenCalledTimes(1);
+  view.rerender(tree("en"));
+  fireEvent.click(screen.getByRole("button", { name: "Save skin" }));
+  await screen.findByText("Saved “Synthetic Slate” in Local Skins.");
+  const [request, replace] = client.create.mock.calls[1];
+  expect(client.create.mock.calls).toEqual([
+    [request, false],
+    [request, false],
+  ]);
+  expect(replace).toBe(false);
+  expect(request.packageId).toBe("synthetic-slate");
+  expect(request.manifest).toContain('base = "paper"');
+  expect(request.manifest).toContain('description = "合成说明"');
+  expect(Object.keys(request.files)).toEqual(["preview.png"]);
+  fireEvent.click(screen.getByRole("button", { name: "Use skin" }));
+  expect(onUse).toHaveBeenCalledExactlyOnceWith("synthetic-slate", "paper");
+  fireEvent.click(screen.getByRole("button", { name: "Show in Local Skins" }));
+  expect(onShowLocal).toHaveBeenCalledOnce();
 });
