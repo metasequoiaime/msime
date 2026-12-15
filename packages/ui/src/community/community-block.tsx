@@ -202,12 +202,13 @@ export function CommunityBlockAuthorSection({
  * 「已屏蔽的作者」页的内容：登录账号屏蔽的作者，最近的在前，每行是作者名、屏蔽日期和「取消屏蔽」。取消后这一行去掉，社区列表下次读取时这位作者的作品就回来了。读不到名单时说明并给「重试」；登录失效时请用户登录。
  */
 export function CommunityBlockedAuthors({ blocks }: { blocks: CommunityBlocksValue }) {
+  const text = useSettingsText();
   const mounted = useMountedRef();
   const [items, setItems] = useState<CommunityBlock[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [signInRequired, setSignInRequired] = useState(false);
   const [removing, setRemoving] = useState<ReadonlySet<string>>(() => new Set());
-  const [error, setError] = useState("");
+  const [failureCode, setFailureCode] = useState<string>();
   const load = useCallback(async () => {
     setLoadFailed(false);
     setSignInRequired(false);
@@ -224,7 +225,7 @@ export function CommunityBlockedAuthors({ blocks }: { blocks: CommunityBlocksVal
     void load();
   }, [load]);
   const unblock = async (item: CommunityBlock) => {
-    setError("");
+    setFailureCode(undefined);
     setSignInRequired(false);
     setRemoving((current) => new Set(current).add(item.id));
     try {
@@ -233,9 +234,9 @@ export function CommunityBlockedAuthors({ blocks }: { blocks: CommunityBlocksVal
       setItems((current) => current?.filter((block) => block.id !== item.id) ?? current);
     } catch (failure) {
       if (!mounted.current) return;
-      const message = communityBlockMessage(failure);
-      if (message !== null) setError(message);
-      setSignInRequired(errorCode(failure) === "community_unauthorized");
+      const code = errorCode(failure) ?? "unknown";
+      if (code !== "community_cancelled") setFailureCode(code);
+      setSignInRequired(code === "community_unauthorized");
     } finally {
       if (mounted.current)
         setRemoving((current) => {
@@ -249,19 +250,40 @@ export function CommunityBlockedAuthors({ blocks }: { blocks: CommunityBlocksVal
   if (items === null && loadFailed) {
     return signInRequired ? (
       <CommunityErrorAlert
-        message={communityBlockSignInMessage}
+        message={text(communityBlockSignInMessage, "Sign in to view blocked authors.")}
         signInRequired
         onLogin={blocks.onLogin}
       />
     ) : (
       <>
-        <CommunityErrorAlert message={communityBlockedAuthorsLoadError} />
-        <ActionButton action={load} className="secondary self-start" label="重试" />
+        <CommunityErrorAlert
+          message={text(
+            communityBlockedAuthorsLoadError,
+            "Could not load blocked authors. Try again.",
+          )}
+        />
+        <ActionButton
+          action={load}
+          className="secondary self-start"
+          label={text("重试", "Retry")}
+        />
       </>
     );
   }
-  if (items === null) return <p className={style.notice}>正在读取…</p>;
-  if (items.length === 0) return <p className={style.notice}>{communityBlockedAuthorsEmpty}</p>;
+  if (items === null) return <p className={style.notice}>{text("正在读取…", "Loading…")}</p>;
+  if (items.length === 0)
+    return (
+      <p className={style.notice}>
+        {text(
+          communityBlockedAuthorsEmpty,
+          "No blocked authors. You can block authors from their posts in Community.",
+        )}
+      </p>
+    );
+  const error =
+    failureCode === "community_unauthorized"
+      ? text(communityBlockSignInMessage, "Sign in to unblock an author.")
+      : failureCode && communityBlockMessage({ code: failureCode }, false, text);
   return (
     <>
       {error && (
@@ -278,8 +300,8 @@ export function CommunityBlockedAuthors({ blocks }: { blocks: CommunityBlocksVal
               action={() => unblock(item)}
               disabled={removing.has(item.id)}
               ariaBusy={removing.has(item.id)}
-              ariaLabel={`取消屏蔽 ${item.name}`}
-              label="取消屏蔽"
+              ariaLabel={text(`取消屏蔽 ${item.name}`, `Unblock ${item.name}`)}
+              label={text("取消屏蔽", "Unblock")}
             />
           </Row>
         ))}

@@ -121,6 +121,7 @@ export function AccountPage({
   onOpenDesktopDownload?: () => void;
   onReplayOnboarding?: () => void;
 } & HarmonyMeProps) {
+  const text = useSettingsText();
   const resolvedAppIcon = appIcon ?? client?.appIcon;
   if (!client) {
     // 鸿蒙手机拒绝隐私授权后没有账号客户端，授权弹窗和键盘都让用户去「我的 › 隐私」重新同意，所以这一行在这里也要有；其他宿主的隐私入口不在这个分支里。
@@ -137,12 +138,12 @@ export function AccountPage({
           />
         )}
         {onOpenPrivacy && (
-          <AccountMeGroup title="通用">
+          <AccountMeGroup title={text("通用", "General")}>
             <NavRow
               variant="me"
               icon={<FluentIcon name="shield_lock" size={18} />}
-              title="隐私"
-              value="本地优先"
+              title={text("隐私", "Privacy")}
+              value={text("本地优先", "Local first")}
               onClick={onOpenPrivacy}
             />
           </AccountMeGroup>
@@ -648,7 +649,7 @@ function AccountDetailsPage({
           </AccountMeGroup>
         )}
         {(appTheme || onOpenPage || onOpenUrl || statisticsAuthentication) && (
-          <AccountMeGroup title="通用">
+          <AccountMeGroup title={text("通用", "General")}>
             {statisticsAuthentication && (
               <StatisticsAuthenticationRow client={statisticsAuthentication} />
             )}
@@ -657,8 +658,8 @@ function AccountDetailsPage({
               <NavRow
                 variant="me"
                 icon={icon("shield_lock")}
-                title="隐私"
-                value="本地优先"
+                title={text("隐私", "Privacy")}
+                value={text("本地优先", "Local first")}
                 disabled={busy}
                 // 打开应用里的「隐私」页（数据怎么处理、使用统计开关），完整的隐私政策网页在那一页的最后一行；没有设置页可开的宿主才直接打开网页。
                 onClick={() => (onOpenPage ? onOpenPage("privacy") : onOpenUrl?.(privacyUrl))}

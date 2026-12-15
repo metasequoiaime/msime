@@ -268,22 +268,22 @@ export function AboutSettingsPage() {
         "privacy",
         harmony ? (
           <>
-            <GroupList title="法律信息">
-              <Row title="隐私政策">
+            <GroupList title={text("法律信息", "Legal information")}>
+              <Row title={text("隐私政策", "Privacy policy")}>
                 <ActionButton
                   action={openPrivacy}
                   className={doc.rowButton}
-                  ariaLabel="查看隐私政策"
-                  label="查看"
+                  ariaLabel={text("查看隐私政策", "View privacy policy")}
+                  label={text("查看", "View")}
                 />
               </Row>
               <PrivacyConsentRow consent={client.privacyConsent} />
-              <Row title="开源许可">
+              <Row title={text("开源许可", "Open-source licenses")}>
                 <ActionButton
                   action={() => void openExternalUrl(platformLicenseUrl)}
                   className={doc.rowButton}
-                  ariaLabel="查看开源许可"
-                  label="查看"
+                  ariaLabel={text("查看开源许可", "View open-source licenses")}
+                  label={text("查看", "View")}
                 />
               </Row>
               <CantoneseShuangpinCreditRow harmony openExternalUrl={openExternalUrl} />
@@ -296,7 +296,7 @@ export function AboutSettingsPage() {
             {/* 2in1 没有「我的 › 隐私」，「防止截屏」只能在这里；这一页常驻，设置搜索也靠它找到这一项。 */}
             <ScreenCaptureProtectionGroup client={client.screenCaptureProtection} />
             {blockedAuthorsRow && (
-              <GroupList title="社区">
+              <GroupList title={text("社区", "Community")}>
                 <CommunityBlockedAuthorsRow />
               </GroupList>
             )}
