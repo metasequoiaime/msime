@@ -173,28 +173,8 @@ function TypingStatisticsContent({
 }: TypingStatisticsPageProps) {
   const text = useSettingsText();
   const { confirm, confirmation } = useConfirm();
-  const {
-    status,
-    today,
-    busy,
-    error: failure,
-    summary,
-    summaryFailed,
-    update,
-    openDataDirectory,
-  } = useTypingStatisticsState(client, look);
-  const error =
-    failure === "update"
-      ? text(
-          "无法读取或保存统计，请稍后重试。原有统计不会被自动重置。",
-          "Could not read or save statistics. Try again later. Existing statistics will not be reset.",
-        )
-      : failure === "openDirectory"
-        ? text(
-            "无法打开数据目录，可能是文件管理器不可用。",
-            "Could not open the data folder. The file manager may be unavailable.",
-          )
-        : "";
+  const { status, today, busy, error, summary, summaryFailed, update, openDataDirectory } =
+    useTypingStatisticsState(client, look);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
   // 打开页面时先看按键热力图，它排在标签行的第一位；标签只存在组件状态里，不跨次打开记忆。
   const [contentTab, setContentTab] = useState<
