@@ -40,34 +40,46 @@ public enum LanguageCyclePosition {
         return List.copyOf(result);
     }
 
-    /** 分离的字母行插入中缝前，先对齐九键分离外框的两处语言键位。 */
+    /** 分离的字母行插入中缝前，按当前九键的外框对齐语言键。手机横屏九键仍铺满窗口。 */
     List<DesignEntry> alignSplit(List<DesignEntry> entries, NineKeySplitPolicy.Columns columns,
-            float gap, boolean commaVisible) {
-        if (this == ORIGINAL || columns == null) return entries;
+            boolean phoneSplit, float gap, boolean commaVisible) {
+        if (this == ORIGINAL || (columns == null && !phoneSplit)) return entries;
         int language = index(entries, DesignSlot.LANGUAGE);
         int space = index(entries, DesignSlot.SPACE);
         if (language < 0 || space < 0) return entries;
         if (this == RIGHT && language != entries.size() - 2) return entries;
         if (this == LEFT && language > 1) return entries;
+        float originalLanguageWeight = entries.get(language).weight();
+        if (phoneSplit) {
+            entries = align(entries);
+            language = index(entries, DesignSlot.LANGUAGE);
+        }
 
         float rowWeight = 0;
         for (DesignEntry entry : entries) {
             if (commaVisible || entry.slot() != DesignSlot.COMMA) rowWeight += entry.weight();
         }
-        float width = columns.digits() + columns.gap() + columns.keys();
-        float weightPerDp = rowWeight / ((1f - gap) * width);
-        float gridTotal = NineKeyLayout.GRID_WEIGHT + 2 * NineKeyLayout.SIDE_COLUMN_WEIGHT;
-        float languageWeight = this == LEFT ? columns.digits() / 6f
-            : columns.keys() * NineKeyLayout.GRID_WEIGHT / (6f * gridTotal);
-        languageWeight *= weightPerDp;
-        int edge = this == RIGHT ? language + 1 : language - 1;
-        float spaceWeight = entries.get(space).weight() + entries.get(language).weight() - languageWeight;
-        float edgeWeight = 0;
-        if (edge >= 0) {
+        float languageWeight;
+        float edgeWeight;
+        if (phoneSplit) {
+            // 换算全宽九键的中心位置，保留英文语言键本身的宽度，把调整留给外侧键和空格。
+            float fullWidthScale = rowWeight / (1f - gap) / KeyboardActionRow.ROW_SHARES;
+            float anchor = (KeyboardActionRow.DESIGN_NINE_SIDE_WEIGHT
+                + KeyboardActionRow.DESIGN_NINE_HALF_COLUMN_WEIGHT / 2f) * fullWidthScale;
+            languageWeight = originalLanguageWeight;
+            edgeWeight = anchor - languageWeight / 2f;
+        } else {
+            float width = columns.digits() + columns.gap() + columns.keys();
+            float weightPerDp = rowWeight / ((1f - gap) * width);
+            float gridTotal = NineKeyLayout.GRID_WEIGHT + 2 * NineKeyLayout.SIDE_COLUMN_WEIGHT;
+            languageWeight = (this == LEFT ? columns.digits() / 6f
+                : columns.keys() * NineKeyLayout.GRID_WEIGHT / (6f * gridTotal)) * weightPerDp;
             edgeWeight = this == LEFT ? languageWeight
                 : columns.keys() * NineKeyLayout.SIDE_COLUMN_WEIGHT / gridTotal * weightPerDp;
-            spaceWeight += entries.get(edge).weight() - edgeWeight;
         }
+        int edge = this == RIGHT ? language + 1 : language - 1;
+        float spaceWeight = entries.get(space).weight() + entries.get(language).weight() - languageWeight;
+        if (edge >= 0) spaceWeight += entries.get(edge).weight() - edgeWeight;
         if (spaceWeight < 1f) return entries;
         List<DesignEntry> result = new ArrayList<>(entries);
         if (edge >= 0) result.set(edge, new DesignEntry(entries.get(edge).slot(), edgeWeight));
