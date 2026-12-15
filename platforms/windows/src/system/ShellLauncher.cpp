@@ -49,8 +49,7 @@ bool launch_shell_surface_impl(const std::filesystem::path &executable,
                       environment.data(), directory.c_str(), &startup,
                       &process))
     return false;
-  // Give the newly requested surface a chance to appear even when another
-  // shell instance handles the route through the single-instance plugin.
+  // 给新进程一次创建主窗口的机会。重复请求由已有原生面板进程处理。
   WaitForInputIdle(process.hProcess, 1500);
   ForegroundWindow foreground{process.dwProcessId};
   EnumWindows(find_process_window, reinterpret_cast<LPARAM>(&foreground));
@@ -76,13 +75,5 @@ bool launch_shell_surface(const std::filesystem::path &executable,
                           const ShellSurfaceRequest &request,
                           const ShellLaunchContext &context) {
   return launch_shell_surface_impl(executable, request, &context);
-}
-
-PanelHost configured_panel_host() {
-  wchar_t value[16]{};
-  const DWORD length = GetEnvironmentVariableW(panel_host_variable, value, 16);
-  if (!length || length >= 16)
-    return PanelHost::Shared;
-  return panel_host_from_setting(std::wstring_view(value, length));
 }
 } // namespace msime::windows

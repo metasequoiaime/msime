@@ -19,4 +19,4 @@ Status: implemented
 
 ## Consequences
 
-旧 WebView2 的最近记录在独立浏览器配置中，首次打开原生窗口从已有原生记录或空历史开始。共享页面的贴纸、GIF 没有数据来源，原生窗口只列可用目录。真实 Windows 的彩色组合字形仍由系统字体与 DirectWrite 提供。打包仍包含旧宿主，待完成各版入口和升级路径核对后移除。
+旧 WebView2 的最近记录在独立浏览器配置中，首次打开原生窗口从已有原生记录或空历史开始。共享页面的贴纸、GIF 没有数据来源，原生窗口只列可用目录。真实 Windows 的彩色组合字形仍由系统字体与 DirectWrite 提供。旧宿主的打包与升级清理见 [Windows 原生安装包](2026-12-15-windows-without-webview2.md)。

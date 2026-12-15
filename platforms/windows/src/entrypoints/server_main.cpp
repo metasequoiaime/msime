@@ -1328,7 +1328,6 @@ int wmain(int argc, wchar_t **argv) {
     // 启动时检查设置和各面板的宿主。云剪贴板按自己的路由检查，管道协议只在该宿主可用时宣告快捷键。
     const auto shell_directory = executable_directory();
     const auto configured_shell = configured_shell_command();
-    const auto panel_host = configured_panel_host();
     const auto settings_request = shell_surface_request(TrayMenuCommand::OpenSettings);
     const auto handwriting_request = shell_surface_request(TrayMenuCommand::OpenHandwritingPanel);
     const auto cloud_clipboard_request = shell_surface_request(TrayMenuCommand::OpenCloudClipboard);
@@ -1336,12 +1335,12 @@ int wmain(int argc, wchar_t **argv) {
     const auto vocabulary_request = shell_surface_request(TrayMenuCommand::OpenVocabulary);
     const auto settings_shell = settings_request
                                     ? shell_executable(shell_directory, configured_shell,
-                                                       *settings_request, panel_host)
+                                                       *settings_request)
                                     : std::nullopt;
     const bool handwriting_available = MSIME_EDITION_HANDWRITING != 0 && handwriting_request &&
-        shell_executable(shell_directory, {}, *handwriting_request, panel_host).has_value();
+        shell_executable(shell_directory, {}, *handwriting_request).has_value();
     const bool cloud_clipboard_available = cloud_clipboard_request &&
-        shell_executable(shell_directory, {}, *cloud_clipboard_request, panel_host).has_value();
+        shell_executable(shell_directory, {}, *cloud_clipboard_request).has_value();
     // GameHostCandidate 在开发版和预览版里也宣告，否则它们永远走不到游戏会话的兜底定位和独占抑制。FieldTraits 同理：没有它，密码框里的音乐和提权窗口的属性在开发版里无从验证。
     // 未协商到云剪贴板能力时，TIP 将组合键交给应用。
     const uint32_t cloud_clipboard_shortcut =
@@ -2020,7 +2019,7 @@ int wmain(int argc, wchar_t **argv) {
         server_shell_context(config.state_root, config_path, production);
     const auto launch_shell = [&](const ShellSurfaceRequest &request) {
       const auto executable =
-          shell_executable(shell_directory, configured_shell, request, panel_host);
+          shell_executable(shell_directory, configured_shell, request);
       return executable && launch_shell_surface(*executable, request, shell_context);
     };
     // 首次准备运行配置后立即打开设置首页。安装器只负责安装文件和启动 Server，
@@ -2062,9 +2061,9 @@ int wmain(int argc, wchar_t **argv) {
     menu_capabilities.settings = settings_shell.has_value();
     menu_capabilities.cloud_clipboard = cloud_clipboard_available;
     menu_capabilities.cloud_dictionary = cloud_dictionary_request &&
-        shell_executable(shell_directory, {}, *cloud_dictionary_request, panel_host).has_value();
+        shell_executable(shell_directory, {}, *cloud_dictionary_request).has_value();
     menu_capabilities.vocabulary_panel = vocabulary_request &&
-        shell_executable(shell_directory, {}, *vocabulary_request, panel_host).has_value();
+        shell_executable(shell_directory, {}, *vocabulary_request).has_value();
     menu_capabilities.cantonese = language_dictionaries.cantonese;
     menu_capabilities.zhuyin = language_dictionaries.zhuyin;
     menu_capabilities.stroke = language_dictionaries.stroke;

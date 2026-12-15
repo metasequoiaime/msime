@@ -46,6 +46,8 @@ Status: implemented
 
 ## Consequences
 
+路由迁移完成后，开关与共享宿主已移除。现行构建和升级规则见 [Windows 原生安装包](../architecture/2026-12-15-windows-without-webview2.md)。
+
 - 收益：现代安装包同时带两个面板宿主，维护者在测试机上 `setx MSIME_WINDOWS_PANEL_HOST native` 并注销重登即可整体切到原生面板，删掉变量即恢复，不用重编也不用换包；之后每个面板的原生化 PR 只改面板本身，不再碰构建、打包和签名。
 - 收益：同一份源码在 CI 里按两个变体各编一遍、各跑一遍面板 CTest，Win7 改动弄坏现代变体（或反过来）会在 PR 上暴露。
 - 代价：现代包多一个 EXE（PDB 进符号包、EXE 进签名请求），构建多一次 CMake 配置和编译；开关缺省关闭期间它只是随包携带。

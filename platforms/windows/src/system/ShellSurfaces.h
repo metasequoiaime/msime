@@ -1,6 +1,7 @@
 #pragma once
 #include "../../common/CloudClipboardPanelLaunch.h"
 #include "TrayMenuLayout.h"
+#include "../../panels/win7/PanelRoutes.h"
 #include <cwctype>
 #include <filesystem>
 #include <optional>
@@ -10,7 +11,7 @@
 #include <vector>
 
 namespace msime::windows {
-// 托盘一行要桌面界面打开什么。设置由原生 WinUI 3 进程承载；面板由共享 Tauri 进程或原生面板宿主承载（见下面的 PanelHost）。各宿主读同一个 `--route=` 参数，路由始终是同一个小协议。
+// 托盘一行要桌面界面打开什么。设置和面板由各自的原生进程承载，使用同一个 `--route=` 参数。
 struct ShellSurfaceRequest {
   // Panel route head. Empty opens the settings window itself.
   std::string panel;
@@ -109,47 +110,24 @@ inline std::string shell_surface_route(const ShellSurfaceRequest &request) {
   return request.panel;
 }
 
-// 现代 Windows 包同时携带共享与原生宿主。Shared 按路由采用当前的默认宿主，Native 将所有面板交给原生宿主。
-enum class PanelHost { Shared, Native };
-// Server 启动时读一次，设置窗口每次打开面板时读。值为 native（不分大小写）时启用全部原生面板。
-inline constexpr wchar_t panel_host_variable[] = L"MSIME_WINDOWS_PANEL_HOST";
-inline PanelHost panel_host_from_setting(std::wstring_view value) {
-  static constexpr std::wstring_view native = L"native";
-  if (value.size() != native.size())
-    return PanelHost::Shared;
-  for (size_t i = 0; i < value.size(); ++i) {
-    wchar_t c = value[i];
-    if (c >= L'A' && c <= L'Z')
-      c = static_cast<wchar_t>(c - L'A' + L'a');
-    if (c != native[i])
-      return PanelHost::Shared;
-  }
-  return PanelHost::Native;
-}
-
-// 现代包按路由与开关选择宿主，Win7 包始终使用自己的原生宿主。
+// 先用原生面板入口自己的路由表核对请求，再按产品选程序名。
 inline std::vector<std::wstring>
-shell_executable_names(const ShellSurfaceRequest &request, PanelHost panel_host) {
+shell_executable_names(const ShellSurfaceRequest &request) {
+  if (!request.panel.empty() && !win7::panel_route(request.panel)) return {};
 #if defined(MSIME_WINDOWS7_CLIENT) && MSIME_WINDOWS7_CLIENT
-  (void)panel_host;
   if (request.panel.empty())
     return {L"msime-client-settings-win7.exe"};
   return {L"msime-client-panels-win7.exe"};
 #else
   if (request.panel.empty())
     return {L"msime-client-settings.exe"};
-  if (panel_host == PanelHost::Native || request.panel == cloud_clipboard_panel_route ||
-      request.panel == "cloud-dictionary" || request.panel == "vocabulary" ||
-      request.panel == "handwriting" || request.panel == "voice" || request.panel == "keyboard" ||
-      request.panel == "emoji" || request.panel == "clipboard")
-    return {L"msime-client-panels.exe"};
-  return {L"MSIME.exe"};
+  return {L"msime-client-panels.exe"};
 #endif
 }
 inline std::optional<std::filesystem::path>
 shell_executable(const std::filesystem::path &directory,
                  const std::wstring &configured,
-                 const ShellSurfaceRequest &request, PanelHost panel_host) {
+                 const ShellSurfaceRequest &request) {
   std::error_code error;
   if (request.panel.empty() && !configured.empty()) {
     const std::filesystem::path path(configured);
@@ -159,7 +137,7 @@ shell_executable(const std::filesystem::path &directory,
   }
   if (directory.empty() || !directory.is_absolute())
     return std::nullopt;
-  for (const auto &name : shell_executable_names(request, panel_host)) {
+  for (const auto &name : shell_executable_names(request)) {
     const auto path = directory / name;
     if (std::filesystem::is_regular_file(path, error))
       return path;

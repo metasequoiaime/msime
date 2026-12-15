@@ -28,7 +28,7 @@ if ($arm64Entries.Count -ne 1 -or ([regex]::Matches($arm64Entries[0].Groups[1].V
     ([regex]::Matches($script.Replace($arm64Entries[0].Value, ''), 'tsf_dll\\arm64\\')).Count -ne 0) {
     throw 'Arm64X install entries must be compiled only when tsf_dll\arm64 was staged'
 }
-$initialize = Get-Block 'function InitializeSetup: Boolean;' 'WebView2Version := ReadWebView2Version;'
+$initialize = Get-Block 'function InitializeSetup: Boolean;' 'function ResolvePreviousDataDir: String;'
 if (-not [regex]::IsMatch($initialize, '(?s)#ifndef HasArm64Tip.*?if IsArm64 then.*?Result := False;\s*exit;.*?#endif')) {
     throw 'A package without the Arm64X TIP does not refuse Windows on Arm'
 }
@@ -39,14 +39,14 @@ if (-not [regex]::IsMatch($script, '#ifdef FastCompression\s*Compression=lzma2/f
 }
 
 # ---- processes stopped before files are replaced or removed ----
-# 核对各构建返回的可执行文件名与安装器入口。路由和环境变量的选择由 shell_surfaces.cpp 测试。
+# 核对各构建返回的可执行文件名与安装器入口。路由选择由 shell_surfaces.cpp 测试。
 $shell = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../src/system/ShellSurfaces.h') -Raw -Encoding UTF8
 $branches = [regex]::Match($shell, '(?s)#if defined\(MSIME_WINDOWS7_CLIENT\) && MSIME_WINDOWS7_CLIENT\s*(.*?)#else\s*(.*?)#endif')
 if (-not $branches.Success) { throw 'Missing explicit Win7/modern shell branches' }
-foreach ($variant in @(@(1, 'msime-client-settings-win7.exe', 'msime-client-panels-win7.exe', ''), @(2, 'msime-client-settings.exe', 'MSIME.exe', 'msime-client-panels.exe'))) {
+foreach ($variant in @(@(1, 'msime-client-settings-win7.exe', 'msime-client-panels-win7.exe'), @(2, 'msime-client-settings.exe', 'msime-client-panels.exe'))) {
     $body = $branches.Groups[$variant[0]].Value
     $names = @([regex]::Matches($body, 'return\s*\{L"([^"]+)"\};') | ForEach-Object { $_.Groups[1].Value })
-    $expected = @($variant[1], $variant[3], $variant[2]) | Where-Object { $_ -ne '' }
+    $expected = @($variant[1], $variant[2])
     if (($names -join ',') -cne ($expected -join ',') -or
         -not $script.Contains(('#define MySettingsExeName "' + $variant[1] + '"'))) {
         throw "Installer/Server entry mismatch: $($variant[1])"

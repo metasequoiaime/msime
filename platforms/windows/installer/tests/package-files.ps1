@@ -46,7 +46,7 @@ try {
         'server/build-release/bin/Release/msime-client-settings.exe',
         'server/build-release/bin/Release/msime-client-settings.pdb',
         'server/build-release/bin/Release/MSIME.exe',
-        'server/build-release/bin/Release/MSIME.pdb',
+        'server/build-release/bin/Release/WebView2Loader.dll',
         'server/build-release/bin/Release/msime-client-panels.exe',
         'server/build-release/bin/Release/msime-client-panels.pdb',
         'server/build-release/bin/Release/RestartAgent.exe',
@@ -242,8 +242,6 @@ try {
                          'server_exe/msime-mcp.pdb',
                          'server_exe/msime-client-settings.exe',
                          'server_exe/msime-client-settings.pdb',
-                         'server_exe/MSIME.exe',
-                         'server_exe/MSIME.pdb',
                          'server_exe/msime-client-panels.exe',
                          'server_exe/msime-client-panels.pdb',
                          'server_exe/msime-client-prepare.exe',
@@ -441,6 +439,11 @@ try {
     & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture -TsfDirectory windows -ServerDirectory server -NoticesDirectory ([IO.Path]::GetFullPath($fixture)) -Light
     if ([IO.File]::ReadAllText($database) -ne 'preserved user data') { throw 'Light package replaced dictionary data' }
     if (-not (Test-Path (Join-Path $installer 'server_exe/msime-client-settings.exe'))) { throw 'Light package lost WinUI settings shell' }
+    foreach ($retired in 'MSIME.exe', 'MSIME.pdb', 'WebView2Loader.dll') {
+        if (Test-Path -LiteralPath (Join-Path $installer "server_exe/$retired")) {
+            throw "暂存包保留了旧共享宿主：$retired"
+        }
+    }
     foreach ($arch in @('32', '64')) {
         $expected = if ($arch -eq '32') { 'synthetic x86 host' } else { 'synthetic x64 host' }
         if ([IO.File]::ReadAllText((Join-Path $installer "tsf_dll/$arch/msime_host_api.dll")) -ne $expected) {
@@ -731,7 +734,7 @@ try {
     & (Join-Path $installer 'Prepare-PackageFiles.ps1') -RepoRoot $fixture -ServerReleaseDirectory $serverOutput
     $stagedArm64 = @(Get-ChildItem -LiteralPath (Join-Path $installer 'server_exe_arm64') -Recurse -File | ForEach-Object { $_.FullName.Substring((Join-Path $installer 'server_exe_arm64').Length + 1) -replace '\\', '/' } | Sort-Object)
     $expectedArm64 = @(
-        foreach ($name in @('MetasequoiaImeServer', 'MetasequoiaImeWatchdog', 'msime-client-prepare', 'msime-mcp', 'msime-client-settings', 'MSIME', 'msime-client-panels')) { "$name.exe"; "$name.pdb" }
+        foreach ($name in @('MetasequoiaImeServer', 'MetasequoiaImeWatchdog', 'msime-client-prepare', 'msime-mcp', 'msime-client-settings', 'msime-client-panels')) { "$name.exe"; "$name.pdb" }
         'msime_host_api.dll', 'libcurl.dll', 'RestartAgent.exe', 'Microsoft.UI.Xaml/Assets/NoiseAsset_256x256_PNG.png', 'msime-client-settings.pri'
         $voiceRuntimeLibraries
     ) | Sort-Object
@@ -772,7 +775,7 @@ try {
 param($ProgramDirectory,$EntryPoints,$DependencyDirectories,$Destination,$Architecture)
 if ($EntryPoints.Count -ne 2 -or $EntryPoints[0] -cne 'MetasequoiaImeTsf.dll' -or $EntryPoints[1] -cne 'MetasequoiaImeCrashWer.dll' -or
     $DependencyDirectories.Count -ne 1 -or $DependencyDirectories[0] -cne $ProgramDirectory -or
-    -not $ProgramDirectory.EndsWith("$Architecture\runtime")) { throw 'Wrong Win7 TIP closure arguments' }
+    -not $ProgramDirectory.EndsWith((Join-Path $Architecture 'runtime'))) { throw 'Wrong Win7 TIP closure arguments' }
 New-Item -ItemType Directory -Path $Destination -Force | Out-Null
 foreach($name in @('MetasequoiaImeTsf.dll','MetasequoiaImeCrashWer.dll','msime_host_api.dll','synthetic-runtime.dll')) {
     Copy-Item -LiteralPath (Join-Path $ProgramDirectory $name) -Destination $Destination

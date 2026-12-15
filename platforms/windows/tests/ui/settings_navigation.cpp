@@ -98,19 +98,9 @@ int main() {
       require(launchable(target));
       require(target.page.empty() && !target.panel.empty());
     }
-    // 云剪贴板、云词库、背单词、手写、语音和屏幕键盘默认走原生宿主。其余面板可用环境变量切换。
     for (const auto &target : shell_links::all) {
       const auto request = request_for(target);
-      const bool native_by_default = target.panel == shell_links::cloud_clipboard.panel ||
-                                     target.panel == shell_links::cloud_dictionary.panel ||
-                                     target.panel == shell_links::vocabulary_panel.panel ||
-                                     target.panel == shell_links::handwriting_panel.panel ||
-                                     target.panel == shell_links::voice_panel.panel ||
-                                     target.panel == shell_links::keyboard_panel.panel;
-      const auto automatic_file = native_by_default ? L"msime-client-panels.exe" : L"MSIME.exe";
-      require(msime::windows::shell_executable_names(request, msime::windows::PanelHost::Shared) ==
-              std::vector<std::wstring>{automatic_file});
-      require(msime::windows::shell_executable_names(request, msime::windows::PanelHost::Native) ==
+      require(msime::windows::shell_executable_names(request) ==
               std::vector<std::wstring>{L"msime-client-panels.exe"});
       require(msime::windows::win7::panel_route(target.panel));
     }

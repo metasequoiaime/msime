@@ -6100,8 +6100,8 @@ private:
 
   // ---- Launching ----
 
-  // 本程序自己的路径。面板宿主（MSIME.exe 或 msime-client-panels.exe）和随包资源都装在它旁边。
-  static std::filesystem::path shell_executable() {
+  // 原生面板宿主和随包资源与本程序装在同一目录。
+  static std::filesystem::path shell_directory() {
     std::wstring buffer(MAX_PATH, L'\0');
     for (;;) {
       const DWORD length = GetModuleFileNameW(
@@ -6114,10 +6114,10 @@ private:
       }
       buffer.resize(buffer.size() * 2);
     }
-    return std::filesystem::path(buffer).parent_path() / L"MSIME.exe";
+    return std::filesystem::path(buffer).parent_path();
   }
 
-  // The shared app must read the same store as this window; the context is passed only when both paths are known.
+  // 面板使用与设置窗口相同的状态根和宿主配置。
   static std::optional<msime::windows::ShellLaunchContext> launch_context() {
     const auto state_root = state_directory();
     const auto options = runtime_options_file();
@@ -6127,20 +6127,21 @@ private:
     return msime::windows::ShellLaunchContext{state_root, *options};
   }
 
-  // Starting the shared app waits for it to become idle, so it runs off the UI thread; only a failure comes back.
+  // 在后台等待面板完成启动，失败后回到设置窗口提示。
   fire_and_forget open_shell(nav::ShellTarget target) {
     auto weak = get_weak();
     auto queue = DispatcherQueue();
     const msime::windows::ShellSurfaceRequest request{
         std::string(target.panel), std::string(target.page),
         target.panel == nav::shell_links::cloud_clipboard.panel};
-    const auto panel_host = msime::windows::configured_panel_host();
-    const auto directory = shell_executable().parent_path();
-    const auto file = msime::windows::shell_executable_names(request, panel_host).front();
+    const auto directory = shell_directory();
+    const auto names = msime::windows::shell_executable_names(request);
+    if (names.empty()) co_return;
+    const auto file = names.front();
     const auto context = launch_context();
     co_await resume_background();
     const auto executable =
-        msime::windows::shell_executable(directory, {}, request, panel_host);
+        msime::windows::shell_executable(directory, {}, request);
     const bool started =
         executable &&
         (context ? msime::windows::launch_shell_surface(*executable, request,
