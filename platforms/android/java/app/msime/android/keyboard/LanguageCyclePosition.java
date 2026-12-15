@@ -40,6 +40,42 @@ public enum LanguageCyclePosition {
         return List.copyOf(result);
     }
 
+    /** 分离的字母行插入中缝前，先对齐九键分离外框的两处语言键位。 */
+    List<DesignEntry> alignSplit(List<DesignEntry> entries, NineKeySplitPolicy.Columns columns,
+            float gap, boolean commaVisible) {
+        if (this == ORIGINAL || columns == null) return entries;
+        int language = index(entries, DesignSlot.LANGUAGE);
+        int space = index(entries, DesignSlot.SPACE);
+        if (language < 0 || space < 0) return entries;
+        if (this == RIGHT && language != entries.size() - 2) return entries;
+        if (this == LEFT && language > 1) return entries;
+
+        float rowWeight = 0;
+        for (DesignEntry entry : entries) {
+            if (commaVisible || entry.slot() != DesignSlot.COMMA) rowWeight += entry.weight();
+        }
+        float width = columns.digits() + columns.gap() + columns.keys();
+        float weightPerDp = rowWeight / ((1f - gap) * width);
+        float gridTotal = NineKeyLayout.GRID_WEIGHT + 2 * NineKeyLayout.SIDE_COLUMN_WEIGHT;
+        float languageWeight = this == LEFT ? columns.digits() / 6f
+            : columns.keys() * NineKeyLayout.GRID_WEIGHT / (6f * gridTotal);
+        languageWeight *= weightPerDp;
+        int edge = this == RIGHT ? language + 1 : language - 1;
+        float spaceWeight = entries.get(space).weight() + entries.get(language).weight() - languageWeight;
+        float edgeWeight = 0;
+        if (edge >= 0) {
+            edgeWeight = this == LEFT ? languageWeight
+                : columns.keys() * NineKeyLayout.SIDE_COLUMN_WEIGHT / gridTotal * weightPerDp;
+            spaceWeight += entries.get(edge).weight() - edgeWeight;
+        }
+        if (spaceWeight < 1f) return entries;
+        List<DesignEntry> result = new ArrayList<>(entries);
+        if (edge >= 0) result.set(edge, new DesignEntry(entries.get(edge).slot(), edgeWeight));
+        result.set(language, new DesignEntry(DesignSlot.LANGUAGE, languageWeight));
+        result.set(space, new DesignEntry(DesignSlot.SPACE, spaceWeight));
+        return List.copyOf(result);
+    }
+
     private static int index(List<DesignEntry> entries, DesignSlot slot) {
         for (int i = 0; i < entries.size(); i++) if (entries.get(i).slot() == slot) return i;
         return -1;

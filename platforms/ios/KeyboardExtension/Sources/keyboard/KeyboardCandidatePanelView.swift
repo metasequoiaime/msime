@@ -259,17 +259,17 @@ final class KeyboardCandidatePanelView: CandidateCanvasHostView, UICollectionVie
     spelling.text = preedit
     spelling.font = CandidateFontPreference.font(.subheadline, scale: preeditScale)
     spelling.adjustsFontForContentSizeCategory = true
-    spelling.textColor = skin.accent
+    spelling.textColor = skin.panelAccent
     spelling.accessibilityIdentifier = "candidatePanelSpelling"
 
     count.text = "\(candidates.count) 个候选"
     count.font = .preferredFont(forTextStyle: .footnote)
     count.adjustsFontForContentSizeCategory = true
-    count.textColor = skin.keyForeground.withAlphaComponent(0.6)
+    count.textColor = skin.panelForeground.withAlphaComponent(0.6)
 
     var closeConfiguration = UIButton.Configuration.plain()
     closeConfiguration.image = UIImage(systemName: "chevron.up")
-    closeConfiguration.baseForegroundColor = skin.keyForeground
+    closeConfiguration.baseForegroundColor = skin.panelForeground
     let close = UIButton(
       configuration: closeConfiguration,
       primaryAction: UIAction { _ in onClose() })
@@ -482,11 +482,14 @@ final class KeyboardCandidatePanelView: CandidateCanvasHostView, UICollectionVie
     let annotation = annotations.indices.contains(index) ? annotations[index] : .none
     let marks = markers.indices.contains(index) ? markers[index] : []
     let selected = index == selectedIndex
-    let secondary = (selected ? palette?.selectedTranslation : nil) ?? palette?.secondary ?? skin.secondary
+    let system = style == .system
+    let secondary = (selected ? palette?.selectedTranslation : nil) ?? palette?.secondary
+      ?? (system && !selected ? skin.panelSecondary : skin.secondary)
     // 坐了首选的双拼纠错：字按固定词的规则取强调色，注释行（纠错前的拼写和释义）也用强调色，和没坐首选的纠错区分开。选中格画在调色板的选中底色上，调色板给了那里的翻译色或文字色（选中翻译色，其次选中文字色）就照用，都没给才用强调色：微信外观的选中底色就是强调色，强调色的注释会看不见。与候选条同一条规则。
     let confidentCorrection = confidentCorrections.contains(index)
     let annotationColor = confidentCorrection
-      ? (selected ? palette?.selectedTranslation ?? palette?.selectedText : nil) ?? palette?.accent ?? skin.accent : secondary
+      ? (selected ? palette?.selectedTranslation ?? palette?.selectedText : nil)
+        ?? palette?.accent ?? (system && !selected ? skin.panelAccent : skin.accent) : secondary
     let paragraph = NSMutableParagraphStyle()
     paragraph.lineBreakMode = .byTruncatingTail
     // 系统样式的格子是纯文字、左对齐；卡片样式每个格子画得像按键，居中才对称。
@@ -516,13 +519,12 @@ final class KeyboardCandidatePanelView: CandidateCanvasHostView, UICollectionVie
     }
     var configuration = UIButton.Configuration.plain()
     configuration.attributedTitle = title
-    let system = style == .system
     if system {
       // 系统样式的选中格与候选条的首选词块同一套画法（同样的底色、圆角和字色），展开前后高亮不会换样子；其余格子只有文字，钉住和坐首位纠错仍用强调色。
       configuration.baseForegroundColor = selected
         ? palette?.selectedText ?? palette?.accent ?? skin.candidateAccent
         : marks.contains(where: \.pinned) || confidentCorrection
-          ? palette?.accent ?? skin.accent : palette?.text ?? skin.keyForeground
+          ? palette?.accent ?? skin.panelAccent : palette?.text ?? skin.panelForeground
     } else {
       configuration.baseForegroundColor = selected || marks.contains(where: \.pinned) || confidentCorrection
         ? (selected ? palette?.selectedText : nil) ?? palette?.accent ?? skin.accent : palette?.text ?? skin.keyForeground
