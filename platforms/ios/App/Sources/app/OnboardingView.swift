@@ -45,7 +45,7 @@ struct KeyboardSettingsView: View {
 /// 各项都以共享偏好文档为准，页面每次写完都重新读回，免得显示一个键盘其实没有的设置。「沿用上次的中英文」（`ImeModeMemoryPreference`）和「空格确认」（`SpaceConfirmPreference`）是本机 App Group 开关。
 struct InputSettingsView: View {
   @ObservedObject private var resourcePacks = IOSResourcePackStore.shared
-  /// 最近一次读到的共享文档；拼音纠错和辅助码两行直接读它。
+  /// 最近一次读到的共享文档；拼音纠错和辅助码直接读它。
   @State private var document: [String: Any]?
   @State private var inputScheme = InputSchemePreference.scheme
   @State private var enabledSchemes = InputSchemePreference.enabledSchemes
@@ -65,7 +65,7 @@ struct InputSettingsView: View {
   @State private var addingLanguage = false
   @State private var failedGroup: PageGroup?
 
-  private enum PageGroup { case languages, chinese, helpcode, translation }
+  private enum PageGroup { case languages, chinese, autocorrect, helpcode, translation }
 
   /// 语言选项面板里的一个选项。
   private enum LanguageChoice: Hashable {
@@ -106,6 +106,9 @@ struct InputSettingsView: View {
           }
         }
         chineseGroup
+        if inputScheme == .quanpin {
+          QuanpinAutocorrectSettings(document: document, footer: footer(.autocorrect), save: saveQuanpinAutocorrect)
+        }
         helpcodeGroup
         translationGroup
       }
@@ -381,10 +384,12 @@ struct InputSettingsView: View {
                       }),
                       sheetTitle: "中文字符集", identifier: "chineseOutputPicker")
       DesignDivider()
-      DesignToggleRow(title: "拼音纠错", info: "纠正相邻键误触和字母顺序颠倒",
-                      isOn: Binding(get: { autocorrect }, set: saveAutocorrect))
-        .accessibilityIdentifier("pinyinAutocorrectToggle")
-      DesignDivider()
+      if inputScheme != .quanpin {
+        DesignToggleRow(title: "拼音纠错", info: "纠正相邻键误触和字母顺序颠倒",
+                        isOn: Binding(get: { autocorrect }, set: saveAutocorrect))
+          .accessibilityIdentifier("pinyinAutocorrectToggle")
+        DesignDivider()
+      }
       DesignToggleRow(title: "模糊音", info: "如 z/zh、an/ang 不分", isOn: Binding(get: { fuzzy.enabled }, set: { enabled in
         let next = FuzzyPinyinSettingsView.toggled(fuzzy, enabled: enabled)
         let saved = FuzzyPinyinPreference.save(next)
@@ -409,6 +414,13 @@ struct InputSettingsView: View {
       quanpin["autocorrect_neighbor"] = enabled
       $0["quanpin"] = quanpin
     }, .chinese)
+    reloadPreferences()
+  }
+
+  private func saveQuanpinAutocorrect(_ correction: QuanpinAutocorrectPreference, _ enabled: Bool) {
+    record(MetasequoiaInputSessionBridge.updateSharedPreferences {
+      correction.set(enabled, in: &$0)
+    }, .autocorrect)
     reloadPreferences()
   }
 
