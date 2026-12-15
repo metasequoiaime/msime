@@ -79,6 +79,10 @@ RUST_ONLY: dict[str, set[str]] = {
         "bracket_wrap_selection",
 
     },
+    "TouchKeyboardSkinDesign": {
+        # 原生键盘底板只在 iOS 自定义皮肤背景页提供。其他宿主继续使用设计中的颜色和图片。
+        "iosNativeBackground",
+    },
     "NavigationPreferences": {
         # Windows 原生「输入 › 选词与翻页」提供 Tab 移动候选（#12089），共享 React 页保留原来的设置入口。
         "tab_moves_candidate",
