@@ -188,8 +188,6 @@ interface NativeBridge {
   onboardingStatus(): string;
   /** The system's keyboard picker, which is where the second setup step happens. */
   showInputMethodPicker(): string;
-  /** Starts the picker and answers at once; the panel's own rescan is what shows the result. */
-  importSkinFolder(): string;
   /**
    * The 插件 page's pack store, plugin editor and @ name list: `{operation:"catalog"|"remove"|"load_mentions"|"save_mentions"|"authoring_load"|"authoring_save",...}`, answered by `msime_client_plugins` as `{ok,value}` or `{ok:false,error,detail?}`. An import waits for the system picker, so it goes through `startRequest` as `plugin_import` instead.
    */
@@ -229,7 +227,7 @@ interface NativeBridge {
 
 declare global {
   // eslint-disable-next-line no-var
-  var msimeHarmonyPreferencesChanged: ((reply: string) => void) | undefined;
+  var msimeHarmonyPreferencesChanged: ((reply: string) => boolean) | undefined;
   // 宿主把 `{enabled,current}` 值本身作为脚本字面量传进来。
   // eslint-disable-next-line no-var
   var msimeHarmonySetupChanged: ((state: unknown) => void) | undefined;
@@ -1700,9 +1698,10 @@ function makeClient(
       globalThis.msimeHarmonyPreferencesChanged = (reply: string) => {
         try {
           listener(unwrap<Snapshot>(reply));
+          return true;
         } catch {
-          // A document this cannot read is not worth interrupting the page for; the next save still
-          // has the store's revision check behind it.
+          // 未收到可用快照，下一次窗口激活仍需重试。
+          return false;
         }
       };
       return () => {
@@ -1789,13 +1788,9 @@ function makeClient(
     openExternalUrl: async (url: string) => native.openExternalUrl(url),
     copyText: async (text: string) => native.copyText(text),
     openSystemKeyboardSettings: async () => native.openSystemKeyboardSettings(),
-    // The source opens its skin folder so a skin can be dropped in. That folder is inside the
-    // sandbox here, so the direction is reversed: the user points at a skin and it is copied in.
-    // The page renders this behind the same control and says 导入皮肤 instead, because the host
-    // capability tells it which of the two this is.
-    openSkinDirectory: async () => {
-      native.importSkinFolder();
-    },
+    // 选择器和导入都结束后才刷新清单。等待时限与系统保存选择器一致。
+    openSkinDirectory: async () =>
+      unwrap<boolean>(await bridgeRequest(native, "skin_import", "{}", 30 * 60 * 1000)),
     // ArkWeb drops the page's download link, so the host saves the export through the system save picker instead. The deadline covers a user who leaves the picker open: timing out under them would report a failure for a file that is then written anyway.
     saveExport: async (name: string, contents: string) => {
       const reply = await bridgeRequest(

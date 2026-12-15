@@ -34,7 +34,7 @@
 | --- | --- | --- | --- |
 | `rusqlite`（`bundled`） | 0.40 | MIT；打包进来的 SQLite 本身属公有领域 | 词库、学习日志与个人词库。`bundled` 把 SQLite 编进库里，不再链接系统或 vcpkg 的 SQLite |
 | `lru` | 0.18 | MIT | 查询结果缓存（`crates/engine/src/cache.rs`） |
-| `lunar-lite` | 0.1 | MIT | 日期时间快捷模式里的农历（`crates/engine/src/local/date_time.rs`） |
+| `lunar-lite`（关闭默认特性） | 2.0 | MIT | 日期时间快捷模式里的农历（`crates/engine/src/local/date_time.rs`） |
 | `wana_kana`（只是开发依赖，固定 `=5.0.0`） | 5.0 | MIT | 只在测试里用：`crates/engine/src/japanese/romaji.rs` 的测试拿它对照平假名转片假名的旧行为，不链接进任何产物；罗马字转假名是引擎自己的代码 |
 | `cpal` | 0.18 | Apache-2.0 | `host-api` 的麦克风采集（iOS 与 HarmonyOS 不链接）。Linux 上经 ALSA 的 `libasound` 访问声卡，构建需要 `libasound2-dev` 与 `pkg-config` |
 | `rubato` | 5 | MIT OR Apache-2.0 | 把采集到的音频重采样到识别所需的采样率 |

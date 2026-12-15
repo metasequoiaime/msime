@@ -640,13 +640,15 @@ void CandidateWindow::set_layout(CandidateLayoutSettings settings) {
       wubi_code_hint_ == settings.wubi_code_hint &&
       show_app_logo_ == settings.show_app_logo &&
       reserved_gloss_lines_ == settings.reserved_gloss_lines &&
-      show_page_number_ == settings.show_page_number)
+      show_page_number_ == settings.show_page_number &&
+      correction_display_ == settings.correction_display)
     return;
   horizontal_ = settings.horizontal;
   show_preedit_ = settings.show_preedit;
   show_preedit_area_ = settings.show_preedit_area;
   show_app_logo_ = settings.show_app_logo;
   show_page_number_ = settings.show_page_number;
+  correction_display_ = settings.correction_display;
   reserved_gloss_lines_ = settings.reserved_gloss_lines;
   // The hint is applied by the reader; remembering it here is what repaints an unchanged generation when it is toggled.
   wubi_code_hint_ = settings.wubi_code_hint;
@@ -739,7 +741,10 @@ std::optional<CandidatePresentation> CandidateWindow::read_presentation() const 
   // 非阻塞读取争用不代表组字结束。只沿用仍属当前焦点的可见帧，真实快照（包括明确隐藏）始终优先。
   if (!value && !finishing_animation_ && shown_ && shown_->visible &&
       lease_current_ && lease_current_(shown_->lease))
-    return shown_;
+    value = shown_;
+  // 定位与绘制共用过滤后的帧，避免测量尺寸和实际绘制的纠错标注不一致导致截断或漏滤。
+  if (value)
+    apply_correction_display(*value, correction_display_);
   return value;
 }
 

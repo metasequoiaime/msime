@@ -5,6 +5,7 @@ mod bilingual_glide_quality;
 mod fuzzy_heaviest;
 mod helpcode_demotion;
 mod invalid_pinyin;
+mod quick_phrase_positions;
 mod sentence_excluded;
 mod shuangpin_mixed_initials;
 
@@ -589,6 +590,41 @@ fn next_word_prediction_uses_learned_transitions_only_when_learning_is_enabled()
             learning
         );
     }
+}
+
+#[test]
+fn next_word_prediction_works_after_wubi_selection() {
+    let fixture = Fixture::new(
+        "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);\
+INSERT INTO wubi86 VALUES('aa','式',100);",
+    );
+    let store =
+        crate::user_dictionary::ngram_store::PersonalNgramStore::for_journal(&fixture.journal());
+    store
+        .record(&[crate::lattice::personal::PersonalTransition {
+            earlier: String::new(),
+            previous: "式".into(),
+            word: "合成词".into(),
+            times: 3,
+        }])
+        .unwrap();
+
+    let mut session = fixture.session_with(|options| {
+        options.scheme = SchemeType::Wubi;
+        options.next_word_prediction = true;
+        options.learning = true;
+    });
+    type_text(&mut session, "aa");
+    assert_eq!(
+        select_word(&mut session, "式").commit.as_deref(),
+        Some("式")
+    );
+    assert!(session.snapshot().prediction);
+    assert!(session
+        .snapshot()
+        .candidates
+        .iter()
+        .any(|row| row.word == "合成词"));
 }
 
 #[test]
@@ -3456,6 +3492,50 @@ fn complete_shuangpin_and_ambiguous_direct_helpcodes_both_commit_the_whole_input
             assert_eq!(session.select(selected).commit.as_deref(), Some(expected));
             assert!(session.snapshot().preedit.is_empty(), "{typed}: {expected}");
         }
+    }
+}
+
+#[test]
+fn xiaohe_standalone_four_keys_keep_the_plain_first_word_and_commit_the_shape_match() {
+    let fixture = Fixture::new(
+        "CREATE TABLE tbl_1_q(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_1_q VALUES('qu','q','区',900),('qu','q','去',100);\
+         CREATE TABLE tbl_2_q(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_2_q VALUES('qu''tong','qt','去痛',900),('qu''tong','qt','趋同',800);",
+    );
+    let codes = Arc::new(
+        crate::helpcode::HelpcodeKeymap::from_table_bytes(include_bytes!(
+            "../../../../resources/helpcodes/xiaohe_helpcode.txt"
+        ))
+        .unwrap(),
+    );
+    for enabled in [false, true] {
+        let mut session = fixture.session_with(|options| {
+            options.scheme = SchemeType::Shuangpin;
+            options.shuangpin_profile = ShuangpinProfileKind::Xiaohe;
+            options.helpcode = true;
+            options.helpcode_table = Some(codes.clone());
+            options.shuangpin_helpcode_modes.direct_helpcode = enabled;
+            options.shuangpin_helpcode_modes.direct_helpcode_uppercase = false;
+            options.shuangpin_helpcode_modes.direct_helpcode_slash = false;
+        });
+        type_text(&mut session, "quts");
+        let candidates = words(&session);
+        assert_eq!(
+            &candidates[..2],
+            &["去痛", if enabled { "去" } else { "趋同" }]
+        );
+        if enabled {
+            assert_eq!(session.select(1).commit.as_deref(), Some("去"));
+            assert!(session.snapshot().editing_text.is_empty());
+            type_text(&mut session, "quts");
+            let alternate = index_of(&session, "趋同");
+            assert_eq!(session.select(alternate).commit.as_deref(), Some("趋同"));
+            assert!(session.snapshot().editing_text.is_empty());
+            type_text(&mut session, "quts");
+        }
+        assert_eq!(session.select(0).commit.as_deref(), Some("去痛"));
+        assert!(session.snapshot().editing_text.is_empty());
     }
 }
 
@@ -13441,6 +13521,17 @@ fn url_scheme_colon_in_quanpin_and_shuangpin() {
             "{scheme:?}"
         );
         assert_eq!(session.snapshot().local_mode, LocalInputMode::None);
+
+        // `http:` 与 `www.` 是双拼中文状态下输入网址的常用入口。
+        for (prefix, key) in [("http", b':'), ("www", b'.')] {
+            type_text(&mut session, prefix);
+            assert!(session.punctuation(key).handled);
+            assert_eq!(session.snapshot().local_mode, LocalInputMode::Url);
+            assert_eq!(session.snapshot().preedit, format!("{prefix}{}", key as char));
+            type_url(&mut session, "example.com");
+            assert_eq!(session.snapshot().preedit, format!("{prefix}{}example.com", key as char));
+            session.command(Command::Cancel);
+        }
 
         // `ftp` 用 `.` 和 `:` 都能进入。
         for key in *b".:" {

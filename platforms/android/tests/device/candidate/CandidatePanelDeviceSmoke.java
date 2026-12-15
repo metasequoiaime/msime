@@ -100,6 +100,15 @@ public final class CandidatePanelDeviceSmoke extends DeviceSmoke {
                 touch(nineKey ? key("MNO") : described("字母 N"));
                 if (nineKey) await(candidate(1));
                 else await(field("msime-test-plain").and(node -> equalsText(expected + "n", node.getText())));
+
+                stage = layout + " 候选网格同行间隙可选词";
+                checkGridGap(nineKey, false, false);
+                stage = layout + " 候选网格同行间隙另一侧选择另一项";
+                checkGridGap(nineKey, false, true);
+                stage = layout + " 候选网格跨行间隙可选词";
+                checkGridGap(nineKey, true, false);
+                stage = layout + " 从候选网格间隙开始纵向滚动不会选词";
+                checkGridGapScroll(nineKey);
             }
         } finally {
             shellDiscard("am start -W -n app.msime.android/app.msime.android.home.HomeActivity");
@@ -282,26 +291,27 @@ public final class CandidatePanelDeviceSmoke extends DeviceSmoke {
             }
             previousX = currentX;
             int left = viewport.left + 15, right = viewport.right - 15;
-            dragStrip(nextForward ? right : left, nextForward ? right - distance : left + distance, viewport.centerY());
+            dragTouch(nextForward ? right : left, viewport.centerY(),
+                nextForward ? right - distance : left + distance, viewport.centerY());
         }
         throw new AssertionError("横向滑动未到达目标候选");
     }
 
     /** 显式送达多个 MOVE，避免旧系统负载高时 shell 滑动只留下 DOWN/UP 而退化成点击。 */
-    private void dragStrip(int startX, int endX, int y) {
+    private void dragTouch(float startX, float startY, float endX, float endY) {
         long downTime = SystemClock.uptimeMillis();
-        injectStripEvent(downTime, MotionEvent.ACTION_DOWN, startX, y);
+        injectTouchEvent(downTime, MotionEvent.ACTION_DOWN, startX, startY);
         for (int step = 1; step <= 10; step++) {
             SystemClock.sleep(30);
-            injectStripEvent(downTime, MotionEvent.ACTION_MOVE,
-                startX + (endX - startX) * step / 10f, y);
+            injectTouchEvent(downTime, MotionEvent.ACTION_MOVE,
+                startX + (endX - startX) * step / 10f, startY + (endY - startY) * step / 10f);
         }
         SystemClock.sleep(100);
-        injectStripEvent(downTime, MotionEvent.ACTION_UP, endX, y);
+        injectTouchEvent(downTime, MotionEvent.ACTION_UP, endX, endY);
         SystemClock.sleep(100);
     }
 
-    private void injectStripEvent(long downTime, int action, float x, float y) {
+    private void injectTouchEvent(long downTime, int action, float x, float y) {
         MotionEvent event = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, x, y, 0);
         event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
         try {
@@ -351,16 +361,105 @@ public final class CandidatePanelDeviceSmoke extends DeviceSmoke {
         await(candidate(1));
     }
 
+    private void checkGridGap(boolean nineKey, boolean vertical, boolean otherSide) throws Exception {
+        GridGap gap = openGridGap(nineKey, vertical, otherSide);
+        if (!vertical && !otherSide) {
+            String composition = await(field("msime-test-plain")).getText().toString();
+            checkGridGapCancel(gap.x(), gap.y(), gap.adjacentX(), composition);
+        }
+        String expected = gap.expected();
+        touch(gap.x(), gap.y());
+        await(field("msime-test-plain").and(node -> equalsText(expected, node.getText())));
+        awaitGone(describedPrefix("完整候选列表；"));
+    }
+
+    private record GridGap(Rect firstBounds, float x, float y, float adjacentX, String expected) {}
+
+    private void clearGridEditor() {
+        Bundle value = new Bundle();
+        value.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "");
+        AccessibilityNodeInfo editor = await(field("msime-test-plain"));
+        if (!editor.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value)) {
+            throw new AssertionError("无法清空合成编辑器");
+        }
+        await(field("msime-test-plain").and(node -> node.isShowingHintText()
+            || node.getText() == null || node.getText().length() == 0));
+        awaitGone(describedPrefix("候选 "));
+    }
+
+    private GridGap openGridGap(boolean nineKey, boolean vertical, boolean otherSide) throws Exception {
+        clearGridEditor();
+        compose(nineKey);
+        tap(key("展开").and(AccessibilityNodeInfo::isEnabled));
+        await(completeCount());
+        AccessibilityNodeInfo firstCell = awaitStableBounds(candidate(1).and(node -> {
+            AccessibilityNodeInfo parent = node.getParent();
+            return parent != null && completeCount().test(parent);
+        }));
+        Rect firstBounds = new Rect();
+        firstCell.getBoundsInScreen(firstBounds);
+        AccessibilityNodeInfo neighbor = neighboringCell(firstCell.getParent(), firstBounds, vertical);
+        Rect nextBounds = new Rect();
+        neighbor.getBoundsInScreen(nextBounds);
+        int gap = vertical ? nextBounds.top - firstBounds.bottom : nextBounds.left - firstBounds.right;
+        if (gap < 2) throw new AssertionError("候选格之间没有足够宽的测试间隙");
+        float delta = gap * (otherSide ? 0.75f : 0.25f);
+        float x = vertical ? firstBounds.exactCenterX() : firstBounds.right + delta;
+        float y = vertical ? firstBounds.bottom + delta : firstBounds.exactCenterY();
+        String expected = candidateText(otherSide ? neighbor : firstCell);
+        return new GridGap(firstBounds, x, y, nextBounds.exactCenterX(), expected);
+    }
+
+    private void checkGridGapCancel(float x, float y, float adjacentX, String composition) {
+        long downTime = SystemClock.uptimeMillis();
+        injectTouchEvent(downTime, MotionEvent.ACTION_DOWN, x, y);
+        SystemClock.sleep(100);
+        injectTouchEvent(downTime, MotionEvent.ACTION_CANCEL, x, y);
+        dragTouch(x, y, adjacentX, y);
+        await(field("msime-test-plain").and(node -> equalsText(composition, node.getText())));
+        await(completeCount());
+    }
+
+    private void checkGridGapScroll(boolean nineKey) throws Exception {
+        GridGap gap = openGridGap(nineKey, true, false);
+        String composition = await(field("msime-test-plain")).getText().toString();
+        Rect firstBounds = gap.firstBounds();
+        dragTouch(gap.x(), gap.y(), gap.x(), firstBounds.top - firstBounds.height() * 0.5f);
+        await(completeCount().and(grid -> {
+            AccessibilityNodeInfo node = grid.getChild(0);
+            if (node == null || !node.isVisibleToUser()) return true;
+            Rect bounds = new Rect();
+            node.getBoundsInScreen(bounds);
+            return bounds.bottom < firstBounds.bottom;
+        }));
+        await(field("msime-test-plain").and(node -> equalsText(composition, node.getText())));
+    }
+
+    private AccessibilityNodeInfo neighboringCell(AccessibilityNodeInfo parent, Rect first, boolean vertical) {
+        for (int index = 1; index < parent.getChildCount(); index++) {
+            AccessibilityNodeInfo node = parent.getChild(index);
+            if (node == null || !node.isVisibleToUser() || !node.isClickable()) continue;
+            Rect bounds = new Rect();
+            node.getBoundsInScreen(bounds);
+            if (vertical && bounds.top > first.bottom && first.centerX() >= bounds.left
+                    && first.centerX() < bounds.right) return node;
+            if (!vertical && bounds.top == first.top && bounds.left > first.right) return node;
+        }
+        throw new AssertionError("展开面板未显示测试用的相邻候选");
+    }
+
     /** 不能用无障碍点击替代：它不进入 View 的按下、点击、延迟松开队列。 */
     private void touch(Predicate<AccessibilityNodeInfo> match) throws Exception {
         AccessibilityNodeInfo target = awaitStableBounds(match);
         Rect bounds = new Rect();
         target.getBoundsInScreen(bounds);
+        touch(bounds.centerX(), bounds.centerY());
+    }
+
+    private void touch(float x, float y) {
         long downTime = SystemClock.uptimeMillis();
-        MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN,
-            bounds.centerX(), bounds.centerY(), 0);
-        MotionEvent up = MotionEvent.obtain(downTime, downTime + 100, MotionEvent.ACTION_UP,
-            bounds.centerX(), bounds.centerY(), 0);
+        MotionEvent down = MotionEvent.obtain(downTime, downTime, MotionEvent.ACTION_DOWN, x, y, 0);
+        MotionEvent up = MotionEvent.obtain(downTime, downTime + 100, MotionEvent.ACTION_UP, x, y, 0);
         down.setSource(InputDevice.SOURCE_TOUCHSCREEN);
         up.setSource(InputDevice.SOURCE_TOUCHSCREEN);
         try {

@@ -336,6 +336,23 @@ pub(super) fn merge_alternative_rows(
     merged
 }
 
+/// 末尾的 `er` 也可能是前一音节的 `e` 加上单字母简拼 `r`。
+pub(super) fn trailing_er_abbreviation(segments: &[String]) -> Option<Vec<String>> {
+    let [leading @ .., previous, last] = segments else {
+        return None;
+    };
+    if last != "er" {
+        return None;
+    }
+    let completed = format!("{previous}e");
+    if !is_intact(&completed) {
+        return None;
+    }
+    let mut alternative = leading.to_vec();
+    alternative.extend([completed, "r".to_owned()]);
+    Some(alternative)
+}
+
 /// 备选系列按匹配字母数稳定合并；词频和整句概率不作跨来源比较。
 pub(super) fn merge_series_by_coverage(result: &mut Vec<WordItem>, supplemental: Vec<WordItem>) {
     result.extend(supplemental);

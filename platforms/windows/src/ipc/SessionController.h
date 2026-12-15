@@ -57,6 +57,8 @@ public:
   // delivered, not that TSF applied the mode. Never call from input/event callbacks.
   ModeRequestResult request_mode(const FocusLease &lease, WorkerMode mode);
   bool send_caps_lock(const FocusLease &lease, bool enabled);
+  // 外部线程同步大写锁定状态到输入队列里的共享会话，不要求当前存在焦点客户端。
+  bool set_caps_lock(bool enabled);
   // External maintenance callback. The Engine operation remains queue-owned.
   bool reset_cache();
   // 外部偏好写入完成后唤醒监视器，让当前会话尽快收到新快照。
