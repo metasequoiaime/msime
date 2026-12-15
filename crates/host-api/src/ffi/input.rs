@@ -4,6 +4,21 @@
 
 use crate::*;
 
+/// 判断双击空格的替换文本。宿主提供原空格前的 Unicode 字符和两次按键的间隔。
+#[no_mangle]
+pub extern "C" fn msime_client_double_space_period(
+    elapsed_ms: u64,
+    preceding: u32,
+    english: bool,
+) -> *mut c_char {
+    response(|| {
+        let replacement = char::from_u32(preceding).and_then(|character| {
+            msime_client_core::punctuation::double_space_period(elapsed_ms, character, english)
+        });
+        Ok(json!({"replacement": replacement}))
+    })
+}
+
 /// Native presentation override; changes wait for the current composition to end.
 #[no_mangle]
 pub extern "C" fn msime_client_set_candidate_page_size(handle: u64, size: u8) -> *mut c_char {

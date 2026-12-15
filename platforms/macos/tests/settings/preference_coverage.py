@@ -59,6 +59,7 @@ NOT_APPLICABLE = {
     "touch_row_spacing_tenths": "the touch keyboard; the macOS screen keyboard panel draws the default spacing whatever is stored, and the page offers no slider (`touch_keyboard_spacing` is false)",
     "touch_keyboard_height_adjustment": "the touch keyboard and the Windows panel window; the macOS screen keyboard window has a fixed height, and the page offers no slider (`touch_keyboard_height` is false)",
     "touch_keyboard_split_portrait": "仅 Android 与鸿蒙的大屏触屏键盘支持竖屏分离；macOS 屏幕键盘不采用分离布局，共享设置页只在鸿蒙平板和可折叠手机上给出此开关",
+    "touch_keyboard_split_letter_duplicates": "仅 iOS 原生触屏键盘在横屏分离布局下可选右侧重复 G 和 V；macOS 屏幕键盘不采用分离布局，共享设置页不提供此开关",
     "touch_keyboard_split": "仅鸿蒙大屏触屏键盘读它（Android 的主开关在本机设置里，iOS 在 App Group 里）；macOS 屏幕键盘不采用分离布局，共享设置页只在鸿蒙平板和可折叠手机上给出此开关",
     "touch_keyboard_split_threshold": "仅鸿蒙大屏触屏键盘的分离启用宽度；macOS 屏幕键盘不采用分离布局，共享设置页只在鸿蒙平板和可折叠手机上给出此滑块",
     "touch_keyboard_split_gap": "仅鸿蒙大屏触屏键盘的分离中间空隙；macOS 屏幕键盘不采用分离布局，共享设置页只在鸿蒙平板和可折叠手机上给出此滑块",
@@ -67,6 +68,7 @@ NOT_APPLICABLE = {
     "android_text_trackpad": "仅 Android 原生文本编辑页提供触控板、长按打开、点击选区和放大镜；macOS 使用系统文本编辑与物理键盘，共享设置页不提供此项",
     "touch_japanese_toggle_input": "仅 Android 原生日语九键支持连点循环；macOS 使用物理键盘罗马字输入，共享设置页不提供此开关",
     "touch_quick_punctuation_symbols": "仅 iOS 原生触屏键盘提供自定义快捷符号；macOS 屏幕键盘不读取此列表，共享设置页不提供此项",
+    "touch_space_double_tap_period": "iOS 与鸿蒙原生键盘读取；macOS 的屏幕键盘没有双击空格输入句号的触屏手势",
     "touch_return_to_letters_symbols": "仅 iOS 原生触屏键盘在「符」「#+=」页上读它（输入这些符号后回到字母键盘）；macOS 屏幕键盘没有这些符号页，共享设置页不提供此项",
     "quote_wrap_selection": "仅 iOS 原生触屏键盘实现：UITextDocumentProxy.selectedText 读选区、insertText 一次写回「前引号 + 选区 + 后引号」；macOS 用 IMK 与系统编辑器，选中文字时按引号键不包住选区，此开关只在 iOS 表达页显示",
     "bracket_wrap_selection": "仅 iOS 原生触屏键盘实现，与 quote_wrap_selection 同一条路：选中文字后按括号键用一对括号包住；macOS 用 IMK 与系统编辑器，没有这条触屏路径，此开关只在 iOS 表达页显示",
@@ -96,12 +98,10 @@ NOT_APPLICABLE = {
     "zhuyin_simplified_output": "仅 HarmonyOS 注音宿主复用简繁按钮转换候选与上屏文字；macOS 没有该注音简体输出入口",
     "next_word_prediction_buttons": "只有触屏键盘在上屏后联想的候选栏右端画关闭键与展开键；macOS 的联想画在普通候选窗里，Esc 关闭、点选上屏，没有这两个键可放，共享设置页桌面输入页的「上屏后联想」不列出这一行（`showButtons={false}`）",
     "game_compatibility": "Windows TSF only: whether the TIP skips ITfUIElementMgr for games that declare UI-less and draw nothing; macOS has no UI-less host contract",
-    "candidate_correction_display": "仅 Windows 候选窗消费纠错标注显示方式；本次按 issue #12068 只接入 Windows，macOS 候选窗保持现有完整标注且没有对应设置入口",
     "candidate_cloud_badge": "仅 Windows 原生候选窗消费云候选来源角标开关；macOS 候选窗在本 issue 范围内继续固定显示云来源徽标，macOS 设置页不提供这一项",
     "inline_preedit_fallback": "仅 Linux Fcitx5 在应用不支持行内预编辑时把编码代画到候选面板；macOS 的 IMK 客户端都接受标记文本，没有这种回退，共享设置页只在 Linux 显示此项",
     "show_candidate_preedit_area": "仅 Windows 候选窗使用的首行区域开关；macOS 候选窗的预编辑区域版式固定，不提供此设置入口，也不读取该字段",
     # 下面几条是嵌套子字段。父结构整体不适用时门禁不下降，所以这里列出的是父结构仍在 macOS 被读、但这一项本身不读的字段。
-    "keybindings.shift_tap_select_candidates": "仅 Windows TSF 用左右 Shift 单击选择第二、第三项，macOS 的单按 Shift 沿用中英文切换",
     "keybindings.switch_language_ctrl_space": "Ctrl+Space 换语言只在 Linux 提供：共享设置页按 `linux` 决定是否写这个字段（`packages/ui/src/settings/input-mode-shortcuts-model.ts` 的 `languageSwitchPatch`），macOS 走 Ctrl+Alt+Space 与 Caps Lock，不读这一项",
     "keybindings.toggle_japanese_ctrl_shift_j": "由 `HostCapabilities::japanese_toggle_shortcut` 门控，macOS 为 false（`crates/client-core/src/host_surface.rs`：macOS 把「日」声明成系统输入模式，用 Ctrl+空格和地球键轮换，不需要这个组合键），设置页不显示这一项",
     "navigation.tab_moves_candidate": "仅 Windows 原生设置提供 Tab 移动候选开关，macOS 继续走自身的候选翻页、展开和辅助码处理",
@@ -128,6 +128,8 @@ NOT_APPLICABLE = {
     "custom_theme.keyboard.custom_border_color": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
     "custom_theme.keyboard.photo_shade": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
     "custom_theme.keyboard.photo_position": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
+    "custom_theme.keyboard.ios_native_background": "触屏键盘的自定义设计；macOS 的 AppearancePreferences 仅透传 keyboard，屏幕键盘不消费此设计",
+    "custom_theme.keyboard.ios_layout": "原生皮肤的键距、排距和边距由 iOS 键盘读取；macOS 仅透传 keyboard",
 }
 
 

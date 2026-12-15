@@ -70,6 +70,7 @@
 #include "../../../common/VocabularyDueMenu.h"
 #include "../../../common/ReadAloudText.h"
 #include "DictionarySyncSchedule.h"
+#include "AccountDictionarySyncWorker.h"
 #include "DictionarySyncWorker.h"
 #include "SettingsSyncWorker.h"
 #include "../../common/DictionarySyncDirectory.h"
@@ -1654,7 +1655,7 @@ int wmain(int argc, wchar_t **argv) {
         [statistics_directory = config.state_root.u8string()](const std::string &text, uint64_t milliseconds) {
           record_typing_statistics_async(
               statistics_directory, text, TypingSource::Voice,
-              foreground_is_fullscreen(GetForegroundWindow()));
+              foreground_mutes_typing_audio(GetForegroundWindow()));
           record_voice_duration_async(statistics_directory, milliseconds);
         });
     voice_session = voice.get();
@@ -1705,6 +1706,7 @@ int wmain(int argc, wchar_t **argv) {
     // or a class registration failed.
     if (!clipboard_monitor.start())
       notice("Clipboard history unavailable; continuing without it");
+    AccountDictionarySyncWorker account_dictionary_sync;
     CandidateClickWorker clicks([&](const CandidateClick &click) {
       if (click.action == CandidateAction::Select) {
         if (server.request_selection(click.lease, click.session,
@@ -1721,8 +1723,10 @@ int wmain(int argc, wchar_t **argv) {
       if (acted == CandidateActionRequestResult::Failed)
           throw std::runtime_error("Candidate action failed");
       // 删掉的可能是「我的词条」里的词：让自动同步记一次本机改动（只记录、不联网），不在这个线程上等它。
-      if (acted == CandidateActionRequestResult::Sent && click.action == CandidateAction::Remove)
+      if (acted == CandidateActionRequestResult::Sent && click.action == CandidateAction::Remove) {
         dictionary_sync->note_local_change();
+        account_dictionary_sync.note_dictionary_change();
+      }
     });
     CandidatePageWorker pages([&](const CandidatePage &page) {
       if (server.request_page(page) == CandidatePageRequestResult::Failed)
@@ -2377,7 +2381,7 @@ int wmain(int argc, wchar_t **argv) {
           record_typing_statistics_async(
               statistics_directory, text,
               batch.english ? TypingSource::English : TypingSource::Unknown,
-              foreground_is_fullscreen(GetForegroundWindow()));
+              foreground_mutes_typing_audio(GetForegroundWindow()));
           return true;
         },
         // Per-key press counts for the key heatmap. The DLL counts them because only it sees the scan code, and it buffers nothing until a probe is answered here, so refusing while statistics are off is what keeps every host process from counting at all. The ids are ASCII by the time the parser accepted them; which ones are canonical is the shared store's rule.
@@ -2470,8 +2474,10 @@ int wmain(int argc, wchar_t **argv) {
                                  CandidateAction::Remove) ==
                              CandidateActionRequestResult::Sent;
         // 与候选菜单的删除相同，记一次「我的词条」的本机改动。
-        if (removed)
+        if (removed) {
           dictionary_sync->note_local_change();
+          account_dictionary_sync.note_dictionary_change();
+        }
         return removed;
       }
       }
@@ -2560,6 +2566,8 @@ int wmain(int argc, wchar_t **argv) {
     SettingsSyncWorker settings_sync;
     if (production && !settings_sync.start(true, prepared.at("value")))
       notice("Settings sync unavailable; continuing without automatic settings sync");
+    if (production)
+      account_dictionary_sync.start(anonymous_account_directory(), prepared.at("value"));
     startup_stage = "message_loop";
     while (!stopping.load() && server.failure() == ControllerFailure::None &&
            !candidates.failed() && !clicks.failed() && !pages.failed() &&
@@ -2954,6 +2962,7 @@ int wmain(int argc, wchar_t **argv) {
     // 自动同步同理：正在联网时最多等两秒，之后放手。
     dictionary_sync->stop();
     settings_sync.stop();
+    account_dictionary_sync.stop();
     candidates.stop();
     for (auto &line : candidates.take_diagnostics())
       notice(std::move(line));

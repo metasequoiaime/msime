@@ -16,3 +16,19 @@ cmp tools/cantonese-evaluation/report.json target/cantonese-evaluation/results/r
 - `probes` 检查报告例子、口语及多音字的库内条目、essay 分数、语料词频与自动注音。未训练整句模型，未做原生设备验收。
 
 原始词表和实验数据库不提交、不发布。本次只提交分析器、输入摘要及聚合统计；复用数据时保留评估笔记列出的来源、署名、许可和修改说明。
+
+## 粤语双拼整句候选与模型字表
+
+[#11783](https://github.com/metasequoiaime/msime/issues/11783) 的实验使用本仓锁定的发布词库和 `chinese-ime-lm` 键盘／桌面模型。下载脚本校验资源锁；字表脚本离线复核三个文件的字节数和 SHA-256。
+
+```sh
+python3 scripts/fetch_language_dictionaries.py --out target/cantonese-sentence-evaluation
+python3 scripts/fetch_neural_model.py --out target/cantonese-sentence-evaluation
+python3 tools/cantonese-evaluation/model_coverage.py target/cantonese-sentence-evaluation
+MSIME_TEST_CANTONESE_DICTIONARY="$PWD/target/cantonese-sentence-evaluation/msime-cantonese.db" \
+  cargo test --locked --release -p msime-engine --lib shipped_dictionary_leave_one_out_sentences -- --ignored --nocapture
+```
+
+字表结果统计粤语词库原始字形中的不同汉字和不同词面，按每个词面的最大词频排序取前 5,000 项另作统计。同权重按词面字节序排序。覆盖统计不执行繁简转换或模型推理。
+
+合成留一测试对比现有首选和有界词图在前 1、5、9、16 个不同整句词面中的还原数。实验沿用真实双拼解码、发布词库读音查询和多读音词频下限。每段最多取 16 行，每个前缀保留 16 个不同词面，按词长平方和、权重和、词面顺序选取。留一和词序列都基于同一个词库，只测候选可达性。结果和上线所需的书面语评估见[整句评估笔记](../../.agents/notes/implemented/feature/2026-11-02-cantonese-word-lattice-sentence.md#粤语双拼神经重排的候选池与字表)。

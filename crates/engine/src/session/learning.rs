@@ -865,16 +865,30 @@ impl InputSession {
         learned_sentence_word: bool,
         composition_left: bool,
     ) -> Option<String> {
-        // Wubi never reaches here with a context: personal_context_applies() admits only quanpin and shuangpin.
         let Some(selected) = selected else {
             self.close_open_wubi_run();
             self.chain.reset();
             return None;
         };
-        if !self.personal_context_applies() || learned_sentence_word {
+        // 五笔与混输的全拼词条共享相邻词序，整句模型仍由原来的门控决定。
+        let native_wubi = Self::is_wubi_native_candidate(selected);
+        let learns_wubi_sequence = self.non_pinyin_prediction_learning
+            && self.is_wubi()
+            && selected.source.is_dictionary()
+            && is_all_han(&selected.word)
+            && self.personal_prediction_applies()
+            && (native_wubi
+                || (self.engine.wubi_input_options().mixed_pinyin
+                    && selected.scheme == SchemeType::Quanpin
+                    && !selected.canonical_pinyin.is_empty()));
+        if !(self.personal_context_applies() || learns_wubi_sequence) || learned_sentence_word {
             self.close_open_wubi_run();
             self.chain.reset();
             return None;
+        }
+        if learns_wubi_sequence && !native_wubi {
+            // 拼音选词让五笔造词段收尾，但上屏的词还能和上一词相接。
+            self.close_open_wubi_run();
         }
         let dictionary = selected.source.is_dictionary();
         // 借用现有词文本：词库行直接借用词面，整句只收集各段的借用。
@@ -891,6 +905,31 @@ impl InputSession {
             self.chain.reset();
             return None;
         };
+        self.record_personal_words(words, dictionary, composition_left)
+    }
+
+    /// 记录粤拼选词或注音确认转换时真正上屏的纯汉字。
+    pub(super) fn record_prediction_word(
+        &mut self,
+        word: &str,
+        composition_left: bool,
+    ) -> Option<String> {
+        if !self.non_pinyin_prediction_learning
+            || !self.personal_prediction_applies()
+            || !is_all_han(word)
+        {
+            self.chain.reset();
+            return None;
+        }
+        self.record_personal_words(&[word], true, composition_left)
+    }
+
+    fn record_personal_words(
+        &mut self,
+        words: &[&str],
+        dictionary: bool,
+        composition_left: bool,
+    ) -> Option<String> {
         let now = self.steady_now();
         let continues = self.chain.same_composition && self.chain.previous.is_some();
         let mut transitions = Vec::with_capacity(words.len());
@@ -916,13 +955,17 @@ impl InputSession {
             .map(|_| diagnostics::PERSONAL_CONTEXT_NOT_PERSISTED.to_owned())
     }
 
-    /// learning, personal context, engine view, quanpin or shuangpin.
-    pub(super) fn personal_context_applies(&self) -> bool {
+    /// 上屏后联想读取个人相邻词时的开关和状态。五笔不参与整句模型重排，但仍可使用这份个人记录。
+    pub(super) fn personal_prediction_applies(&self) -> bool {
         self.learning_enabled
             && self.personal_context_enabled
             && self.local_mode == LocalInputMode::None
             && !self.dedicated_english
-            && self.scheme().reranks_with_sentence_model()
+    }
+
+    /// 学习、个人上下文、引擎视图和全拼或双拼均适用时，才参与整句模型上下文。
+    pub(super) fn personal_context_applies(&self) -> bool {
+        self.personal_prediction_applies() && self.scheme().reranks_with_sentence_model()
     }
 }
 

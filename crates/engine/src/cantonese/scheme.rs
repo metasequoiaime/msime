@@ -3,6 +3,12 @@
 #[path = "alternative_readings.rs"]
 mod alternative_readings;
 
+#[path = "nine_key.rs"]
+mod nine_key;
+
+#[cfg(test)]
+#[path = "sentence_evaluation.rs"]
+mod sentence_evaluation;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
@@ -37,13 +43,14 @@ pub struct CantoneseCandidate {
 
 #[derive(Debug, Clone)]
 pub struct CantoneseScheme {
-    /// Lowercase letters and single `'` boundaries, never starting with one.
+    /// 小写字母或九键数字，以及不出现在首位、不会连续的分词符。
     input: String,
     inventory: Arc<Inventory>,
     /// 首个完整双拼码被识别后保持该输入段按粤语双拼解释；普通粤拼仍优先保留。
     shuangpin: bool,
     /// 独立双拼入口从第一键起按双拼解释，即使两键也是合法粤拼音节。
     force_shuangpin: bool,
+    keypad: Option<Arc<nine_key::Keypad>>,
 }
 
 /// 双拼码展开后的粤拼读法。
@@ -59,6 +66,7 @@ struct ShuangpinExpansion {
 #[derive(Default)]
 pub(crate) struct CantoneseQueryBuffer {
     alternatives: alternative_readings::Alternatives,
+    keypad: nine_key::CandidateCache,
     entries: Vec<LanguageEntry>,
     completions: Vec<(String, LanguageEntry)>,
     key: String,
@@ -87,6 +95,7 @@ impl CantoneseScheme {
             inventory,
             shuangpin: false,
             force_shuangpin: false,
+            keypad: None,
         }
     }
 
@@ -96,15 +105,37 @@ impl CantoneseScheme {
         self.reset();
     }
 
+    pub(crate) fn set_nine_key(&mut self, enabled: bool) -> bool {
+        if self.keypad.is_some() == enabled {
+            return false;
+        }
+        self.keypad = enabled.then(|| Arc::new(nine_key::Keypad::new(&self.inventory)));
+        self.reset();
+        true
+    }
+
+    pub(crate) fn grid_composing(&self) -> bool {
+        self.input
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_digit)
+    }
+
     pub fn reset(&mut self) {
         self.input.clear();
         self.shuangpin = self.force_shuangpin;
     }
 
-    /// Lowercase letters append and Backspace removes the last key. `'` appends only between letters: a boundary before the first syllable or right after another boundary marks nothing. Uppercase letters are not part of Jyutping and are ignored, like every other key.
+    /// 接收小写字母、分词和退格。九键入口从空组字开始接收数字 2–9。
     pub fn handle_key(&mut self, key: SchemeKey) -> bool {
         match key {
-            SchemeKey::Letter(letter) if letter.is_ascii_lowercase() => {
+            SchemeKey::Symbol(digit @ b'2'..=b'9')
+                if self.keypad.is_some() && (self.is_empty() || self.grid_composing()) =>
+            {
+                self.input.push(char::from(digit));
+                true
+            }
+            SchemeKey::Letter(letter) if letter.is_ascii_lowercase() && !self.grid_composing() => {
                 self.input.push(char::from(letter));
                 self.maybe_enable_shuangpin();
                 true
@@ -158,7 +189,7 @@ impl CantoneseScheme {
     }
 
     pub fn is_shuangpin(&self) -> bool {
-        self.shuangpin
+        self.shuangpin && !self.grid_composing()
     }
 
     pub(crate) fn glide_codes(&self) -> impl Iterator<Item = [u8; 2]> + '_ {
@@ -167,6 +198,9 @@ impl CantoneseScheme {
 
     /// 当前组字是否应把 `;` 交给粤拼双拼作为第二键。
     pub fn accepts_semicolon(&self) -> bool {
+        if self.grid_composing() {
+            return false;
+        }
         if self.shuangpin {
             return self
                 .input
@@ -185,8 +219,9 @@ impl CantoneseScheme {
         self.input.reserve(raw.len());
         for character in raw.chars() {
             if character.is_ascii_alphabetic() {
-                self.input.push(character.to_ascii_lowercase());
-                self.maybe_enable_shuangpin();
+                self.handle_key(SchemeKey::Letter(character.to_ascii_lowercase() as u8));
+            } else if character.is_ascii_digit() {
+                self.handle_key(SchemeKey::Symbol(character as u8));
             } else if character == ';' {
                 self.handle_key(SchemeKey::Semicolon);
             } else if character == '\'' || character == ' ' {
@@ -206,11 +241,17 @@ impl CantoneseScheme {
 
     /// The reading the composition shows and is looked up by (`syllable::best`).
     pub fn segmentation(&self) -> Segmentation {
+        if self.grid_composing() {
+            return Segmentation::default();
+        }
         syllable::best(&self.input, &self.inventory)
     }
 
     /// The typed letters with a space at each syllable boundary (`nei hou`). Letters no syllable reads follow after a space as typed, and a trailing `'` stays visible so the key shows an effect.
     pub fn editing_text(&self) -> String {
+        if self.grid_composing() {
+            return self.input.clone();
+        }
         if self.shuangpin {
             let mut text = String::with_capacity(self.input.len() + self.input.len() / 2);
             for (chunk_index, chunk) in self.input.split('\'').enumerate() {
@@ -237,6 +278,9 @@ impl CantoneseScheme {
 
     /// 粤语双拼组字展开成粤拼的显示文字（`ngo daa nei`），只给宿主画在屏幕上，编辑和回车提交仍按原始按键。`leading` 是首选候选的词库键和它覆盖的输入字节数：被它覆盖的完整码按它用的读音写，其余的码取库存里解出的第一个读音；末尾单独的声母键、以及分隔符照原样保留，与 `editing_text` 的写法对应。候选不按双拼码查时返回 `None`，包括不在双拼解释下、以及 `shuangpin_expansions` 解不出（自动识别入口里奇数长度的输入如 `gwo`、`gwai`，或有码解不出音节）而改按普通粤拼查的情形：那时按两键一码展开会和候选对不上，由宿主退回原来的预编辑。
     pub fn jyutping_display(&self, leading: Option<(&str, usize)>) -> Option<String> {
+        if self.grid_composing() {
+            return None;
+        }
         self.shuangpin_expansions()?;
         let mut leading_syllables = leading
             .map(|(key, end)| (key.split(' '), end))
@@ -277,6 +321,10 @@ impl CantoneseScheme {
     }
 
     fn editing_text_into(&self, reading: &Segmentation, text: &mut String) {
+        if self.grid_composing() {
+            text.clone_from(&self.input);
+            return;
+        }
         if self.shuangpin {
             text.clear();
             for (chunk_index, chunk) in self.input.split('\'').enumerate() {
@@ -385,6 +433,9 @@ impl CantoneseScheme {
         buffer: &mut CantoneseQueryBuffer,
         candidates: &mut Vec<CantoneseCandidate>,
     ) -> Result<()> {
+        if let Some(keypad) = self.keypad.as_deref().filter(|_| self.grid_composing()) {
+            return keypad.candidates(&self.input, dictionary, buffer, candidates);
+        }
         let shuangpin = self.shuangpin_expansions();
         let expanded = shuangpin.is_some();
         if let Some(expansion) = shuangpin {
@@ -448,7 +499,7 @@ impl CantoneseScheme {
                 .cmp(&left.syllables)
                 .then(right.weight.cmp(&left.weight))
         });
-        deduplicate_candidates(&mut expanded);
+        deduplicate_candidates(&mut expanded, false);
         candidates.extend(expanded);
         Ok(())
     }
@@ -771,7 +822,7 @@ impl CantoneseScheme {
             }
         }
         candidates.truncate(length);
-        deduplicate_candidates(candidates);
+        deduplicate_candidates(candidates, false);
         Ok(())
     }
 
@@ -976,13 +1027,19 @@ fn describe(positions: &[&[String]], description: &mut String) {
     }
 }
 
-pub(crate) fn deduplicate_candidates(candidates: &mut Vec<CantoneseCandidate>) {
+pub(crate) fn deduplicate_candidates(candidates: &mut Vec<CantoneseCandidate>, by_input_end: bool) {
+    let span = |candidate: &CantoneseCandidate| {
+        if by_input_end {
+            candidate.end
+        } else {
+            candidate.syllables
+        }
+    };
     if candidates.len() <= SMALL_CANDIDATE_DEDUP {
         let mut write = 0;
         for read in 0..candidates.len() {
             if candidates[..write].iter().any(|existing| {
-                existing.text == candidates[read].text
-                    && existing.syllables == candidates[read].syllables
+                existing.text == candidates[read].text && span(existing) == span(&candidates[read])
             }) {
                 continue;
             }
@@ -999,7 +1056,7 @@ pub(crate) fn deduplicate_candidates(candidates: &mut Vec<CantoneseCandidate>) {
         .iter()
         .enumerate()
         .filter_map(|(index, candidate)| {
-            (!seen.insert((candidate.text.as_str(), candidate.syllables))).then_some(index)
+            (!seen.insert((candidate.text.as_str(), span(candidate)))).then_some(index)
         })
         .collect::<Vec<_>>();
     drop(seen);
@@ -1052,7 +1109,7 @@ mod tests {
         ("gwong dung waa", "光", 1),
     ];
 
-    fn build(path: &Path) {
+    pub(super) fn build(path: &Path) {
         let connection = Connection::open(path).unwrap();
         connection.execute_batch(SCHEMA).unwrap();
         for (name, value) in [
@@ -1186,7 +1243,7 @@ mod tests {
             candidate("你", 2),
         ];
         let ((), allocations) = crate::ime::personal_rerank::allocations::count(|| {
-            deduplicate_candidates(&mut candidates);
+            deduplicate_candidates(&mut candidates, false);
         });
         assert_eq!(allocations, 0);
         assert_eq!(
@@ -1201,7 +1258,7 @@ mod tests {
             .map(|index| candidate(&format!("字{index}"), 1))
             .collect::<Vec<_>>();
         large.push(candidate("字0", 1));
-        deduplicate_candidates(&mut large);
+        deduplicate_candidates(&mut large, false);
         assert_eq!(large.len(), SMALL_CANDIDATE_DEDUP + 1);
         assert_eq!(large[0].text, "字0");
     }
@@ -2317,6 +2374,7 @@ mod tests {
             let mut first_shuangpin = 0;
             let mut first_plain = 0;
             let mut by_floor = [0; 6];
+            let mut coverage = sentence_evaluation::PoolCoverage::default();
             for (key, text, _) in set.iter() {
                 let mut buffer = CantoneseQueryBuffer::default();
                 let codes = key
@@ -2344,6 +2402,7 @@ mod tests {
                     );
                 }
                 let positions = scheme.sentence_positions(true);
+                coverage.record(dictionary, &positions, text).unwrap();
                 for (index, floor) in floors.iter().enumerate() {
                     let sentence =
                         compose_sentence(lexicon, &mut buffer, &positions, *floor).unwrap();
@@ -2366,6 +2425,7 @@ mod tests {
                 "{name}: {} 条，双拼首选还原 {first_shuangpin}，普通粤拼首选还原 {first_plain}；双拼整句按下限 {floors:?} 还原 {by_floor:?}",
                 set.len()
             );
+            coverage.report(name);
         }
 
         // 逐键打 16 个码：把几条常用词条的码接起来，每次按键都像会话那样整段重查。

@@ -75,7 +75,7 @@ struct JournalFiles {
 
 /// Size, modification time and, on unix, the file's identity, which tells a replaced journal from the one a connection still reads.
 #[derive(Debug, PartialEq, Eq)]
-struct FileStamp {
+pub(super) struct FileStamp {
     len: u64,
     modified: std::time::SystemTime,
     #[cfg(unix)]
@@ -85,7 +85,7 @@ struct FileStamp {
 }
 
 impl FileStamp {
-    fn at(path: &Path) -> Option<Self> {
+    pub(super) fn at(path: &Path) -> Option<Self> {
         Self::from(&std::fs::metadata(path).ok()?)
     }
 

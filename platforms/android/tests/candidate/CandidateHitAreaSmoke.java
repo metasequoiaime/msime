@@ -17,7 +17,7 @@ public final class CandidateHitAreaSmoke {
         check(CandidateHitArea.gapOffset(45, 30, 60, 9) == 0, "大间隔的中心不代点");
         check(CandidateHitArea.gapOffset(30, 30, 30, 9) == 0, "没有间隙时不平移");
         for (int y = 0; y < 48; y++) {
-            float mapped = y + CandidateHitArea.verticalOffset(y, 11, 37);
+            float mapped = y + CandidateHitArea.edgeOffset(y, 11, 37);
             check(mapped >= 11 && mapped < 37, "整行高度都能触发");
             if (y >= 11 && y < 37) check(mapped == y, "文字上的点按不变");
         }

@@ -219,12 +219,23 @@ void candidate_mailbox_tests() {
   require(visual_event(first, FanyImePipeEventType::ShowCandidateWnd));
   require(!mailbox.snapshot(gate)->visible &&
           mailbox.snapshot(gate)->generation == 1);
-  // 输入线程保留组字时，延迟隐藏到期仍先收起候选。同一租约重新请求显示时，
-  // 应继续显示这一代的组字，不能等下一次按键重新发布。
   const auto retained_candidates = nlohmann::json::array(
       {{{"id", {{"session", 1}, {"generation", 1}, {"index", 0}}},
         {"text", "中"},
         {"highlighted", true}}});
+  // 输入线程已经取消组字时，宽限期间的位置更新仍应清掉失效的候选。
+  for (const auto refresh : {FanyImePipeEventType::ShowCandidateWnd,
+                             FanyImePipeEventType::MoveCandidateWnd}) {
+    require(publish(first, 1, false, 0, false, retained_candidates));
+    require(visual_event(first, FanyImePipeEventType::HideCandidateWnd, 0, 0, true));
+    require(visual_event(first, refresh));
+    const auto cancelled = mailbox.snapshot(gate);
+    if (!cancelled || cancelled->visible || !cancelled->preedit.empty() ||
+        !cancelled->candidates.empty() || cancelled->x != -200 || cancelled->y != 300)
+      throw std::runtime_error("Candidate position update kept cancelled composition visible");
+  }
+  // 输入线程保留组字时，延迟隐藏到期仍先收起候选。同一租约重新请求显示时，
+  // 应继续显示这一代的组字，不能等下一次按键重新发布。
   require(publish(first, 1, false, 0, false, retained_candidates));
   require(visual_event(first, FanyImePipeEventType::HideCandidateWnd,
                        internal_retained_late_hide, 0, true));

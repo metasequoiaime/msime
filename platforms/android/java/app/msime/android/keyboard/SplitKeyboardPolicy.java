@@ -29,6 +29,12 @@ public final class SplitKeyboardPolicy {
     public static final int GAP_PERCENT_STEP = 5;
     /** 两侧原始键区的合计上限；重复 G/V 仍从中缝借一个键宽。 */
     public static final int MAX_KEY_AREA_WIDTH_DP = KeyboardFormFactorPolicy.EXPANDED_SURFACE_MAX_WIDTH_DP;
+    /**
+     * 分离式数字九宫格中左侧符号区占全部键区宽度（不含中缝）的比例。
+     *
+     * <p>未分离时九键外框左右不对称（左侧符号栏 3、中间九宫格 14、右侧功能列 3，左侧仅占 15%）；直接按原比例插中缝会让左侧退化成一条极窄的边栏、右侧数字区横跨屏幕中线。分离时按 35% : 65% 重新分配键区，默认 25% 中缝下左侧占 26.25%、中缝占 25%（跨过屏幕中线）、右侧占 48.75%（完整落在右半屏内，右手拇指可达），底行左侧控制键与右侧数字 0、空格和功能键按同一边界对齐。
+     */
+    public static final float NUMBER_PAD_LEFT_SHARE = 0.35f;
     /** 拆开的空格键每一半至少保留原宽度的这个比例，避免某一侧只剩一条窄缝。中/英挪到回车左边后，空格右侧的键（。中 ↵）比左侧（123 ，）宽得多，逗号隐藏时要让空隙仍落在正中，右半只剩约 16%，所以下限取 15%。 */
     public static final float MIN_SPACE_SHARE = 0.15f;
     /** 比较份额时的容差：键宽份额是 1.4、1.05 这样的浮点数，相等的两个候选断点不能因为舍入误差分出先后。 */
@@ -166,6 +172,109 @@ public final class SplitKeyboardPolicy {
         float gap = gapFraction(availableWidthDp, gapPercent, explicit);
         return BoundsPolicy.nonNegative(BoundsPolicy.nonNegative(rowWeight) * gap / (1f - gap)
             - BoundsPolicy.nonNegative(duplicateWeight));
+    }
+
+    /**
+     * 分离式数字九宫格外框（前三行及右侧大回车四行外框）的四段份额：左侧符号栏、中缝、数字网格和右侧功能列。
+     * 左侧占全部键区份额的 {@link #NUMBER_PAD_LEFT_SHARE}，右侧（数字网格 + 功能列）占其余部分并保持两者原有内部比例；中缝占整行的 {@link #gapFraction(int, int, boolean)}。
+     */
+    public record NumberPadSplit(float leftWeight, float gapWeight, float gridWeight, float actionsWeight) {
+        /** 整行四段份额之和（含中缝）。 */
+        public float totalWeight() {
+            return leftWeight + gapWeight + gridWeight + actionsWeight;
+        }
+
+        /** 按绘制顺序排列的四段份额，可直接交给 {@link KeyCellEdges#edges} 计算像素边。 */
+        public float[] rowSpans() {
+            return new float[] {leftWeight, gapWeight, gridWeight, actionsWeight};
+        }
+    }
+
+    /**
+     * 分离式数字九宫格底行的排布结果：左段控制键（{@code cutIndex} 之前）缩放至键区总份额的 {@link #NUMBER_PAD_LEFT_SHARE}，右段（以数字 0 或空格开头）缩放至其余部分，在 {@code cutIndex} 处插入中缝，使左段、中缝和右段与上方 {@link #numberPadSplit} 逐像素对齐。
+     */
+    public record NumberPadActionRowSplit(int cutIndex, float[] keyWeights, float gapWeight) {
+        /** 插入中缝后的整行份额序列，可直接交给 {@link KeyCellEdges#edges} 计算像素边。 */
+        public float[] rowSpans() {
+            float[] spans = new float[keyWeights.length + 1];
+            System.arraycopy(keyWeights, 0, spans, 0, cutIndex);
+            spans[cutIndex] = gapWeight;
+            System.arraycopy(keyWeights, cutIndex, spans, cutIndex + 1, keyWeights.length - cutIndex);
+            return spans;
+        }
+    }
+
+    /**
+     * 计算分离式数字九宫格外框各列及中缝的份额。
+     *
+     * @param sideWeight 未分离时左/右单列的份额（标准外框为 {@link NineKeyLayout#SIDE_COLUMN_WEIGHT}，右侧大回车按 {@link KeyboardActionRow#tallReturnSideWeight}）
+     * @param gridWeight 未分离时 3×3 数字网格的份额（标准外框为 {@link NineKeyLayout#GRID_WEIGHT}，右侧大回车按 {@link KeyboardActionRow#tallReturnGridWeight}）
+     */
+    public static NumberPadSplit numberPadSplit(float sideWeight, float gridWeight, int availableWidthDp,
+                                                int gapPercent, boolean explicit) {
+        float side = BoundsPolicy.nonNegative(sideWeight);
+        float grid = BoundsPolicy.nonNegative(gridWeight);
+        float keyTotal = 2f * side + grid;
+        if (keyTotal <= 0f) return new NumberPadSplit(0f, 0f, 0f, 0f);
+        float left = keyTotal * NUMBER_PAD_LEFT_SHARE;
+        float right = keyTotal - left;
+        float rightBase = grid + side;
+        float splitGrid = rightBase > 0f ? right * grid / rightBase : 0f;
+        float splitActions = right - splitGrid;
+        float gap = gapWeight(keyTotal, 0f, availableWidthDp, gapPercent, explicit);
+        return new NumberPadSplit(left, gap, splitGrid, splitActions);
+    }
+
+    /** 数字九宫格在左侧符号栏和右侧数字区之间的中缝份额。 */
+    public static float numberPadGapWeight(float sideWeight, float gridWeight, int availableWidthDp,
+                                           int gapPercent, boolean explicit) {
+        return numberPadSplit(sideWeight, gridWeight, availableWidthDp, gapPercent, explicit).gapWeight();
+    }
+
+    /**
+     * 分离式数字九宫格底行里中缝插入的下标：落在第一个数字 0 或空格键之前，保证返回、地球、符号面板（以及靠左时的中/英）留在左侧，0、空格与右侧功能键整体留在右侧与上方 1–9 对齐。
+     */
+    public static int numberPadActionRowCutIndex(java.util.List<KeyboardActionRow.DesignEntry> entries) {
+        if (entries == null || entries.isEmpty()) return 0;
+        for (int index = 0; index < entries.size(); index++) {
+            KeyboardActionRow.DesignSlot slot = entries.get(index).slot();
+            if (slot == KeyboardActionRow.DesignSlot.ZERO || slot == KeyboardActionRow.DesignSlot.SPACE) return index;
+        }
+        float[] weights = new float[entries.size()];
+        for (int index = 0; index < entries.size(); index++) weights[index] = entries.get(index).weight();
+        return cutIndex(weights);
+    }
+
+    /**
+     * 计算分离式数字九宫格底行各键的份额与中缝位置和份额，使底行的左段、中缝起止和右段与上方 {@link #numberPadSplit} 垂直对齐，且数字 0 始终留在右侧 1–9 下方。
+     */
+    public static NumberPadActionRowSplit numberPadActionRowSplit(
+            java.util.List<KeyboardActionRow.DesignEntry> entries, int availableWidthDp,
+            int gapPercent, boolean explicit) {
+        if (entries == null || entries.isEmpty()) return new NumberPadActionRowSplit(0, new float[0], 0f);
+        int cut = numberPadActionRowCutIndex(entries);
+        float[] original = new float[entries.size()];
+        float origLeft = 0f;
+        float origRight = 0f;
+        for (int index = 0; index < entries.size(); index++) {
+            float weight = BoundsPolicy.nonNegative(entries.get(index).weight());
+            original[index] = weight;
+            if (index < cut) origLeft += weight;
+            else origRight += weight;
+        }
+        float total = origLeft + origRight;
+        if (total <= 0f) return new NumberPadActionRowSplit(cut, original, 0f);
+        float[] scaled = new float[original.length];
+        if (origLeft > 0f && origRight > 0f) {
+            float targetLeft = total * NUMBER_PAD_LEFT_SHARE;
+            float targetRight = total - targetLeft;
+            for (int index = 0; index < cut; index++) scaled[index] = original[index] * (targetLeft / origLeft);
+            for (int index = cut; index < original.length; index++) scaled[index] = original[index] * (targetRight / origRight);
+        } else {
+            System.arraycopy(original, 0, scaled, 0, original.length);
+        }
+        float gap = gapWeight(total, 0f, availableWidthDp, gapPercent, explicit);
+        return new NumberPadActionRowSplit(cut, scaled, gap);
     }
 
     /** 空隙里还要放一个份额为 `duplicateWeight` 的重复键时空隙本身的份额：从 {@link #gapWeight(float)} 里扣掉它，整行的总份额不变，键宽也就和不重复的行一样。 */

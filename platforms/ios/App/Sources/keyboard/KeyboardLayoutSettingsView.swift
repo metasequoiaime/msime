@@ -20,6 +20,7 @@ struct KeyboardLayoutSettingsView: View {
   @State private var tabletSplit = KeyboardLayoutPreference.tabletSplit
   /// iPhone 的「分离式键盘」（#10224），App Group `keyboard.phone.landscapeSplit`。
   @State private var phoneSplit = KeyboardLayoutPreference.phoneLandscapeSplit
+  @State private var splitLetterDuplicates = KeyboardLayoutPreference.splitLetterDuplicates
   /// 「大屏单手时侧边显示数字键盘」（共享偏好 `touch_one_handed_side_panel`），取自共享文档。
   @State private var oneHandSidePad = TouchOneHandedSidePanelPreference.load() == .numberPad
   @State private var glideTyping = KeyboardLayoutPreference.glideTyping
@@ -46,6 +47,7 @@ struct KeyboardLayoutSettingsView: View {
   @State private var shuangpinKeyHints = KeyboardLayoutPreference.shuangpinKeyHints
   @State private var quanpinShift = KeyboardLayoutPreference.quanpinShift
   @State private var preciseNineKey = false
+  @State private var doubleSpacePeriod = false
   /// 「按键布局」里的顶部数字行决定手机键盘有几排，高度百分比按它算（`heightPercent`）。
   @State private var keyLayoutStyle = TouchKeyLayoutStyle.mirrored
   @State private var dragBase: (height: Double, keySpacing: Double, rowSpacing: Double)?
@@ -340,6 +342,8 @@ struct KeyboardLayoutSettingsView: View {
                           KeyboardLayoutPreference.phoneLandscapeSplit = enabled
                         }))
           .accessibilityIdentifier("appPhoneSplitSwitch")
+        DesignDivider()
+        splitLettersRow(enabled: phoneSplit)
       }
       DesignDivider()
       sliderRow("键盘高度", value: $height, range: KeyboardLayoutPreference.heightAdjustmentRange, identifier: "appKeyboardHeightSlider",
@@ -564,6 +568,16 @@ struct KeyboardLayoutSettingsView: View {
                       }))
       .accessibilityIdentifier("appSpaceVoiceSwitch")
       DesignDivider()
+      DesignToggleRow(title: "双击空格输入句号",
+                      info: "连续轻点两次空格插入中文句号或英文句号加空格。上屏后联想出现时，空格先收起联想并输入空格。",
+                      isOn: Binding(get: { doubleSpacePeriod }, set: { enabled in
+                        saveFailed = !MetasequoiaInputSessionBridge.updateSharedPreferences {
+                          $0["touch_space_double_tap_period"] = enabled
+                        }
+                        if !saveFailed { doubleSpacePeriod = enabled }
+                      }))
+      .accessibilityIdentifier("appDoubleSpacePeriodSwitch")
+      DesignDivider()
       // 扇形菜单是空格上滑的行为，给它一个本机开关：关掉后上滑回到「底行按键滑动」里的配置。
       DesignToggleRow(title: "空格弧滑扇形菜单",
                       info: "按住空格向上弧滑，弹出两层五格菜单，松手落在哪一格就执行哪一格；关掉后空格上滑回到「底行按键滑动」里的设置",
@@ -629,10 +643,22 @@ struct KeyboardLayoutSettingsView: View {
       }))
       .accessibilityIdentifier("appTabletSplitSwitch")
       DesignDivider()
+      splitLettersRow(enabled: tabletSplit)
+      DesignDivider()
       DesignToggleRow(title: TouchOneHandedSidePanelPreference.title, info: TouchOneHandedSidePanelPreference.subtitle,
                       isOn: Binding(get: { oneHandSidePad }, set: { saveOneHandSidePad($0) }))
         .accessibilityIdentifier("appOneHandSidePadSwitch")
     }
+  }
+
+  private func splitLettersRow(enabled: Bool) -> some View {
+    DesignToggleRow(title: "右侧重复 G 和 V",
+                    info: "横屏分离时可以用右手按 G 和 V",
+                    enabled: enabled, isOn: Binding(get: { splitLetterDuplicates }, set: { value in
+                      saveFailed = !KeyboardLayoutPreference.saveSplitLetterDuplicates(value)
+                      splitLetterDuplicates = KeyboardLayoutPreference.splitLetterDuplicates
+                    }))
+      .accessibilityIdentifier("appSplitLetterDuplicatesSwitch")
   }
 
   /// 「分离式键盘」的标题，与 Android 和鸿蒙的设置页相同（`touch-split-keyboard-rows.tsx`）。
@@ -857,6 +883,7 @@ struct KeyboardLayoutSettingsView: View {
     tabletFullKeys = KeyboardLayoutPreference.tabletFullKeys
     tabletSplit = KeyboardLayoutPreference.tabletSplit
     phoneSplit = KeyboardLayoutPreference.phoneLandscapeSplit
+    splitLetterDuplicates = KeyboardLayoutPreference.splitLetterDuplicates
     glideTyping = KeyboardLayoutPreference.glideTyping
     bilingualGlide = KeyboardLayoutPreference.bilingualGlide
     cursorSwipe = KeyboardLayoutPreference.cursorSwipe
@@ -873,10 +900,12 @@ struct KeyboardLayoutSettingsView: View {
     // The document is what the keyboard will use, including a value synced from another device that no keyboard has mirrored into the App Group yet.
     guard let preferences else { return }
     preciseNineKey = preferences[Self.preciseNineKeyKey] as? Bool ?? false
+    doubleSpacePeriod = preferences["touch_space_double_tap_period"] as? Bool ?? false
     tabOpensCandidates = KeyboardLayoutPreference.tabShowsMoreCandidates(preferences)
     oneHandSidePad = TouchOneHandedSidePanel(in: preferences) == .numberPad
     // 文档是权威：先抄进 App Group，再从 App Group 读回页面，两边才是同一个值。
     KeyboardLayoutPreference.mirrorGeometry(preferences)
+    splitLetterDuplicates = KeyboardLayoutPreference.splitLetterDuplicates
     quickSymbols = KeyboardLayoutPreference.quickPunctuationSymbols.joined()
     returnSymbols = KeyboardLayoutPreference.returnToLettersSymbols.joined()
     keySpacing = KeyboardLayoutPreference.keySpacing

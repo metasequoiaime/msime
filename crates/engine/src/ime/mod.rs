@@ -98,6 +98,7 @@ pub struct ImeSession {
     pinyin_tail: bool,
     /// 注音九键模式。注音编辑器被换掉再新建时（切到别的方案再切回来）由这里带过去。
     zhuyin_nine_key: bool,
+    cantonese_nine_key: bool,
     autocorrect_types: u32,
     quanpin_helpcode: bool,
     strict_quanpin_helpcode: bool,
@@ -193,6 +194,7 @@ impl ImeSession {
             wubi_options: WubiInputOptions::default(),
             pinyin_tail: false,
             zhuyin_nine_key: false,
+            cantonese_nine_key: false,
             autocorrect_types: 0,
             quanpin_helpcode: false,
             strict_quanpin_helpcode: false,
@@ -273,6 +275,11 @@ impl ImeSession {
         &self.state.request
     }
 
+    /// 双拼辅助码的有效设置。网格组字不生成普通双拼查询，直接读取会话设置。
+    pub(crate) fn shuangpin_helpcode_modes(&self) -> crate::types::ShuangpinHelpcodeModes {
+        self.shuangpin_helpcode_modes
+    }
+
     pub fn preedit(&self) -> &str {
         &self.state.preedit
     }
@@ -322,6 +329,31 @@ impl ImeSession {
     /// 输出转换前的粤语词库原文；未启用转换时只克隆共享字符串，不分配文字。
     pub(crate) fn cantonese_dictionary_word(&self, key: &str, text: &SharedString) -> SharedString {
         self.registry.cantonese_dictionary_word(key, text)
+    }
+
+    pub(crate) fn language_next_words(
+        &self,
+        display_word: &str,
+        key: &str,
+        dictionary_word: &str,
+        limit: usize,
+    ) -> Vec<(String, crate::dictionary::DictRow)> {
+        if self.current_scheme_type() == SchemeType::Cantonese {
+            return self
+                .registry
+                .cantonese_next_words(display_word, key, dictionary_word, limit);
+        }
+        self.scheme
+            .as_zhuyin()
+            .map_or_else(Vec::new, |zhuyin| {
+                zhuyin.next_words(key, dictionary_word, limit)
+            })
+            .into_iter()
+            .filter_map(|row| {
+                let suffix = row.value.strip_prefix(display_word)?.to_owned();
+                Some((suffix, row))
+            })
+            .collect()
     }
 
     /// 会话允许运行的方案。
@@ -431,6 +463,7 @@ impl ImeSession {
             }
             if let Scheme::Cantonese(cantonese) = &mut self.scheme {
                 cantonese.set_force_shuangpin(self.force_cantonese_shuangpin);
+                cantonese.set_nine_key(self.cantonese_nine_key);
             }
         }
         self.bind_wubi_scheme();
@@ -632,6 +665,12 @@ impl ImeSession {
             .unwrap_or_default()
     }
 
+    pub(crate) fn zhuyin_converted_key(&self) -> String {
+        self.scheme
+            .as_zhuyin()
+            .map_or_else(String::new, ZhuyinScheme::converted_key)
+    }
+
     /// Ends the Zhuyin composition and returns its converted text; the pending syllable is dropped. Empty for every other scheme.
     pub fn take_zhuyin_text(&mut self) -> String {
         let Some(zhuyin) = self.scheme.as_zhuyin_mut() else {
@@ -648,6 +687,25 @@ impl ImeSession {
         if let Some(zhuyin) = self.scheme.as_zhuyin_mut() {
             zhuyin.set_nine_key(enabled);
             self.refresh_candidates();
+        }
+    }
+
+    pub(crate) fn cantonese_nine_key(&self) -> bool {
+        self.cantonese_nine_key && matches!(self.scheme, Scheme::Cantonese(_))
+    }
+
+    pub(crate) fn cantonese_grid_composing(&self) -> bool {
+        self.scheme
+            .as_cantonese()
+            .is_some_and(|scheme| scheme.grid_composing())
+    }
+
+    pub(crate) fn set_cantonese_nine_key(&mut self, enabled: bool) {
+        self.cantonese_nine_key = enabled;
+        if let Scheme::Cantonese(cantonese) = &mut self.scheme {
+            if cantonese.set_nine_key(enabled) {
+                self.refresh_candidates();
+            }
         }
     }
 
@@ -1201,6 +1259,13 @@ impl ImeSession {
         self.state.request = request;
         self.state.candidates = decoded.candidates;
         self.refresh_wubi_codes();
+    }
+
+    pub(crate) fn wubi_next_words(&mut self, word: &str, limit: usize) -> Vec<(String, i64)> {
+        if self.current_scheme_type() != SchemeType::Wubi {
+            return Vec::new();
+        }
+        self.registry.wubi_next_words(word, limit)
     }
 
     /// 宿主只在五笔方案里显示反查编码（含混输拼音的候选），其他方案的每次刷新都不必逐个候选去查五笔表。
