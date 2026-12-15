@@ -98,11 +98,12 @@ int main() {
       require(launchable(target));
       require(target.page.empty() && !target.panel.empty());
     }
-    // 云剪贴板和云词库默认走原生宿主。其余面板可用环境变量切换。
+    // 云剪贴板、云词库和背单词默认走原生宿主。其余面板可用环境变量切换。
     for (const auto &target : shell_links::all) {
       const auto request = request_for(target);
       const bool native_by_default = target.panel == shell_links::cloud_clipboard.panel ||
-                                     target.panel == shell_links::cloud_dictionary.panel;
+                                     target.panel == shell_links::cloud_dictionary.panel ||
+                                     target.panel == shell_links::vocabulary_panel.panel;
       const auto automatic_file = native_by_default ? L"msime-client-panels.exe" : L"MSIME.exe";
       require(msime::windows::shell_executable_names(request, msime::windows::PanelHost::Shared) ==
               std::vector<std::wstring>{automatic_file});
@@ -121,7 +122,7 @@ int main() {
     require(msime::windows::shell_route_argument(request_for(shell_links::voice_panel)) == L"voice");
     require(msime::windows::shell_route_argument(
                 request_for(shell_links::cloud_dictionary)) == L"cloud-dictionary");
-    // 背单词子页的「开始复习」打开共享应用的背单词面板；设置类别 vocabulary 仍落到词库页。
+    // 背单词子页的「开始复习」打开原生背单词面板；设置类别 vocabulary 仍落到词库页。
     require(msime::windows::shell_route_argument(
                 request_for(shell_links::vocabulary_panel)) == L"vocabulary");
 

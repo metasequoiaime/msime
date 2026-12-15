@@ -70,8 +70,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     return window.run(show);
   }
   if (route == "vocabulary") {
-    msime::windows::win7::VocabularyWindow window;
-    if (!window.create(instance)) return 1;
+    using Window = msime::windows::win7::VocabularyWindow;
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+    Window window(Window::Surface::Review);
+#else
+    Window window(Window::Surface::Management);
+#endif
+    const auto opened = window.create(instance);
+    if (opened == Window::OpenResult::Reused) return 0;
+    if (opened == Window::OpenResult::Failed) return 1;
     return window.run(show);
   }
   if (route == msime::windows::cloud_clipboard_panel_route) {

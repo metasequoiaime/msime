@@ -18238,7 +18238,7 @@ private:
     queue_refresh();
   }
 
-  // 背单词子页，照共享页的 VocabularyReviewPage 在能开面板的宿主上的样子（`openPanel` 那一支）：头上回到「词库」，然后是「背单词」组（今日待复习、已完成、未开始三格指标、一句说明和「开始复习」），词书一组（词书、每日新词、导入词表、删除词表），最后是清空复习进度。设置里不发卡片，复习在背单词面板里进行：「开始复习」经 `vocabulary` 路由让 MSIME.exe 打开面板（`shell_links::vocabulary_panel`），没选词书或正在读写时不可用。
+  // 背单词子页，照共享页的 VocabularyReviewPage 在能开面板的宿主上的样子（`openPanel` 那一支）：头上回到「词库」，然后是「背单词」组（今日待复习、已完成、未开始三格指标、一句说明和「开始复习」），词书一组（词书、每日新词、导入词表、删除词表），最后是清空复习进度。设置里不发卡片，复习在背单词面板里进行：「开始复习」经 `vocabulary` 路由打开独立原生面板（`shell_links::vocabulary_panel`），没选词书或正在读写时不可用。
   void build_vocabulary_view(StackPanel const &page) {
     StackPanel label;
     label.Orientation(Orientation::Horizontal);
