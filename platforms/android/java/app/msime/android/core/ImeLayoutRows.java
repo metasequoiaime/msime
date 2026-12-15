@@ -1383,6 +1383,16 @@ final class ImeLayoutRows {
         showChoiceOptions(anchor, choices, this::commitNineKeyHoldOption);
     }
 
+    /** 按选项上的字面上屏，中文标点模式也能输入半角句点和下划线。 */
+    void showChinesePeriodOptions(Button anchor) {
+        showChoiceOptions(anchor, java.util.List.of("：", "～", ".", "_"), choice -> {
+            dismissNineKeyHoldOptions();
+            if (s.connection == null) return;
+            s.command(2);
+            s.commitText(choice);
+        });
+    }
+
     private LinearLayout showChoiceOptions(Button anchor, java.util.List<String> choices,
             java.util.function.Consumer<String> action) {
         dismissNineKeyHoldOptions();
@@ -1862,7 +1872,7 @@ final class ImeLayoutRows {
                 // 轮换键只分走靠侧栏的一格的一半，わ 键仍与中列对齐。
                 if (cycle == LanguageCyclePosition.LEFT) addJapaneseSideKey(row, language, 0.5f);
                 row.addView(japaneseVariantsKey(), LayoutPolicy.weightedMatchParentParams(
-                    cycle == LanguageCyclePosition.LEFT ? 0.5f : 1f));
+                    cycle == LanguageCyclePosition.LEFT && !s.imeFrame.splitCycleLanguageInSidePad() ? 0.5f : 1f));
                 addNineKey(row, s.keyId(japaneseKey(keys.get(9)), KeyPressIds.forJapaneseKeyIndex(9)));
                 row.addView(s.keyId(japaneseKey(keys.get(10)), KeyPressIds.forJapaneseKeyIndex(10)),
                     LayoutPolicy.weightedMatchParentParams(cycle == LanguageCyclePosition.RIGHT ? 0.5f : 1f));

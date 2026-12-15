@@ -17,6 +17,8 @@ Status: implemented
 - 设置页（`packages/ui` 的 `ASR_PROVIDER_OPTIONS`、`ASR_PROVIDER_DEFAULTS`、`ASR_SERVICE_PROVIDER_IDS`）、macOS 原生语音设置、iOS 原生语音设置加上「阿里云百炼 · 千问」；`ASR_PROVIDERS` 变成 9 项。凭据测试（`credential::asr`）按格式发一秒静音。
 - 不做百炼的实时流式识别，也不接「小米」：前者需要新的跨平台流式会话设计，后者没有明确的公开识别接口。
 
+#12349 增加 Google Gemini 整句识别。按 [Google 的音频输入协议](https://ai.google.dev/gemini-api/docs/openai) 复用聊天接口，使用单独的 `chat_audio_wav` 格式。先传只转写原话的文字指令，再传 `format=wav` 与纯 Base64。百炼继续收数据 URL。两种请求都沿用 7,000,000 字节上限，避免桌面端录完才发现超过本地限制。检测凭据使用相同协议和合成静音。iOS 键盘快照用可选字段区分两种格式，旧快照缺字段时保持原有协议。
+
 ## Alternatives considered
 
 - **只在每份白名单里加 `bailian`，再在各宿主按名字分支** — 和当初加 EveryAPI、Mistral 一样，改动最少、最容易审。但那两家是同一种请求，只加 id 就够；这一次请求形状不同，按名字分支意味着七种语言里各写一句 `provider == "bailian"`，下一家用 chat_audio 的服务又要全部再找一遍。把格式做成共享层给出的字段，下一家只需改映射表。

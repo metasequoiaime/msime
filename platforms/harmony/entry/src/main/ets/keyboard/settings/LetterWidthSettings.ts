@@ -17,6 +17,7 @@ export type LetterWidthSettingsError = "" | "read" | "save";
 
 export interface LetterWidthSettingsState {
   mode: FourteenKeyLetterWidthMode;
+  doubleSpacePeriod: boolean;
   ready: boolean;
   error: LetterWidthSettingsError;
 }
@@ -46,31 +47,36 @@ export class LetterWidthSettings {
     return value;
   }
 
+  private state(snapshot: PreferenceSnapshot): LetterWidthSettingsState {
+    return {
+      mode: fourteenKeyLetterWidthMode(snapshot.preferences["touch_fourteen_key_letter_widths"]),
+      doubleSpacePeriod: snapshot.preferences["touch_space_double_tap_period"] === true,
+      ready: true,
+      error: "",
+    };
+  }
+
   read(): LetterWidthSettingsState {
     try {
-      const snapshot: PreferenceSnapshot = this.snapshot(this.load());
-      return {
-        mode: fourteenKeyLetterWidthMode(snapshot.preferences["touch_fourteen_key_letter_widths"]),
-        ready: true,
-        error: "",
-      };
+      return this.state(this.snapshot(this.load()));
     } catch {
-      return { mode: "equal", ready: false, error: "read" };
+      return { mode: "equal", doubleSpacePeriod: false, ready: false, error: "read" };
     }
   }
 
   write(mode: FourteenKeyLetterWidthMode): LetterWidthSettingsState {
+    return this.update("touch_fourteen_key_letter_widths", mode);
+  }
+
+  writeDoubleSpacePeriod(enabled: boolean): LetterWidthSettingsState {
+    return this.update("touch_space_double_tap_period", enabled);
+  }
+
+  private update(field: string, value: Object): LetterWidthSettingsState {
     try {
       const snapshot: PreferenceSnapshot = this.snapshot(this.load());
-      snapshot.preferences["touch_fourteen_key_letter_widths"] = mode;
-      const saved: PreferenceSnapshot = this.snapshot(
-        this.save(snapshot.revision, JSON.stringify(snapshot)),
-      );
-      return {
-        mode: fourteenKeyLetterWidthMode(saved.preferences["touch_fourteen_key_letter_widths"]),
-        ready: true,
-        error: "",
-      };
+      snapshot.preferences[field] = value;
+      return this.state(this.snapshot(this.save(snapshot.revision, JSON.stringify(snapshot))));
     } catch {
       const current: LetterWidthSettingsState = this.read();
       current.error = "save";

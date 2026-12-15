@@ -204,6 +204,8 @@ pub enum DictionaryCollectionsAction {
     ListWords {
         id: String,
         page: usize,
+        #[serde(default)]
+        query: String,
     },
     Create {
         name: String,
@@ -400,7 +402,9 @@ impl DictionaryCollectionsStore {
     ) -> Result<DictionaryCollectionsView> {
         match action {
             DictionaryCollectionsAction::Load => self.load(),
-            DictionaryCollectionsAction::ListWords { id, page } => self.list_words(&id, page),
+            DictionaryCollectionsAction::ListWords { id, page, query } => {
+                self.list_words(&id, page, &query)
+            }
             DictionaryCollectionsAction::Create { name, kind } => self.create(&name, kind),
             DictionaryCollectionsAction::Rename { id, name } => self.rename(&id, &name),
             DictionaryCollectionsAction::Delete { id } => self.delete(&id),
@@ -459,23 +463,41 @@ impl DictionaryCollectionsStore {
     }
 
     /// 在同一把锁下取得分组名称和页内容。删除导致末页消失时回到当前的最后一页。
-    fn list_words(&self, id: &str, page: usize) -> Result<DictionaryCollectionsView> {
+    fn list_words(&self, id: &str, page: usize, query: &str) -> Result<DictionaryCollectionsView> {
         let id = parse_id(id)?;
         let lock = self.lock()?;
         let state = self.read_state(&lock.directory)?;
         let metadata = state.metadata(id)?;
         let words = state.entries(id);
-        let page_count = words.len().div_ceil(WORDS_PAGE_SIZE);
+        let query = query.trim();
+        let code: String = searchable_spelling(query).collect();
+        let matches = words.iter().filter(|word| {
+            word.value.contains(query)
+                || (!code.is_empty() && {
+                    let mut key = searchable_spelling(&word.key);
+                    code.chars().all(|character| key.next() == Some(character))
+                })
+        });
+        let count = if query.is_empty() {
+            words.len()
+        } else {
+            matches.clone().count()
+        };
+        let page_count = count.div_ceil(WORDS_PAGE_SIZE);
         let page = page.min(page_count.saturating_sub(1));
         let start = page * WORDS_PAGE_SIZE;
-        let end = (start + WORDS_PAGE_SIZE).min(words.len());
+        let entries = if query.is_empty() {
+            words[start..(start + WORDS_PAGE_SIZE).min(count)].to_vec()
+        } else {
+            matches.skip(start).take(WORDS_PAGE_SIZE).cloned().collect()
+        };
         let mut view = state.view();
         view.word_page = Some(CollectionWordPage {
             id,
             name: metadata.name.clone(),
             page,
             page_count,
-            entries: words[start..end].to_vec(),
+            entries,
         });
         Ok(view)
     }
@@ -1421,6 +1443,14 @@ fn valid_name(name: &str) -> Result<()> {
 
 fn valid_stored_word(word: &PersonalWord, kind: PersonalWordKind) -> bool {
     word.kind == kind && word.validate().is_ok() && word.value.len() <= MAX_VALUE_BYTES
+}
+
+/// 搜索读音时把空格和撇号都当作可省略的音节分隔。
+fn searchable_spelling(value: &str) -> impl Iterator<Item = char> + '_ {
+    value
+        .chars()
+        .filter(|character| !character.is_whitespace() && !matches!(character, '\'' | '‘' | '’'))
+        .map(|character| character.to_ascii_lowercase())
 }
 
 fn valid_new_word(word: &PersonalWord, kind: PersonalWordKind) -> Result<()> {
