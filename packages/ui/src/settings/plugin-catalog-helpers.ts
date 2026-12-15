@@ -111,28 +111,44 @@ export function pluginErrorCode(error: unknown): string {
 }
 
 /** 宿主调用失败时显示的句子。桌面外壳的命令和 HarmonyOS 桥都以 `{code, detail}` 拒绝，其中 code 是 client-services 的 `PluginFailure`；`detail` 存在时是 client-services 报告的规则。 */
-export function pluginErrorMessage(error: unknown, fallback: string): string {
+export function pluginErrorMessage(error: unknown, fallback: string, text = chineseText): string {
   const code = pluginErrorCode(error);
   const detail =
     typeof error === "object" && error !== null && "detail" in error
       ? (error as { detail: unknown }).detail
       : null;
   const reason = typeof detail === "string" && detail ? `（${detail}）` : "";
+  const englishReason = typeof detail === "string" && detail ? `: ${detail}` : ".";
   switch (code) {
     case "plugin_invalid":
-      return `插件不符合要求${reason}。`;
+      return text(
+        `插件不符合要求${reason}。`,
+        `The plugin does not meet the import requirements${englishReason}`,
+      );
     case "plugin_archive":
-      return `压缩包无法读取${reason}。`;
+      return text(`压缩包无法读取${reason}。`, `Could not read the archive${englishReason}`);
     case "plugin_unsupported_source":
-      return "只能导入插件文件夹或 .zip 文件。";
+      return text("只能导入插件文件夹或 .zip 文件。", "Choose a plugin folder or a ZIP file.");
     case "plugin_reserved":
-      return "这个 id 属于内置插件，不能覆盖或删除。";
+      return text(
+        "这个 id 属于内置插件，不能覆盖或删除。",
+        "This ID belongs to a built-in plugin and is protected from changes.",
+      );
     case "plugin_storage":
-      return "插件目录不可用，请检查数据目录的权限。";
+      return text(
+        "插件目录不可用，请检查数据目录的权限。",
+        "The plugin folder is unavailable. Check permissions for the data folder.",
+      );
     case "plugin_exists":
-      return "本机已经有一个同样 id 的插件，没有覆盖它。";
+      return text(
+        "本机已经有一个同样 id 的插件，没有覆盖它。",
+        "A plugin with this ID is already installed. The existing copy was kept.",
+      );
     case "plugin_not_editable":
-      return `这个插件不能在设置页编辑${reason}。`;
+      return text(
+        `这个插件不能在设置页编辑${reason}。`,
+        `This plugin cannot be edited in Settings${englishReason}`,
+      );
     case "plugin_script_memory":
       return "启用后会超出输入法留给脚本插件的内存（64 MiB），先停用别的脚本插件再试。";
     case "plugin_script_limit":
@@ -150,7 +166,10 @@ export function pluginErrorMessage(error: unknown, fallback: string): string {
     case "plugin_script_settings_format":
       return "设置文件是更新版本的水杉输入法写的，这个版本不能修改它。";
     case "storage":
-      return "插件的数据读写失败，请检查数据目录的权限。";
+      return text(
+        "插件的数据读写失败，请检查数据目录的权限。",
+        "Could not read or write plugin data. Check permissions for the data folder.",
+      );
     case "mention_invalid":
       return `名单有误${reason}。`;
     case "mention_format":

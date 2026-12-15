@@ -138,7 +138,13 @@ export function usePluginsSection({
       .catch((error: unknown) => {
         if (generation !== clientGeneration.current) return;
         setCatalogState((state) => (state === "loaded" ? state : "failed"));
-        onError(pluginErrorMessage(error, "无法读取插件列表，请重试。"));
+        onError(
+          pluginErrorMessage(
+            error,
+            text("无法读取插件列表，请重试。", "Could not load the plugin list. Try again."),
+            text,
+          ),
+        );
       });
     if (scriptsShown) {
       void client.scriptGrants!()
@@ -215,7 +221,13 @@ export function usePluginsSection({
       }
     } catch (error) {
       if (generation === clientGeneration.current)
-        onError(pluginErrorMessage(error, "无法读取插件列表，请重试。"));
+        onError(
+          pluginErrorMessage(
+            error,
+            text("无法读取插件列表，请重试。", "Could not load the plugin list. Try again."),
+            text,
+          ),
+        );
     }
   };
 
@@ -225,38 +237,53 @@ export function usePluginsSection({
   ) {
     if (!client) return;
     await runAsyncPluginAction(operation, {
-      formatError: (error) => pluginErrorMessage(error, fallback),
+      formatError: (error) => pluginErrorMessage(error, fallback, text),
     });
   }
 
   const importPack = async (source: "folder" | "archive") => {
-    await runPluginAction(async (isCurrent) => {
-      const imported = await client!.importPack(source);
-      if (!isCurrent()) return;
-      if (imported) {
-        setNotice(`已导入${packKindLabel(imported)}「${imported.name}」${imported.version}。`);
-        await refresh();
-      }
-    }, "导入失败，请重试。");
+    await runPluginAction(
+      async (isCurrent) => {
+        const imported = await client!.importPack(source);
+        if (!isCurrent()) return;
+        if (imported) {
+          setNotice(
+            text(
+              `已导入${packKindLabel(imported)}「${imported.name}」${imported.version}。`,
+              `Imported ${imported.name} ${imported.version}.`,
+            ),
+          );
+          await refresh();
+        }
+      },
+      text("导入失败，请重试。", "Could not import the plugin. Try again."),
+    );
   };
 
   const removePack = async (pack: PluginPackage) => {
     const confirmed = await confirm({
-      title: `删除${packKindLabel(pack)}`,
-      message: `删除「${pack.name}」？包里的文件会从本机移除。`,
-      confirmLabel: "删除",
+      title: text(`删除${packKindLabel(pack)}`, `Delete ${pack.name}`),
+      message: text(
+        `删除「${pack.name}」？包里的文件会从本机移除。`,
+        `The files for ${pack.name} will be removed from this device.`,
+      ),
+      confirmLabel: text("删除", "Delete"),
+      cancelLabel: text("取消", "Cancel"),
       danger: true,
     });
     if (!confirmed) return;
-    await runPluginAction(async (isCurrent) => {
-      await client!.remove(pack.kind, pack.id);
-      if (!isCurrent()) return;
-      onChange(withoutRemovedPack(preferences, pack.kind, pack.id));
-      await refresh();
-      if (!isCurrent()) return;
-      // 原包已被删除，由导航按原入口类型恢复列表焦点。
-      navigation.backToList();
-    }, "删除失败，请重试。");
+    await runPluginAction(
+      async (isCurrent) => {
+        await client!.remove(pack.kind, pack.id);
+        if (!isCurrent()) return;
+        onChange(withoutRemovedPack(preferences, pack.kind, pack.id));
+        await refresh();
+        if (!isCurrent()) return;
+        // 原包已被删除，由导航按原入口类型恢复列表焦点。
+        navigation.backToList();
+      },
+      text("删除失败，请重试。", "Could not delete the plugin. Try again."),
+    );
   };
 
   // 编辑器里的保存：失败时抛出，由编辑器就地说明。成功后重读目录，打开这个包的详情。

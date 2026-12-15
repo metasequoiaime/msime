@@ -118,6 +118,7 @@ function renderSettings({
   }));
   const saveFeedback = vi.fn(async (next: MobileKeyboardFeedback) => next);
   const importPack = vi.fn().mockResolvedValue(null);
+  const remove = vi.fn().mockResolvedValue(undefined);
   const list = vi.fn().mockResolvedValue({
     plugins: [
       communityPlugin("c-music", "music", "社区音乐"),
@@ -157,7 +158,7 @@ function renderSettings({
         plugins: {
           catalog: vi.fn().mockResolvedValue({ packages: catalogPackages, issues: [] }),
           importPack,
-          remove: vi.fn(),
+          remove,
           loadMentions: vi.fn().mockResolvedValue([]),
           saveMentions: vi.fn(),
           loadAuthoredPack: vi.fn(),
@@ -175,7 +176,7 @@ function renderSettings({
       }}
     />,
   );
-  return { save, saveFeedback, importPack, list };
+  return { save, saveFeedback, importPack, list, remove };
 }
 
 async function installedList() {
@@ -253,6 +254,26 @@ test("English two-in-one plugin labels enable the original command table id", as
   expect(within(list).getByText("Enabled · / commands are off")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Import folder" }));
   await waitFor(() => expect(importPack).toHaveBeenCalledExactlyOnceWith("folder"));
+});
+
+test("English plugin details keep metadata and the original sound and removal actions", async () => {
+  const { save, saveFeedback, remove } = renderSettings({ language: "en", sound: false });
+  await settingsFormReady();
+  const list = await screen.findByLabelText("Installed plugins");
+  fireEvent.click(await within(list).findByRole("button", { name: "合成按键" }));
+  expect(screen.getByText("CC0-1.0")).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Information" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Use for key sounds" }));
+  expect((await savedPreferences(save)).plugins.key_sound.pack).toBe("user-keys");
+  expect(saveFeedback).toHaveBeenCalledExactlyOnceWith({ ...feedback, soundEnabled: true });
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete 合成按键" }));
+  const dialog = screen.getByRole("alertdialog", { name: "Delete 合成按键" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(remove).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Delete 合成按键" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith("sound", "user-keys"));
 });
 
 test("the 2-in-1 keeps the desktop plugin page with every kind and folder import", async () => {
