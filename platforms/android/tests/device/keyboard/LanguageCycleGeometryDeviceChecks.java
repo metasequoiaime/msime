@@ -21,12 +21,13 @@ import org.json.JSONObject;
 final class LanguageCycleGeometryDeviceChecks {
     private static final String PLAIN = "msime-test-plain";
     private static final Profile[] PROFILES = {
-        new Profile("portrait", "1080x2400", 420, 0, "off", false),
-        new Profile("landscape", "1080x2400", 420, 1, "off", false),
-        new Profile("left", "1080x2400", 420, 0, "left", false),
-        new Profile("right", "1080x2400", 420, 0, "right", false),
-        new Profile("split-portrait", "1600x2000", 240, 0, "off", true),
-        new Profile("split-landscape", "1200x1800", 240, 1, "off", true)
+        new Profile("portrait", "1080x2400", 420, 0, "off", false, false),
+        new Profile("landscape", "1080x2400", 420, 1, "off", false, false),
+        new Profile("left", "1080x2400", 420, 0, "left", false, false),
+        new Profile("right", "1080x2400", 420, 0, "right", false, false),
+        new Profile("split-portrait", "1600x2000", 240, 0, "off", true, false),
+        new Profile("split-landscape", "1200x1800", 240, 1, "off", true, false),
+        new Profile("phone-split-landscape", "1080x2400", 420, 1, "off", false, true)
     };
     private static final Step[] STEPS = {
         new Step("中", "切换到英文输入", "q"),
@@ -34,17 +35,25 @@ final class LanguageCycleGeometryDeviceChecks {
         new Step("あ", "切换到全拼 9 键", "ABC")
     };
 
-    private record Profile(String name, String size, int density, int rotation, String hand, boolean split) {}
+    private record Profile(String name, String size, int density, int rotation, String hand,
+            boolean split, boolean phoneSplit) {}
     private record Step(String face, String action, String landedKey) {}
 
     private final DeviceSmoke test;
 
     LanguageCycleGeometryDeviceChecks(DeviceSmoke test) { this.test = test; }
 
-    void run(String mode, boolean screenshots) throws Exception {
+    void run(String mode, boolean screenshots, String side) throws Exception {
+        boolean[] swaps = switch (side == null ? "both" : side) {
+            case "left" -> new boolean[] {true};
+            case "right" -> new boolean[] {false};
+            case "both" -> new boolean[] {false, true};
+            default -> throw new IllegalArgumentException("未知的语言键侧 " + side);
+        };
         List<Profile> selected = new ArrayList<>();
         for (Profile profile : PROFILES) {
-            if (mode.equals("all") || (mode.equals("split") && profile.split) || profile.name.equals(mode))
+            if (mode.equals("all") || (mode.equals("split") && (profile.split || profile.phoneSplit))
+                    || profile.name.equals(mode))
                 selected.add(profile);
         }
         if (selected.isEmpty()) throw new IllegalArgumentException("未知的键盘验证模式 " + mode);
@@ -73,19 +82,22 @@ final class LanguageCycleGeometryDeviceChecks {
                     Files.copy(input, file.toPath());
                 }
             }
+            // 启动可旋转的合成编辑器，避免桌面保持竖屏时等待配置超时。
+            test.shellDiscard("am start -W -f 0x10008000 -n app.msime.android.test/.EditorActivity");
             test.shellDiscard("settings put system accelerometer_rotation 0");
             for (Profile profile : selected) {
                 test.shellDiscard("wm size " + profile.size);
                 test.shellDiscard("wm density " + profile.density);
                 test.shellDiscard("settings put system user_rotation " + profile.rotation);
                 awaitOrientation(profile.rotation);
-                for (boolean swapped : new boolean[] {false, true}) {
+                for (boolean swapped : swaps) {
                     JSONObject settings = new JSONObject()
                         .put("platform.android.swap_language_number_keys", swapped)
                         .put("platform.android.language_key_cycle", true)
                         .put("platform.android.floating_keyboard", false)
                         .put("platform.android.one_handed", profile.hand)
-                        .put("platform.android.split_keyboard", profile.split);
+                        .put("platform.android.split_keyboard", profile.split)
+                        .put("platform.android.split_keyboard_phone_landscape", profile.phoneSplit);
                     test.publish(local, bytes(new JSONObject().put("version", 1).put("settings", settings)));
                     JSONObject values = new JSONObject(options.getJSONObject("preferences").toString())
                         .put("scheme", "quanpin").put("last_chinese_scheme", "quanpin")
@@ -131,6 +143,7 @@ final class LanguageCycleGeometryDeviceChecks {
             test.stage = name + " " + step.face + " → " + step.action;
             if (profile.split && !step.face.equals("英"))
                 test.await(node -> DeviceSmoke.equalsText("侧边数字键盘", node.getContentDescription()));
+            if (profile.phoneSplit && step.face.equals("英")) verifyPhoneSplit(name);
             Rect current = new Rect();
             test.awaitStableBounds(language(step)).getBoundsInScreen(current);
             keys.add(current);
@@ -154,6 +167,37 @@ final class LanguageCycleGeometryDeviceChecks {
         Bundle status = new Bundle();
         status.putString("cycle", name + " " + keys);
         test.sendStatus(2, status);
+    }
+
+    private void verifyPhoneSplit(String name) throws Exception {
+        Rect left = new Rect(), right = new Rect();
+        test.awaitStableBounds(test.key("t")).getBoundsInScreen(left);
+        test.awaitStableBounds(test.key("y")).getBoundsInScreen(right);
+        int gap = right.left - left.right;
+        if (gap <= left.width())
+            throw new AssertionError("英文键盘没有形成手机横屏分离中缝 " + left + " / " + right);
+        int mid = (left.right + right.left) / 2;
+        Rect leftSpace = spaceBounds(mid, true);
+        Rect rightSpace = spaceBounds(mid, false);
+        int minimum = Math.round(36f * test.getTargetContext().getResources().getDisplayMetrics().density);
+        if (leftSpace.width() < minimum || rightSpace.width() < minimum)
+            throw new AssertionError("分离空格窄于 36 dp " + leftSpace + " / " + rightSpace);
+        if (Math.abs(rightSpace.left - leftSpace.right - gap) > 4)
+            throw new AssertionError("底行未保留字母行的中缝宽度 " + leftSpace + " / " + rightSpace);
+        Bundle status = new Bundle();
+        status.putString("phoneSplit", name + " 中缝 " + gap + " px，左右空格 "
+            + leftSpace.width() + " / " + rightSpace.width() + " px");
+        test.sendStatus(2, status);
+    }
+
+    private Rect spaceBounds(int mid, boolean left) {
+        Rect result = new Rect();
+        Rect bounds = new Rect();
+        test.awaitStableBounds(test.key("空格").and(node -> {
+            node.getBoundsInScreen(bounds);
+            return (bounds.centerX() < mid) == left;
+        })).getBoundsInScreen(result);
+        return result;
     }
 
     private static Predicate<AccessibilityNodeInfo> language(Step step) {

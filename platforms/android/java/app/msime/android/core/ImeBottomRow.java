@@ -673,12 +673,15 @@ final class ImeBottomRow {
         boolean languageLeft = s.languageKeyLeft;
         LanguageCyclePosition cycle = numberPad || layout == KeyboardLayout.HANDWRITING_LAYOUT
             ? LanguageCyclePosition.ORIGINAL : s.imeLetterRows.cyclePosition();
+        boolean phoneSplit = split && s.getResources().getConfiguration().smallestScreenWidthDp
+            < s.splitKeyboardThresholdDp;
         NineKeySplitPolicy.Columns cycleColumns = split && cycle != LanguageCyclePosition.ORIGINAL
             ? s.imeFrame.cycleSplitColumns() : null;
-        if (cycleColumns != null) s.updateQuickPunctuation();
+        if (cycleColumns != null || (phoneSplit && cycle != LanguageCyclePosition.ORIGINAL))
+            s.updateQuickPunctuation();
         String signature = layout + ":" + numberPad + ":" + globe + ":" + ownBottom + ":" + split + ":" + swapLanguageNumber
             + ":" + english + ":" + style + ":" + symbolFirst + ":" + numberPadSpace.resolved() + ":" + languageLeft
-            + ":" + shuangpinZero + ":" + cycle + ":" + cycleColumns
+            + ":" + shuangpinZero + ":" + cycle + ":" + cycleColumns + ":" + phoneSplit
             + (split ? ":" + s.imeLetterRows.splitWidthDp() + ":" + s.splitKeyboardGapPercent() + ":" + s.splitKeyboardGapExplicit() : "")
             + (split && s.quickPunctuationButton != null ? ":" + s.quickPunctuationButton.getVisibility() : "");
         // 数字九宫格的底行跟着进入它的键面排：返回键留在原来 123 那一格（签名里已有 layout，换入口会重排）。
@@ -688,7 +691,8 @@ final class ImeBottomRow {
         if (split) {
             float gap = SplitKeyboardPolicy.gapFraction(s.imeLetterRows.splitWidthDp(), s.splitKeyboardGapPercent(),
                 s.splitKeyboardGapExplicit());
-            entries = cycle.alignSplit(entries, cycleColumns, gap, !ViewPolicy.isGone(s.quickPunctuationButton));
+            entries = cycle.alignSplit(entries, cycleColumns, phoneSplit, gap,
+                !ViewPolicy.isGone(s.quickPunctuationButton));
         } else {
             entries = cycle.align(entries);
         }

@@ -14,8 +14,10 @@ public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
     private static final String SETTING = "platform.android.swap_language_number_keys";
     private String cycleGeometry;
     private boolean cycleScreenshots;
+    private String cycleSide;
 
     @Override public void onCreate(android.os.Bundle arguments) {
+        cycleSide = arguments == null ? null : arguments.getString("cycle-side");
         cycleGeometry = arguments == null ? null : arguments.getString("cycle-geometry");
         cycleScreenshots = arguments != null && "true".equals(arguments.getString("cycle-screenshots"));
         super.onCreate(arguments);
@@ -27,7 +29,7 @@ public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
 
     @Override protected void runChecks() throws Exception {
         if (cycleGeometry != null) {
-            new LanguageCycleGeometryDeviceChecks(this).run(cycleGeometry, cycleScreenshots);
+            new LanguageCycleGeometryDeviceChecks(this).run(cycleGeometry, cycleScreenshots, cycleSide);
             return;
         }
         File root = getTargetContext().getFilesDir();
@@ -168,7 +170,7 @@ public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
             restartIme();
         }
         if (android.os.Build.VERSION.SDK_INT >= 35)
-            new LanguageCycleGeometryDeviceChecks(this).run("split", false);
+            new LanguageCycleGeometryDeviceChecks(this).run("split", false, null);
     }
 
     // API 28 没有 clearCache；布局重建后刷新每个节点，避免沿用已拆掉的键面和子树。
