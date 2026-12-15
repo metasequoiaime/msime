@@ -9592,6 +9592,8 @@ fn harmony_split_keyboard_threshold_and_gap_follow_the_android_bounds() {
 
 /// 偏好里键名像凭据、但确实不是凭据的字段。新字段名含 token|key|secret|password 时，要么进 `Preferences::credential_slots`，要么在这里说明它不是凭据。
 const NOT_CREDENTIALS: &[&str] = &[
+    // Android 浮动键盘外观只保存几何和透明度，不包含凭据。
+    "android_floating_keyboard",
     "custom_theme.keyboard",
     "custom_theme.keyboard.keyBackground",
     "custom_theme.keyboard.keyForeground",
