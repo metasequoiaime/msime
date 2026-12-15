@@ -39,6 +39,8 @@ RUST_ONLY: dict[str, set[str]] = {
         "touch_quick_punctuation_symbols",
         # 「输入后返回主键盘」只在 iOS 原生键盘页提供编辑，其他宿主没有这组符号页，React 设置页不显示。
         "touch_return_to_letters_symbols",
+        # 分离式键盘右侧重复 G、V 只由 iOS 原生「键盘」设置提供，其他宿主保留该共享字段。
+        "touch_keyboard_split_letter_duplicates",
         # 日语九键连点切换只在 Android 原生输入设置页提供，其他宿主保留共享字段，React 设置页不显示。
         "touch_japanese_toggle_input",
         # 文本编辑触控板仅由 Android 原生设置页呈现，其他宿主保留文档字段，不在 React 页提供无效入口。
@@ -82,6 +84,8 @@ RUST_ONLY: dict[str, set[str]] = {
     "TouchKeyboardSkinDesign": {
         # 原生键盘底板只在 iOS 自定义皮肤背景页提供。其他宿主继续使用设计中的颜色和图片。
         "iosNativeBackground",
+        # 自定义皮肤的间距只由 iOS 原生「布局」页编辑，其他宿主仍使用各自的布局偏好。
+        "iosLayout",
     },
     "QuanpinPreferences": {
         # #12346 的独立纠错字段已由共享运行时读取，控件随各平台原生设置接入，冻结的 React 页不新增入口。
@@ -93,7 +97,7 @@ RUST_ONLY: dict[str, set[str]] = {
         "tab_moves_candidate",
     },
     "KeybindingPreferences": {
-        # 左右 Shift 选词仅由 Windows 原生设置与输入宿主提供。
+        # 左右 Shift 选词由 Windows 和 macOS 原生设置与输入宿主提供。
         "shift_tap_select_candidates",
         # 单按 Shift 进入大写英文（#11846）只由 macOS 宿主读取；控件在 macOS 输入菜单「更多设置…」打开的原生设置窗口（shared/settings-ui 的「按键」组）里。packages/ui 迁移期只修缺陷、不加新设置，冻结的 AppKit 回退窗口也不加控件。
         "shift_tap_uppercase_english",

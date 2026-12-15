@@ -174,12 +174,33 @@ final class ImeFrame {
         applyOneHanded();
     }
 
-    /** 分离的九键沿用手动单手模式的数字面板，但不带换边、退出按钮，不写单手偏好。 */
+    /** 分离九键共用侧边数字面板。日语九键在语言轮换时和拼音九键共用同一外框。 */
     NineKeySplitPolicy.Columns splitNineKey() {
+        int layout = s.imeLetterRows.drawnTouchLayout();
+        if (layout == KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT
+                || (layout == KeyboardLayout.JAPANESE_NINE_KEY_LAYOUT
+                    && s.imeLetterRows.cyclePosition() != LanguageCyclePosition.ORIGINAL)) {
+            return cycleSplitColumns();
+        }
+        return null;
+    }
+
+    NineKeySplitPolicy.Columns cycleSplitColumns() {
         Configuration config = s.getResources().getConfiguration();
         return NineKeySplitPolicy.columns(s.splitKeyboardEnabled, config.smallestScreenWidthDp, config.screenWidthDp,
             config.orientation == Configuration.ORIENTATION_LANDSCAPE, s.splitKeyboardPortrait, s.splitKeyboardThresholdDp,
-            s.imeLetterRows.drawnTouchLayout(), s.keyboardLayer, s.floatingDrawn(), oneHanded(s.oneHandedMode));
+            KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT, s.keyboardLayer, s.floatingDrawn(), oneHanded(s.oneHandedMode));
+    }
+
+    boolean splitCycleLanguageInSidePad() {
+        return s.imeLetterRows.cyclePosition() == LanguageCyclePosition.LEFT && splitNineKey() != null;
+    }
+
+    void updateSplitCycleLanguage() {
+        sidePad.setCycleLanguage(splitCycleLanguageInSidePad()
+            ? (s.imeLetterRows.drawnTouchLayout() == KeyboardLayout.JAPANESE_NINE_KEY_LAYOUT
+                ? s.japaneseLanguageKey : s.languageButton)
+            : null, !s.twentySixSymbolFirst);
     }
 
     /** 按当前 `touch_one_handed` 摆放侧栏与键区，大屏上再按 `touch_one_handed_side_panel` 和此刻的键面摆上或摘下侧边数字键盘；与上次相同时只刷新颜色。渲染与换肤时调用，切 123、切中英、换方案都经过渲染。分离式键盘画着的时候单手模式不生效（存着的值不变，回到不分离时自动恢复），见 {@link SplitKeyboardPolicy#effectiveOneHanded}。 */

@@ -1267,6 +1267,8 @@ target_link_libraries(editable-shift-focus-test PRIVATE "-framework AppKit" "-fr
 add_test(NAME editable-shift-focus COMMAND editable-shift-focus-test)
 add_test(NAME shortcut-editable-shift COMMAND shortcut-test --editable-shift)
 set_tests_properties(shortcut-editable-shift PROPERTIES ENVIRONMENT "CFFIXED_USER_HOME=${MSIME_SHORTCUT_TEST_HOME}")
+add_test(NAME shortcut-shift-candidate-selection COMMAND shortcut-test --shift-candidate-selection)
+set_tests_properties(shortcut-shift-candidate-selection PROPERTIES ENVIRONMENT "CFFIXED_USER_HOME=${MSIME_SHORTCUT_TEST_HOME}")
 get_target_property(MSIME_CONTROLLER_TEST_SOURCES shortcut-test SOURCES)
 list(REMOVE_ITEM MSIME_CONTROLLER_TEST_SOURCES tests/input/ShortcutTest.mm)
 add_executable(http-voice-controller-test tests/voice/HTTPVoiceControllerTest.mm ${MSIME_CONTROLLER_TEST_SOURCES})

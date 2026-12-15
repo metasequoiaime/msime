@@ -5,6 +5,7 @@ mod bilingual_glide_quality;
 mod fuzzy_heaviest;
 mod helpcode_demotion;
 mod invalid_pinyin;
+mod language_prediction;
 mod quick_phrase_positions;
 mod sentence_excluded;
 mod shuangpin_mixed_initials;
@@ -13552,9 +13553,15 @@ fn url_scheme_colon_in_quanpin_and_shuangpin() {
             type_text(&mut session, prefix);
             assert!(session.punctuation(key).handled);
             assert_eq!(session.snapshot().local_mode, LocalInputMode::Url);
-            assert_eq!(session.snapshot().preedit, format!("{prefix}{}", key as char));
+            assert_eq!(
+                session.snapshot().preedit,
+                format!("{prefix}{}", key as char)
+            );
             type_url(&mut session, "example.com");
-            assert_eq!(session.snapshot().preedit, format!("{prefix}{}example.com", key as char));
+            assert_eq!(
+                session.snapshot().preedit,
+                format!("{prefix}{}example.com", key as char)
+            );
             session.command(Command::Cancel);
         }
 
