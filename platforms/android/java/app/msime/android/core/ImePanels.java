@@ -332,6 +332,8 @@ final class ImePanels {
         s.closeReplyKeyboard();
         s.symbolPanel.resetForPresentation(loadSymbolRecents(),
             SymbolCategoryOrderPolicy.ordered(s.localSettings.text(AndroidLocalSettings.SYMBOL_CATEGORY_ORDER)));
+        s.symbolPanel.setDirectReturnVisible(s.keyboardLayer == KeyboardLayout.Layer.SYMBOLS
+            && !s.directNumberPad());
         // 面板原先没有底色，网格空着时直接透出底下的字母键；铺上键盘底图。
         s.imeStyler.applySkinBackground(s.symbolPanel);
         ViewPolicy.show(s.symbolPanel);
@@ -3290,6 +3292,11 @@ final class ImePanels {
                 }
 
                 @Override public void close() { s.closeSymbolPanel(); }
+
+                @Override public void returnToKeyboard() {
+                    s.closeSymbolPanel();
+                    s.imeLetterRows.returnToLetters();
+                }
 
                 @Override public void restyle(View view) { s.imeStyler.applySkinToView(view); }
             });

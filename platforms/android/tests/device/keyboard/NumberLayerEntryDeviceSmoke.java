@@ -80,6 +80,16 @@ public final class NumberLayerEntryDeviceSmoke extends DeviceSmoke {
                     && node.getText().toString().contains("，")));
                 tap(described("返回键盘"));
                 await(back);
+                tap(panel);
+                await(described("符号面板"));
+                AccessibilityNodeInfo directReturn = await(described("返回主键盘"));
+                if (bounds(directReturn).left > backBounds.right)
+                    throw new AssertionError("符号面板的主键盘入口没有放在左下");
+                tap(described("返回主键盘"));
+                await(key("英"));
+                await(key("n"));
+                tap(key("123"));
+                await(back);
                 stage = "extended page keeps symbol entry " + variant;
                 tap(key("#+="));
                 await(symbol);
