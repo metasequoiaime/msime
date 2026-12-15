@@ -272,6 +272,9 @@ void caps_lock_punctuation_tests(const std::string &options) {
   preferences["chinese_punctuation"] = true;
   preferences["caps_lock_ascii_punctuation"] = true;
   preferences["punctuation_lock"] = "follow";
+  auto defaults = msime::host_api::own_string(msime_client_default_preferences());
+  require(defaults != nullptr, "Shared factory preferences unavailable");
+  preferences["local_modes"] = Json::parse(defaults.get()).at("value").at("local_modes");
   preferences["local_modes"]["command"] = true;
   ServerSession session(44, document.dump());
   const uint64_t epoch = 1;

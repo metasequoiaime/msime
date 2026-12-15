@@ -13,6 +13,7 @@ import { BusinessErrorPolicy } from './BusinessErrorPolicy';
 import { VoiceRecordingBehaviourPolicy } from './input/VoiceRecordingBehaviourPolicy';
 import { KeyboardSkin } from './skin/KeyboardSkin';
 import { CandidateColors, GlobalTheme } from './skin/GlobalTheme';
+import { SystemAppearanceObserver } from './skin/SystemAppearanceObserver';
 import { EnglishLetterCaseState, LetterCaseMode } from './input/EnglishLetterCaseState';
 import { LetterKeyFacePolicy } from './input/LetterKeyFacePolicy';
 import { ChineseHelpcodePolicy } from './input/ChineseHelpcodePolicy';
@@ -981,6 +982,7 @@ struct KeyboardView {
     new CanvasRenderingContext2D(new RenderingContextSettings(true));
   /** 浮动键盘拖动条按下时手指在屏幕上的位置（vp）。 */
   private floatingTouchOrigin: [number, number] = [0, 0];
+  private readonly systemAppearanceObserver: SystemAppearanceObserver = new SystemAppearanceObserver();
 
   aboutToAppear(): void {
     // 扩展能力按上次记下的键面定了第一帧的高度（`TouchLayoutStylePolicy.firstPanel`）；从那个高度出发核对，键面与记下的不同时 `syncStripHeight` 再改高度。要在下面任何一个带 @Watch 的状态被赋值之前定下。
@@ -1092,6 +1094,9 @@ struct KeyboardView {
         }
       }
     };
+    this.systemAppearanceObserver.start(this.getUIContext(), (dark: boolean): void => {
+      KeyboardSession.shared.updateSystemAppearance(dark);
+    });
     this.applySettings();
     // The editor may already be attached by the time the view appears, in which case its override
     // never produced a callback and has to be read off the session here.
@@ -1257,6 +1262,7 @@ struct KeyboardView {
   }
 
   aboutToDisappear(): void {
+    this.systemAppearanceObserver.stop();
     display.off('change', this.displayChanged);
     KeyboardSession.shared.onChanged = undefined;
     KeyboardSession.shared.onClipboardHistoryChanged = undefined;

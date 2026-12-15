@@ -164,7 +164,7 @@ public final class KeyboardShortcutButton extends KeyboardPressButton {
                 }
                 drawHistory(canvas);
             }
-            case PHRASE, CLIPBOARD, SCHEME, FLOATING, TEXT_EDIT -> { }
+            case PHRASE, CLIPBOARD, SCHEME, FLOATING, TEXT_EDIT, LOCAL_INPUT -> { }
         }
         canvas.restore();
     }
@@ -195,8 +195,9 @@ public final class KeyboardShortcutButton extends KeyboardPressButton {
             case SKIN -> KeyboardIconPaths.Icon.TOOLBAR_SKIN;
             case SCHEME -> KeyboardIconPaths.Icon.TOOLBAR_SCHEME;
             case FLOATING -> KeyboardIconPaths.Icon.TOOLBAR_FLOATING;
-            // 和功能面板「文本编辑」磁贴同一个图标，用户在两处认得出是同一个面板。
+            // 和功能面板「文本编辑」「本地输入」磁贴使用同一个图标，用户在两处认得出是同一个面板。
             case TEXT_EDIT -> KeyboardIconPaths.Icon.TEXT_EDIT;
+            case LOCAL_INPUT -> KeyboardIconPaths.Icon.LOCAL_INPUT;
             case DISMISS, SETTINGS, REPLY, VOICE, GLOBE, BOOKMARK, UNDO, REDO, SYMBOL, RANDOM_DIGITS, EDIT_ACTION ->
                 KeyboardIconPaths.Icon.TOOLBAR_DISMISS;
         };
