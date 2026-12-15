@@ -273,6 +273,11 @@ impl ImeSession {
         &self.state.request
     }
 
+    /// 双拼辅助码的有效设置。网格组字不生成普通双拼查询，直接读取会话设置。
+    pub(crate) fn shuangpin_helpcode_modes(&self) -> crate::types::ShuangpinHelpcodeModes {
+        self.shuangpin_helpcode_modes
+    }
+
     pub fn preedit(&self) -> &str {
         &self.state.preedit
     }
@@ -315,6 +320,31 @@ impl ImeSession {
     /// 输出转换前的粤语词库原文；未启用转换时只克隆共享字符串，不分配文字。
     pub(crate) fn cantonese_dictionary_word(&self, key: &str, text: &SharedString) -> SharedString {
         self.registry.cantonese_dictionary_word(key, text)
+    }
+
+    pub(crate) fn language_next_words(
+        &self,
+        display_word: &str,
+        key: &str,
+        dictionary_word: &str,
+        limit: usize,
+    ) -> Vec<(String, crate::dictionary::DictRow)> {
+        if self.current_scheme_type() == SchemeType::Cantonese {
+            return self
+                .registry
+                .cantonese_next_words(display_word, key, dictionary_word, limit);
+        }
+        self.scheme
+            .as_zhuyin()
+            .map_or_else(Vec::new, |zhuyin| {
+                zhuyin.next_words(key, dictionary_word, limit)
+            })
+            .into_iter()
+            .filter_map(|row| {
+                let suffix = row.value.strip_prefix(display_word)?.to_owned();
+                Some((suffix, row))
+            })
+            .collect()
     }
 
     /// 会话允许运行的方案。
@@ -623,6 +653,12 @@ impl ImeSession {
             .as_zhuyin_mut()
             .map(ZhuyinScheme::take_committed)
             .unwrap_or_default()
+    }
+
+    pub(crate) fn zhuyin_converted_key(&self) -> String {
+        self.scheme
+            .as_zhuyin()
+            .map_or_else(String::new, ZhuyinScheme::converted_key)
     }
 
     /// Ends the Zhuyin composition and returns its converted text; the pending syllable is dropped. Empty for every other scheme.
@@ -1194,6 +1230,13 @@ impl ImeSession {
         self.state.request = request;
         self.state.candidates = decoded.candidates;
         self.refresh_wubi_codes();
+    }
+
+    pub(crate) fn wubi_next_words(&mut self, word: &str, limit: usize) -> Vec<(String, i64)> {
+        if self.current_scheme_type() != SchemeType::Wubi {
+            return Vec::new();
+        }
+        self.registry.wubi_next_words(word, limit)
     }
 
     /// 宿主只在五笔方案里显示反查编码（含混输拼音的候选），其他方案的每次刷新都不必逐个候选去查五笔表。

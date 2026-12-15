@@ -407,6 +407,8 @@ final class ImeStyler {
     void applySkinToView(View node, boolean candidateContext, KeyboardSkin target) {
         target = themed(target);
         if (node instanceof TextEditPanelGrid editGrid) editGrid.setSkin(target);
+        if (node instanceof CandidateWrapLayout grid)
+            grid.setRowDividerColor(ColorPolicy.withAlpha(s.candidateAppearance.text(), 0.20f));
         CharSequence description = node.getContentDescription();
         boolean candidate = candidateContext || node == s.candidateViewport || node == s.expandedCandidates
             || (description != null && description.toString().startsWith("候选 "));
@@ -614,7 +616,8 @@ final class ImeStyler {
         s.keyboardSurface.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         s.keyboardSurface.setClipToOutline(false);
         int widthDp = KeyboardFormFactorPolicy.surfaceWidthDp(configuration.smallestScreenWidthDp,
-            configuration.screenWidthDp, s.splitKeyboardDrawn(), ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(s)));
+            configuration.screenWidthDp, s.splitKeyboardDrawn() || s.imeFrame.splitNineKey() != null,
+            ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(s)));
         int width = widthDp == 0 ? FrameLayout.LayoutParams.MATCH_PARENT : s.pixels(widthDp);
         FrameLayout.LayoutParams params = LayoutPolicy.frameParamsPx(
             width, s.editorPreviewExpanded() ? s.editorPreviewKeyboardHeight

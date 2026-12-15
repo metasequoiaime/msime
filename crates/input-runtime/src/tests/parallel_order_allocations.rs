@@ -67,6 +67,7 @@ fn parallel_candidate_order_keeps_all_metadata_and_composes_engine_seats() {
                 (row % 2 == 0).then_some(msime_engine::ordering::StaticEvidence {
                     log_prob_milli_nats: -(row as i64),
                     characters: row + 1,
+                    longest_word_characters: 0,
                 })
             })
             .collect();

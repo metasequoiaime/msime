@@ -183,10 +183,10 @@ final class KeyboardFunctionTileView: UIControl {
 
   /// 按当前 trait 解析皮肤颜色：图层用的是 CGColor，不会自己跟随浅色和深色模式。
   private func applyColors() {
-    let color = tool.selected ? skin.toggleForeground : skin.keyForeground
+    let color = tool.selected ? skin.panelAccent : skin.panelForeground
     let resolved = color.resolvedColor(with: traitCollection).cgColor
     let background = skin.background.resolvedColor(with: traitCollection).cgColor
-    let accent = skin.toggleForeground.resolvedColor(with: traitCollection).cgColor
+    let accent = skin.panelAccent.resolvedColor(with: traitCollection).cgColor
     titleLabel.textColor = color
     glyphLabel.textColor = color
     CATransaction.begin()

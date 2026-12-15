@@ -73,7 +73,7 @@ import { SettingsFormFactorCapabilities, SettingsFormFactorProjection }
   from '../keyboard/settings/SettingsFormFactorCapabilities';
 import { VocabularyAction, VocabularyReviewRequest } from '../keyboard/settings/VocabularyReviewRequest';
 import { LocalVoiceModelAction, LocalVoiceModelPolicy } from '../keyboard/settings/LocalVoiceModelPolicy';
-import { HTTP_ASR_CHAT_AUDIO, HttpAsrConfigurationPolicy } from '../keyboard/input/HttpAsrConfigurationPolicy';
+import { HttpAsrConfigurationPolicy } from '../keyboard/input/HttpAsrConfigurationPolicy';
 import { AiAuthenticationPolicy } from '../keyboard/settings/AiAuthenticationPolicy';
 import { CredentialStatusPolicy } from '../keyboard/settings/CredentialStatusPolicy';
 import { AiEndpoint } from '../keyboard/settings/AiEndpoint';
@@ -1147,6 +1147,7 @@ class SettingsBridge {
   // What the page was last handed, so an activation can tell a changed document from an unchanged
   // one. -1 until the page has loaded once, which never compares equal to a real revision.
   private observedRevision: number = -1;
+  private preferenceDeliveryGeneration: number = 0;
   private onboardingRequired: boolean = false;
   private onboardingReady: boolean = false;
   // 页面告知欢迎流程结束后置位，之后的设置状态读取不再压住通知卡片。
@@ -1376,12 +1377,16 @@ class SettingsBridge {
     try {
       const parsed: RevisionReply = JSON.parse(reply) as RevisionReply;
       if (parsed.ok === true && parsed.value !== undefined && parsed.value !== null) {
-        this.observedRevision =
-          PreferenceRevisionPolicy.observe(this.observedRevision, parsed.value.revision);
+        this.observePreferenceRevision(parsed.value.revision);
       }
     } catch (error) {
       KeyboardLog.error(`preference revision unreadable: ${describeError(error)}`);
     }
+  }
+
+  private observePreferenceRevision(revision: number): void {
+    this.observedRevision = PreferenceRevisionPolicy.observe(this.observedRevision, revision);
+    this.preferenceDeliveryGeneration++;
   }
 
   /** 回前台时按修订号通知已有页面；退出原生面板时强制交回快照，原生读写已记过修订号。 */
@@ -1401,15 +1406,20 @@ class SettingsBridge {
     if (!force && !PreferenceRevisionPolicy.changed(this.observedRevision, current)) {
       return;
     }
-    this.observedRevision = current;
-    // The page parks a listener under this name; calling it with the reply the page would have got
-    // from loadPreferences keeps the two paths identical.
-    if (this.webview === undefined) {
+    const webview = this.webview;
+    if (webview === undefined) {
       return;
     }
+    // 页面可能还没有监听器，或 WebView 调用可能失败。等回执后再记修订号，下次激活仍能重试。
+    const generation: number = ++this.preferenceDeliveryGeneration;
     const webReply: string = WebDavSettingsSync.pagePreferences(reply);
-    this.webview.runJavaScript(
-      `globalThis.msimeHarmonyPreferencesChanged && globalThis.msimeHarmonyPreferencesChanged(${JSON.stringify(webReply)})`)
+    webview.runJavaScript(
+      `globalThis.msimeHarmonyPreferencesChanged?.(${JSON.stringify(webReply)}) === true`)
+      .then((result: string): void => {
+        if (result === 'true' && generation === this.preferenceDeliveryGeneration && this.webview === webview) {
+          this.observePreferenceRevision(current);
+        }
+      })
       .catch((error: Object): void => {
         KeyboardLog.error(`preference change not delivered: ${describeError(error)}`);
       });
@@ -2508,8 +2518,7 @@ class SettingsBridge {
     try {
       const parsed: RepairReply = JSON.parse(reply) as RepairReply;
       if (parsed.ok === true && parsed.value !== undefined) {
-        this.observedRevision = PreferenceRevisionPolicy.observe(this.observedRevision,
-          parsed.value.snapshot.revision);
+        this.observePreferenceRevision(parsed.value.snapshot.revision);
       }
     } catch (error) {
       KeyboardLog.error(`preference repair reply unreadable: ${describeError(error)}`);
@@ -3418,10 +3427,10 @@ class SettingsBridge {
     }
     const boundary: string = '----MSIMEHarmonyCredentialProbe';
     // 按请求格式拼一秒静音：chat_audio 是 JSON，其余是 multipart。
-    const chat: boolean = format === HTTP_ASR_CHAT_AUDIO;
+    const chat: boolean = HttpAsrConfigurationPolicy.chat(format);
     const body: ArrayBuffer | string = chat
       ? HttpAsrConfigurationPolicy.chatAudioBody(model,
-        new util.Base64Helper().encodeToStringSync(this.silentWav()))
+        new util.Base64Helper().encodeToStringSync(this.silentWav()), format)
       : this.silentMultipart(boundary, model);
     const request = http.createHttp();
     installNoRedirectGuard(request);

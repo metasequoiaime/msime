@@ -119,6 +119,11 @@ public final class GridKeyGesturePolicy {
          * @return 这次移动是否改变了 {@link #mode} 或 {@link #selected}
          */
         public boolean move(int pointerId, int pointers, float x, float y) {
+            return move(pointerId, pointers, x, y, false);
+        }
+
+        /** 组字时只允许引擎当前接收的角标符号，反方向和长按仍按原有点按规则。 */
+        public boolean move(int pointerId, int pointers, float x, float y, boolean composingSymbol) {
             Mode before = mode;
             char beforeSelected = selected;
             if (mode == Mode.CANCELLED || mode == Mode.OPTIONS) return false;
@@ -145,7 +150,7 @@ public final class GridKeyGesturePolicy {
             if (letter != 0) {
                 mode = Mode.LETTER;
                 selected = letter;
-            } else if (!tapsOnly && hasSymbol && vertical(direction, thresholdDp, dx, dy)) {
+            } else if ((!tapsOnly || composingSymbol) && hasSymbol && vertical(direction, thresholdDp, dx, dy)) {
                 mode = Mode.SYMBOL;
             } else if (!tapsOnly && oppositeOptions && vertical(opposite(direction), thresholdDp, dx, dy)) {
                 mode = Mode.OPTIONS;

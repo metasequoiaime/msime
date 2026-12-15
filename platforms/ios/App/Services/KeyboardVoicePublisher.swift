@@ -18,7 +18,7 @@ enum KeyboardVoicePublisher {
   static func keyboardConfiguration(_ configuration: CustomServiceConfiguration,
                                     settings: VoicePolishSettings) -> KeyboardVoiceConfiguration? {
     switch configuration.voiceProvider {
-    case .everyAPI, .openAI, .siliconFlow, .groq, .mistral, .bailian, .custom: break
+    case .everyAPI, .openAI, .siliconFlow, .groq, .mistral, .bailian, .gemini, .custom: break
     case .local, .system, .doubao: return nil
     }
     guard !settings.polishEnabled, let url = try? configuration.validatedURL() else { return nil }
@@ -26,7 +26,8 @@ enum KeyboardVoicePublisher {
       endpoint: url.absoluteString,
       model: configuration.model.trimmingCharacters(in: .whitespacesAndNewlines),
       chatAudio: configuration.voiceProvider.usesChatAudio,
-      language: settings.transcriptionLanguage(for: configuration.voiceProvider),
+      rawWav: configuration.voiceProvider == .gemini ? true : nil,
+      language: configuration.voiceProvider.usesChatAudio ? nil : settings.transcriptionLanguage(for: configuration.voiceProvider),
       startSound: settings.soundEnabled && settings.startSound,
       endSound: settings.soundEnabled && settings.endSound)
   }

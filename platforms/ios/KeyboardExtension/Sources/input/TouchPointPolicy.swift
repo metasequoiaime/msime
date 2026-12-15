@@ -5,10 +5,16 @@ import Foundation
 ///
 /// 坐标都在键区（`KeyAreaStackView`）坐标系里，与滑行输入同一个；键的矩形取布局位置（`KeyAreaStackView.layoutFrame`），不受按下缩放影响，键距归属（`KeyGapRouting`）也不挪动按下点。宿主只上报按下点和几何，距离和罚分都由引擎算。落点只在会话内存里给双拼纠错计价，不落盘、不进统计。与 Android、HarmonyOS 的 `TouchPointPolicy` 是同一套规则。
 enum TouchPointPolicy {
-  /// 键区里此刻的字母键几何：a..z 二十六个字母键的布局矩形，按字母顺序；`semicolon` 是第二排显示中的 `;` 键（微软双拼、粤语双拼），其余方案为 nil；粤语双拼不走触点纠错（`sendsTouch` 只认 26 键双拼），不会把这份几何注册给引擎。iOS 的分离键盘只在中间加一道中缝，不重复任何字母键，所以没有 `duplicates`。
+  /// 键区里此刻的字母键几何：a..z 二十六个字母键的布局矩形，按字母顺序；`semicolon` 是第二排显示中的 `;` 键（微软双拼、粤语双拼），其余方案为 nil；粤语双拼不走触点纠错（`sendsTouch` 只认 26 键双拼），不会把这份几何注册给引擎。开启分离式键盘的重复字母时，同时上报右侧按键的实际位置。
   struct Layout: Equatable {
     var letters: [CGRect]
     var semicolon: CGRect?
+    var duplicates: [Duplicate] = []
+  }
+
+  struct Duplicate: Equatable {
+    var letter: String
+    var frame: CGRect
   }
 
   /// `msime_client_set_key_geometry` 接受的 JSON 最大字节数。
@@ -32,7 +38,12 @@ enum TouchPointPolicy {
     guard id != 0, layout.letters.count == 26, layout.letters.allSatisfy(isUsable) else { return nil }
     let keys = layout.letters.map(rect).joined(separator: ",")
     let semicolon = layout.semicolon.flatMap { isUsable($0) ? rect($0) : nil } ?? "null"
-    let json = "{\"id\":\(id),\"keys\":[\(keys)],\"semicolon\":\(semicolon),\"duplicates\":[]}"
+    let duplicates = layout.duplicates.compactMap { entry -> String? in
+      guard entry.letter.count == 1, let letter = entry.letter.first,
+            letter != ";", touchKeys.contains(letter), isUsable(entry.frame) else { return nil }
+      return "[\"\(letter)\",\(rectFields(entry.frame))]"
+    }.joined(separator: ",")
+    let json = "{\"id\":\(id),\"keys\":[\(keys)],\"semicolon\":\(semicolon),\"duplicates\":[\(duplicates)]}"
     let data = Data(json.utf8)
     return data.count <= requestByteLimit ? data : nil
   }
@@ -71,7 +82,11 @@ enum TouchPointPolicy {
   }
 
   private static func rect(_ frame: CGRect) -> String {
-    "[\(number(frame.midX)),\(number(frame.midY)),\(number(frame.width)),\(number(frame.height))]"
+    "[\(rectFields(frame))]"
+  }
+
+  private static func rectFields(_ frame: CGRect) -> String {
+    "\(number(frame.midX)),\(number(frame.midY)),\(number(frame.width)),\(number(frame.height))"
   }
 
   private static func number(_ value: CGFloat) -> String {

@@ -13,6 +13,22 @@ mod local_translation;
 mod mobile_clipboard_retention;
 mod model_reload_dedup;
 mod quick_phrase_capacity;
+mod wanxiang_helpcode_import;
+
+#[test]
+fn next_word_prediction_space_opt_out_only_applies_to_android() {
+    let mut preferences = Preferences::default();
+    assert!(prediction_space_selects(
+        HostPlatform::Android,
+        &preferences
+    ));
+    preferences.next_word_prediction_space_selects = false;
+    assert!(!prediction_space_selects(
+        HostPlatform::Android,
+        &preferences
+    ));
+    assert!(prediction_space_selects(HostPlatform::Ios, &preferences));
+}
 
 #[test]
 fn telemetry_test_origin_rejects_before_storage_or_network() {
@@ -32,6 +48,16 @@ fn telemetry_test_origin_rejects_before_storage_or_network() {
 use crate::account::msime_client_account_name;
 use msime_client_core::host_surface::compiled_input_schemes;
 use sha2::{Digest, Sha256};
+
+#[test]
+fn next_word_prediction_once_only_applies_to_android() {
+    let preferences = Preferences {
+        next_word_prediction_once: true,
+        ..Preferences::default()
+    };
+    assert!(prediction_once(HostPlatform::Android, &preferences));
+    assert!(!prediction_once(HostPlatform::Ios, &preferences));
+}
 
 #[test]
 fn eighteen_key_quanpin_layout_starts_on_android_and_ios() {
