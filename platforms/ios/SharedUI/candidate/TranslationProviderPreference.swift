@@ -154,13 +154,20 @@ struct TranslationProviderClient: Sendable {
   var transport: any OnlineCandidateTransport = URLSessionOnlineCandidateTransport()
   var now: @Sendable () -> Date = { Date() }
 
-  func translate(words: [String], target: String, route: TranslationRoute) async -> [String?] {
+  func translate(words: [String], target: String, route: TranslationRoute,
+                 onBatch: (@Sendable ([Int], [String?]) async -> Void)? = nil) async -> [String?] {
     let target = target.lowercased()
     var results = [String?](repeating: nil, count: words.count)
     let eligible = words.indices.filter { !words[$0].isEmpty && words[$0].count <= Self.maxTextLength }
+    func accept(_ batch: [Int], _ glosses: [String?]) async {
+      guard !Task.isCancelled else { return }
+      for (index, gloss) in zip(batch, glosses) { results[index] = gloss }
+      if let onBatch { await onBatch(batch, glosses) }
+    }
     switch route {
     case let .tencent(secretID, secretKey, region):
       for start in stride(from: 0, to: eligible.count, by: Self.tencentBatch) {
+        guard !Task.isCancelled else { break }
         let batch = Array(eligible[start..<min(eligible.count, start + Self.tencentBatch)])
         let request: [String: Any] = [
           "config": ["enabled": true, "secret_id": secretID, "secret_key": secretKey, "region": region],
@@ -168,34 +175,40 @@ struct TranslationProviderClient: Sendable {
           "timestamp": Int(now().timeIntervalSince1970),
         ]
         guard let glosses = await exchange(provider: "tencent", request: request, expected: batch.count) else { continue }
-        for (index, gloss) in zip(batch, glosses) { results[index] = gloss }
+        await accept(batch, glosses)
       }
     case let .niutrans(appID, apiKey):
       for index in eligible {
+        guard !Task.isCancelled else { break }
         let request: [String: Any] = [
           "config": ["enabled": true, "app_id": appID, "apikey": apiKey], "text": words[index],
           "source_language": "zh", "target_language": target,
           "timestamp": String(Int64(now().timeIntervalSince1970 * 1000)),
         ]
-        results[index] = await exchange(provider: "niutrans", request: request, expected: 1)?.first ?? nil
+        let gloss = await exchange(provider: "niutrans", request: request, expected: 1)?.first ?? nil
+        await accept([index], [gloss])
       }
     case let .custom(endpoint, apiKey):
       for index in eligible {
+        guard !Task.isCancelled else { break }
         let request: [String: Any] = [
           "config": ["enabled": true, "endpoint": endpoint, "api_key": apiKey], "text": words[index],
           "source_language": "zh", "target_language": target,
         ]
-        results[index] = await exchange(provider: "custom", request: request, expected: 1)?.first ?? nil
+        let gloss = await exchange(provider: "custom", request: request, expected: 1)?.first ?? nil
+        await accept([index], [gloss])
       }
     case let .ai(provider, endpoint, model, token):
       guard let origin = AIEndpointPolicy.origin(endpoint) else { break }
       for index in eligible {
+        guard !Task.isCancelled else { break }
         let request: [String: Any] = [
           "config": ["enabled": true, "provider": provider, "endpoint": endpoint,
                      "model": model, "tokens": [origin: token]],
           "input": ["text": words[index], "source_language": "zh", "target_language": target],
         ]
-        results[index] = await exchangeAI(request: request)
+        let gloss = await exchangeAI(request: request)
+        await accept([index], [gloss])
       }
     case .account, .none:
       break

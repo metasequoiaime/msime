@@ -57,6 +57,162 @@
       "value": "Settings Sync"
     },
     {
+      "name": "settings_webdav_connection",
+      "value": "WebDAV Connection"
+    },
+    {
+      "name": "settings_webdav_server",
+      "value": "Server URL"
+    },
+    {
+      "name": "settings_webdav_username",
+      "value": "Username"
+    },
+    {
+      "name": "settings_webdav_password",
+      "value": "App Password"
+    },
+    {
+      "name": "settings_webdav_password_saved",
+      "value": "App password saved"
+    },
+    {
+      "name": "settings_webdav_save",
+      "value": "Save Connection"
+    },
+    {
+      "name": "settings_webdav_reload",
+      "value": "Reload"
+    },
+    {
+      "name": "settings_webdav_stop",
+      "value": "Stop Sync"
+    },
+    {
+      "name": "settings_webdav_stop_title",
+      "value": "Stop settings sync?"
+    },
+    {
+      "name": "settings_webdav_stop_message",
+      "value": "This device will disconnect. Settings already synced to WebDAV will be kept."
+    },
+    {
+      "name": "settings_webdav_stopped",
+      "value": "Sync stopped"
+    },
+    {
+      "name": "settings_webdav_connection_saved",
+      "value": "Connection saved"
+    },
+    {
+      "name": "settings_webdav_devices",
+      "value": "Sync Devices"
+    },
+    {
+      "name": "settings_webdav_device",
+      "value": "Device"
+    },
+    {
+      "name": "settings_webdav_verification_code",
+      "value": "This device's verification code %1$s"
+    },
+    {
+      "name": "settings_webdav_enroll",
+      "value": "Register This Device"
+    },
+    {
+      "name": "settings_webdav_refresh_devices",
+      "value": "Refresh Devices"
+    },
+    {
+      "name": "settings_webdav_sync_now",
+      "value": "Sync Now"
+    },
+    {
+      "name": "settings_webdav_waiting_approval",
+      "value": "Waiting for approval"
+    },
+    {
+      "name": "settings_webdav_device_current",
+      "value": "This device · %1$s"
+    },
+    {
+      "name": "settings_webdav_device_approved",
+      "value": "Approved · %1$s"
+    },
+    {
+      "name": "settings_webdav_device_pending",
+      "value": "Pending · %1$s"
+    },
+    {
+      "name": "settings_webdav_approve",
+      "value": "Approve"
+    },
+    {
+      "name": "settings_webdav_reject",
+      "value": "Reject"
+    },
+    {
+      "name": "settings_webdav_approve_title",
+      "value": "Approve this device?"
+    },
+    {
+      "name": "settings_webdav_approve_message",
+      "value": "Check the verification code %1$s shown on the other device."
+    },
+    {
+      "name": "settings_webdav_busy",
+      "value": "Working…"
+    },
+    {
+      "name": "settings_webdav_synced",
+      "value": "Settings synced"
+    },
+    {
+      "name": "settings_webdav_offline",
+      "value": "Sync stayed offline. Try again later."
+    },
+    {
+      "name": "settings_webdav_conflict",
+      "value": "The same setting changed here and on WebDAV. Both versions were kept."
+    },
+    {
+      "name": "settings_webdav_consent_required",
+      "value": "Accept the privacy policy to sync over the network."
+    },
+    {
+      "name": "settings_webdav_error_revision",
+      "value": "Settings changed. Reload before saving."
+    },
+    {
+      "name": "settings_webdav_error_connection",
+      "value": "Check the WebDAV URL, username, and app password."
+    },
+    {
+      "name": "settings_webdav_error_not_configured",
+      "value": "Save the WebDAV connection first."
+    },
+    {
+      "name": "settings_webdav_error_not_enrolled",
+      "value": "Register this device first."
+    },
+    {
+      "name": "settings_webdav_error_not_approved",
+      "value": "Verify and approve this device on a device that is already approved."
+    },
+    {
+      "name": "settings_webdav_error_recovery_conflict",
+      "value": "This device and WebDAV both have pending settings changes. Keep both versions."
+    },
+    {
+      "name": "settings_webdav_error_log_full",
+      "value": "The WebDAV settings sync log is full."
+    },
+    {
+      "name": "settings_webdav_error_generic",
+      "value": "Settings sync failed. Check the connection and try again."
+    },
+    {
       "name": "settings_dictionary_groups",
       "value": "Dictionary Groups"
     },

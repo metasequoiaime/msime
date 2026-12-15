@@ -160,6 +160,10 @@ enum AccountAction {
     },
     Delete,
     Forget,
+    MergeUserDictionary {
+        user_id: String,
+        options: Value,
+    },
     PreferencesSchema,
     PreferencesLoad,
     PreferencesUpload {
@@ -497,6 +501,9 @@ fn run(session: &Session, action: AccountAction) -> Result<Value, Failure> {
 fn run_other(session: &Session, action: AccountAction) -> Result<Value, String> {
     let code = |error: AccountError| error.code().to_owned();
     match action {
+        AccountAction::MergeUserDictionary { user_id, options } => {
+            crate::cloud_sync::manual::merge(session, &user_id, options)
+        }
         AccountAction::PreferencesApply {
             preferences_directory,
             user_id,
@@ -595,8 +602,9 @@ fn run_account(session: &Session, action: AccountAction) -> Result<Value, Accoun
         AccountAction::Logout { all } => session.logout(all).map(|()| Value::Null),
         AccountAction::Delete => session.delete_account().map(|()| Value::Null),
         AccountAction::Forget => session.forget().map(|()| Value::Null),
-        // 要写本机偏好、错误码不全是账号错误码的两项由 run_other 处理，绑定登录方式的几步和读取资料、云端设置由 run 处理，要看会话来源的 ensure_anonymous 由导出函数处理，都不会到这里。
-        AccountAction::PreferencesUpload { .. }
+        // 要写本机词库或偏好、错误码不全是账号错误码的操作由 run_other 处理，绑定登录方式的几步和读取资料、云端设置由 run 处理，要看会话来源的 ensure_anonymous 由导出函数处理，都不会到这里。
+        AccountAction::MergeUserDictionary { .. }
+        | AccountAction::PreferencesUpload { .. }
         | AccountAction::PreferencesApply { .. }
         | AccountAction::Profile
         | AccountAction::PreferencesSchema
@@ -1552,6 +1560,13 @@ mod tests {
         assert_eq!(
             action(&directory, json!({ "operation": "avatar" })),
             json!({ "ok": true, "value": null })
+        );
+        assert_eq!(
+            action(
+                &directory,
+                json!({"operation": "merge_user_dictionary", "user_id": "synthetic", "options": {}})
+            ),
+            json!({ "ok": false, "error": "account_unauthorized" })
         );
         // 没有会话时取不到令牌，失败在发请求之前。
         for operation in ["profile", "remove_avatar", "delete"] {

@@ -1,6 +1,14 @@
 import Foundation
 
 extension BackendRustClient {
+  func nativeSettingsWebDAVCall(_ request: Data) async throws -> Data {
+    do {
+      return try await call(.settingsSync, request)
+    } catch let failure as Failure {
+      throw NativeSettingsFailure(code: failure.code)
+    }
+  }
+
   /// 查系统和其他应用占用的组合键；测试换成替身，不碰真实的系统快捷键表。
   nonisolated(unsafe) static var systemShortcutConflict: (String) -> Bool = MacSystemShortcutProbe.conflicts
 

@@ -165,7 +165,7 @@ export interface HostCapabilities {
   music: boolean;
   /** 宿主绘制打字特效及 `msime_client_typing_effect` 返回的连击计数。 */
   typing_effects: boolean;
-  /** 宿主向会话报告大写锁定状态，「大写锁定时使用英文标点」在这里有效（macOS 和 Linux）。 */
+  /** 宿主向会话报告大写锁定状态，「大写锁定时使用英文标点」在这里有效（macOS、Linux 和 Windows）。 */
   caps_lock_punctuation?: boolean;
   /** 宿主能分辨 Caps Lock 的轻点和长按并撤回大写锁定，「单按 Caps Lock 切换中英文」在这里有效（三个桌面宿主）。 */
   caps_lock_language_switch?: boolean;

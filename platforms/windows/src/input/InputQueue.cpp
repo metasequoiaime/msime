@@ -155,6 +155,8 @@ size_t InputState::resume_dictionaries() {
       // 新会话的属性从未知开始，TIP 只在属性变了或换了连接时才重报，所以把记下的交给它。
       if (client.field_traits)
         client.session->set_field_traits(*client.field_traits);
+      if (caps_lock_)
+        client.session->set_caps_lock(true);
       ++rebuilt;
     } catch (...) {
       // A client whose session cannot be rebuilt is left without one. It
@@ -208,6 +210,22 @@ bool InputState::set_field_traits(const PipeTicket &ticket,
     found->second.session->set_field_traits(packet.keycode);
   return true;
 }
+bool InputState::set_caps_lock(bool enabled) {
+  check_thread();
+  caps_lock_ = enabled;
+  bool all_applied = true;
+  for (auto &[id, client] : clients_) {
+    (void)id;
+    if (!client.session)
+      continue;
+    try {
+      client.session->set_caps_lock(enabled);
+    } catch (...) {
+      all_applied = false;
+    }
+  }
+  return all_applied;
+}
 void InputState::cleanup(const FocusRoute &route) {
   if (route.cleanup)
     if (auto *owner = session(route.cleanup->transport))
@@ -225,12 +243,14 @@ FocusRoute InputState::connected(const PipeTicket &ticket) {
   else {
     try {
       // 维护期间只登记连接，不能创建会话重新拿住共享词库锁；恢复时统一重建。
+      auto created = quiesced()
+                         ? nullptr
+                         : std::make_unique<FocusedSession>(
+                               gate_, ticket.client, options_);
+      if (created && caps_lock_)
+        created->set_caps_lock(true);
       clients_.emplace(ticket.client,
-                       Client{ticket, quiesced()
-                                          ? nullptr
-                                          : std::make_unique<FocusedSession>(
-                                                gate_, ticket.client, options_),
-                              std::nullopt});
+                       Client{ticket, std::move(created), std::nullopt});
     } catch (...) {
       router_.disconnected(ticket);
       throw;

@@ -300,6 +300,12 @@ Android 和 iOS 的「插件」页只收 `.zip` 包；两者都还可以直接�
 
 鸿蒙（手机、平板和电脑）在「输入 › 辅助码」里有同样的「导入辅助码表」，规则相同；导入的码表经共享沙箱交给键盘，见[平台支持](#平台支持)。
 
+#### 万象辅助码
+
+下载 [万象辅助码表 `wanxiang-wx-helpcode.txt`](../resources/helpcodes/import/wanxiang-wx-helpcode.txt) 的原始文件，按上面的入口导入到全拼或双拼，并开启对应的辅助码开关。选用后，「你」的辅助码是 `rx`。码表用于当前拼音方案的候选筛选。键位编码仍由所选全拼或双拼方案决定，万象语法模型仍在整句联想设置中单独选择。
+
+表有 43,288 个单字，来源是 amzxyz 的 [Rime 万象拼音 v18.4.0 万象辅助版](https://github.com/amzxyz/rime-wanxiang/releases/tag/v18.4.0)，数据按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 提供。转换保留单字与已有的两字母码，合并异读产生的相同行，略去没有辅助码的字。可把该版本的 `rime-wanxiang-wx-fuzhu.zip` 交给 `python3 scripts/build_wanxiang_helpcode.py --check <压缩包>` 逐字节核对仓库中的表。
+
 ## 单词本（`kind = "wordbook"`）
 
 单词本是背单词里的一本词书。

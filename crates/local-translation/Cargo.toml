@@ -10,11 +10,16 @@ rust-version.workspace = true
 [features]
 default = []
 runtime = ["dep:llama-cpp-2"]
+windows-vulkan = ["runtime", "dep:llama-cpp-sys-2", "dep:windows-sys"]
 
 [dependencies]
 msime-client-core = { path = "../client-core" }
 thiserror.workspace = true
 llama-cpp-2 = { git = "https://github.com/utilityai/llama-cpp-rs.git", rev = "0364f5da1c6a6ee37f507031f116ce4a09b28594", default-features = false, optional = true }
+
+[target.'cfg(all(target_os = "windows", target_arch = "x86_64"))'.dependencies]
+llama-cpp-sys-2 = { git = "https://github.com/utilityai/llama-cpp-rs.git", rev = "0364f5da1c6a6ee37f507031f116ce4a09b28594", default-features = false, features = ["vulkan"], optional = true }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_LibraryLoader"], optional = true }
 
 [[example]]
 name = "translate"

@@ -141,6 +141,7 @@ private final class FakeDocument: @unchecked Sendable {
     testSingleInstance()
     testRustTable()
     await NativeSettingsWubiPlacementTest.run()
+    try await NativeSettingsWebDAVTest.run()
     print("NativeSettingsUITest passed")
   }
 
@@ -544,6 +545,13 @@ private final class FakeDocument: @unchecked Sendable {
     check(withCollections.selection == .dictionary, "能打开只包含管理操作的词库页")
     check(opens == 0, "切换词库页时不打开词库分组窗口")
     check(withCollections.openDictionaryCollections?() == true && opens == 1, "打开操作调用宿主一次")
+    check(NativeSettingsPage.resolve("webdav", in: controls(punctuation: true)) == .keys, "未提供同步入口的宿主沿用原有分组")
+    check(NativeSettingsPage.resolve("webdav", in: controls(keys: false, punctuation: false), offersWebDAV: true) == .webDAV, "未提供其他设置时仍能打开同步页")
+    let withBoth = NativeSettingsNavigation(requested: "webdav", openDictionaryCollections: { true }, offersWebDAV: true)
+    withBoth.settle(with: available)
+    check(withBoth.selection == .webDAV &&
+          withBoth.availablePages(in: available) == [.keys, .punctuation, .dictionary, .updates, .webDAV],
+          "同一宿主提供词库和同步时，直接打开同步页并显示两个入口")
   }
 
   static func testPatchShape() {
