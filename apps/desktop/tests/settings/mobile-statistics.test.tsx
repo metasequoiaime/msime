@@ -507,7 +507,7 @@ test("English statistics keep authentication, retention and clear actions under 
   expect(value.reset).not.toHaveBeenCalled();
   fireEvent.click(clear);
   fireEvent.click(
-    within(screen.getByRole("alertdialog")).getByRole("button", { name: "Clear", exact: true }),
+    within(screen.getByRole("alertdialog")).getByRole("button", { name: "Clear" }),
   );
   await waitFor(() => expect(value.reset).toHaveBeenCalledOnce());
 });
