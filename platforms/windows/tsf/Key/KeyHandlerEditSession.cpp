@@ -44,7 +44,9 @@ STDAPI CKeyHandlerEditSession::DoEditSession(TfEditCookie ec)
                 }
             }
         }
-    } deferredReplayCompletion{_pTextService, _deferredReplayToken, false};
+    };
+    // 已绑定身份的选词被拒绝时消耗原键，防止重试成新页的选择。
+    DeferredReplayCompletion deferredReplayCompletion{_pTextService, _deferredReplayToken, _uiLessCandidate.has_value()};
 
     const bool isLocalReset = _localResetToken != 0;
     if (isLocalReset)

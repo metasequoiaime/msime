@@ -1027,29 +1027,44 @@ STDAPI CCandidateListUIPresenter::SetSelection(UINT nIndex)
     if (nIndex >= _candidateState.GetCount())
     {
         // 即使应用忽略错误后仍调用 Finalize，也不确认之前的高亮项。
-        if (!_isShowMode) _uiLessSelection = UiLessSelection{};
+        if (!_isShowMode) _uiLessSelection.emplace();
         return E_INVALIDARG;
     }
     _candidateState.SetSelectionSilently(nIndex);
 
     if (!_isShowMode && _pTextService)
-        _uiLessSelection = UiLessSelection{_CaptureUiLessSelection(), _pTextService->_CaptureFocusSessionToken(),
-                                           _pTextService->_CaptureCompositionEpoch()};
+        _uiLessSelection = msime::tsf::UiLessCandidateSnapshot{
+            _CaptureUiLessSelection(_candidateState.GetSelection()), _pTextService->_CaptureFocusSessionToken(),
+            _pTextService->_CaptureCompositionEpoch()};
     return S_OK;
 }
 
-std::optional<msime::tsf::UiLessCandidateSelection> CCandidateListUIPresenter::_CaptureUiLessSelection() const
+std::optional<msime::tsf::UiLessCandidateSelection> CCandidateListUIPresenter::_CaptureUiLessSelection(UINT row) const
 {
-    if (auto local = _candidateState.GetSelectedEngineIdentity())
+    if (auto local = _candidateState.GetEngineIdentity(row))
         return msime::tsf::UiLessCandidateSelection{std::move(*local)};
     auto *engine = _pTextService ? _pTextService->GetCompositionProcessorEngine() : nullptr;
     auto *host = engine ? engine->GetHostEngineAdapter() : nullptr;
-    const auto row = _candidateState.GetSelection();
     if ((host && host->valid()) || !_serverUiLessPage || !_serverUiLessFocus ||
         row >= _candidateState.GetCount())
         return std::nullopt;
     return msime::tsf::UiLessCandidateSelection{
         FanyImeUiLessSelection::Request{_serverUiLessPage, row, _serverUiLessFocus}};
+}
+
+std::optional<msime::tsf::UiLessCandidateSnapshot>
+CCandidateListUIPresenter::_CaptureUiLessDigitSelection(UINT code) const
+{
+    if (!_pTextService || _asyncCleanupPending)
+        return std::nullopt;
+    // 断线尚未清掉已发布页时也要保留它的身份，避免重连后把原键交给新页。
+    return msime::tsf::CaptureUiLessDigit(!_isShowMode,
+        _candidateState.HoldsEnginePage() || _serverUiLessPage != 0 || SupportsCheckedUiLessSelection(), code,
+        _pTextService->_CaptureFocusSessionToken(), _pTextService->_CaptureCompositionEpoch(),
+        [&](std::size_t slot) -> std::optional<msime::tsf::UiLessCandidateSelection> {
+            const auto row = _candidateState.GetCandidateIndexInPage(static_cast<int>(slot));
+            return row ? _CaptureUiLessSelection(*row) : std::nullopt;
+        });
 }
 
 //+---------------------------------------------------------------------------
@@ -1573,7 +1588,7 @@ HRESULT CCandidateListUIPresenter::_CandidateChangeNotification(_In_ enum CANDWN
     {
         if (_uiLessSelection)
         {
-            if (_uiLessSelection->focusToken != focus || _uiLessSelection->compositionEpoch != epoch)
+            if (!_uiLessSelection->current(focus, epoch))
                 return S_FALSE;
             // 保留已消费标记，避免第二次 Finalize 误确认后续页面的高亮项。
             candidate = std::exchange(_uiLessSelection->candidate, std::nullopt);
@@ -1581,7 +1596,7 @@ HRESULT CCandidateListUIPresenter::_CandidateChangeNotification(_In_ enum CANDWN
         else
         {
             // 宿主可以直接确认已高亮项，在取得编辑锁之前固定这一行。
-            candidate = _CaptureUiLessSelection();
+            candidate = _CaptureUiLessSelection(_candidateState.GetSelection());
         }
         if (!candidate)
             return S_FALSE;

@@ -1,4 +1,5 @@
 #include "UiLessCandidateSync.h"
+#include "../../tsf/UiLessCandidateSelection.h"
 #include "uiless_page.h"
 #include "PipeMetadata.h"
 #include <stdexcept>
@@ -232,8 +233,20 @@ int main() {
     const auto first = number(reply);
     require(first && first != 20 && !sync.selection(lease, {first, 0, lease.token}));
     sync.delivered(lease, reply, packet);
+    const auto from_number = [&](uint64_t page, unsigned digit) {
+      const auto queued = msime::tsf::CaptureUiLessDigit(true, true, digit, lease.token, 1,
+          [&](std::size_t slot) -> std::optional<msime::tsf::UiLessCandidateSelection> {
+            return Request{page, static_cast<uint32_t>(slot), lease.token};
+          });
+      require(queued && queued->current(lease.token, 1));
+      const auto request = FanyImeUiLessSelection::Decode(FanyImeUiLessSelection::Encode(
+          std::get<Request>(*queued->candidate)));
+      require(request.has_value());
+      return *request;
+    };
+    const auto old_number = from_number(first, '2');
     const auto a = sync.selection(lease, {first, 0, lease.token});
-    const auto b = sync.selection(lease, {first, 1, lease.token});
+    const auto b = sync.selection(lease, old_number);
     require(a && b && a->session == 12 && a->generation == 20 &&
             a->row.index == 4 && b->row.index == 5 &&
             a->row.candidate.text == b->row.candidate.text &&
@@ -260,8 +273,8 @@ int main() {
     require(frame && frame->size() == sizeof(FanyImeNamedpipeDataToTsfWorkerThread));
     const auto second = FanyImeUiLessPage::Parse(frame_text(*frame));
     require(second.hasPage && second.page == L"同词,同词" && second.generation > first);
-    require(!sync.selection(lease, {first, 1, lease.token}));
-    const auto late = sync.selection(lease, {second.generation, 1, lease.token});
+    require(!sync.selection(lease, old_number));
+    const auto late = sync.selection(lease, from_number(second.generation, '2'));
     require(late && late->generation == 21 && late->row.index == 9 && late->row.candidate.source == 2);
 
     // 同一代引擎视图也可能重新发布：新同步页覆盖原异步页，旧行号不能用在新页上。

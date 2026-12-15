@@ -92,6 +92,7 @@ class CCandidateListUIPresenter : public CTfTextLayoutSink,
     bool _ApplyUiLessPayload(const FanyImeUiLessPage::Payload &payload);
     void _NotifyUiLessHost();
     bool _ConsumeUiLessCompositionReply(uint64_t requestId);
+    std::optional<msime::tsf::UiLessCandidateSnapshot> _CaptureUiLessDigitSelection(UINT code) const;
     UINT _GetCount() const
     {
         return _candidateState.GetCount();
@@ -162,16 +163,9 @@ class CCandidateListUIPresenter : public CTfTextLayoutSink,
     BOOL _candidateWindowVisible;
 
   private:
-    struct UiLessSelection
-    {
-        std::optional<msime::tsf::UiLessCandidateSelection> candidate;
-        uint64_t focusToken = 0;
-        uint64_t compositionEpoch = 0;
-    };
-
-    std::optional<msime::tsf::UiLessCandidateSelection> _CaptureUiLessSelection() const;
+    std::optional<msime::tsf::UiLessCandidateSelection> _CaptureUiLessSelection(UINT row) const;
     CCandidateSessionState _candidateState;
-    std::optional<UiLessSelection> _uiLessSelection;
+    std::optional<msime::tsf::UiLessCandidateSnapshot> _uiLessSelection;
     CCandidateRange *_pIndexRange;
     KEYSTROKE_CATEGORY _Category;
     DWORD _updatedFlags;

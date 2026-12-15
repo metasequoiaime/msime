@@ -2635,7 +2635,8 @@ HRESULT CMetasequoiaIME::_InvokeKeyHandler(_In_ ITfContext *pContext, UINT code,
                                            _KEYSTROKE_STATE keyState, uint64_t requestId, std::wstring prefetchedText,
                                            UINT localResetToken, uint64_t expectedCompositionEpoch,
                                            uint64_t expectedFocusToken, uint64_t deferredReplayToken,
-                                           std::optional<std::size_t> cursorSuffix)
+                                           std::optional<std::size_t> cursorSuffix,
+                                           std::optional<msime::tsf::UiLessCandidateSelection> uiLessCandidate)
 {
     flags;
 
@@ -2650,7 +2651,7 @@ HRESULT CMetasequoiaIME::_InvokeKeyHandler(_In_ ITfContext *pContext, UINT code,
     pEditSession = new (std::nothrow) CKeyHandlerEditSession(
         this, pContext, code, wch, keyState, requestId, requestStartQpc, std::move(prefetchedText),
         localResetToken == 0 ? (expectedFocusToken != 0 ? expectedFocusToken : _CaptureFocusSessionToken()) : 0,
-        localResetToken, expectedCompositionEpoch, deferredReplayToken, cursorSuffix);
+        localResetToken, expectedCompositionEpoch, deferredReplayToken, cursorSuffix, std::move(uiLessCandidate));
     if (pEditSession == nullptr)
     {
         if (deferredReplayToken != 0)

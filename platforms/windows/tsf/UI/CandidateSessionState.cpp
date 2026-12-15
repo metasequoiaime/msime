@@ -52,10 +52,10 @@ bool CCandidateSessionState::GetSelectedCandidate(CCandidateListItem *item) cons
     return true;
 }
 
-std::optional<msime::tsf::EngineCandidateIdentity> CCandidateSessionState::GetSelectedEngineIdentity() const
+std::optional<msime::tsf::EngineCandidateIdentity> CCandidateSessionState::GetEngineIdentity(UINT row) const
 {
-    if (_currentSelection >= _candidateList.Count()) return std::nullopt;
-    const auto &identity = _candidateList.GetAt(_currentSelection)->_EngineIdentity;
+    if (row >= _candidateList.Count()) return std::nullopt;
+    const auto &identity = _candidateList.GetAt(row)->_EngineIdentity;
     if (identity.session == 0) return std::nullopt;
     return identity;
 }
@@ -111,33 +111,26 @@ DWORD CCandidateSessionState::GetSelectedCandidateString(_Outptr_result_maybenul
     return (DWORD)pItemList->_ItemString.GetLength();
 }
 
+std::optional<UINT> CCandidateSessionState::GetCandidateIndexInPage(int position) const
+{
+    if (position < 0 || !_pIndexRange || static_cast<UINT>(position) >= _pIndexRange->Count())
+        return std::nullopt;
+    UINT page = 0;
+    if (FAILED(GetCurrentPage(&page)))
+        return std::nullopt;
+    const UINT start = *_pageIndex.GetAt(page);
+    const UINT count = _candidateList.Count();
+    if (start >= count || static_cast<UINT>(position) >= count - start)
+        return std::nullopt;
+    return start + static_cast<UINT>(position);
+}
+
 BOOL CCandidateSessionState::SetSelectionInPage(_In_ int nPos)
 {
-    if ((nPos < 0) || (_candidateList.Count() == 0) || (_pageIndex.Count() == 0) || (_pIndexRange == nullptr))
-    {
+    const auto selection = GetCandidateIndexInPage(nPos);
+    if (!selection)
         return FALSE;
-    }
-
-    const UINT pageSize = _pIndexRange->Count();
-    if (pageSize == 0)
-    {
-        return FALSE;
-    }
-
-    int currentPage = 0;
-    if (FAILED(GetCurrentPage(&currentPage)))
-    {
-        return FALSE;
-    }
-
-    const UINT pageStart = *_pageIndex.GetAt(currentPage);
-    const UINT selection = pageStart + static_cast<UINT>(nPos);
-    if ((selection >= _candidateList.Count()) || (selection >= pageStart + pageSize))
-    {
-        return FALSE;
-    }
-
-    _currentSelection = selection;
+    _currentSelection = *selection;
     return TRUE;
 }
 
@@ -277,7 +270,7 @@ HRESULT CCandidateSessionState::SetPageIndex(UINT *pIndex, _In_ UINT uPageCnt)
     return S_OK;
 }
 
-HRESULT CCandidateSessionState::GetCurrentPage(_Inout_ UINT *pCurrentPage)
+HRESULT CCandidateSessionState::GetCurrentPage(_Inout_ UINT *pCurrentPage) const
 {
     HRESULT hr = S_OK;
 
@@ -312,7 +305,7 @@ HRESULT CCandidateSessionState::GetCurrentPage(_Inout_ UINT *pCurrentPage)
     return hr;
 }
 
-HRESULT CCandidateSessionState::GetCurrentPage(_Inout_ int *pCurrentPage)
+HRESULT CCandidateSessionState::GetCurrentPage(_Inout_ int *pCurrentPage) const
 {
     if (nullptr == pCurrentPage)
     {

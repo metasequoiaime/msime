@@ -555,6 +555,7 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
         bool windowsKeyDown = false;
         HWND foregroundWindow = nullptr;
         msime::panel_key::Owner groupedOwner;
+        std::optional<msime::tsf::UiLessCandidateSnapshot> uiLessDigit;
     };
     enum class KeyDownDispatchResult
     {
@@ -676,7 +677,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
                               uint64_t requestId, std::wstring prefetchedText = {}, UINT localResetToken = 0,
                               uint64_t expectedCompositionEpoch = 0, uint64_t expectedFocusToken = 0,
                               uint64_t deferredReplayToken = 0,
-                              std::optional<std::size_t> cursorSuffix = std::nullopt);
+                              std::optional<std::size_t> cursorSuffix = std::nullopt,
+                              std::optional<msime::tsf::UiLessCandidateSelection> uiLessCandidate = std::nullopt);
     HRESULT _RequestDirectPunctuationEditSession(_In_ ITfContext *pContext, UINT code, WCHAR wch, uint64_t requestId,
                                                  std::wstring prefetchedText, uint64_t expectedFocusToken = 0,
                                                  uint64_t expectedCompositionEpoch = 0,
