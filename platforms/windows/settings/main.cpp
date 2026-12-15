@@ -6100,8 +6100,8 @@ private:
 
   // ---- Launching ----
 
-  // 原生面板宿主和随包资源与本程序装在同一目录。
-  static std::filesystem::path shell_directory() {
+  // 原生面板宿主和随包资源与设置程序装在同一目录。
+  static std::filesystem::path settings_executable() {
     std::wstring buffer(MAX_PATH, L'\0');
     for (;;) {
       const DWORD length = GetModuleFileNameW(
@@ -6114,7 +6114,7 @@ private:
       }
       buffer.resize(buffer.size() * 2);
     }
-    return std::filesystem::path(buffer).parent_path();
+    return std::filesystem::path(buffer);
   }
 
   // 面板使用与设置窗口相同的状态根和宿主配置。
@@ -6134,7 +6134,7 @@ private:
     const msime::windows::ShellSurfaceRequest request{
         std::string(target.panel), std::string(target.page),
         target.panel == nav::shell_links::cloud_clipboard.panel};
-    const auto directory = shell_directory();
+    const auto directory = settings_executable().parent_path();
     const auto names = msime::windows::shell_executable_names(request);
     if (names.empty()) co_return;
     const auto file = names.front();
@@ -6213,7 +6213,7 @@ private:
 
   // 安装器随包装入的第三方组件许可声明，用系统关联的程序（通常是记事本）打开。
   void open_third_party_notices() {
-    const auto notices = msime::settings::third_party_notices_path(shell_executable());
+    const auto notices = msime::settings::third_party_notices_path(settings_executable());
     std::error_code error;
     if (notices.empty() || !std::filesystem::is_regular_file(notices, error)) {
       show_notice(L"找不到第三方组件许可声明。请重新安装输入法后再试。");
@@ -17530,13 +17530,13 @@ private:
 
   // ---- 背单词 ----
 
-  // One 背单词 request body for msime_client_vocabulary_review, against the same directories the shared app's review uses: the user's state directory, the installed resources beside MSIME.exe and the plugins under the state directory.
+  // 背单词使用当前状态目录、设置程序同级的随包资源和本机插件。
   static std::string vocabulary_body(JsonObject const &action) {
     const auto directory = state_directory();
     JsonObject request;
     request.SetNamedValue(L"directory", JsonValue::CreateStringValue(hstring(directory.wstring())));
     request.SetNamedValue(L"resources",
-                          JsonValue::CreateStringValue(hstring(shell_executable().parent_path().wstring())));
+                          JsonValue::CreateStringValue(hstring(settings_executable().parent_path().wstring())));
     request.SetNamedValue(L"plugins",
                           JsonValue::CreateStringValue(hstring((directory / L"plugins").wstring())));
     request.SetNamedValue(L"day", JsonValue::CreateStringValue(hstring(local_day())));
