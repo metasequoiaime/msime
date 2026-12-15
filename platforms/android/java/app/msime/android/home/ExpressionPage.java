@@ -171,6 +171,10 @@ public final class ExpressionPage extends ReloadingDetailPage {
             prediction ? () -> pickStyle("联想栏按键",
                 PREDICTION_BUTTONS_DESCRIPTION, PredictionButtonsPolicy.PREFERENCE_KEY, predictionButtonValues(),
                 PREDICTION_BUTTON_LABELS, buttons.ordinal()) : null).help(PREDICTION_BUTTONS_DESCRIPTION);
+        intelligence.toggle("仅联想一次", null,
+            values.optBoolean("next_word_prediction_once", false),
+            checked -> savePreferences(edit -> edit.put("next_word_prediction_once", checked)))
+            .help("选中联想词后停止续词，下次组字上屏再联想").setEnabled(values.optBoolean("next_word_prediction", false));
         InputFeatureToggle english = InputFeatureToggle.ENGLISH_SUGGESTIONS;
         intelligence.toggle(english.title(), null,
             values.optBoolean(english.key(), english.enabledByDefault()),

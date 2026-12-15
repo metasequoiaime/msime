@@ -535,6 +535,11 @@ pub fn score_settled_rerank(mut request: SettledRerankRequest) -> SettledRerankS
 }
 
 impl Runtime<Session> {
+    /// 当前联想仍可选，选择后按新偏好决定是否继续续词。
+    pub fn set_prediction_once(&mut self, once: bool) {
+        self.engine.set_prediction_once(once);
+    }
+
     /// 打开或关闭云候选固定席位；宿主偏好变化时立即刷新当前组字。
     pub fn set_cloud_candidates_enabled(&mut self, enabled: bool) -> Result<(), RuntimeError> {
         if self.engine.cloud_candidates_enabled() == enabled {

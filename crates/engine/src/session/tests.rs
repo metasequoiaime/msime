@@ -426,6 +426,40 @@ fn next_word_prediction_is_opt_in_and_has_no_composing_text() {
     assert!(on.snapshot().candidates.iter().any(|row| row.word == "菜"));
 }
 
+#[test]
+fn next_word_prediction_once_stops_after_a_pick_and_restarts_on_normal_commit() {
+    let fixture = prediction_fixture();
+    let mut session = fixture.session_with(|options| {
+        options.next_word_prediction = true;
+        options.learning = false;
+    });
+    session.set_prediction_once(true);
+    for _ in 0..2 {
+        type_text(&mut session, "chi");
+        assert_eq!(
+            select_word(&mut session, "吃").commit.as_deref(),
+            Some("吃")
+        );
+        assert!(session.snapshot().prediction);
+        assert_eq!(
+            select_word(&mut session, "饭").commit.as_deref(),
+            Some("饭")
+        );
+        let snapshot = session.snapshot();
+        assert!(!snapshot.prediction && snapshot.candidates.is_empty());
+    }
+
+    type_text(&mut session, "chi");
+    select_word(&mut session, "吃");
+    session.set_prediction_once(false);
+    select_word(&mut session, "饭");
+    assert!(session
+        .snapshot()
+        .candidates
+        .iter()
+        .any(|row| row.word == "菜"));
+}
+
 /// 联想按上屏的词查以它开头的长词，给的是后半截：上屏 巨 不联想出 巨乳 的 乳。
 #[test]
 fn next_word_prediction_skips_offensive_words() {

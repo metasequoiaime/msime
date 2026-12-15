@@ -27,6 +27,8 @@ pub(super) enum Reading {
 
 pub(super) struct Prediction {
     pub enabled: bool,
+    /// 仅联想一次时，选中联想行就结束，下一次普通上屏仍会产生联想。
+    pub once: bool,
     allowed: bool,
     /// 宿主挂了候选打分器：词库续写多取到 [`POOL`] 条，等 [`Self::order`] 按模型排过再截到 [`LIMIT`]。
     pool: bool,
@@ -49,6 +51,7 @@ impl Prediction {
         Self {
             enabled,
             allowed: true,
+            once: false,
             pool: false,
             rows: Vec::new(),
             seeds: Vec::new(),
