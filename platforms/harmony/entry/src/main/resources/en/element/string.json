@@ -290,7 +290,7 @@
     },
     {
       "name": "settings_flick_distance_invalid",
-      "value": "Swipe distance must be an even number from 14 to 48."
+      "value": "Swipe distance must be an even number from 14 to 64."
     },
     {
       "name": "settings_shuangpin_help",
