@@ -165,7 +165,10 @@ impl InputSession {
     /// Everything `Session::new` applies, in the reference order.
     ///
     /// 直接在堆上构造：`Box::new` 把结构体字面量放进那块分配，调用方不必先在栈上摆一份 16 KiB 的临时值。宿主在小栈的输入线程上激活输入法时（见 `host_options_small_stack`），这份临时值就是压垮线程栈的那一步。
-    pub fn new(options: &SessionOptions) -> Result<Box<Self>> {
+    pub fn new(
+        options: &SessionOptions,
+        quanpin_autocorrect_types: Option<u32>,
+    ) -> Result<Box<Self>> {
         if options
             .helpcode_trigger_key
             .is_some_and(|key| !b";/\\`=".contains(&key))
@@ -192,6 +195,7 @@ impl InputSession {
         engine.set_force_cantonese_shuangpin(options.force_cantonese_shuangpin);
         engine.set_cantonese_output_conversion(options.cantonese_output_conversion);
         engine.set_autocorrect_types(0);
+        engine.set_quanpin_autocorrect_types(quanpin_autocorrect_types);
         engine.set_quanpin_helpcode_enabled(true);
         engine.set_strict_quanpin_helpcode(options.strict_quanpin_helpcode);
         engine.set_helpcode_demote_first(options.helpcode_demote_first);

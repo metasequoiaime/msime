@@ -633,7 +633,7 @@ impl InputSession {
             || !self.scheme().supports_autocorrect()
             || self.local_mode != LocalInputMode::None
             || self.dedicated_english
-            || self.autocorrect_types == 0
+            || self.engine.request().quanpin_autocorrect_mask() == 0
             || !self.has_composition()
         {
             return None;

@@ -99,6 +99,7 @@ pub struct ImeSession {
     /// 注音九键模式。注音编辑器被换掉再新建时（切到别的方案再切回来）由这里带过去。
     zhuyin_nine_key: bool,
     autocorrect_types: u32,
+    quanpin_autocorrect_types: Option<u32>,
     quanpin_helpcode: bool,
     strict_quanpin_helpcode: bool,
     /// 辅助码命中时原首选退避（`SessionOptions::helpcode_demote_first`）。
@@ -194,6 +195,7 @@ impl ImeSession {
             pinyin_tail: false,
             zhuyin_nine_key: false,
             autocorrect_types: 0,
+            quanpin_autocorrect_types: None,
             quanpin_helpcode: false,
             strict_quanpin_helpcode: false,
             helpcode_demote_first: false,
@@ -916,6 +918,15 @@ impl ImeSession {
         self.autocorrect_types = types;
     }
 
+    pub(crate) fn set_quanpin_autocorrect_types(&mut self, types: Option<u32>) {
+        self.quanpin_autocorrect_types = types.map(|types| {
+            types
+                & (autocorrect_type::TRANSPOSITION
+                    | autocorrect_type::NEIGHBOR
+                    | autocorrect_type::MISSING_OR_EXTRA)
+        });
+    }
+
     pub fn set_quanpin_helpcode_enabled(&mut self, enabled: bool) {
         self.quanpin_helpcode = enabled;
     }
@@ -1208,9 +1219,13 @@ impl ImeSession {
         self.state.wubi_codes = codes;
     }
 
-    /// 全拼主切分与词典查询按相同的旧开关兼容掩码选择别名。
-    fn quanpin_cut_mode(&self) -> crate::pinyin::segment::CutMode {
-        crate::pinyin::segment::CutMode::for_legacy_autocorrect_types(self.autocorrect_types)
+    /// 全拼主切分与词典共用精确掩码，旧会话仍按两个开关的兼容规则切分。
+    pub(crate) fn quanpin_cut_mode(&self) -> crate::pinyin::segment::CutMode {
+        use crate::pinyin::segment::CutMode;
+        match self.quanpin_autocorrect_types {
+            Some(types) => CutMode::for_autocorrect_types(types),
+            None => CutMode::for_legacy_autocorrect_types(self.autocorrect_types),
+        }
     }
 
     /// The scheme's request with the session's switches, autocorrect suppression and the shuangpin double-helpcode segmentation applied.
@@ -1254,6 +1269,7 @@ impl ImeSession {
             self.autocorrect_types & autocorrect_type::TRANSPOSITION != 0;
         request.enable_quanpin_autocorrect_neighbor =
             self.autocorrect_types & autocorrect_type::NEIGHBOR != 0;
+        request.quanpin_autocorrect_types = self.quanpin_autocorrect_types;
         request.fuzzy_pinyin = self.fuzzy;
         request.sentence_association = self.sentence_association.clone();
         request.first_page_rows = self.first_page_rows;
@@ -1263,13 +1279,13 @@ impl ImeSession {
         request.touch_tuning = self.touch_tuning;
     }
 
-    /// 纠错开启时若当前输入曾被用户原样上屏拒绝，关闭两项开关并改回字面切分（ime_session.cpp:285-297）。`autocorrect_types == 0` 时请求构建阶段已直接按 `CutMode::Greedy` 切分，无需重复切分。
+    /// 当前输入曾被用户原样上屏拒绝时，清空该次查询的纠错掩码并按字面重切（ime_session.cpp:285-297）。
     fn apply_autocorrect_suppression(&self, request: &mut QueryRequest) {
         if request.scheme == SchemeType::Shuangpin {
             self.apply_shuangpin_autocorrect_suppression(request);
             return;
         }
-        if request.scheme != SchemeType::Quanpin || self.autocorrect_types == 0 {
+        if request.scheme != SchemeType::Quanpin || request.quanpin_autocorrect_mask() == 0 {
             return;
         }
         self.typo_profile.refresh_if_changed();
@@ -1284,6 +1300,7 @@ impl ImeSession {
         }
         request.enable_quanpin_autocorrect_transposition = false;
         request.enable_quanpin_autocorrect_neighbor = false;
+        request.quanpin_autocorrect_types = Some(0);
         QuanpinScheme::apply_literal_segmentation(request);
     }
 

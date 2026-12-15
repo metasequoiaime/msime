@@ -5955,6 +5955,7 @@ fn autocorrect_update_waits_for_composition_end() {
         quanpin: msime_client_core::preferences::QuanpinPreferences {
             autocorrect_transposition: false,
             autocorrect_neighbor: false,
+            ..Default::default()
         },
         ..chinese_preferences()
     };
@@ -5966,6 +5967,7 @@ fn autocorrect_update_waits_for_composition_end() {
         quanpin: msime_client_core::preferences::QuanpinPreferences {
             autocorrect_transposition: true,
             autocorrect_neighbor: true,
+            ..Default::default()
         },
         ..Preferences::default()
     };
@@ -5988,6 +5990,113 @@ fn autocorrect_update_waits_for_composition_end() {
         assert!(!sessions.borrow()[&handle].options.autocorrect_transposition);
         assert!(!sessions.borrow()[&handle].options.autocorrect_neighbor);
     });
+    read(msime_client_destroy(handle));
+}
+
+#[test]
+fn independent_quanpin_autocorrect_reaches_host_sessions_and_candidate_lookup() {
+    use crate::dictionary::{lookup_candidates, DictionaryOptions};
+    use crate::ffi::session::{create_session, SessionUse};
+    use msime_client_core::preferences::QuanpinPreferences;
+
+    let root = tempfile::tempdir().unwrap();
+    let path = |name| {
+        let path = root.path().join(name);
+        std::fs::create_dir_all(&path).unwrap();
+        path
+    };
+    let resources = path("resources");
+    let dictionaries = path("dictionaries");
+    let user = path("user");
+    let cache = path("cache");
+    bundle_wubi_table(&resources);
+    for directory in [&resources, &dictionaries] {
+        rusqlite::Connection::open(directory.join("msime-pinyin.db"))
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE tbl_2_z(key TEXT,jp TEXT,value TEXT,weight INTEGER);                 INSERT INTO tbl_2_z VALUES('zhong''guo','zg','中果',200);",
+            )
+            .unwrap();
+    }
+    let mut preferences = Preferences {
+        scheme: InputScheme::Quanpin,
+        quanpin: QuanpinPreferences {
+            autocorrect_transposition: false,
+            autocorrect_neighbor: false,
+            autocorrect_missing: Some(true),
+            autocorrect_extra: Some(false),
+        },
+        ..chinese_preferences()
+    };
+    let document = |preferences: &Preferences| {
+        json!({
+            "api_version": 1,
+            "resources": resources,
+            "user_data": user,
+            "cache": cache,
+            "dictionaries": dictionaries,
+            "preferences": preferences,
+        })
+    };
+    let create = |preferences, usage| {
+        let bytes = serde_json::to_vec(&document(preferences)).unwrap();
+        let result = create_session(&bytes, usage).unwrap();
+        let handle = result["session"].as_u64().unwrap();
+        read(msime_client_focus(handle, true));
+        handle
+    };
+    let type_text = |handle, text: &str| {
+        for byte in text.bytes() {
+            assert_eq!(
+                read(msime_client_character(handle, byte, false))["ok"],
+                true
+            );
+        }
+    };
+    let query = |handle| read(msime_client_online_query(handle))["value"]["query_text"].clone();
+    let has_corrected_candidate = |preferences: &Preferences| {
+        let options = DictionaryOptions::from_host_document(document(preferences)).unwrap();
+        lookup_candidates(&options, None, "zhonguo", 10)
+            .unwrap()
+            .iter()
+            .any(|row| row.text == "中果")
+    };
+
+    let handle = create(&preferences, SessionUse::Input);
+    type_text(handle, "zhonguo");
+    assert_eq!(query(handle), "zhong'guo");
+    assert!(has_corrected_candidate(&preferences));
+    let preview =
+        crate::candidate_preview::preview_candidates(&document(&preferences), "zhonguo", 7, 10)
+            .unwrap();
+    assert!(preview
+        .candidates
+        .iter()
+        .any(|row| row.text == "中果" && row.corrected));
+
+    preferences.quanpin.autocorrect_missing = Some(false);
+    preferences.quanpin.autocorrect_extra = Some(true);
+    assert_eq!(update(handle, 1, &preferences)["value"]["deferred"], true);
+    assert_eq!(query(handle), "zhong'guo");
+    read(msime_client_command(handle, 3));
+    type_text(handle, "zhonguo");
+    assert_eq!(query(handle), "zhon'guo");
+    assert!(!has_corrected_candidate(&preferences));
+    read(msime_client_command(handle, 3));
+    type_text(handle, "sahng");
+    assert_eq!(query(handle), "sang");
+
+    read(msime_client_command(handle, 3));
+    preferences.quanpin.autocorrect_missing = None;
+    preferences.quanpin.autocorrect_extra = None;
+    assert_eq!(update(handle, 2, &preferences)["value"]["deferred"], false);
+    type_text(handle, "sahng");
+    assert_eq!(query(handle), "sa'h'n'g");
+    read(msime_client_command(handle, 3));
+    preferences.quanpin.autocorrect_neighbor = true;
+    assert_eq!(update(handle, 3, &preferences)["value"]["deferred"], false);
+    type_text(handle, "zhonguo");
+    assert_eq!(query(handle), "zhong'guo");
     read(msime_client_destroy(handle));
 }
 

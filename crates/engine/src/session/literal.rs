@@ -80,9 +80,7 @@ impl InputSession {
                     crate::shuangpin::query::segment_raw_boundaries(span, self.profile)
                 } else {
                     let mut request = QueryRequest::default();
-                    let cut_mode = crate::pinyin::segment::CutMode::for_legacy_autocorrect_types(
-                        self.autocorrect_types,
-                    );
+                    let cut_mode = self.engine.quanpin_cut_mode();
                     QuanpinScheme::build_request_from_raw_into_with_mode(
                         span,
                         span,

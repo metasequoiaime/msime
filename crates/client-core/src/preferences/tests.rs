@@ -6500,6 +6500,7 @@ fn quanpin_autocorrect_defaults_on_and_roundtrips() {
         quanpin: QuanpinPreferences {
             autocorrect_transposition: true,
             autocorrect_neighbor: false,
+            ..QuanpinPreferences::default()
         },
         ..defaults
     };
@@ -6508,6 +6509,86 @@ fn quanpin_autocorrect_defaults_on_and_roundtrips() {
     assert_eq!(loaded, saved);
     assert!(loaded.preferences.quanpin.autocorrect_transposition);
     assert!(!loaded.preferences.quanpin.autocorrect_neighbor);
+}
+
+#[test]
+fn quanpin_autocorrect_old_documents_preserve_all_four_switch_combinations() {
+    let factory = QuanpinPreferences::default();
+    assert!(factory.autocorrect_missing_enabled());
+    assert!(factory.autocorrect_extra_enabled());
+    for (transposition, neighbor) in [(false, false), (true, false), (false, true), (true, true)] {
+        let old = serde_json::json!({
+            "autocorrect_transposition": transposition,
+            "autocorrect_neighbor": neighbor,
+        });
+        let loaded: QuanpinPreferences = serde_json::from_value(old.clone()).unwrap();
+        assert_eq!(
+            loaded.autocorrect_missing_enabled(),
+            transposition || neighbor
+        );
+        assert_eq!(
+            loaded.autocorrect_extra_enabled(),
+            transposition || neighbor
+        );
+        assert_eq!(serde_json::to_value(loaded).unwrap(), old);
+    }
+}
+
+#[test]
+fn quanpin_autocorrect_overrides_save_reload_and_reset_individually() {
+    let root = tempfile::tempdir().unwrap();
+    let store = PreferencesStore::new(root.path());
+    let saved = store
+        .apply_patch(
+            0,
+            &serde_json::json!({
+                "quanpin": {
+                    "autocorrect_transposition": false,
+                    "autocorrect_neighbor": false,
+                    "autocorrect_missing": true,
+                    "autocorrect_extra": false
+                }
+            }),
+        )
+        .unwrap();
+    let loaded = PreferencesStore::new(root.path()).load().unwrap();
+    assert_eq!(loaded, saved);
+    assert_eq!(loaded.preferences.quanpin.autocorrect_missing, Some(true));
+    assert_eq!(loaded.preferences.quanpin.autocorrect_extra, Some(false));
+
+    let reset = store
+        .apply_patch(
+            loaded.revision,
+            &serde_json::json!({
+                "quanpin": {"autocorrect_missing": null}
+            }),
+        )
+        .unwrap();
+    assert_eq!(reset.preferences.quanpin.autocorrect_missing, None);
+    assert!(!reset.preferences.quanpin.autocorrect_missing_enabled());
+    assert_eq!(reset.preferences.quanpin.autocorrect_extra, Some(false));
+
+    let neighbor = store
+        .apply_patch(
+            reset.revision,
+            &serde_json::json!({
+                "quanpin": {"autocorrect_neighbor": true}
+            }),
+        )
+        .unwrap();
+    assert!(neighbor.preferences.quanpin.autocorrect_missing_enabled());
+    assert!(!neighbor.preferences.quanpin.autocorrect_extra_enabled());
+    let reset = store
+        .apply_patch(
+            neighbor.revision,
+            &serde_json::json!({
+                "quanpin": {"autocorrect_extra": null}
+            }),
+        )
+        .unwrap();
+    assert!(reset.preferences.quanpin.autocorrect_extra_enabled());
+    assert_eq!(reset.preferences.quanpin.autocorrect_extra, None);
+    assert_eq!(store.load().unwrap(), reset);
 }
 
 #[test]
@@ -12050,7 +12131,7 @@ fn wubi_phrase_learning_is_not_a_recognized_preference() {
 #[test]
 fn quick_phrase_priority_round_trips_without_enabling_mixed_input() {
     let mut mixed = MixedInputPreferences::default();
-    let mut old = serde_json::to_value(&mixed).unwrap();
+    let mut old = serde_json::to_value(mixed).unwrap();
     assert!(old.get("quick_phrase_first").is_none());
     old.as_object_mut().unwrap().remove("quick_phrase");
     let legacy: MixedInputPreferences = serde_json::from_value(old).unwrap();
@@ -12060,7 +12141,7 @@ fn quick_phrase_priority_round_trips_without_enabling_mixed_input() {
     mixed.quick_phrase_first = true;
     for enabled in [false, true] {
         mixed.quick_phrase = enabled;
-        let saved = serde_json::to_value(&mixed).unwrap();
+        let saved = serde_json::to_value(mixed).unwrap();
         if cfg!(target_os = "android") || !enabled {
             assert_eq!(saved["quick_phrase"], enabled);
         }

@@ -1108,6 +1108,8 @@ pub struct QueryRequest {
     /// 会话的「拼音纠错」开关。名字带 quanpin 是历史原因：双拼也按它决定是否给纠错整句。
     pub enable_quanpin_autocorrect_transposition: bool,
     pub enable_quanpin_autocorrect_neighbor: bool,
+    /// 宿主给全拼的精确掩码；缺省按上述两个开关维持原有漏打和多打联动。
+    pub quanpin_autocorrect_types: Option<u32>,
     pub fuzzy_pinyin: FuzzyPinyinOptions,
     /// Hand back every whole-sentence reading rather than only the best.
     pub sentence_alternatives: bool,
@@ -1134,6 +1136,17 @@ pub struct QueryRequest {
     pub touch_tuning: crate::touch::TouchTuning,
     /// False means no query at all.
     pub valid: bool,
+}
+
+impl QueryRequest {
+    pub(crate) fn quanpin_autocorrect_mask(&self) -> u32 {
+        self.quanpin_autocorrect_types.unwrap_or_else(|| {
+            request_autocorrect_mask(
+                self.enable_quanpin_autocorrect_transposition,
+                self.enable_quanpin_autocorrect_neighbor,
+            )
+        })
+    }
 }
 
 /// A key a scheme can consume. The session maps host characters onto these, so schemes never see virtual-key codes.

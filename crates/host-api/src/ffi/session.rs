@@ -118,7 +118,11 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
         session_dictionary_access(&options, read_only_state).map_err(str::to_owned)?;
     let generation_lease =
         session_generation_lease(&options, state_root.as_deref(), read_only_state);
-    let mut engine = Session::new(&options).map_err(|e| e.to_string())?;
+    let mut engine = Session::new_with_quanpin_autocorrect_types(
+        &options,
+        crate::quanpin_autocorrect_types(&applied),
+    )
+    .map_err(|e| e.to_string())?;
     // 设置宿主据此判断下载的词库代次是否已经生效。写不进状态目录（例如 iOS 键盘没有完全访问）时设置页退回原来的判断，不影响输入，所以不让会话因此失败；只读宿主干脆不写。
     if let Some(state) = state_root
         .as_deref()
