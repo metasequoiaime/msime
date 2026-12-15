@@ -224,12 +224,23 @@ fn maintenance_available(options: &Value) -> Result<(), String> {
 ///
 /// 输入会话在最后一次放开请求之后 30 秒自己收回词库，而准备整份词库可能更久，所以处理期间另起一个线程每隔 [`RELEASE_RENEW_INTERVAL`] 续一次放开；否则准备到一半会话就回来了，激活拿不到独占锁，请求每次重试都白白让输入断一阵。
 fn process_queue(options: &Value, account_id: &str) -> Result<Value, &'static str> {
+    let (_, root) = state_paths(options)?;
+    process_queue_at(options, account_id, &root.join(QUEUE_DIRECTORY))
+}
+
+pub(crate) fn process_queue_at(
+    options: &Value,
+    account_id: &str,
+    directory: &Path,
+) -> Result<Value, &'static str> {
     let (user_data, root) = state_paths(options)?;
     let staging = root.join(STAGING_DIRECTORY);
     prepare_snapshot_directory(&staging).map_err(|_| UNAVAILABLE)?;
     let mut hosts = QuiescedHosts::new(Some(user_data.as_str()), || {});
     if hosts.run(|| maintenance_available(options)).is_err() {
-        return queue_state(options, false);
+        return queue_request(json!({
+            "operation": "state", "directory": directory, "options": options,
+        }));
     }
     let (finished, renewals) = std::sync::mpsc::channel::<()>();
     std::thread::scope(|scope| {
@@ -244,7 +255,7 @@ fn process_queue(options: &Value, account_id: &str) -> Result<Value, &'static st
         });
         let result = queue_request(json!({
             "operation": "process",
-            "directory": root.join(QUEUE_DIRECTORY),
+            "directory": directory,
             "staging_root": staging,
             "options": options,
             "account_id": account_id,

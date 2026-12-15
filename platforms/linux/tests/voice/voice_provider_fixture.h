@@ -17,7 +17,7 @@
 class VoiceProviderFixture {
 public:
   std::atomic<unsigned> started{0}, cancelled{0}, finished{0}, stop_requests{0};
-  std::atomic<bool> release_final{false}, release_partial{false};
+  std::atomic<bool> release_final{false}, release_partial{false}, release_recording{false};
   explicit VoiceProviderFixture(const std::string &path) : path_(path) {
     sockaddr_un address{};
     address.sun_family = AF_UNIX;
@@ -50,6 +50,11 @@ private:
   void run() {
     std::deque<Pending> pending;
     while (!stopped_) {
+      if (!pending.empty() && release_recording.exchange(false)) {
+        const auto response = nlohmann::json{{"ok", true}, {"type", "status"}, {"phase", "recording"},
+                                              {"generation", pending.front().generation}}.dump() + "\n";
+        send(pending.front().socket, response.data(), response.size(), MSG_NOSIGNAL);
+      }
       if (!pending.empty() && release_partial.exchange(false)) {
         const auto response = nlohmann::json{{"ok", true}, {"type", "partial"}, {"text", "测试😀"},
                                               {"generation", pending.front().generation}}.dump() + "\n";

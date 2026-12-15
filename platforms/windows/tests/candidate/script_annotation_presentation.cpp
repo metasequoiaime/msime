@@ -1,5 +1,6 @@
 // 脚本插件的注释（view 候选的 script_annotation）进候选窗的投影：和引擎的 annotation 分开放，五笔剩余编码、韩文汉字的 훈음 都不动它。和 macOS 一样，注释那一段只有包在括号里的引擎注释，插件注释单独占释义那一段的最后一行（斜体从它的起点画起），加上去超过候选窗能画的长度时不带它。
 #include "CandidatePresentation.h"
+#include "CandidateAccessibility.h"
 #include <iostream>
 #include <stdexcept>
 #include <string>
@@ -53,6 +54,84 @@ int main() {
     require(projected.candidates[2].annotation == "hao" && projected.candidates[2].script_annotation.empty());
     // 注释那一段：引擎注释包在括号里紧贴候选文字，插件注释不在这里。
     require(candidate_annotation_run(hello) == "(ni)");
+    // 纠错注释只有与当前原始输入完全相同时才会被识别，避免误删辅助码。
+    auto corrected_view = pinyin_view();
+    corrected_view["candidates"][0]["corrected"] = true;
+    corrected_view["preedit"] = "siton";
+    corrected_view["editing_text"] = "siton";
+    corrected_view["candidates"][0]["annotation"] = "siton";
+    const auto corrected = candidate_presentation_from_view(lease, corrected_view, 0, 0, "");
+    require(corrected.candidates[0].correction_annotation == "siton" &&
+            corrected.candidates[0].annotation == "siton");
+    // 生产过滤函数：full 保持不变，marker 仅清掉纠错原始拼写，hidden 同时清掉星号；非纠错辅助码在三档下都保留。
+    auto full_filtered = corrected;
+    apply_correction_display(full_filtered, CandidateCorrectionDisplay::Full);
+    require(candidate_primary_text(full_filtered.candidates[0]) == "你好*");
+    require(candidate_annotation_run(full_filtered.candidates[0]) == "(siton)");
+    auto marker_filtered = corrected;
+    apply_correction_display(marker_filtered, CandidateCorrectionDisplay::Marker);
+    require(candidate_primary_text(marker_filtered.candidates[0]) == "你好*");
+    require(candidate_annotation_run(marker_filtered.candidates[0]).empty());
+    require(candidate_accessible_display(marker_filtered.candidates[0]).find("你好*") == 0);
+    require(candidate_accessible_display(marker_filtered.candidates[0]).find("siton") == std::string::npos);
+    auto hidden_filtered = corrected;
+    apply_correction_display(hidden_filtered, CandidateCorrectionDisplay::Hidden);
+    require(candidate_primary_text(hidden_filtered.candidates[0]) == "你好");
+    require(candidate_annotation_run(hidden_filtered.candidates[0]).empty());
+    require(candidate_accessible_display(hidden_filtered.candidates[0]) == "你好，插件注释：问候");
+    require(candidate_tooltip_text(hidden_filtered.candidates[0]) == "你好\n问候");
+    corrected_view["candidates"][0]["annotation"] = "sitoncode";
+    const auto helpcode_like = candidate_presentation_from_view(lease, corrected_view, 0, 0, "");
+    require(helpcode_like.candidates[0].annotation == "sitoncode" &&
+            helpcode_like.candidates[0].correction_annotation.empty());
+    auto helpcode_marker = helpcode_like;
+    apply_correction_display(helpcode_marker, CandidateCorrectionDisplay::Marker);
+    require(helpcode_marker.candidates[0].corrected &&
+            candidate_annotation_run(helpcode_marker.candidates[0]) == "(sitoncode)");
+    auto helpcode_hidden = helpcode_like;
+    apply_correction_display(helpcode_hidden, CandidateCorrectionDisplay::Hidden);
+    require(!helpcode_hidden.candidates[0].corrected &&
+            candidate_annotation_run(helpcode_hidden.candidates[0]) == "(sitoncode)");
+    // 引擎写入 corrected_from 时会用 fold_reading 去掉隔音符 `'` 并把 ASCII 大写转小写；带隔音符和大写字母的原始输入在三档下都必须正确识别纠错注释，同时仍不误删辅助码（含大写辅助码）。
+    for (const char *raw_input : {"si'ton", "Siton", "Si'Ton"}) {
+      auto folded_view = pinyin_view();
+      folded_view["preedit"] = raw_input;
+      folded_view["editing_text"] = raw_input;
+      folded_view["candidates"][0]["corrected"] = true;
+      folded_view["candidates"][0]["annotation"] = "siton";
+      const auto folded = candidate_presentation_from_view(lease, folded_view, 0, 0, "");
+      require(folded.candidates[0].correction_annotation == "siton" &&
+              folded.candidates[0].annotation == "siton");
+      auto folded_full = folded;
+      apply_correction_display(folded_full, CandidateCorrectionDisplay::Full);
+      require(candidate_primary_text(folded_full.candidates[0]) == "你好*");
+      require(candidate_annotation_run(folded_full.candidates[0]) == "(siton)");
+      auto folded_marker = folded;
+      apply_correction_display(folded_marker, CandidateCorrectionDisplay::Marker);
+      require(candidate_primary_text(folded_marker.candidates[0]) == "你好*");
+      require(candidate_annotation_run(folded_marker.candidates[0]).empty());
+      auto folded_hidden = folded;
+      apply_correction_display(folded_hidden, CandidateCorrectionDisplay::Hidden);
+      require(candidate_primary_text(folded_hidden.candidates[0]) == "你好");
+      require(candidate_annotation_run(folded_hidden.candidates[0]).empty());
+      // 同样的原始输入下，辅助码（包括与折叠文本仅大小写不同的大写辅助码）仍原样保留。
+      for (const char *helpcode : {"sitoncode", "SITON"}) {
+        folded_view["candidates"][0]["annotation"] = helpcode;
+        const auto folded_help = candidate_presentation_from_view(lease, folded_view, 0, 0, "");
+        require(folded_help.candidates[0].annotation == helpcode &&
+                folded_help.candidates[0].correction_annotation.empty());
+        auto folded_help_marker = folded_help;
+        apply_correction_display(folded_help_marker, CandidateCorrectionDisplay::Marker);
+        require(folded_help_marker.candidates[0].corrected &&
+                candidate_annotation_run(folded_help_marker.candidates[0]) ==
+                    std::string("(") + helpcode + ")");
+        auto folded_help_hidden = folded_help;
+        apply_correction_display(folded_help_hidden, CandidateCorrectionDisplay::Hidden);
+        require(!folded_help_hidden.candidates[0].corrected &&
+                candidate_annotation_run(folded_help_hidden.candidates[0]) ==
+                    std::string("(") + helpcode + ")");
+      }
+    }
     require(candidate_annotation_run(projected.candidates[1]).empty());
     require(candidate_annotation_run(projected.candidates[2]) == "(hao)");
     // 插件注释单独占释义那一段的最后一行；没有释义时它就是唯一的一行，斜体从开头画起。悬停提示里也有它，和 macOS 的 toolTip 一样。

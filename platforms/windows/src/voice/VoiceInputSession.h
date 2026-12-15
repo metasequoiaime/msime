@@ -44,6 +44,7 @@ struct VoiceInputConfig {
   std::string punctuation_mode = "auto";
   // 原生语音上屏前是否转成繁体：traditional_chinese_output 打开，而且正在运行的方案做简繁转换（scheme::ScriptConversionApplies，日文等方案原样上屏），与候选和上屏的 traditional_projection 同一规则。
   bool traditional_output = false;
+  uint32_t traditional_variant = 0;
   std::string asr_provider = "local";
   // Provider "local" only: the installed catalog model directory (voice_input.asr_model_path).
   std::string asr_model_path;

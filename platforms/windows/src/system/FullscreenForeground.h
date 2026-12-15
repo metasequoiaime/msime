@@ -40,6 +40,18 @@ inline bool foreground_is_fullscreen(HWND foreground) {
   return window.left <= screen.left && window.top <= screen.top &&
          window.right >= screen.right && window.bottom >= screen.bottom;
 }
+
+// 工作区铺满显示器时，带标题栏的普通最大化窗口仍保留按键音。
+constexpr bool fullscreen_window_mutes_typing_audio(DWORD style) {
+  constexpr DWORD captioned_maximized = WS_CAPTION | WS_MAXIMIZE;
+  return (style & captioned_maximized) != captioned_maximized;
+}
+
+inline bool foreground_mutes_typing_audio(HWND foreground) {
+  return foreground_is_fullscreen(foreground) &&
+         fullscreen_window_mutes_typing_audio(static_cast<DWORD>(GetWindowLongPtrW(foreground, GWL_STYLE)));
+}
+
 // 前台的呈现方式。Fullscreen 是几何上铺满显示器（无边框全屏，或开了全屏优化的全屏），外部置顶窗口仍能叠在上面；ExclusiveFullscreen 是系统报告的 D3D 独占全屏，外部窗口显示不出来，弹出来还可能把游戏挤出全屏。
 enum class ForegroundPresentation { Windowed, Fullscreen, ExclusiveFullscreen };
 // 只有几何铺满时才信 D3D 独占的报告：SHQueryUserNotificationState 是系统全局状态，不针对某个窗口。

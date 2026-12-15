@@ -378,6 +378,7 @@ static void CheckMenu(NSMenu *menu, id controller) {
 @property(nonatomic, copy) NSString *committedAtPalette;
 @property(nonatomic) NSUInteger screenKeyboardCalls;
 @property(nonatomic) NSUInteger cloudClipboardCalls;
+@property(nonatomic) NSUInteger localClipboardCalls;
 @property(nonatomic) NSUInteger restartCalls;
 @property(nonatomic) NSUInteger terminationCalls;
 // 选中文字造词每次要打开的表单：读到的选中文字和当时的方案标识。
@@ -634,6 +635,7 @@ static void TestKeyLatencyIsLoggedWithoutTheKey() {
 }
 - (void)showScreenKeyboard:(id)sender { (void)sender; ++self.screenKeyboardCalls; }
 - (void)showCloudClipboard:(id)sender { (void)sender; ++self.cloudClipboardCalls; }
+- (BOOL)openLocalClipboardForCurrentClient { ++self.localClipboardCalls; return YES; }
 - (void)restartCurrentInputMethod { ++self.restartCalls; }
 - (void)terminateCurrentInputMethod { ++self.terminationCalls; }
 - (void)presentAddWordEditorForSelection:(NSString *)text scheme:(NSString *)scheme {
@@ -2613,6 +2615,7 @@ static void TestToggleHotkeyRebinding(void) {
 #include "QuickPhraseHotkeyChecks.inc"
 #include "AddSelectedWordHotkeyChecks.inc"
 #include "CloudClipboardHotkeyChecks.inc"
+#include "LocalClipboardHotkeyChecks.inc"
 
 static void TestDedicatedEnglish(MSIMEAppearancePreferences *appearance) {
     ModeController *controller = [ModeController alloc];
@@ -2996,6 +2999,7 @@ static void TestKeypadDecimal(MSIMEAppearancePreferences *appearance) {
 static void ForgetSystemInputMode() {
     MSIMEResetSystemInputModeState(MSIMESharedSystemInputModeState());
     MSIMESharedSystemInputModeState().left = nil;
+    MSIMESharedSystemInputModeState().traditionalPinyin = false;
 }
 
 @interface ModeSelectingClient : ShortcutClient
@@ -3434,6 +3438,35 @@ static void TestOnlyListedShuangpinKeepsSavedScheme() {
     client = freshProcess(@[MSIMEChineseInputModeID, MSIMEShuangpinInputModeID]);
     [controller systemDidReportInputMode:MSIMEShuangpinInputModeID client:client];
     assert([appearance.inputScheme isEqual:@"shuangpin"]);
+
+    // 「水杉繁体全拼」（Hant）与其他入口并存时：选中 Hant 切到全拼；按 Shift 切英文再切回中文仍回到 Hant，不弹回 Hans；唤醒恢复期间系统误报 Hans 仍选回 Hant；用户明确选回 Hans 后才切回简体全拼。
+    client = freshProcess(@[MSIMEChineseInputModeID, MSIMETraditionalPinyinInputModeID, MSIMEShuangpinInputModeID, MSIMEEnglishInputModeID]);
+    appearance.inputScheme = @"shuangpin";
+    [controller systemDidReportInputMode:MSIMETraditionalPinyinInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"quanpin"] && !appearance.englishMode);
+    assert([MSIMESharedSystemInputModeState().current isEqualToString:MSIMETraditionalPinyinInputModeID]);
+    assert(MSIMESharedSystemInputModeState().traditionalPinyin);
+    const NSUInteger beforeHantEnglish = client.selectedModes.count;
+    [controller setEnglishInputMode:YES];
+    assert([client.selectedModes.lastObject isEqual:MSIMEEnglishInputModeID] && client.selectedModes.count == beforeHantEnglish + 1);
+    [controller setEnglishInputMode:NO];
+    assert(!appearance.englishMode && [appearance.inputScheme isEqual:@"quanpin"]);
+    assert([client.selectedModes.lastObject isEqual:MSIMETraditionalPinyinInputModeID] && client.selectedModes.count == beforeHantEnglish + 2);
+    assert([MSIMESharedSystemInputModeState().current isEqualToString:MSIMETraditionalPinyinInputModeID]);
+    MSIMEBeginSystemInputModeRestore(MSIMESharedSystemInputModeState(), NSProcessInfo.processInfo.systemUptime);
+    [controller systemDidReportInputMode:MSIMEChineseInputModeID client:client];
+    assert([client.selectedModes.lastObject isEqual:MSIMETraditionalPinyinInputModeID] && MSIMESharedSystemInputModeState().traditionalPinyin);
+    [controller systemDidReportInputMode:MSIMEChineseInputModeID client:client];
+    assert(!MSIMESharedSystemInputModeState().traditionalPinyin && [MSIMESharedSystemInputModeState().current isEqualToString:MSIMEChineseInputModeID]);
+    [controller setEnglishInputMode:YES];
+    [controller setEnglishInputMode:NO];
+    assert([client.selectedModes.lastObject isEqual:MSIMEChineseInputModeID]);
+
+    // 列表里只加了「水杉繁体全拼」一个中文入口、设置里选了双拼：切进时系统落在唯一入口上，不覆盖用户保存的双拼方案（#11911）。
+    client = freshProcess(@[MSIMETraditionalPinyinInputModeID, MSIMEEnglishInputModeID]);
+    appearance.inputScheme = @"shuangpin";
+    [controller systemDidReportInputMode:MSIMETraditionalPinyinInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"shuangpin"] && !appearance.englishMode);
 
     MSIMEFocusedController = nil;
     ListedInputModes = nil;
@@ -16396,6 +16429,10 @@ int main(int argc, char **argv) {
             TestCloudClipboardHotkeyRouting();
             return 0;
         }
+        if (argc == 2 && std::string(argv[1]) == "--local-clipboard-hotkey") {
+            TestLocalClipboardHotkeyRouting();
+            return 0;
+        }
         if (argc == 2 && std::string(argv[1]) == "--toggle-hotkeys") {
             @autoreleasepool { TestCharacterSetShortcut(); }
             @autoreleasepool { TestInputStateHUDs(); }
@@ -18548,6 +18585,7 @@ int main(int argc, char **argv) {
         @autoreleasepool { TestQuickPhraseHotkeyRouting(); }
         @autoreleasepool { TestAddSelectedWordHotkeyRouting(); }
         @autoreleasepool { TestCloudClipboardHotkeyRouting(); }
+        @autoreleasepool { TestLocalClipboardHotkeyRouting(); }
         @autoreleasepool { TestVimModeEscapeRouting(); }
         @autoreleasepool { TestNextWordPredictionKeysTypeNormally(); }
         @autoreleasepool { TestDedicatedEnglish(appearance); }
