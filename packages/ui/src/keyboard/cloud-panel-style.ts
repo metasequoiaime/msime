@@ -90,7 +90,7 @@ export const dictionaryActions =
 export const dictionaryKindTabs =
   "hidden max-phone:grid max-phone:grid-cols-4 max-phone:gap-[3px] max-phone:rounded-[9px] max-phone:bg-subtle max-phone:p-[3px]";
 export const dictionaryKindTab = (active: boolean) =>
-  `min-h-[34px] min-w-0 overflow-hidden rounded-[7px] border-0 px-[3px] py-[5px] text-ellipsis whitespace-nowrap ${
+  `min-h-[34px] min-w-0 wrap-anywhere rounded-[7px] border-0 px-[3px] py-[5px] whitespace-normal ${
     active ? "bg-raised text-body shadow-card" : "bg-transparent text-secondary"
   }`;
 /** Hidden on a roomy window, where the toolbar's own select says the same thing. */

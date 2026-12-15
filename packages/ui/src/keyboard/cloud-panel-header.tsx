@@ -1,6 +1,7 @@
 import { ActionButton } from "../core/action-button";
 import type { PanelClient } from "./panel-client";
 import { usePanelDrag } from "./use-panel-drag";
+import { useSettingsText } from "../settings/settings-language";
 
 export interface CloudPanelHeaderProps {
   title: string;
@@ -18,14 +19,20 @@ export function CloudPanelHeader({
   onBack,
   backClassName,
 }: CloudPanelHeaderProps) {
+  const text = useSettingsText();
   const drag = usePanelDrag(client ?? {}, () => undefined);
   return (
     <header className="native-panel-header" {...drag}>
       {onBack && (
-        <ActionButton action={onBack} ariaLabel="返回云词库" className={backClassName} label="‹" />
+        <ActionButton
+          action={onBack}
+          ariaLabel={text("返回云词库", "Back to cloud dictionary")}
+          className={backClassName}
+          label="‹"
+        />
       )}
       <span>{title}</span>
-      <ActionButton action={onClose} ariaLabel="关闭" label="×" />
+      <ActionButton action={onClose} ariaLabel={text("关闭", "Close")} label="×" />
     </header>
   );
 }

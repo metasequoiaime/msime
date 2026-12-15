@@ -25,6 +25,7 @@ import { FluentIcon } from "../core/fluent-icons";
 import { ControlledCheckbox } from "../core/controlled-checkbox";
 import { clamp } from "../core/number";
 import { touchKeyboardSpacing } from "../settings/touch-keyboard-spacing";
+import { useSettingsText } from "../settings/settings-language";
 import { DictionaryFormatOptions } from "../dictionary/dictionary-format-options";
 import { useHandwritingPanel } from "./use-handwriting-panel";
 import type { CSSProperties } from "react";
@@ -594,6 +595,7 @@ export function CloudDictionaryPanel({
   client: CloudDictionaryPanelClient;
   embedded?: boolean;
 }) {
+  const text = useSettingsText();
   const {
     confirmation,
     kind,
@@ -617,21 +619,31 @@ export function CloudDictionaryPanel({
     cancelForm,
   } = useCloudDictionaryPanel(client, embedded);
   return (
-    <main className={`native-panel ${cloud.dictionaryPanel}`} aria-label="云词库">
+    <main
+      className={`native-panel ${cloud.dictionaryPanel}`}
+      aria-label={text("云词库", "Cloud dictionary")}
+    >
       {confirmation}
-      <CloudPanelHeader title="水杉云词库" client={client} onClose={() => void client.close()} />
+      <CloudPanelHeader
+        title={text("水杉云词库", "Metasequoia Cloud Dictionary")}
+        client={client}
+        onClose={() => void client.close()}
+      />
       <div className={cloud.dictionaryBody}>
         <p className={cloud.dictionaryNote}>
-          词条同步到当前账号，可在其他设备使用。应用到本机后用于输入。
+          {text(
+            "词条同步到当前账号，可在其他设备使用。应用到本机后用于输入。",
+            "Cloud entries sync to your account. Apply them to each device to use them when typing.",
+          )}
         </p>
         <CloudDictionaryKindTabs value={kind} disabled={busy} onChange={changeKind} />
         <CloudDictionaryQueryToolbar
           kind={kind}
           busy={busy}
-          queryLabel="搜索"
-          queryAriaLabel="搜索云词条"
+          queryLabel={text("搜索", "Search")}
+          queryAriaLabel={text("搜索云词条", "Search cloud entries")}
           queryValue={search}
-          queryButtonLabel="查询"
+          queryButtonLabel={text("查询", "Search")}
           live={embedded}
           inputClassName={cloud.dictionaryInput}
           onKindChange={changeKind}
@@ -639,29 +651,29 @@ export function CloudDictionaryPanel({
             setSearch(value);
           }}
           onQuery={() => void refresh(0)}
-          placeholder="词条或编码"
+          placeholder={text("词条或编码", "Word or code")}
         >
           <button type="button" onClick={beginAdd} disabled={busy}>
-            添加词条
+            {text("添加词条", "Add entry")}
           </button>
           {client.openCatalog && (
             <button type="button" onClick={() => void client.openCatalog?.()} disabled={busy}>
-              完整目录
+              {text("完整目录", "Full catalog")}
             </button>
           )}
           {client.openCandidates && (
             <button type="button" onClick={() => void client.openCandidates?.()} disabled={busy}>
-              云端候选排序
+              {text("云端候选排序", "Cloud candidate ranking")}
             </button>
           )}
           {client.openFiles && (
             <button type="button" onClick={() => void client.openFiles?.()} disabled={busy}>
-              导入与导出
+              {text("导入与导出", "Import and export")}
             </button>
           )}
           {client.openApply && client.snapshot && (
             <button type="button" onClick={() => void client.openApply?.()} disabled={busy}>
-              应用到本机
+              {text("应用到本机", "Apply to this device")}
             </button>
           )}
         </CloudDictionaryQueryToolbar>
@@ -676,16 +688,19 @@ export function CloudDictionaryPanel({
         )}
         {entries.length > 0 && (
           <p className={cloud.dictionaryMobileHint}>
-            点按词条可编辑；窄屏下的下载和删除操作会分组显示。
+            {text(
+              "点按词条可编辑；窄屏下的下载和删除操作会分组显示。",
+              "Tap an entry to edit it. Download and delete actions are grouped on narrow screens.",
+            )}
           </p>
         )}
-        <div className={cloud.dictionaryList} aria-label="云词条">
+        <div className={cloud.dictionaryList} aria-label={text("云词条", "Cloud entries")}>
           {entries.length ? (
             entries.map((entry) => (
               <CloudDictionaryEntryCard
                 key={entry.id}
                 entry={entry}
-                editLabel={`编辑云词条 ${entry.word}`}
+                editLabel={text(`编辑云词条 ${entry.word}`, `Edit cloud entry ${entry.word}`)}
                 busy={busy}
                 onEdit={() => beginEdit(entry)}
                 onRemove={() => void confirmRemove(entry)}
@@ -694,7 +709,11 @@ export function CloudDictionaryPanel({
             ))
           ) : (
             <p className={`${cloud.dictionaryEmpty} py-8`}>
-              {busy ? "正在加载云词条…" : loadError ? "云词条加载失败" : "暂无云词条"}
+              {busy
+                ? text("正在加载云词条…", "Loading cloud entries…")
+                : loadError
+                  ? text("云词条加载失败", "Could not load cloud entries")
+                  : text("暂无云词条", "No cloud entries")}
             </p>
           )}
         </div>
@@ -715,6 +734,7 @@ export function CloudDictionaryPanel({
 
 /** File transfer lives on its own page so the dictionary list stays focused on entries. */
 export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryPanelClient }) {
+  const text = useSettingsText();
   const {
     confirmation,
     kind,
@@ -738,10 +758,13 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
   } = useCloudDictionaryFilesPanel(client);
 
   return (
-    <main className={`native-panel ${cloud.dictionaryPanel}`} aria-label="云词库文件">
+    <main
+      className={`native-panel ${cloud.dictionaryPanel}`}
+      aria-label={text("云词库文件", "Cloud dictionary files")}
+    >
       {confirmation}
       <CloudPanelHeader
-        title="导入与导出"
+        title={text("导入与导出", "Import and export")}
         client={client}
         backClassName={cloud.dictionaryButton}
         onBack={() => void (client.back ? client.back() : client.close())}
@@ -751,12 +774,12 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
         <CloudDictionaryKindTabs value={kind} disabled={busy} onChange={changeKind} />
         <div className={cloud.dictionaryToolbar}>
           <label className={`${cloud.dictionaryField} ${cloud.dictionaryDesktopOnlyField}`}>
-            词库
+            {text("词库", "Dictionary")}
             <CloudDictionaryKindSelect value={kind} disabled={busy} onChange={changeKind} />
           </label>
           <CloudDictionarySelectField
-            label="文件格式"
-            ariaLabel="文件格式"
+            label={text("文件格式", "File format")}
+            ariaLabel={text("文件格式", "File format")}
             labelClassName={cloud.dictionaryField}
             selectClassName={cloud.dictionaryInput}
             value={format}
@@ -767,12 +790,18 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
           </CloudDictionarySelectField>
         </div>
         <p className={cloud.dictionaryNote}>
-          导入只处理你明确选择的本地文件，读取和上传均有 64 KiB 边界；导出所选类型的云端个人词条。
+          {text(
+            "导入只处理你明确选择的本地文件，读取和上传均有 64 KiB 边界；导出所选类型的云端个人词条。",
+            "Import reads and uploads the selected file, up to 64 KiB. Export includes your cloud entries for the selected dictionary.",
+          )}
         </p>
-        <section className={cloud.dictionarySection} aria-label="导入云词库">
-          <h2>导入云词库</h2>
+        <section
+          className={cloud.dictionarySection}
+          aria-label={text("导入云词库", "Import into cloud dictionary")}
+        >
+          <h2>{text("导入云词库", "Import into cloud dictionary")}</h2>
           <label className={cloud.dictionarySectionControl}>
-            选择文件
+            {text("选择文件", "Choose file")}
             <input
               className={cloud.dictionaryInput}
               hidden
@@ -789,7 +818,7 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
           {file && (
             <div className={cloud.dictionaryFilePreview}>
               <strong>{file.name}</strong>
-              <small>{file.bytes} 字节</small>
+              <small>{text(`${file.bytes} 字节`, `${file.bytes} bytes`)}</small>
               <pre className={cloud.dictionaryFileExcerpt}>{file.text.slice(0, 2000)}</pre>
               <button
                 className={cloud.dictionarySectionControl}
@@ -797,7 +826,7 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
                 onClick={importFile}
                 disabled={busy}
               >
-                确认上传到云端
+                {text("确认上传到云端", "Upload to the cloud")}
               </button>
               <button
                 type="button"
@@ -805,28 +834,42 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
                 onClick={() => setFile(null)}
                 disabled={busy}
               >
-                取消
+                {text("取消", "Cancel")}
               </button>
             </div>
           )}
         </section>
-        <section className={cloud.dictionarySection} aria-label="导出云词库">
-          <h2>导出云词库</h2>
-          <p className={cloud.dictionaryNote}>文件会下载到当前设备，不会修改云端词条。</p>
+        <section
+          className={cloud.dictionarySection}
+          aria-label={text("导出云词库", "Export cloud dictionary")}
+        >
+          <h2>{text("导出云词库", "Export cloud dictionary")}</h2>
+          <p className={cloud.dictionaryNote}>
+            {text(
+              "文件会下载到当前设备，不会修改云端词条。",
+              "Save a copy of your cloud entries to this device.",
+            )}
+          </p>
           <button
             className={cloud.dictionarySectionControl}
             type="button"
             onClick={exportDictionary}
             disabled={busy || format === "hans"}
           >
-            导出当前类型
+            {text("导出当前类型", "Export selected dictionary")}
           </button>
         </section>
         {client.snapshot && (
-          <section className={cloud.dictionarySection} aria-label="完整云词库备份">
-            <h2>完整云词库备份</h2>
+          <section
+            className={cloud.dictionarySection}
+            aria-label={text("完整云词库备份", "Full cloud dictionary backup")}
+          >
+            <h2>{text("完整云词库备份", "Full cloud dictionary backup")}</h2>
             <p className={cloud.dictionaryNote}>
-              包含四类词库和排序记录；恢复只写云端，不会自动改动本机词库。
+              {text(
+                "包含四类词库和排序记录；恢复只写云端，不会自动改动本机词库。",
+                "Includes cloud dictionaries and ranking records. Restore writes to the cloud dictionary only.",
+              )}
             </p>
             <button
               className={cloud.dictionarySectionControl}
@@ -834,7 +877,7 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
               onClick={() => void exportSnapshot()}
               disabled={busy || snapshotBusy}
             >
-              导出完整快照
+              {text("导出完整快照", "Export full snapshot")}
             </button>
             {client.chooseSnapshotRestore ? (
               <button
@@ -843,11 +886,11 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
                 disabled={busy || snapshotBusy}
                 onClick={() => void chooseNativeRestoreSnapshot()}
               >
-                选择快照恢复到云端
+                {text("选择快照恢复到云端", "Choose snapshot to restore")}
               </button>
             ) : (
               <label className={cloud.dictionarySectionControl}>
-                选择快照恢复到云端
+                {text("选择快照恢复到云端", "Choose snapshot to restore")}
                 <input
                   className={cloud.dictionaryInput}
                   hidden
@@ -864,10 +907,12 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
             )}
             {restorePreview && (
               <div className={cloud.dictionaryFilePreview}>
-                <strong>已校验快照</strong>
+                <strong>{text("已校验快照", "Snapshot verified")}</strong>
                 <small>
-                  云端 revision {restorePreview.snapshot.cloudRevision} ·{" "}
-                  {restorePreview.snapshot.records} 条记录 · {restorePreview.snapshot.bytes} 字节
+                  {text(
+                    `云端 revision ${restorePreview.snapshot.cloudRevision} · ${restorePreview.snapshot.records} 条记录 · ${restorePreview.snapshot.bytes} 字节`,
+                    `Cloud revision ${restorePreview.snapshot.cloudRevision} · ${restorePreview.snapshot.records} records · ${restorePreview.snapshot.bytes} bytes`,
+                  )}
                 </small>
                 <button
                   className={cloud.dictionarySectionControl}
@@ -875,7 +920,7 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
                   onClick={() => void restoreSnapshot()}
                   disabled={busy || snapshotBusy}
                 >
-                  确认恢复云端词库
+                  {text("确认恢复云端词库", "Restore cloud dictionary")}
                 </button>
                 <button
                   type="button"
@@ -883,7 +928,7 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
                   onClick={() => void abandonRestoreSnapshot()}
                   disabled={busy || snapshotBusy}
                 >
-                  放弃恢复
+                  {text("放弃恢复", "Discard restore preview")}
                 </button>
               </div>
             )}
@@ -899,6 +944,7 @@ export function CloudDictionaryFilesPanel({ client }: { client: CloudDictionaryP
 
 /** 通过宿主队列应用完整云词库快照。 */
 export function CloudDictionaryApplyPanel({ client }: { client: CloudDictionaryPanelClient }) {
+  const text = useSettingsText();
   const {
     confirmation,
     localVersion,
@@ -914,10 +960,13 @@ export function CloudDictionaryApplyPanel({ client }: { client: CloudDictionaryP
     discardPreview,
   } = useCloudDictionaryApplyPanel(client);
   return (
-    <main className={`native-panel ${cloud.dictionaryPanel}`} aria-label="应用云词库">
+    <main
+      className={`native-panel ${cloud.dictionaryPanel}`}
+      aria-label={text("应用云词库", "Apply cloud dictionary")}
+    >
       {confirmation}
       <CloudPanelHeader
-        title="应用到本机"
+        title={text("应用到本机", "Apply to this device")}
         client={client}
         backClassName={cloud.dictionaryButton}
         onBack={() => void (client.back ? client.back() : client.close())}
@@ -946,6 +995,7 @@ export function CloudDictionaryApplyPanel({ client }: { client: CloudDictionaryP
 }
 
 export function CloudDictionaryCatalogPanel({ client }: { client: CloudDictionaryPanelClient }) {
+  const text = useSettingsText();
   const {
     confirmation,
     kind,
@@ -973,10 +1023,13 @@ export function CloudDictionaryCatalogPanel({ client }: { client: CloudDictionar
     cancelForm,
   } = useCloudDictionaryCatalogPanel(client);
   return (
-    <main className={`native-panel ${cloud.dictionaryPanel}`} aria-label="完整云词库目录">
+    <main
+      className={`native-panel ${cloud.dictionaryPanel}`}
+      aria-label={text("完整云词库目录", "Full cloud dictionary catalog")}
+    >
       {confirmation}
       <CloudPanelHeader
-        title="完整云词库目录"
+        title={text("完整云词库目录", "Full cloud dictionary catalog")}
         client={client}
         backClassName={cloud.dictionaryButton}
         onBack={() => void (client.back ? client.back() : client.close())}
@@ -986,23 +1039,27 @@ export function CloudDictionaryCatalogPanel({ client }: { client: CloudDictionar
         <CloudDictionaryQueryToolbar
           kind={kind}
           busy={busy}
-          queryLabel="编码"
-          queryAriaLabel="完整目录编码"
+          queryLabel={text("编码", "Code")}
+          queryAriaLabel={text("完整目录编码", "Catalog code")}
           queryValue={code}
-          queryButtonLabel="查询完整目录"
+          queryButtonLabel={text("查询完整目录", "Search full catalog")}
           queryDisabled={kind !== "quick" && !code.trim()}
           inputClassName={cloud.dictionaryInput}
           onKindChange={changeKind}
           onQueryChange={setCode}
           onQuery={() => void queryCatalog()}
-          placeholder={kind === "quick" ? "可留空" : "例如 shi、a 或 hello"}
+          placeholder={
+            kind === "quick"
+              ? text("可留空", "Optional")
+              : text("例如 shi、a 或 hello", "For example, shi, a, or hello")
+          }
           queryButtonClassName={cloud.dictionaryButton}
         />
         {kind === "pinyin" && (
           <div className={cloud.dictionaryActions}>
             <CloudDictionarySelectField
-              label="编码方案"
-              ariaLabel="编码方案"
+              label={text("编码方案", "Encoding scheme")}
+              ariaLabel={text("编码方案", "Encoding scheme")}
               labelClassName={cloud.dictionaryField}
               selectClassName={cloud.dictionaryInput}
               value={scheme}
@@ -1013,8 +1070,8 @@ export function CloudDictionaryCatalogPanel({ client }: { client: CloudDictionar
             </CloudDictionarySelectField>
             {scheme === "shuangpin" && (
               <CloudDictionarySelectField
-                label="双拼方案"
-                ariaLabel="双拼方案"
+                label={text("双拼方案", "Double Pinyin layout")}
+                ariaLabel={text("双拼方案", "Double Pinyin layout")}
                 labelClassName={cloud.dictionaryField}
                 selectClassName={cloud.dictionaryInput}
                 value={profile}
@@ -1027,29 +1084,48 @@ export function CloudDictionaryCatalogPanel({ client }: { client: CloudDictionar
           </div>
         )}
         <p className={cloud.dictionaryNote}>
-          包含基础词库与当前账号修改。编辑和删除只影响云端目录，不会自动修改本机词库。
+          {text(
+            "包含基础词库与当前账号修改。编辑和删除只影响云端目录，不会自动修改本机词库。",
+            "Includes built-in entries and changes from your account. Edits and deletions affect the cloud catalog only.",
+          )}
         </p>
         {confirmed && entries.length > 0 && (
-          <p className={cloud.dictionaryMobileHint}>点按词条可编辑；窄屏下的删除操作会分组显示。</p>
+          <p className={cloud.dictionaryMobileHint}>
+            {text(
+              "点按词条可编辑；窄屏下的删除操作会分组显示。",
+              "Tap an entry to edit it. Delete actions are grouped on narrow screens.",
+            )}
+          </p>
         )}
         {confirmed && (
-          <div className={cloud.dictionaryList} aria-label="完整目录结果">
+          <div
+            className={cloud.dictionaryList}
+            aria-label={text("完整目录结果", "Catalog results")}
+          >
             <p>
-              查询编码：{normalized} · 云端版本 {revision}
+              {text(
+                `查询编码：${normalized} · 云端版本 ${revision}`,
+                `Code ${normalized} · Cloud revision ${revision}`,
+              )}
             </p>
             {entries.length ? (
               entries.map((entry) => (
                 <CloudDictionaryEntryCard
                   key={`${entry.kind}:${entry.code}:${entry.word}`}
                   entry={entry}
-                  editLabel={`编辑完整目录词条 ${entry.word}`}
+                  editLabel={text(
+                    `编辑完整目录词条 ${entry.word}`,
+                    `Edit catalog entry ${entry.word}`,
+                  )}
                   busy={busy}
                   onEdit={() => beginEdit(entry)}
                   onRemove={() => void confirmRemove(entry)}
                 />
               ))
             ) : (
-              <p className={cloud.dictionaryEmpty}>没有匹配的词条</p>
+              <p className={cloud.dictionaryEmpty}>
+                {text("没有匹配的词条", "No matching entries")}
+              </p>
             )}
           </div>
         )}
@@ -1079,15 +1155,16 @@ export function CloudDictionaryCatalogPanel({ client }: { client: CloudDictionar
   );
 }
 
-const cloudRankingModes: [CloudRankingMode, string][] = [
-  ["disabled", "不调频"],
-  ["pin", "置顶调频"],
-  ["halve", "折半调频"],
-  ["linear", "线性调频"],
-  ["promote", "一次置前"],
+const cloudRankingModes: [CloudRankingMode, string, string][] = [
+  ["disabled", "不调频", "Keep ranking"],
+  ["pin", "置顶调频", "Move to top"],
+  ["halve", "折半调频", "Move halfway up"],
+  ["linear", "线性调频", "Move up by a fixed step"],
+  ["promote", "一次置前", "Promote on first selection"],
 ];
 
 export function CloudCandidatesPanel({ client }: { client: CloudDictionaryPanelClient }) {
+  const translate = useSettingsText();
   const {
     confirmation,
     kind,
@@ -1124,10 +1201,13 @@ export function CloudCandidatesPanel({ client }: { client: CloudDictionaryPanelC
   } = useCloudCandidatesPanel(client);
 
   return (
-    <main className={`native-panel ${cloud.dictionaryPanel}`} aria-label="云端候选排序">
+    <main
+      className={`native-panel ${cloud.dictionaryPanel}`}
+      aria-label={translate("云端候选排序", "Cloud candidate ranking")}
+    >
       {confirmation}
       <CloudPanelHeader
-        title="云端候选排序"
+        title={translate("云端候选排序", "Cloud candidate ranking")}
         client={client}
         onBack={() => void (client.back ? client.back() : client.close())}
         onClose={() => void client.close()}
@@ -1136,10 +1216,10 @@ export function CloudCandidatesPanel({ client }: { client: CloudDictionaryPanelC
         <CloudDictionaryQueryToolbar
           kind={kind}
           busy={busy}
-          queryLabel="编码"
-          queryAriaLabel="云端候选编码"
+          queryLabel={translate("编码", "Code")}
+          queryAriaLabel={translate("云端候选编码", "Cloud candidate code")}
           queryValue={text}
-          queryButtonLabel="查询云端候选"
+          queryButtonLabel={translate("查询云端候选", "Search cloud candidates")}
           queryDisabled={!text.trim()}
           onKindChange={changeKind}
           onQueryChange={(value) => {
@@ -1151,11 +1231,11 @@ export function CloudCandidatesPanel({ client }: { client: CloudDictionaryPanelC
           <div className={cloud.dictionaryActions}>
             <label>
               <ControlledCheckbox checked={jianpin} onChange={setJianpin} disabled={busy} />
-              简拼候选
+              {translate("简拼候选", "Include abbreviated Pinyin")}
             </label>
             <CloudDictionarySelectField
-              label="编码方案"
-              ariaLabel="候选编码方案"
+              label={translate("编码方案", "Encoding scheme")}
+              ariaLabel={translate("候选编码方案", "Candidate encoding scheme")}
               value={scheme}
               onChange={setScheme}
               disabled={busy}
@@ -1164,8 +1244,8 @@ export function CloudCandidatesPanel({ client }: { client: CloudDictionaryPanelC
             </CloudDictionarySelectField>
             {scheme === "shuangpin" && (
               <CloudDictionarySelectField
-                label="双拼方案"
-                ariaLabel="候选双拼方案"
+                label={translate("双拼方案", "Double Pinyin layout")}
+                ariaLabel={translate("候选双拼方案", "Candidate Double Pinyin layout")}
                 value={profile}
                 onChange={setProfile}
                 disabled={busy}
@@ -1178,24 +1258,24 @@ export function CloudCandidatesPanel({ client }: { client: CloudDictionaryPanelC
         {kind !== "quick" && (
           <div className={cloud.dictionaryActions}>
             <label>
-              调频方式
+              {translate("调频方式", "Ranking method")}
               <select
-                aria-label="调频方式"
+                aria-label={translate("调频方式", "Ranking method")}
                 value={mode}
                 onChange={(event) => setMode(event.target.value as CloudRankingMode)}
                 disabled={busy}
               >
-                {cloudRankingModes.map(([value, label]) => (
+                {cloudRankingModes.map(([value, label, english]) => (
                   <option key={value} value={value}>
-                    {label}
+                    {translate(label, english)}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              线性步长
+              {translate("线性步长", "Ranking step")}
               <input
-                aria-label="线性步长"
+                aria-label={translate("线性步长", "Ranking step")}
                 type="number"
                 min="1"
                 max="100"
@@ -1205,9 +1285,9 @@ export function CloudCandidatesPanel({ client }: { client: CloudDictionaryPanelC
               />
             </label>
             <label>
-              触发次数
+              {translate("触发次数", "Trigger count")}
               <input
-                aria-label="触发次数"
+                aria-label={translate("触发次数", "Trigger count")}
                 type="number"
                 min="1"
                 max="10"
@@ -1218,12 +1298,12 @@ export function CloudCandidatesPanel({ client }: { client: CloudDictionaryPanelC
             </label>
             <label>
               <ControlledCheckbox checked={forceTop} onChange={setForceTop} disabled={busy} />
-              强制置顶
+              {translate("强制置顶", "Force top position")}
             </label>
             <label>
-              固定位置
+              {translate("固定位置", "Pinned position")}
               <select
-                aria-label="固定位置"
+                aria-label={translate("固定位置", "Pinned position")}
                 value={position}
                 onChange={(event) => setPosition(Number(event.target.value))}
                 disabled={busy}
@@ -1238,7 +1318,10 @@ export function CloudCandidatesPanel({ client }: { client: CloudDictionaryPanelC
           </div>
         )}
         <p className={cloud.dictionaryNote}>
-          排序、固定位置和删除只保存到当前账号；本机键盘需要后续同步才会采用云端状态。
+          {translate(
+            "排序、固定位置和删除只保存到当前账号；本机键盘需要后续同步才会采用云端状态。",
+            "Ranking, pinning, and deletion are saved to your account. Sync this device to apply your changes.",
+          )}
         </p>
         {query && (
           <CloudCandidateResults

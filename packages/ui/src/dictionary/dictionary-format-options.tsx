@@ -1,4 +1,4 @@
-import type { SettingsText } from "../settings/settings-language";
+import { useSettingsText, type SettingsText } from "../settings/settings-language";
 
 export interface DictionaryFormatOptionsProps {
   pinyin: boolean;
@@ -33,5 +33,5 @@ export function dictionaryFormatOptions(
 
 /** 以组件形式提供同一组文件格式选项，供原生 select 使用。 */
 export function DictionaryFormatOptions(props: DictionaryFormatOptionsProps) {
-  return dictionaryFormatOptions(props);
+  return dictionaryFormatOptions(props, useSettingsText());
 }
