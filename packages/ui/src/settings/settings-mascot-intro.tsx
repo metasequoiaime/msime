@@ -82,8 +82,16 @@ const tabIntroductions: {
     },
   },
   tools: {
-    clipboard: { scene: "sync", description: "设置剪贴板历史的保存与云端同步。" },
-    history: { scene: "notes", description: "查看、复制和管理已保存的剪贴板记录。" },
+    clipboard: {
+      scene: "sync",
+      description: "设置剪贴板历史的保存与云端同步。",
+      englishDescription: "Manage clipboard history and cloud sync.",
+    },
+    history: {
+      scene: "notes",
+      description: "查看、复制和管理已保存的剪贴板记录。",
+      englishDescription: "View, copy, and manage saved clipboard entries.",
+    },
   },
 };
 

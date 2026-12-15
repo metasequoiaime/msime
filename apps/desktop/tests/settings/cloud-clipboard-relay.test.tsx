@@ -595,3 +595,90 @@ test("the HarmonyOS phone's clipboard page offers the relay and a tested WebDAV 
   await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
   expect(save.mock.calls[0][1].cloud_clipboard_webdav).toEqual(WEBDAV);
 });
+
+test("英语鸿蒙剪贴板的 WebDAV 结果随语言变化，保存与系统入口沿用原协议", async () => {
+  const save = vi.fn(async (revision: number, preferences: Preferences) =>
+    snapshot(preferences, revision + 1),
+  );
+  let rejectProbe!: (error: { code: string }) => void;
+  const probeCloudClipboardWebDav = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectProbe = reject;
+        }),
+    )
+    .mockResolvedValue(undefined);
+  const openCloudClipboard = vi.fn();
+  const client = {
+    host: testHost({ platform: "harmony", mobile_settings: false, panel_windows: true }),
+    load: vi.fn().mockResolvedValue(snapshot(base)),
+    save,
+    cloudClipboardRelay: true,
+    probeCloudClipboardWebDav,
+    openCloudClipboard,
+  };
+  const view = (language: "en" | "zh-CN") => (
+    <SettingsPage initialPage="tools" client={client} language={language} />
+  );
+  const { rerender } = render(view("en"));
+  await settingsFormReady();
+  fireEvent.click(screen.getByRole("switch", { name: "Clipboard history" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "History limit" }), {
+    target: { value: "100" },
+  });
+  saveSettingsNow();
+  await waitFor(() =>
+    expect(save.mock.lastCall?.[1]).toMatchObject({
+      clipboard_history: true,
+      clipboard_history_limit: 100,
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Open Cloud Clipboard" }));
+  expect(openCloudClipboard).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("radio", { name: "Self-hosted relay" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Relay URL" }), {
+    target: { value: "http://relay.example.test" },
+  });
+  expect(screen.getByText(/The server must use HTTPS/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Relay token"), { target: { value: "short" } });
+  expect(screen.getByText(/The relay token must be 16 to 256 characters long/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Save relay settings" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+
+  fireEvent.click(screen.getByRole("radio", { name: "WebDAV" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Server URL" }), {
+    target: { value: WEBDAV.url },
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "Username" }), {
+    target: { value: WEBDAV.username },
+  });
+  const password = screen.getByLabelText("App password");
+  expect(password).toHaveProperty("type", "password");
+  fireEvent.change(password, { target: { value: WEBDAV.password } });
+  fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+  await screen.findByText("Testing connection…");
+  rerender(view("zh-CN"));
+  expect(screen.getByText("正在测试连接……")).toBeTruthy();
+  expect(screen.getByLabelText("应用密码")).toBe(password);
+  expect(password).toHaveProperty("value", WEBDAV.password);
+  expect(probeCloudClipboardWebDav).toHaveBeenCalledExactlyOnceWith(WEBDAV);
+  await act(async () => rejectProbe({ code: "relay_unauthorized" }));
+  expect(screen.getByText("网盘拒绝了这个账号或应用密码。")).toBeTruthy();
+  rerender(view("en"));
+  expect(screen.getByText("The server rejected your username or app password.")).toBeTruthy();
+  expect(save).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Save WebDAV settings" }));
+  await waitFor(() => expect(probeCloudClipboardWebDav).toHaveBeenCalledTimes(2));
+  expect(probeCloudClipboardWebDav).toHaveBeenLastCalledWith(WEBDAV);
+  await screen.findByText(`Cloud Clipboard syncs through WebDAV at ${WEBDAV.url}.`, {
+    exact: false,
+  });
+  saveSettingsNow();
+  await waitFor(() =>
+    expect(save.mock.lastCall?.[1]).toMatchObject({ cloud_clipboard_webdav: WEBDAV }),
+  );
+});

@@ -20,13 +20,20 @@ interface EndpointWords {
   name: string;
   server: string;
   credentials: string;
+  credentialHelp: string;
 }
 
-const RELAY_WORDS: EndpointWords = { name: "中继地址", server: "中继", credentials: "令牌" };
+const RELAY_WORDS: EndpointWords = {
+  name: "中继地址",
+  server: "中继",
+  credentials: "令牌",
+  credentialHelp: "Enter the relay token in the field below.",
+};
 const WEBDAV_WORDS: EndpointWords = {
   name: "服务器地址",
   server: "WebDAV 服务器",
   credentials: "账号和应用密码",
+  credentialHelp: "Enter your username and app password in the fields below.",
 };
 
 /** 地址的问题，没有问题时为空。规则与 `crates/client-core/src/preferences.rs` 的 `valid_relay_url` 相同：https（http 只放行本机回环地址）、有主机名、可以带路径前缀，不带查询串、片段和用户信息。只看 `new URL` 的结果不够：末尾单独的 `?`、`#` 在这里解析成空串，Rust 那边却算作带了查询串或片段，保存会失败，所以按原文再查一遍。中继和 WebDAV 网盘用同一条规则，只是提示的说法不同。 */
@@ -63,7 +70,7 @@ function endpointIssue(
   if (parsed.username || parsed.password) {
     return text(
       `${words.name}不能包含用户名或密码，${words.credentials}请填在下面。`,
-      "Enter your username and app password in the fields below.",
+      words.credentialHelp,
     );
   }
   if (url.includes("?") || url.includes("#")) {
@@ -85,8 +92,8 @@ function endpointIssue(
 }
 
 /** 中继地址的问题，没有问题时为空，规则见 {@link endpointIssue}。 */
-export function cloudClipboardRelayUrlIssue(url: string): string {
-  return endpointIssue(url, RELAY_WORDS);
+export function cloudClipboardRelayUrlIssue(url: string, text?: SettingsText): string {
+  return endpointIssue(url, RELAY_WORDS, text);
 }
 
 /** WebDAV 服务器地址（用户选的文件夹）的问题，没有问题时为空。规则与中继地址相同。 */
@@ -134,11 +141,22 @@ export function cloudClipboardWebDavPasswordIssue(
 }
 
 /** 中继令牌的问题，没有问题时为空：16 到 256 个可打印 ASCII 字符，不含空格。 */
-export function cloudClipboardRelayTokenIssue(token: string): string {
-  if (!token) return "请填写中继令牌。";
-  if (!/^[\x21-\x7e]*$/.test(token)) return "中继令牌只能包含可打印的 ASCII 字符，不能有空格。";
+export function cloudClipboardRelayTokenIssue(
+  token: string,
+  text: SettingsText = (chinese) => chinese,
+): string {
+  if (!token) return text("请填写中继令牌。", "Enter the relay token.");
+  if (!/^[\x21-\x7e]*$/.test(token)) {
+    return text(
+      "中继令牌只能包含可打印的 ASCII 字符，不能有空格。",
+      "The relay token can contain only printable ASCII characters without spaces.",
+    );
+  }
   if (token.length < MIN_TOKEN_CHARS || token.length > MAX_TOKEN_CHARS) {
-    return `中继令牌应为 ${MIN_TOKEN_CHARS} 到 ${MAX_TOKEN_CHARS} 个字符。`;
+    return text(
+      `中继令牌应为 ${MIN_TOKEN_CHARS} 到 ${MAX_TOKEN_CHARS} 个字符。`,
+      `The relay token must be ${MIN_TOKEN_CHARS} to ${MAX_TOKEN_CHARS} characters long.`,
+    );
   }
   return "";
 }
