@@ -98,13 +98,14 @@ int main() {
       require(launchable(target));
       require(target.page.empty() && !target.panel.empty());
     }
-    // 云剪贴板、云词库、背单词和手写默认走原生宿主。其余面板可用环境变量切换。
+    // 云剪贴板、云词库、背单词、手写和语音默认走原生宿主。其余面板可用环境变量切换。
     for (const auto &target : shell_links::all) {
       const auto request = request_for(target);
       const bool native_by_default = target.panel == shell_links::cloud_clipboard.panel ||
                                      target.panel == shell_links::cloud_dictionary.panel ||
                                      target.panel == shell_links::vocabulary_panel.panel ||
-                                     target.panel == shell_links::handwriting_panel.panel;
+                                     target.panel == shell_links::handwriting_panel.panel ||
+                                     target.panel == shell_links::voice_panel.panel;
       const auto automatic_file = native_by_default ? L"msime-client-panels.exe" : L"MSIME.exe";
       require(msime::windows::shell_executable_names(request, msime::windows::PanelHost::Shared) ==
               std::vector<std::wstring>{automatic_file});
@@ -119,7 +120,7 @@ int main() {
                 request_for(shell_links::keyboard_panel)) == L"keyboard");
     require(msime::windows::shell_route_argument(request_for(
                 shell_links::handwriting_panel)) == L"handwriting");
-    // 语音页的识别服务与润色在本窗口里原生绘制，只有语音面板仍由共享应用打开，路由与托盘的「语音输入」相同。
+    // 语音页的「打开」启动原生语音面板，录音使用 Server 的现有会话。
     require(msime::windows::shell_route_argument(request_for(shell_links::voice_panel)) == L"voice");
     require(msime::windows::shell_route_argument(
                 request_for(shell_links::cloud_dictionary)) == L"cloud-dictionary");

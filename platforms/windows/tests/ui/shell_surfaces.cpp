@@ -85,6 +85,8 @@ int main() {
     require(entries(shell_environment_block(L"\0", *cloud_dictionary))[0] ==
             L"MSIME_CLIENT_ROUTE=cloud-dictionary");
     // 「背单词（今日待复习 N）…」按 vocabulary 路由打开原生背单词面板。
+    const ShellSurfaceRequest voice{"voice", {}};
+    require(shell_executable_names(voice, PanelHost::Shared) == std::vector<std::wstring>{native_panels_file});
     const auto vocabulary = shell_surface_request(TrayMenuCommand::OpenVocabulary);
     require(vocabulary && vocabulary->panel == "vocabulary" && vocabulary->page.empty());
     require(shell_route_argument(*vocabulary) == L"vocabulary");
@@ -261,6 +263,8 @@ int main() {
             (std::wstring_view(native_panels_file) == panels_file));
     require(shell_executable(root, {}, *handwriting, PanelHost::Shared).has_value() ==
             (std::wstring_view(native_panels_file) == panels_file));
+    require(shell_executable(root, {}, voice, PanelHost::Shared).has_value() ==
+            (std::wstring_view(native_panels_file) == panels_file));
     std::ofstream(root / native_panels_file) << "fixture";
     require(shell_executable(root, {}, *cloud, PanelHost::Shared) == root / native_panels_file);
     require(shell_executable(root, {}, *cloud_dictionary, PanelHost::Shared) == root / native_panels_file);
@@ -269,6 +273,7 @@ int main() {
       std::filesystem::remove(root / panels_file);
       require(shell_executable(root, {}, *vocabulary, PanelHost::Shared) == root / native_panels_file);
       require(shell_executable(root, {}, *handwriting, PanelHost::Shared) == root / native_panels_file);
+      require(shell_executable(root, {}, voice, PanelHost::Shared) == root / native_panels_file);
       require(shell_executable(root, {}, *cloud_dictionary, PanelHost::Shared) == root / native_panels_file);
       require(!shell_executable(root, {}, emoji, PanelHost::Shared));
       std::ofstream(root / panels_file) << "fixture";

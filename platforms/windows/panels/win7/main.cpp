@@ -42,9 +42,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
   msime::telemetry::start_flushing();
   msime::windows::compat::process_context(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
   if (route == "voice") {
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+    return msime::windows::win7::VoiceWindow::run_modern(instance, show);
+#else
     msime::windows::win7::VoiceWindow window;
     if (!window.create(instance)) return 1;
     return window.run(show);
+#endif
   }
   if (route == "keyboard") {
     msime::windows::win7::KeyboardWindow window;
