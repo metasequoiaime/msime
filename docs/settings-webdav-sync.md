@@ -1,6 +1,6 @@
 # 设置与主题的 WebDAV 同步
 
-对应 #10787。当前实现覆盖共享 Rust 文档边界、加密事件、独立设备批准、WebDAV 日志读写、持久化调度和宿主 C/JSON 入口。鸿蒙、iOS 和 macOS 原生设置提供连接配置、设备管理与手动同步。iOS 设置应用在前台自动同步。共享后台线程接入 macOS IMK、Linux IBus/Fcitx5 和 Windows 正式 Server；Windows 和 Linux 仍缺原生连接配置页，Android 和鸿蒙的自动触发待接入。完整范围见[设计](../.agents/notes/proposed/feature/2026-11-04-webdav-settings-theme-sync.md)，已实现的选择见[核心笔记](../.agents/notes/implemented/feature/2026-11-04-webdav-settings-sync-boundary.md)。
+对应 #10787。当前实现覆盖共享 Rust 文档边界、加密事件、独立设备批准、WebDAV 日志读写、持久化调度和宿主 C/JSON 入口。鸿蒙、iOS、macOS 和 Windows 原生设置提供连接配置、设备管理与手动同步。iOS 设置应用在前台自动同步。共享后台线程接入 macOS IMK、Linux IBus/Fcitx5 和 Windows 正式 Server；Linux 仍缺原生连接配置页，Android 和鸿蒙的自动触发待接入。完整范围见[设计](../.agents/notes/proposed/feature/2026-11-04-webdav-settings-theme-sync.md)，已实现的选择见[核心笔记](../.agents/notes/implemented/feature/2026-11-04-webdav-settings-sync-boundary.md)。
 
 ## 数据边界
 
@@ -76,6 +76,8 @@ C 入口 `msime_client_settings_sync` 接受最多 64 KiB 的 UTF-8 JSON，返�
 旧 `run` 和设备管理入口保留原行为；新增原生自动同步使用 `scheduled`。`msime_client_settings_sync_start` 接受 `{preferences_directory}`，只解析路径并创建后台线程，不在调用线程读文件或联网。线程每五秒检查偏好修订；修订变化调用 `local_change`，其余轮次按服务返回的间隔调用 `periodic`。未配置和未配对的安装不联网、不建同步身份或状态目录。重复启动同一目录无动作，切换目录必须等旧轮次退出；停止超时保留线程句柄，后续还能继续等待，防止宿主卸载前误报已结束。
 
 Windows 的 `SettingsSyncWorker` 只在正式 Server 完成准备、进入消息循环前启动，从已准备的 HostOptions 取偏好目录，不另传凭据。预览实例不启动；正常退出与异常展开都发送停止信号，每次最多等待两秒，未结束的轮次仍由 Rust 持有，不阻塞输入线程或插件卸载。
+
+Windows 10/11 在「账号与同步 → 网盘 → WebDAV 设置同步」保存连接、登记和批准设备。入口可以在水杉账号未登录时使用。保存连接只在本机执行。更换网盘地址或账号需要重新输入应用密码。登记、刷新或批准设备以及立即同步由用户发起，正式 Server 继续负责后台同步。
 
 鸿蒙只在设置应用中发起联网请求。配置和状态可离线读取，「登记此设备」授权本机生成身份，「立即同步」使用 `scheduled{trigger: manual}`。下载生效后设置应用会把普通偏好重新发布到输入法沙箱。连接和应用密码留在设置应用的私有偏好中。
 
