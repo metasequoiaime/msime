@@ -249,6 +249,10 @@ final class ImeLetterRows {
      * @param dimmed 已滑回取消，松手不输入
      */
     void showSwipePreview(Button key, String label, boolean dimmed) {
+        if (label == null) {
+            hideKeyPreview(key);
+            return;
+        }
         if (keyPreviewOwner == key && keyPreview != null) keyPreview.setLabel(label);
         else showKeyPreview(key, label);
         if (keyPreviewOwner == key && keyPreview != null) keyPreview.setDimmed(dimmed);
@@ -402,7 +406,7 @@ final class ImeLetterRows {
         if (alternatePinyinHints())
             return PinyinSymbolLayout.face(input, s.sendsChinesePunctuation(), s.punctuationMarks());
         return LetterHintTable.face(input, s.dedicatedEnglish, s.japaneseKeyfaces(),
-            s.sendsChinesePunctuation(), s.punctuationMarks());
+            s.sendsChinesePunctuation(), s.punctuationMarks(), s.englishSwipeSymbols);
     }
 
     /** 第二行的缩进只在 9 键行出现；微软双拼分号或日语长音键占第十格时收起。 */
@@ -530,7 +534,8 @@ final class ImeLetterRows {
     /**
      * 分离式数字九宫格的底行：按 {@link SplitKeyboardPolicy#numberPadActionRowSplit} 缩放左右两段各键份额并在 0 / 空格前插入中缝，使左段、中缝与右段和上方数字九宫格前三行垂直对齐，且 0 始终留在右侧 1–9 下方。
      */
-    void splitNumberPadActionRow(LinearLayout row, java.util.List<KeyboardActionRow.DesignEntry> entries) {
+    void splitNumberPadActionRow(LinearLayout row, java.util.List<KeyboardActionRow.DesignEntry> entries,
+            LanguageCyclePosition cycle, NineKeySplitPolicy.Columns cycleColumns, boolean symbolFirst) {
         if (entries == null || entries.isEmpty() || row.getChildCount() != entries.size()) {
             splitRow(row);
             return;
@@ -538,6 +543,7 @@ final class ImeLetterRows {
         SplitKeyboardPolicy.NumberPadActionRowSplit plan = SplitKeyboardPolicy.numberPadActionRowSplit(
             entries, splitWidthDp(), s.splitKeyboardGapPercent(), s.splitKeyboardGapExplicit());
         float[] weights = plan.keyWeights();
+        cycle.alignBorrowedSplitNumberPad(entries, weights, plan.gapWeight(), cycleColumns, symbolFirst);
         for (int index = 0; index < weights.length; index++) {
             row.getChildAt(index).setLayoutParams(LayoutPolicy.weightedMatchParentParams(weights[index]));
         }
@@ -829,6 +835,7 @@ final class ImeLetterRows {
     }
 
     private LanguageCyclePosition builtCyclePosition = LanguageCyclePosition.ORIGINAL;
+    private boolean builtCycleLanguageInSidePad;
 
     LanguageCyclePosition cyclePosition() {
         return LanguageCyclePosition.of(s.localSettings.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE),
@@ -840,7 +847,8 @@ final class ImeLetterRows {
 
     boolean languageNumberSwapStale() {
         return builtLanguageNumberSwap != s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS)
-            || builtCyclePosition != cyclePosition();
+            || builtCyclePosition != cyclePosition()
+            || builtCycleLanguageInSidePad != s.imeFrame.splitCycleLanguageInSidePad();
     }
 
     /** 最近一次 {@link #rebuildKeyRows} 建在哪个容器上；onCreateInputView 换了新容器后旧的记录不能再拿来判断键行是否可留。 */
@@ -886,6 +894,7 @@ final class ImeLetterRows {
         builtKeyRows = s.keyRows;
         drawnTouchLayout = s.displayedTouchLayout(s.view);
         builtCyclePosition = cyclePosition();
+        builtCycleLanguageInSidePad = s.imeFrame.splitCycleLanguageInSidePad();
         builtLanguageNumberSwap = s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS);
         builtLayerPunctuation = null;
         builtLayerToolbarEmoji = null;
@@ -1294,7 +1303,7 @@ final class ImeLetterRows {
     }
 
     /**
-     * 14 键、18 键字母键的手势（#11063，判定见 {@link GridKeyGesturePolicy}），规则跟 26 键的 {@link #bindLetterGestures} 走：沿「滑动输入符号」的方向滑出角标符号，反方向滑动或空闲长按打开这一键的字母和符号选项（{@link ImeLayoutRows#showGridLetterOptions}），可继续拖选；14/18 键全拼和双拼的两字母键横滑限定字母（{@link EighteenKeySwipePolicy#exactLetters}，#11040），五笔 14 键只点按。
+     * 14 键、18 键字母键的手势（#11063，判定见 {@link GridKeyGesturePolicy}），规则跟 26 键的 {@link #bindLetterGestures} 走：沿「滑动输入符号」的方向滑出角标符号，反方向滑动（18 键可单独关闭）或空闲长按打开这一键的字母和符号选项（{@link ImeLayoutRows#showGridLetterOptions}），可继续拖选；14/18 键全拼和双拼的两字母键横滑限定字母（{@link EighteenKeySwipePolicy#exactLetters}，#11040），五笔 14 键只点按。
      *
      * <p>「组字中」按 Engine 的 `editing_text` 判断（{@link MSIMEInputService#hasEngineComposition}），不看候选栏：上屏后联想也显示候选栏，但那时滑动和长按照常出符号和选项。组字中纵滑和长按都是一次普通点按，长按不再先结束组字。点按始终交给按钮（{@link MSIMEInputService#gridKey}）；组字中位移让按钮自己取消了点击时，这里补一次。长按经按钮的长按回调触发，读屏的长按动作也走这一条；主线程卡住、抬起先于长按回调送达时，松手按事件时间补判（{@link GridKeyGesturePolicy.Gesture#holdAtRelease}）。
      */
@@ -1321,7 +1330,11 @@ final class ImeLetterRows {
                     // 全拼和双拼的两字母键横滑限定字母，五笔 14 键只点按。每次按下按当前方案重建。
                     String exactLetters = EighteenKeySwipePolicy.exactLetters(gridKey.letters(),
                         InputViewValuePolicy.scheme(s.view, -1));
-                    current = new GridKeyGesturePolicy.Gesture(exactLetters, hint != null);
+                    org.json.JSONObject preferences = s.preferencesSnapshot == null ? null
+                        : s.preferencesSnapshot.optJSONObject("preferences");
+                    current = new GridKeyGesturePolicy.Gesture(exactLetters, hint != null,
+                        GridKeyGesturePolicy.oppositeOptions(eighteen, preferences == null ? null
+                            : preferences.opt(GridKeyGesturePolicy.EIGHTEEN_SWIPE_OPTIONS)));
                     gesture[0] = current;
                     String direction = touchPreference(AndroidLocalSettings.SWIPE_DOWN_SYMBOLS)
                         ? s.localSettings.choice(AndroidLocalSettings.SWIPE_SYMBOLS_DIRECTION) : null;
@@ -1340,7 +1353,8 @@ final class ImeLetterRows {
                     }
                     GridKeyGesturePolicy.Mode before = current.mode();
                     if (current.move(event.getPointerId(0), event.getPointerCount(),
-                            DimensionPolicy.fromPixels(s, event.getX()), DimensionPolicy.fromPixels(s, event.getY())))
+                            DimensionPolicy.fromPixels(s, event.getX()), DimensionPolicy.fromPixels(s, event.getY()),
+                            allowGridSlash(hint)))
                         gridGestureChanged(key, gridKey, eighteen, current, before, face[0], event);
                     return current.consumed();
                 }
@@ -1371,6 +1385,15 @@ final class ImeLetterRows {
                         }
                         case SYMBOL -> {
                             cancelKeyTouch(key, event);
+                            if ("/".equals(hint) && s.hasEngineComposition()) {
+                                if (allowGridSlash(hint) && s.character('/', false)) {
+                                    s.imeKeyFeedback.playFeedback(key);
+                                    s.countKey(key);
+                                } else {
+                                    key.performClick();
+                                }
+                                return true;
+                            }
                             s.imeKeyFeedback.playFeedback(key);
                             s.countKey(key);
                             s.imeLayoutRows.commitGridLetterHint(hint);
@@ -1410,6 +1433,11 @@ final class ImeLetterRows {
                 default -> { return current.consumed(); }
             }
         });
+    }
+
+    private boolean allowGridSlash(String hint) {
+        return "/".equals(hint) && s.hasEngineComposition()
+            && InputViewValuePolicy.textOr(s.view, "spelling_symbols", "").indexOf('/') >= 0;
     }
 
     /** 一次移动改变了手势：接管时取消按钮自己的点按和长按，并让键面和气泡跟上。 */

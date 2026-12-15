@@ -180,6 +180,8 @@ impl KeyboardSkinDesign {
             photo: None,
             photo_shade: self.photo_shade,
             photo_position: self.photo_position,
+            ios_native_background: None,
+            ios_layout: None,
         })
     }
 }

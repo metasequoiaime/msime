@@ -35,7 +35,8 @@ public final class KeyboardMiniatureFacesSmoke {
         List<List<KeyLayoutStylesPolicy.Key>> rows = KeyLayoutStylesPolicy.keyboard(kind, style, false, false);
         KeyboardMiniatureLayout.Plan plan = KeyboardMiniatureLayout.plan(kind, false, false, rows, METRICS);
         KeyFaceLayout layout = new KeyFaceLayout(touchLayout, true, NineKeyCompositionActionPolicy.SEPARATE,
-            alternatePinyinHints, true, ChineseSymbolFaces.Marks.DEFAULT, false, List.of(selected), List.of(), false);
+            alternatePinyinHints, true, ChineseSymbolFaces.Marks.DEFAULT, false, List.of(selected), List.of(), false,
+            java.util.Map.of());
         KeyboardMiniatureFaces.Settings settings = new KeyboardMiniatureFaces.Settings(layout,
             KeyboardMiniatureFaces.idle(selected, engineScheme), style, true, true, ChineseSymbolFaces.Marks.DEFAULT,
             hints, hintsShown, shuangpinHintScheme, false);

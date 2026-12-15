@@ -8,7 +8,7 @@ import { VoiceRecognitionPolicy } from './VoiceRecognitionPolicy';
 import { HarmonyVoiceCaptureDevices } from './HarmonyVoiceCaptureDevices';
 import { VoiceOutcome, VoiceResponsePolicy } from './VoiceResponsePolicy';
 import { VoiceInputConfiguration } from './VoiceInputConfiguration';
-import { HTTP_ASR_CHAT_AUDIO, HttpAsrConfigurationPolicy } from './HttpAsrConfigurationPolicy';
+import { HttpAsrConfigurationPolicy } from './HttpAsrConfigurationPolicy';
 import { PcmChunkHandler } from './HarmonyPcmCapture';
 
 const SAMPLE_RATE: number = 16000;
@@ -199,11 +199,11 @@ export class HarmonyHttpAsrRecognizer {
     const credential: string = HttpAsrConfigurationPolicy.token(config);
     const boundary: string = `----msime-${util.generateRandomUUID(false).replace(/-/g, '')}`;
     // 按请求格式挑请求构造：chat_audio 是带 Base64 录音的 JSON，其余是 multipart。
-    const chat: boolean =
-      HttpAsrConfigurationPolicy.requestFormat(config.asr_provider) === HTTP_ASR_CHAT_AUDIO;
+    const format: string = HttpAsrConfigurationPolicy.requestFormat(config.asr_provider);
+    const chat: boolean = HttpAsrConfigurationPolicy.chat(format);
     const body: ArrayBuffer | string = chat
       ? HttpAsrConfigurationPolicy.chatAudioBody(model,
-        new util.Base64Helper().encodeToStringSync(new Uint8Array(wav)))
+        new util.Base64Helper().encodeToStringSync(new Uint8Array(wav)), format)
       : this.multipart(boundary, model, config.asr_provider, config.language, wav);
     const request: http.HttpRequest = http.createHttp();
     installNoRedirectGuard(request);

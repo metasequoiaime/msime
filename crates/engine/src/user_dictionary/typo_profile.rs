@@ -4,11 +4,11 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, LazyLock, Mutex, RwLock, Weak};
-use std::time::SystemTime;
 
 use rusqlite::{params, params_from_iter, Connection, ToSql};
 
 use super::journal::{open_existing_read_only, open_journal, UNSTORABLE_ENTRY};
+use super::ngram_store::FileStamp;
 use crate::error::{EngineError, Result};
 use crate::pinyin::typos::syllable_typo_kind;
 use crate::types::ShuangpinProfileKind;
@@ -455,13 +455,8 @@ fn load_shuangpin_typo_state(connection: &Connection, state: &mut PinyinTypoStat
     Ok(())
 }
 
-/// `(modified, size)` of a file, `None` when it cannot be read; the journal and its `-wal` together say whether anything was written since the last load.
-type FileStamp = Option<(SystemTime, u64)>;
-
-fn file_stamp(path: &Path) -> FileStamp {
-    let metadata = std::fs::metadata(path).ok()?;
-    Some((metadata.modified().ok()?, metadata.len()))
-}
+/// 主日志和 WAL 的缓存戳；在 Unix 上，同大小、同修改时间的替换仍有不同 inode。
+type JournalStamp = (Option<FileStamp>, Option<FileStamp>);
 
 /// Profiles are shared weakly: one per journal while any engine holds it (TP:22-51).
 static PROFILES: LazyLock<Mutex<HashMap<PathBuf, Weak<PersonalTypoProfile>>>> =
@@ -472,7 +467,7 @@ pub struct PersonalTypoProfile {
     path: PathBuf,
     wal: PathBuf,
     /// Serialises loads and writes; holds the stamp of the files the state was last loaded from, `None` before the first successful load.
-    loaded: Mutex<Option<(FileStamp, FileStamp)>>,
+    loaded: Mutex<Option<JournalStamp>>,
     generation: AtomicU64,
 }
 
@@ -504,8 +499,8 @@ impl PersonalTypoProfile {
         profile
     }
 
-    fn stamp(&self) -> (FileStamp, FileStamp) {
-        (file_stamp(&self.path), file_stamp(&self.wal))
+    fn stamp(&self) -> JournalStamp {
+        (FileStamp::at(&self.path), FileStamp::at(&self.wal))
     }
 
     fn replace(&self, state: PinyinTypoState) {
@@ -528,7 +523,7 @@ impl PersonalTypoProfile {
         }
     }
 
-    /// Reload when the journal's or its `-wal`'s (mtime, size) moved; the generation advances on every reload.
+    /// 日志或 WAL 的缓存戳变化时重读；只有实际纠错内容变化才推进代次。
     pub fn refresh_if_changed(&self) {
         let mut loaded = self
             .loaded
@@ -597,7 +592,7 @@ impl PersonalTypoProfile {
     /// After this profile's own write: read the journal back, or when that fails apply the write to the held state so the session sees it at once (TP:78-91).
     fn reload_after_write(
         &self,
-        loaded: &mut Option<(FileStamp, FileStamp)>,
+        loaded: &mut Option<JournalStamp>,
         patch: impl FnOnce(&mut PinyinTypoState),
     ) {
         let stamp = self.stamp();
@@ -765,6 +760,8 @@ impl PersonalTypoProfile {
 
 #[cfg(test)]
 mod tests {
+    use std::time::SystemTime;
+
     use super::super::journal::test_support::{count, Dir};
     use super::*;
 
@@ -1334,6 +1331,50 @@ mod tests {
             HashMap::from([(XIAOHE, HashSet::from(["mwgfxi".to_owned()]))])
         );
         assert!(state.accepted.is_empty() && state.suppressed.is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn profile_reloads_a_replaced_journal_with_the_same_size_and_mtime() {
+        use std::fs::{self, File};
+
+        let dir = Dir::new();
+        let journal = dir.journal();
+        let connection = Connection::open(&journal).unwrap();
+        super::super::journal::ensure_schema(&connection).unwrap();
+        connection
+            .execute(
+                "INSERT INTO shuangpin_typo_counts(profile, typed, intended, accepted) VALUES ('xiaohe', 'gf', 'gr', 1)",
+                [],
+            )
+            .unwrap();
+        drop(connection);
+
+        let profile = PersonalTypoProfile::shared(&journal);
+        assert!(profile.has_shuangpin_counts());
+        let generation = profile.generation();
+        let original = fs::metadata(&journal).unwrap();
+        let replacement = journal.with_extension("replacement");
+        fs::copy(&journal, &replacement).unwrap();
+        let connection = Connection::open(&replacement).unwrap();
+        connection
+            .execute("DELETE FROM shuangpin_typo_counts", [])
+            .unwrap();
+        drop(connection);
+        File::options()
+            .write(true)
+            .open(&replacement)
+            .unwrap()
+            .set_modified(original.modified().unwrap())
+            .unwrap();
+        fs::rename(replacement, &journal).unwrap();
+        let current = fs::metadata(&journal).unwrap();
+        assert_eq!(current.len(), original.len());
+        assert_eq!(current.modified().unwrap(), original.modified().unwrap());
+
+        profile.refresh_if_changed();
+        assert!(!profile.has_shuangpin_counts());
+        assert!(profile.generation() > generation);
     }
 
     /// 档案看得见自己的写入和别的写入方：计数、抑制按方案分开，代次随之前进；查询不分配。

@@ -87,7 +87,7 @@ extension KeyboardExtensionEditorUITests {
         let raw = try XCTUnwrap(slider.value as? String)
         original = try XCTUnwrap(Double(raw.replacingOccurrences(of: " pt", with: "")))
       }
-      slider.adjust(toNormalizedSliderPosition: (threshold - 14) / 34)
+      slider.adjust(toNormalizedSliderPosition: (threshold - 14) / 50)
       let saved = XCTNSPredicateExpectation(
         predicate: NSPredicate(format: "value == %@", "\(Int(threshold)) pt"), object: slider)
       XCTAssertEqual(XCTWaiter.wait(for: [saved], timeout: 5), .completed)

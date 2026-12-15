@@ -678,6 +678,7 @@ public final class LetterHintPunctuationDeviceSmoke extends DeviceSmoke {
 
     /** 英文角标包含三个非 ASCII 字符，期望表独立于产品字符表。 */
     private void runEnglishSwipeChecks() throws Exception {
+        swipeBase.remove("touch_english_swipe_symbols");
         String letters = "dxcqwertyuiopasfghjklzvbnm";
         // 英文键盘的 X、C 角标从 #9995 起是下划线和反引号（中文键盘仍是 … 和 、），D 仍是非 ASCII 的 ¥。
         String[] symbols = {"¥", "_", "`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0",
@@ -706,6 +707,25 @@ public final class LetterHintPunctuationDeviceSmoke extends DeviceSmoke {
             tap(described("切换到所选输入方案"));
             await(described("切换到英文输入"));
         }
+        swipeBase.put("touch_english_swipe_symbols", new JSONObject().put("x", ";").put("q", "").put("d", "💡"));
+        shellDiscard("am force-stop app.msime.android.test");
+        configureSwipe(true, "up", true, false);
+        tap(described("切换到英文输入"));
+        await(described("切换到所选输入方案"));
+        stage = "custom English hints";
+        swipeUp("x");
+        expect(";");
+        swipeUp("q");
+        expect(";");
+        swipeUp("d");
+        expect(";💡");
+        gestureOption("x", true, "up", ";", false);
+        expect(";💡;");
+        tap(described("切换到所选输入方案"));
+        await(described("切换到英文输入"));
+        swipeUp("x");
+        expect(";💡;…");
+        swipeBase.remove("touch_english_swipe_symbols");
         shellDiscard("am force-stop app.msime.android.test");
         configureSwipe(false, "down", true, false);
         tap(described("切换到英文输入"));

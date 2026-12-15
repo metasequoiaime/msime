@@ -181,7 +181,8 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
         KeyFaceLayout layout = new KeyFaceLayout(frame.touchLayout(), quanpinShift, nineKeyAction,
             PinyinSymbolLayout.active(alternatePinyinHints, false, frame.touchLayout(), engineScheme, "none"),
             corners, marks, languageCycle,
-            visibleSchemes, KeyFaceLayout.shuangpinHints(shuangpinHintsShown ? shuangpinHints : null), nineKeyShuangpin);
+            visibleSchemes, KeyFaceLayout.shuangpinHints(shuangpinHintsShown ? shuangpinHints : null), nineKeyShuangpin,
+            Map.of());
         KeyboardMiniatureFaces.Settings faces = new KeyboardMiniatureFaces.Settings(layout,
             KeyboardMiniatureFaces.idle(selected, engineScheme), style, corners, chinesePunctuation, marks, shuangpinHints,
             shuangpinHintsShown, shuangpinHintScheme, engineScheme == InputSchemeTraits.SHUANGPIN && kind == KeyLayoutStylesPolicy.Kind.FOURTEEN);

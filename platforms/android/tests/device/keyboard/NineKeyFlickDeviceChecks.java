@@ -91,11 +91,16 @@ final class NineKeyFlickDeviceChecks {
             expected += "a";
             expect();
             t.stage = "maximum threshold preserves a short tap";
-            t.putSharedPreference("touch_nine_key_flick_threshold", 48);
+            t.putSharedPreference("touch_nine_key_flick_threshold", 64);
             SystemClock.sleep(1300);
+            // 20 dp 仍在按键内，低于 64 dp 阈值时保持点按触发组字；超界手势应单独测超过 64 dp 的滑动。
             gesture("ABC", 0, -20, false);
             t.await(t.described("编辑拼写"));
             t.tap(t.key("⌫"));
+            expect();
+            t.stage = "maximum threshold still allows flick above 64 dp";
+            gesture("ABC", 0, -70, false);
+            expected += "a";
             expect();
             screenshot("after-result");
             t.stage = "关闭九键字母滑动，空闲时三个方向均按点按，仍能长按输入数字";
@@ -103,6 +108,7 @@ final class NineKeyFlickDeviceChecks {
                 : new JSONObject(new String(originalLocal, StandardCharsets.UTF_8));
             document.getJSONObject("settings").put("platform.android.nine_key_flick_letters", false);
             t.publish(local, document.toString().getBytes(StandardCharsets.UTF_8));
+            t.putSharedPreference("touch_nine_key_flick_threshold", 24);
             t.restartIme();
             editor();
             expected = "";

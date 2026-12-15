@@ -1353,7 +1353,7 @@ final class ImeLayoutRows {
             } else commitHint(symbol);
             return;
         }
-        commitHint(LetterHintTable.hint(input, s.dedicatedEnglish));
+        commitHint(LetterHintTable.hint(input, s.dedicatedEnglish, s.englishSwipeSymbols));
     }
 
     private void commitHint(String hint) {
@@ -1376,7 +1376,7 @@ final class ImeLayoutRows {
 
     /** 英文长按提供字符变体，O 另保留进入拼音键盘的动作。 */
     void showEnglishLetterOptions(Button anchor, String input) {
-        LinearLayout options = showChoiceOptions(anchor, EnglishLetterHoldPolicy.choices(input), choice -> {
+        LinearLayout options = showChoiceOptions(anchor, EnglishLetterHoldPolicy.choices(input, s.englishSwipeSymbols), choice -> {
             if (EnglishLetterHoldPolicy.PINYIN_KEYBOARD.equals(choice)) {
                 dismissNineKeyHoldOptions();
                 s.toggleInputLanguage();
@@ -1879,7 +1879,7 @@ final class ImeLayoutRows {
                 // 轮换键只分走靠侧栏的一格的一半，わ 键仍与中列对齐。
                 if (cycle == LanguageCyclePosition.LEFT) addJapaneseSideKey(row, language, 0.5f);
                 row.addView(japaneseVariantsKey(), LayoutPolicy.weightedMatchParentParams(
-                    cycle == LanguageCyclePosition.LEFT ? 0.5f : 1f));
+                    cycle == LanguageCyclePosition.LEFT && !s.imeFrame.splitCycleLanguageInSidePad() ? 0.5f : 1f));
                 addNineKey(row, s.keyId(japaneseKey(keys.get(9)), KeyPressIds.forJapaneseKeyIndex(9)));
                 row.addView(s.keyId(japaneseKey(keys.get(10)), KeyPressIds.forJapaneseKeyIndex(10)),
                     LayoutPolicy.weightedMatchParentParams(cycle == LanguageCyclePosition.RIGHT ? 0.5f : 1f));

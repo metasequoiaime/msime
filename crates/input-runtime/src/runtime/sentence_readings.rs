@@ -1,4 +1,4 @@
-use super::{scheme_type, InputEngine, Runtime, SchemeType};
+use super::{scheme_type, EngineSnapshot, InputEngine, Runtime, SchemeType};
 use msime_engine::ordering::{DICTIONARY_SOURCES, LATTICE_SOURCE};
 
 impl<E: InputEngine> Runtime<E> {
@@ -75,6 +75,13 @@ impl<E: InputEngine> Runtime<E> {
         };
         let mut order: Vec<usize> = (0..count).filter(|&seat| !hidden(seat)).collect();
         let visible = order.len();
+        promote_long_word_readings(
+            snapshot,
+            primary,
+            self.page_size,
+            &literal_sentence,
+            &mut order,
+        );
         order.extend((0..count).filter(|&seat| hidden(seat)));
         self.hidden_sentence_readings = count - visible;
         if self.hidden_sentence_readings == 0 {
@@ -82,5 +89,47 @@ impl<E: InputEngine> Runtime<E> {
         }
         self.apply_candidate_order(&order);
         true
+    }
+}
+
+fn promote_long_word_readings(
+    snapshot: &EngineSnapshot,
+    primary: usize,
+    page_size: usize,
+    literal_sentence: &impl Fn(usize) -> bool,
+    visible: &mut [usize],
+) {
+    let evidence = |seat| {
+        snapshot
+            .candidate_static_evidence
+            .get(seat)
+            .copied()
+            .flatten()
+    };
+    let Some(primary_evidence) = evidence(primary) else {
+        return;
+    };
+    let minimum_word = primary_evidence.longest_word_characters.max(2);
+    // 给已经折叠长切分的展开表补两个有长词支持的备选。保留首屏和最多五格的固定词位置。
+    let first_page = page_size.max(5);
+    let primary_code = &snapshot.candidate_codes[primary];
+    for insertion in first_page..visible.len().min(first_page + 2) {
+        let best = visible[insertion..]
+            .iter()
+            .enumerate()
+            .take_while(|&(_, &seat)| snapshot.candidate_positions[seat] == 0)
+            .filter_map(|(offset, &seat)| {
+                let candidate = evidence(seat)?;
+                (literal_sentence(seat)
+                    && &snapshot.candidate_codes[seat] == primary_code
+                    && candidate.characters == primary_evidence.characters
+                    && candidate.longest_word_characters > minimum_word)
+                    .then_some((offset, candidate.log_prob_milli_nats))
+            })
+            .max_by_key(|&(offset, score)| (score, std::cmp::Reverse(offset)));
+        let Some((offset, _)) = best else {
+            break;
+        };
+        visible[insertion..=insertion + offset].rotate_right(1);
     }
 }
