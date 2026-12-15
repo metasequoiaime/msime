@@ -27,6 +27,12 @@ export interface PreferenceMapping {
   readonly touchKeyboardLayout: string;
 }
 
+/** 保存触屏方案选择的一份共享偏好。 */
+export interface TouchKeyboardSchemes {
+  enabled: string[];
+  selected: string;
+}
+
 const QUANPIN: SchemeDefinition = {
   id: "QUANPIN",
   preferenceId: "quanpin",
@@ -627,6 +633,18 @@ export class KeyboardScheme {
       (candidate: SchemeDefinition): boolean =>
         candidate.shuangpinProfile === null || candidate === kept,
     );
+  }
+
+  /** 从落盘的启用列表保存选中项。词典尚未就绪的方案只在界面临时隐藏，仍保留在偏好里。 */
+  static pickerSelection(
+    enabled: string[] | undefined,
+    selected: SchemeDefinition,
+  ): TouchKeyboardSchemes {
+    const ids = enabled ?? KeyboardScheme.DEFAULT_ENABLED.map((scheme) => scheme.preferenceId);
+    return {
+      enabled: ids.includes(selected.preferenceId) ? ids : ids.concat(selected.preferenceId),
+      selected: selected.preferenceId,
+    };
   }
 
   /** Shared selection is authoritative; otherwise preserve the applied scheme or use first enabled. */

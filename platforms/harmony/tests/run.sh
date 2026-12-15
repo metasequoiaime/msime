@@ -650,10 +650,8 @@ if ! grep -qF 'this.refreshVoiceMascot();' <<< "$lock_branch" \
   echo "The listening panel must pick the mascot from VoiceListeningPolicy.showsMascot before startVoice can return early and again after LOCK, pass the sticker URI and whether it is recording so the arcs drop at once when recognition starts, keep the disc until the image has loaded, and keep the mascot out of the screen reader" >&2
   exit 1
 fi
-# 双拼纠错坐上首选的显式标记（#10018）：引擎只在那一行带 `confident_correction: true`。读法、读屏后缀、标记色以及展开面板选哪套令牌由 keyboard-logic.test.ts 的 `CorrectionMarkPolicy` 覆盖；会话和视图是 ArkTS，这里钉住接线和每处传进去的令牌：会话把引擎行变成候选栏、展开面板的三处都经 `CorrectionMarkPolicy.confident` 读这个键，翻译页的行一律不标；视图在候选窗、触屏胶囊上的候选字经 `candidateWordColor`、注释释义经 `candidateDetailTint` 换成标记色（两处里不再有没经过它的次要色），展开面板格子经 `CorrectionMarkPolicy.cellTextColor` 用 `expandedSurfaceColors`；两套令牌逐项钉住，交换高亮字色与强调色、换掉画布判断都会失败；两处读屏朗读都接上「已纠正」后缀。去掉空白和换行后比较整段调用，参数换行不影响。
+# 双拼触点纠错首选的三处视图继续使用原有的配色令牌；候选投影和读屏由候选适配器的行为测试覆盖。
 view_body() { sed -n "/^  $1\$/,/^  }\$/p" "$view" | tr -d ' \n'; }
-label_body=$(sed -n '/^  private candidateLabel(candidate: CandidateEntry, index: number): string {$/,/^  }$/p' "$view")
-expanded_label_body=$(sed -n '/^  private expandedLabel(index: number): string {$/,/^  }$/p' "$view")
 primary_body=$(view_body 'candidatePrimaryLine(candidate: CandidateEntry) {')
 cell_body=$(view_body 'candidateCell(candidate: CandidateEntry, index: number) {')
 chip_body=$(view_body 'candidateChip(candidate: CandidateEntry, index: number) {')
@@ -662,8 +660,7 @@ surface_body=$(view_body 'private candidateSurfaceColors(): CorrectionSurfaceCol
 word_body=$(view_body 'private candidateWordColor(candidate: CandidateEntry): string {')
 detail_body=$(view_body 'private candidateDetailTint(candidate: CandidateEntry, base: string): string {')
 expanded_surface_body=$(view_body 'private expandedSurfaceColors(): CorrectionSurfaceColors {')
-if [[ $(grep -cF 'confidentCorrection: CorrectionMarkPolicy.confident(candidate.confident_correction)' "$session") -ne 3 ]] \
-  || ! grep -qF 'fixedPosition: 0, source: 0, translation: null, confidentCorrection: false' "$session" \
+if ! grep -qF 'fixedPosition: 0, source: 0, translation: null, confidentCorrection: false' "$session" \
   || [[ $(grep -oF '.fontColor(this.candidateWordColor(candidate))' <<< "$primary_body" | wc -l) -ne 1 ]] \
   || [[ $(grep -oF '.fontColor(this.candidateDetailTint(candidate,this.candidateDetailColor(candidate.highlighted)))' <<< "$primary_body" | wc -l) -ne 6 ]] \
   || grep -qF '.fontColor(this.candidateDetailColor(candidate.highlighted))' <<< "$primary_body" \
@@ -678,10 +675,8 @@ if [[ $(grep -cF 'confidentCorrection: CorrectionMarkPolicy.confident(candidate.
   || ! grep -qF 'returnCorrectionMarkPolicy.tint(candidate.confidentCorrection,candidate.highlighted,base,this.candidateSurfaceColors());' <<< "$detail_body" \
   || ! grep -qF 'text:this.skin.keyForeground,highlightedText:this.skin.toggleForeground,accent:this.skin.accent' <<< "$expanded_surface_body" \
   || ! grep -qF 'returnCorrectionMarkPolicy.expandedSurface(this.settings.candidateCanvas!==null,this.candidateSurfaceColors(),keyboard);' <<< "$expanded_surface_body" \
-  || grep -qF 'correctionDecoration' "$view" \
-  || ! grep -qF 'CorrectionMarkPolicy.accessibilitySuffix(candidate.confidentCorrection)' <<< "$label_body" \
-  || ! grep -qF 'CorrectionMarkPolicy.accessibilitySuffix(this.expanded[index].confidentCorrection)' <<< "$expanded_label_body"; then
-  echo "KeyboardSession must read confident_correction through CorrectionMarkPolicy for the strip and the expanded panel, and KeyboardView must draw those rows' word and every detail text in the mark colour from the right surface tokens in the candidate window, the touch chip and the expanded grid, and append the screen reader suffix to both labels" >&2
+  || grep -qF 'correctionDecoration' "$view"; then
+  echo "KeyboardView must draw the first corrected candidate and its details using the mark colour from the correct surface" >&2
   exit 1
 fi
 # 2in1 默认选中行的释义、注释和读音到 WCAG AA：颜色规则由 keyboard-logic.test.ts 的 `GlobalTheme.candidateDetail` 覆盖，视图是 ArkTS，这里钉住 `candidateDetailColor` 只在 2in1 走这条规则、触屏候选条仍画次要色。函数体改回只返回次要色，或者去掉 `KeyboardFormFactor.isDesktop()` 的判断，浅色 2in1 的选中行释义都会退回约 4.0:1。
@@ -711,14 +706,12 @@ if ! grep -qF 'constbuilt:number=Math.min(this.expandedBuilt,this.expanded.lengt
   echo "The expanded grid must draw only the cells built so far, rebuild them through ExpandedCandidateBatchPolicy when the list is fetched again, append as it scrolls or resizes and reset when the panel closes" >&2
   exit 1
 fi
-# The expanded grid follows the candidate font size and 候选栏大小 (#10400): the sizes come from keyboard-logic.test.ts's CandidateScalePolicy.expandedFontSize / expandedCellHeight group; the view is ArkTS and does not compile under node, so this pins the wiring: cells draw and measure their span at the scaled font size, and take the scaled height.
-span_body=$(view_body 'private expandedSpan(index: number): number {')
+# 展开格的实际字号和高度仍按候选栏缩放（#10400）；包含标记的单元格跨度由候选适配器的行为测试覆盖。
 if ! grep -qF '.height(this.expandedCellHeight())' <<< "$grid_body" \
   || ! grep -qF '.fontSize(this.expandedFontSize())' <<< "$grid_body" \
-  || ! grep -qF 'ExpandedCandidateLayout.width(this.expanded[index].text,this.expandedFontSize(),' <<< "$span_body" \
   || ! grep -qF 'return CandidateScalePolicy.expandedFontSize(EXPANDED_FONT_SIZE, this.settings.candidateFontSize);' "$view" \
   || ! grep -qF 'return CandidateScalePolicy.expandedCellHeight(EXPANDED_CELL_HEIGHT_VP, this.settings.candidateFontSize,' "$view"; then
-  echo "The expanded grid must size its text, span measurement and cell height through CandidateScalePolicy from the candidate font size and 候选栏大小" >&2
+  echo "The expanded grid must scale its font size and cell height with the candidate bar" >&2
   exit 1
 fi
 # 大屏单手的侧边数字键盘（#10203）：宽度、取值和显示条件由 keyboard-logic.test.ts 的 `OneHandedPolicy` 覆盖；视图、会话和设置桥是 ArkTS，node 下编不了，这里钉住接线：会话按 sidePanel 读共享偏好，视图随设置重读、转屏时按按键这一行的宽度重算，handedKeys 只在 sidePadShown 时画面板，数字和小数点走字面上屏，设置桥按设备形态（含可折叠）报告能力位。
@@ -955,6 +948,7 @@ rm -rf "$toolbar_out"
   "$repo_root/platforms/harmony/entry/src/main/ets/inputmethodextability/ToolbarMoveQueue.ts"
 MSIME_HARMONY_TOOLBAR_OUT="$toolbar_out" node "$here/toolbar-drag.test.cjs"
 node "$here/idle-dictionary-lifecycle.test.cjs"
+node "$here/live-key-feedback-adapter.test.cjs"
 node "$here/dictionary-learning-reset-adapter.test.cjs"
 # 上面已编译所有 tests/*.test.ts；逐个运行它们的输出。遍历源文件而不是输出目录，可以避免已删除测试遗留的旧 .js 被运行。
 for source in "$here"/*.test.ts; do
@@ -965,6 +959,7 @@ node "$here/telemetry-adapter.test.cjs"
 node "$here/shared-dictionary-resources-adapter.test.cjs"
 node "$here/ai-candidate-response-adapter.test.cjs"
 node "$here/candidate-canvas-reload-adapter.test.cjs"
+node "$here/live-skin-mirror-adapter.test.cjs"
 node "$here/skin-import-adapter.test.cjs"
 node "$here/skin-folder-napi.test.cjs"
 # 固定目录 fd 的递归暂存必须拒绝替换和超限；只使用合成文件。
@@ -981,6 +976,8 @@ node "$here/cloud-clipboard-receive-adapter.test.cjs"
 node "$here/nine-key-flick-panel-adapter.test.cjs"
 node "$here/custom-shuangpin-panel-adapter.test.cjs"
 node "$here/shuangpin-separator-adapter.test.cjs"
+node "$here/webdav-settings-sync-adapter.test.cjs"
+node "$here/settings-preference-delivery.test.cjs"
 node "$here/letter-width-panel-adapter.test.cjs"
 node "$here/letter-width-row-adapter.test.cjs"
 node "$here/touch-shuangpin-panel-adapter.test.cjs"

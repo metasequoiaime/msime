@@ -79,6 +79,10 @@ struct Cloud {
     failures: HashMap<&'static str, VecDeque<AccountFailure>>,
     calls: Vec<&'static str>,
     snapshot_uploads: usize,
+    manual_snapshot: Option<Vec<u8>>,
+    additions: Vec<(String, String, i64)>,
+    reject_add_words: HashSet<String>,
+    switch_account_on_download: Option<SharedStorage>,
     /// 每次上传的快照原文，按上传顺序。
     uploaded_snapshots: Vec<String>,
     /// 读常用语时把会话换成另一个账号，模拟跑到一半在别处换了号。
@@ -105,6 +109,10 @@ impl Default for Cloud {
             failures: HashMap::new(),
             calls: Vec::new(),
             snapshot_uploads: 0,
+            manual_snapshot: None,
+            additions: Vec::new(),
+            reject_add_words: HashSet::new(),
+            switch_account_on_download: None,
             uploaded_snapshots: Vec::new(),
             switch_account_on_phrases: None,
         }
@@ -289,6 +297,13 @@ impl AccountApi for FakeApi {
         _: &str,
     ) -> Result<u64, AccountFailure> {
         self.call("snapshot_download")?;
+        if let Some(storage) = self.cloud().switch_account_on_download.take() {
+            *storage.0.lock().unwrap() = Some(saved("another-user", 'b'));
+        }
+        if let Some(bytes) = self.cloud().manual_snapshot.as_ref() {
+            std::fs::write(destination, bytes).unwrap();
+            return Ok(bytes.len() as u64);
+        }
         // 假快照是「修订号 词数」：词数跟 `data_summary` 报的条数一致。
         let cloud = self.cloud();
         std::fs::write(
@@ -297,6 +312,25 @@ impl AccountApi for FakeApi {
         )
         .unwrap();
         Ok(1)
+    }
+    fn add_dictionary(
+        &self,
+        _: msime_client_core::cloud::dictionary::DictionaryKind,
+        code: &str,
+        word: &str,
+        weight: i64,
+        _: &str,
+    ) -> Result<msime_client_services::account::AccountDictionaryChange, AccountError> {
+        let mut cloud = self.cloud();
+        if cloud.reject_add_words.contains(word) {
+            return Err(AccountError::Invalid);
+        }
+        cloud.additions.push((code.into(), word.into(), weight));
+        Ok(msime_client_services::account::AccountDictionaryChange {
+            revision: 2,
+            previous: None,
+            replacement: None,
+        })
     }
     fn dictionary_snapshot_upload(
         &self,
@@ -4086,4 +4120,231 @@ fn a_learned_data_reset_still_succeeds_when_named_dictionaries_cannot_be_requeue
         })
     );
     assert!(user_words(&options).is_empty());
+}
+
+#[test]
+fn manual_merge_only_adds_missing_personal_words_to_either_side() {
+    let fixture = Fixture::new();
+    let here = crate::tests::host_options_with_main_dictionary(&fixture.state_directory);
+    let remote = tempfile::tempdir().unwrap();
+    let there = crate::tests::host_options_with_main_dictionary(remote.path());
+    add_user_word(&there, "ni'hao", "你好", "remote-only");
+    add_user_word(&there, "ni'ma", "你马", "remote-shared");
+    add_user_word(&here, "ni'ma", "你马", "local-shared");
+    add_user_word(&here, "na'shui", "拿水", "local-only");
+    let file = remote.path().join("remote.ndjson");
+    HostLocal {
+        options: Some(there),
+        ..host_local(remote.path(), HostInputs::default())
+    }
+    .export_dictionary(&file)
+    .unwrap();
+    fixture.api.cloud().manual_snapshot = Some(std::fs::read(file).unwrap());
+
+    let merge = |account| manual::merge(&fixture.session, account, here.clone());
+    assert_eq!(
+        merge("another-user").unwrap_err(),
+        "dictionary_account_changed"
+    );
+    assert!(fixture.api.cloud().calls.is_empty());
+    assert_eq!(
+        merge(USER).unwrap(),
+        json!({"sent": 1, "added": 1, "skipped": 0, "more": false})
+    );
+    let mut local_words = user_words(&here);
+    local_words.sort();
+    assert_eq!(local_words, ["你好", "你马", "拿水"]);
+    let cloud = fixture.api.cloud();
+    assert_eq!(cloud.additions, [("na'shui".into(), "拿水".into(), 100)]);
+    assert_eq!(cloud.snapshot_uploads, 0);
+    assert!(!fixture.store.peek().unwrap().enabled);
+}
+
+#[test]
+fn manual_merge_rejects_a_login_change_during_download_before_writing() {
+    let fixture = Fixture::new();
+    let options = crate::tests::host_options_with_main_dictionary(&fixture.state_directory);
+    add_user_word(&options, "ni'hao", "你好", "seed");
+    fixture.api.cloud().switch_account_on_download = Some(fixture.storage.clone());
+    let error = manual::merge(&fixture.session, USER, options.clone()).unwrap_err();
+    assert!(
+        matches!(
+            error.as_str(),
+            "account_cancelled" | "account_identity_changed"
+        ),
+        "{error}"
+    );
+    assert_eq!(user_words(&options), ["你好"]);
+    assert!(fixture.api.cloud().additions.is_empty());
+}
+
+#[test]
+fn manual_merge_skips_entries_rejected_as_invalid_during_upload() {
+    let fixture = Fixture::new();
+    let here = crate::tests::host_options_with_main_dictionary(&fixture.state_directory);
+    let remote = tempfile::tempdir().unwrap();
+    let there = crate::tests::host_options_with_main_dictionary(remote.path());
+    add_user_word(&here, "ni'hao", "你好", "valid-local");
+    add_user_word(&here, "na'shui", "拿水", "invalid-for-cloud");
+    let file = remote.path().join("empty-remote.ndjson");
+    HostLocal {
+        options: Some(there),
+        ..host_local(remote.path(), HostInputs::default())
+    }
+    .export_dictionary(&file)
+    .unwrap();
+    fixture.api.cloud().manual_snapshot = Some(std::fs::read(file).unwrap());
+    fixture.api.cloud().reject_add_words.insert("拿水".into());
+
+    assert_eq!(
+        manual::merge(&fixture.session, USER, here).unwrap(),
+        json!({"sent": 1, "added": 0, "skipped": 1, "more": false})
+    );
+    assert_eq!(
+        fixture.api.cloud().additions,
+        [("ni'hao".into(), "你好".into(), 100)]
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_dictionary_round_requires_opt_in_for_the_current_account() {
+    let fixture = Fixture::new();
+    let local = host_local(&fixture.state_directory, HostInputs::default());
+    let round = || {
+        windows::run_dictionary(
+            &fixture.session,
+            &fixture.store,
+            &local,
+            Trigger::Active,
+            None,
+            NOW,
+            None,
+        )
+        .unwrap()
+    };
+    assert_eq!(round()["reason"], "disabled");
+    assert_eq!(
+        windows::set_enabled(&fixture.session, &fixture.store, "another-user", true, NOW)
+            .unwrap_err(),
+        "dictionary_account_changed"
+    );
+    assert!(!fixture.store.peek().unwrap().enabled);
+    windows::set_enabled(&fixture.session, &fixture.store, USER, true, NOW).unwrap();
+    fixture.storage.save(&saved("other-user", 'c')).unwrap();
+    assert_eq!(round()["reason"], "disabled");
+    assert!(!fixture.store.peek().unwrap().enabled);
+    assert!(fixture.api.cloud().calls.is_empty());
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_dictionary_merge_applies_only_missing_words_without_enqueuing() {
+    let fixture = Fixture::new();
+    let options = crate::tests::host_options_with_main_dictionary(&fixture.state_directory);
+    let local = HostLocal {
+        options: Some(options.clone()),
+        ..host_local(
+            &fixture.state_directory,
+            HostInputs {
+                windows_dictionary: true,
+                ..HostInputs::default()
+            },
+        )
+    };
+    let file = fixture.state_directory.join("synthetic-cloud.ndjson");
+    cloud_snapshot(&file, 2);
+    add_user_word(&options, "ni'ni", "你你", "original");
+    let typing = msime_client_services::dictionary::access::DictionaryAccess::try_session(
+        Path::new(options["user_data"].as_str().unwrap()),
+        Path::new(options["dictionaries"].as_str().unwrap()),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(
+        local.merge_dictionary(&file).unwrap_err().reason,
+        MERGE_PENDING
+    );
+    assert_eq!(user_words(&options), ["你你"]);
+    drop(typing);
+    local.merge_dictionary(&file).unwrap();
+    local.merge_dictionary(&file).unwrap();
+    let mut words = user_words(&options);
+    words.sort();
+    assert_eq!(words, ["你你", "你好"]);
+    assert_eq!(
+        local
+            .personal_store()
+            .unwrap()
+            .read()
+            .unwrap()
+            .pending_count(),
+        0
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_dictionary_round_cancels_another_accounts_snapshot() {
+    use msime_client_core::cloud::snapshot_queue::local_version;
+    use sha2::{Digest, Sha256};
+
+    let fixture = Fixture::new();
+    let options = crate::tests::host_options_with_main_dictionary(&fixture.state_directory);
+    let local = HostLocal {
+        options: Some(options.clone()),
+        snapshot_queue: Some(windows::snapshot_directory(&fixture.store)),
+        ..host_local(&fixture.state_directory, HostInputs::default())
+    };
+    let file = fixture.state_directory.join("previous-account.ndjson");
+    cloud_snapshot(&file, 2);
+    let digest = hex::encode(Sha256::digest(std::fs::read(&file).unwrap()));
+    let version = local_version(None, &"a".repeat(64)).unwrap();
+    let queue = local.queue().unwrap();
+    queue.publish_local_version(&version).unwrap();
+    queue
+        .enqueue(&file, "previous-account", 1, &version, &digest, true)
+        .unwrap();
+
+    windows::set_enabled(&fixture.session, &fixture.store, USER, true, NOW).unwrap();
+    windows::run_dictionary(
+        &fixture.session,
+        &fixture.store,
+        &local,
+        Trigger::Enable,
+        None,
+        NOW,
+        Some(USER),
+    )
+    .unwrap();
+    let request = queue.read().unwrap().request.unwrap();
+    assert_eq!(request.status, SnapshotRequestStatus::Cancelled);
+    assert!(user_words(&options).is_empty());
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_logout_requires_a_new_opt_in_even_if_the_same_account_signs_back_in() {
+    let fixture = Fixture::new();
+    windows::set_enabled(&fixture.session, &fixture.store, USER, true, NOW).unwrap();
+    fixture
+        .session
+        .forget_with_cleanup(|owner| {
+            windows::clear_on_account_exit(&fixture.state_directory, owner);
+        })
+        .unwrap();
+    fixture.storage.save(&saved(USER, 'c')).unwrap();
+    let local = host_local(&fixture.state_directory, HostInputs::default());
+    let result = windows::run_dictionary(
+        &fixture.session,
+        &fixture.store,
+        &local,
+        Trigger::Active,
+        None,
+        NOW,
+        None,
+    )
+    .unwrap();
+    assert_eq!(result["reason"], "disabled");
+    assert!(fixture.api.cloud().calls.is_empty());
 }

@@ -310,9 +310,58 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
                         + generation + ": " + committed);
                 down = android.os.SystemClock.uptimeMillis();
             }
+            checkSymbolVisibility(type, service, loader);
         } finally {
             stylesField.set(service, previous);
             field(type, "dedicatedEnglish").setBoolean(service, previousEnglish);
+        }
+    }
+
+    /** 在刚重建的长空格键盘上切换两个开关，插图用合成位图，避免依赖后台解码的时机。 */
+    private void checkSymbolVisibility(Class<?> type, Object service, ClassLoader loader) throws Exception {
+        Field settings = field(type, "localSettings");
+        Object original = settings.get(service);
+        Constructor<?> snapshot = loader.loadClass("app.msime.android.AndroidLocalSettings$Snapshot")
+            .getDeclaredConstructor(Map.class);
+        snapshot.setAccessible(true);
+        Object stickers = field(type, "imeStickers").get(service);
+        Field left = field(stickers.getClass(), "symbolReturnLeft");
+        Field right = field(stickers.getClass(), "symbolReturnRight");
+        Object oldLeft = left.get(stickers), oldRight = right.get(stickers);
+        Object panel = field(type, "symbolPanel").get(service);
+        View[] images = (View[]) field(panel.getClass(), "headerMascots").get(panel);
+        View button = (View) field(type, "symbolShortcutButton").get(service);
+        Method apply = method(type, "applyLocalSettings");
+        Method render = method(type, "render");
+        Method rowHidden = method(type, "toolbarRowHidden");
+        Field english = field(type, "dedicatedEnglish");
+        android.graphics.Bitmap image = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            left.set(stickers, image);
+            right.set(stickers, image);
+            for (boolean key : new boolean[] {false, true}) {
+                for (boolean art : new boolean[] {false, true}) {
+                    settings.set(service, snapshot.newInstance(Map.of("platform.android.toolbar_hidden", true,
+                        "platform.android.toolbar_symbol", key, "platform.android.symbol_return_mascots", art)));
+                    apply.invoke(service);
+                    render.invoke(service);
+                    check(button.getVisibility() == (key ? View.VISIBLE : View.GONE), "symbol key visibility");
+                    check(button.isEnabled(), "symbol key unavailable with editor and no engine");
+                    for (View side : images)
+                        check(side.getVisibility() == (art ? View.VISIBLE : View.GONE), "symbol header visibility");
+                    check((boolean) rowHidden.invoke(service) == !key, "long-space toolbar height");
+                    english.setBoolean(service, true);
+                    check((boolean) rowHidden.invoke(service) == !key, "English toolbar height changed");
+                    english.setBoolean(service, false);
+                }
+            }
+        } finally {
+            english.setBoolean(service, false);
+            left.set(stickers, oldLeft);
+            right.set(stickers, oldRight);
+            settings.set(service, original);
+            apply.invoke(service);
+            render.invoke(service);
         }
     }
 
@@ -373,6 +422,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             checkClipboardUndoFloating(type, service, panels, header, surface, scroll, cards, density);
             checkClipboardDeleteRestoresPanelAfterAuthentication(type, service, panels, surface);
             checkClipboardSingleDeleteUndo(type, service, panels, cards);
+            checkClipboardOptions(type, service, panels, header, loader);
             check((Boolean) method(panels.getClass(), "clipboardPanelOpen").invoke(panels),
                 "visible clipboard surface is not reported open");
             method(type, "render").invoke(service);
@@ -698,6 +748,48 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             if (child instanceof ViewGroup group) result.addAll(describedViews(group, text));
         }
         return result;
+    }
+
+    /** 关闭分类时回到完整列表，关掉撤销后真实删除不再保留快照或启动倒数。 */
+    private static void checkClipboardOptions(Class<?> type, Object service, Object panels,
+            ViewGroup header, ClassLoader loader) throws Exception {
+        Field settings = field(type, "localSettings");
+        Object original = settings.get(service);
+        Constructor<?> snapshot = loader.loadClass("app.msime.android.AndroidLocalSettings$Snapshot")
+            .getDeclaredConstructor(Map.class);
+        snapshot.setAccessible(true);
+        Method render = method(panels.getClass(), "renderClipboardHistory");
+        Field category = field(panels.getClass(), "clipboardCategory");
+        Object history = field(type, "clipboardHistory").get(service);
+        Method load = history.getClass().getMethod("load");
+        String target = "合成剪贴板记录 6";
+        try {
+            settings.set(service, snapshot.newInstance(Map.of(
+                "platform.android.clipboard_undo_enabled", false,
+                "platform.android.clipboard_categories_visible", false)));
+            category.set(panels, "");
+            render.invoke(panels);
+            check(category.get(panels) == null, "hidden category still filters the history");
+            check(descendant(header, view -> describedAs(view, "选择本机剪贴板分类")) == null,
+                "hidden category picker still visible");
+            check(descendant(header, view -> describedAs(view, "剪贴板分类 本机")) != null,
+                "local tab disappeared together with categories");
+            Object before = item(load.invoke(history), target);
+            check(before != null, "missing synthetic history item");
+            method(type, "removeClipboardItemAfterAuthentication", before.getClass(), boolean.class)
+                .invoke(service, before, false);
+            check(item(load.invoke(history), target) == null, "disabling undo prevented deletion");
+            check(field(type, "clipboardUndoTexts").get(service) == null
+                && ((View) field(type, "clipboardUndoButton").get(service)).getVisibility() == View.GONE,
+                "disabled undo kept a snapshot or a floating action");
+        } finally {
+            settings.set(service, original);
+            if (item(load.invoke(history), target) == null)
+                history.getClass().getMethod("add", String.class).invoke(history, target);
+            render.invoke(panels);
+        }
+        check(descendant(header, view -> describedAs(view, "选择本机剪贴板分类")) != null,
+            "default category picker not restored");
     }
 
     /** #11288：详情底部「插入」「返回」随本机设置保持左对齐或右对齐。 */

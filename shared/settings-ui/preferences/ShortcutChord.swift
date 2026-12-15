@@ -80,6 +80,7 @@ enum ShortcutChord {
     case "enter_quick_phrase": return "快捷短语附加快捷键"
     case "add_selected_word": return "选中文字造词"
     case "open_cloud_clipboard": return "打开云剪贴板"
+    case "open_local_clipboard": return "打开本地剪贴板"
     case "switch_language_shift": return "Shift+Space 中英文切换"
     case "switch_language_ctrl_space": return "Ctrl+Space 中英文切换"
     case "switch_language_ctrl_alt_space": return "Ctrl+Option+Space 中英文切换"

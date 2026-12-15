@@ -14,7 +14,33 @@ public final class OneHandSidePadPolicySmoke {
         parsing();
         everyCondition();
         layouts();
+        splitColumns();
         System.out.println("OneHandSidePadPolicySmoke ok");
+    }
+
+    private static void splitColumns() {
+        check(NineKeySplitPolicy.columns(false, 720, 1080, true, false, 600, NINE, LETTERS, false, false) == null,
+            "主开关默认关闭");
+        check(NineKeySplitPolicy.columns(true, 411, 1080, true, false, 480, NINE, LETTERS, false, false) == null,
+            "外屏横放仍保持完整九键");
+        check(NineKeySplitPolicy.columns(true, 600, 600, false, false, 600, NINE, LETTERS, false, false) == null,
+            "竖屏服从现有开关");
+        check(NineKeySplitPolicy.columns(true, 600, 600, false, true, 600, NINE, LETTERS, false, false)
+            .equals(new NineKeySplitPolicy.Columns(192, 48, 360)), "竖屏最小内屏仍保留死区");
+        check(NineKeySplitPolicy.columns(true, 720, 1080, true, false, 600, NINE, LETTERS, false, false)
+            .equals(new NineKeySplitPolicy.Columns(300, 420, 360)), "宽屏两边贴边");
+        check(NineKeySplitPolicy.columns(true, 720, 1080, true, false, 800, NINE, LETTERS, false, false) == null,
+            "服从用户设置的启用宽度");
+        check(NineKeySplitPolicy.columns(true, 720, 1080, true, false, 600, NINE, SYMBOLS, false, false) == null,
+            "数字层不重复画数字区");
+        check(NineKeySplitPolicy.columns(true, 720, 1080, true, false, 600, NINE, LETTERS, true, false) == null,
+            "浮动优先");
+        check(NineKeySplitPolicy.columns(true, 720, 1080, true, false, 600, NINE, LETTERS, false, true) == null,
+            "手动单手优先");
+        for (int layout : new int[] {KeyboardLayout.STROKE_LAYOUT, KeyboardLayout.ZHUYIN_NINE_KEY_LAYOUT,
+                KeyboardLayout.JAPANESE_NINE_KEY_LAYOUT, KeyboardLayout.STANDARD_TOUCH_LAYOUT})
+            check(NineKeySplitPolicy.columns(true, 720, 1080, true, false, 600, layout, LETTERS, false, false) == null,
+                "不改变其他布局 " + layout);
     }
 
     private static void parsing() {

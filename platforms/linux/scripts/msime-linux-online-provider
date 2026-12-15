@@ -29,7 +29,8 @@ import urllib.parse
 import urllib.request
 
 from msime_provider_runtime import (
-    StoppableUnixStreamServer, disables_ark_seed_thinking, open_server, probe_chat_body,
+    StoppableUnixStreamServer, chat_completion_parameters, disables_ark_seed_thinking, open_server,
+    probe_chat_body,
     volcengine_successor_model,
 )
 from msime_voice_provider_catalog import VOLCENGINE_SUCCESSOR_MODELS
@@ -655,9 +656,10 @@ def ai(query, config):
     if not isinstance(message, dict):
         return None
     body = {"model": config["model"], "stream": False, "temperature": 0.2,
-            "max_tokens": 512, "response_format": {"type": "json_object"},
+            "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": prompt},
                          {"role": "user", "content": json.dumps(message["message"], ensure_ascii=False)}]}
+    body.update(chat_completion_parameters(config["model"]))
     if config["provider"] == "deepseek" or disables_ark_seed_thinking(
             config["provider"], config["endpoint"], config["model"]):
         body["thinking"] = {"type": "disabled"}

@@ -103,6 +103,8 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
   // generation fences those awaits so an obsolete request cannot leak a panel or tear down the
   // panel belonging to a newer request.
   private statusPanelGeneration: number = 0;
+  private statusPanelTail: Promise<void> = Promise.resolve();
+  private pendingStatusPanelRelease: inputMethodEngine.Panel | undefined = undefined;
   private toolbarPosition: [number, number] = [0, 0];
   private readonly toolbarFocus: ToolbarFocus = new ToolbarFocus(
     (error: Object): void => KeyboardLog.error(`toolbar visibility failed: ${describeError(error)}`));
@@ -190,16 +192,31 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
    *
    * Run at creation and again whenever the settings page changes the preferences, so turning the toolbar on or off takes effect without restarting the input method, as the Windows host's config sync does. Whatever is to be closed is closed before anything is opened, since the grant has to be free first.
    */
-  private async reconcileStatusPanels(): Promise<void> {
+  private reconcileStatusPanels(): Promise<void> {
     const generation: number = ++this.statusPanelGeneration;
+    const operation: Promise<void> = this.statusPanelTail.then((): Promise<void> =>
+      this.applyStatusPanelPreferences(generation));
+    // 错误仍由调用方报告，后续偏好更新可以继续申请状态面板。
+    this.statusPanelTail = operation.catch((): void => {});
+    return operation;
+  }
+
+  private async applyStatusPanelPreferences(generation: number): Promise<void> {
+    if (this.tornDown || generation !== this.statusPanelGeneration) return;
+    if (this.pendingStatusPanelRelease !== undefined) {
+      await this.releaseStatusPanel(this.pendingStatusPanelRelease);
+      if (this.tornDown || generation !== this.statusPanelGeneration) return;
+    }
     const session: KeyboardSession = KeyboardSession.shared;
     const wantToolbar: boolean = session.toolbarEnabled();
     const wantBadge: boolean = !wantToolbar && session.modeBadgeEnabled();
     if (!wantToolbar && this.toolbar !== undefined) {
-      this.closeToolbar();
+      await this.closeToolbar();
+      if (this.tornDown || generation !== this.statusPanelGeneration) return;
     }
     if (!wantBadge && this.hud !== undefined) {
-      this.closeModeBadge();
+      await this.closeModeBadge();
+      if (this.tornDown || generation !== this.statusPanelGeneration) return;
     }
     if (wantToolbar && this.toolbar === undefined) {
       await this.openToolbar(generation);
@@ -217,6 +234,13 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
     }
   }
 
+  /** 系统确认释放唯一的状态面板名额之后才能申请下一块。释放失败时由下一轮重试。 */
+  private async releaseStatusPanel(panel: inputMethodEngine.Panel): Promise<void> {
+    this.pendingStatusPanelRelease = panel;
+    await engine.destroyPanel(panel);
+    this.pendingStatusPanelRelease = undefined;
+  }
+
   private async openToolbar(generation: number): Promise<void> {
     let toolbar: inputMethodEngine.Panel | undefined = undefined;
     try {
@@ -224,12 +248,12 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
         type: inputMethodEngine.PanelType.STATUS_BAR
       });
       if (this.tornDown || generation !== this.statusPanelGeneration) {
-        await engine.destroyPanel(toolbar);
+        await this.releaseStatusPanel(toolbar);
         return;
       }
       await toolbar.setUiContent('keyboard/FloatingToolbar');
       if (this.tornDown || generation !== this.statusPanelGeneration) {
-        await engine.destroyPanel(toolbar);
+        await this.releaseStatusPanel(toolbar);
         return;
       }
       this.toolbar = toolbar;
@@ -245,11 +269,9 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
         this.dragToolbar(offsetX, offsetY);
       };
       await this.resizeToolbar(this.density, toolbar);
-      // 更新的一轮 reconcile 可能已接手这块面板（`this.toolbar` 仍是它），但那一轮只调整尺寸、不定位也不显示，准备期间被 `ToolbarFocus` 挡下的焦点也不会重放；所以面板仍归宿主时由这里继续移到右下角并显示，只有面板已被关闭或换掉时才放手。
-      if (this.tornDown || this.toolbar !== toolbar) {
-        if (this.toolbar !== toolbar) {
-          await engine.destroyPanel(toolbar);
-        }
+      // 等待尺寸和位置时设置可能关闭了工具栏，直接归还名额以免旧配置闪出首帧。
+      if (this.tornDown || !KeyboardSession.shared.toolbarEnabled()) {
+        await this.closeToolbar();
         return;
       }
       KeyboardSession.shared.refreshToolbar();
@@ -261,27 +283,21 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
       this.toolbarPosition = [Math.round(this.screenWidth - width - margin),
         Math.round(this.screenHeight - height - margin * 4)];
       await toolbar.moveTo(this.toolbarPosition[0], this.toolbarPosition[1]);
-      if (this.tornDown || this.toolbar !== toolbar) {
-        if (this.toolbar !== toolbar) {
-          await engine.destroyPanel(toolbar);
-        }
+      if (this.tornDown || !KeyboardSession.shared.toolbarEnabled()) {
+        await this.closeToolbar();
         return;
       }
       this.toolbarMoves.attach(toolbar, this.toolbarPosition);
       await toolbar.show();
     } catch (error) {
       KeyboardLog.error(`toolbar unavailable: ${describeError(error)}`);
-      // Same ownership rule as the early exits above: a panel a newer reconcile adopted is still this call's to finish, so a failure gives it up too instead of leaving it unplaced and undraggable.
-      if (toolbar !== undefined) {
+      // 面板未准备好时放手；已经申请释放但失败的面板留给下一轮重试。
+      if (toolbar !== undefined && this.pendingStatusPanelRelease !== toolbar) {
         if (this.toolbar === toolbar) {
-          this.toolbar = undefined;
-          this.toolbarFocus.invalidate();
-          this.toolbarMoves.detach();
-          KeyboardSession.shared.onToolbarResize = undefined;
-          KeyboardSession.shared.onToolbarDragStart = undefined;
-          KeyboardSession.shared.onToolbarDrag = undefined;
+          await this.closeToolbar();
+        } else {
+          await this.releaseStatusPanel(toolbar);
         }
-        engine.destroyPanel(toolbar);
       }
     } finally {
       if (toolbar !== undefined) {
@@ -290,8 +306,9 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
     }
   }
 
-  private closeToolbar(): void {
-    if (this.toolbar === undefined) {
+  private async closeToolbar(): Promise<void> {
+    const toolbar: inputMethodEngine.Panel | undefined = this.toolbar;
+    if (toolbar === undefined) {
       return;
     }
     KeyboardSession.shared.onToolbarResize = undefined;
@@ -299,8 +316,8 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
     KeyboardSession.shared.onToolbarDrag = undefined;
     this.toolbarFocus.invalidate();
     this.toolbarMoves.detach();
-    engine.destroyPanel(this.toolbar);
     this.toolbar = undefined;
+    await this.releaseStatusPanel(toolbar);
   }
 
   private async openModeBadge(generation: number): Promise<void> {
@@ -310,29 +327,26 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
         type: inputMethodEngine.PanelType.STATUS_BAR
       });
       if (this.tornDown || generation !== this.statusPanelGeneration) {
-        await engine.destroyPanel(hud);
+        await this.releaseStatusPanel(hud);
         return;
       }
       await hud.setUiContent('keyboard/InputModeHud');
       if (this.tornDown || generation !== this.statusPanelGeneration) {
-        await engine.destroyPanel(hud);
+        await this.releaseStatusPanel(hud);
         return;
       }
       this.hud = hud;
       ScreenCaptureProtection.protectPanel(hud, this.screenCaptureProtected(), 'mode badge');
       await this.resizeModeBadge(hud);
-      if (this.tornDown || generation !== this.statusPanelGeneration) {
-        if (this.hud !== hud) {
-          await engine.destroyPanel(hud);
-        }
-      }
     } catch (error) {
       // Worth saying but not worth failing over: the keyboard types perfectly well without a badge, and refusing to start because a piece of feedback would not build helps nobody.
       KeyboardLog.error(`mode badge unavailable: ${describeError(error)}`);
-      if (hud !== undefined
-        && (generation === this.statusPanelGeneration || this.hud !== hud)) {
-        if (this.hud === hud) this.hud = undefined;
-        engine.destroyPanel(hud);
+      if (hud !== undefined && this.pendingStatusPanelRelease !== hud) {
+        if (this.hud === hud) {
+          await this.closeModeBadge();
+        } else {
+          await this.releaseStatusPanel(hud);
+        }
       }
     }
   }
@@ -348,15 +362,25 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
     await hud.resize(Math.round(size.widthVp * this.density), Math.round(size.heightVp * this.density));
   }
 
-  private closeModeBadge(): void {
+  private async closeModeBadge(): Promise<void> {
     if (this.hudTimer >= 0) {
       clearTimeout(this.hudTimer);
       this.hudTimer = -1;
     }
-    if (this.hud !== undefined) {
-      engine.destroyPanel(this.hud);
+    const hud: inputMethodEngine.Panel | undefined = this.hud;
+    if (hud !== undefined) {
       this.hud = undefined;
+      await this.releaseStatusPanel(hud);
     }
+  }
+
+  private async closeStatusPanels(): Promise<void> {
+    await this.statusPanelTail;
+    if (this.pendingStatusPanelRelease !== undefined) {
+      await this.releaseStatusPanel(this.pendingStatusPanelRelease);
+    }
+    await this.closeModeBadge();
+    await this.closeToolbar();
   }
 
   /** The settings page saved new preferences and the session has been rebuilt from them. */
@@ -1121,7 +1145,8 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
       if (this.tornDown) return;
       if (mirror !== null) {
         KeyboardSession.shared.useSharedSandbox(mirror, fullMode);
-        SharedStateSync.keyboardSync(mirror, state, fullMode());
+        SharedStateSync.keyboardSync(mirror, state, fullMode(),
+          (document: string): boolean => KeyboardSession.importSettingsFeedback(state, document));
       }
       // 隐私政策的授权由设置应用经共享沙箱镜像过来，上面那次导入之后读。没有授权时下面的匿名注册和使用统计都等着，键盘里的云端功能也不发请求；之后每次获得焦点导入镜像时再读一次（`KeyboardSession.attach`）。
       HarmonyPrivacyConsent.load(state);
@@ -1409,8 +1434,9 @@ export default class KeyboardExtensionAbility extends InputMethodExtensionAbilit
     KeyboardSession.shared.onSurfaceRequested = undefined;
     KeyboardSession.shared.onOpenSettings = undefined;
     KeyboardSession.shared.onPreferencesReloaded = undefined;
-    this.closeModeBadge();
-    this.closeToolbar();
+    void this.closeStatusPanels().catch((error: Object): void => {
+      KeyboardLog.error(`status panel would not destroy: ${describeError(error)}`);
+    });
     const panel: inputMethodEngine.Panel | undefined = this.panel;
     this.panel = undefined;
     if (panel !== undefined) {

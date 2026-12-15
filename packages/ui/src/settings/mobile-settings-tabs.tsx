@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import type { MobilePrimaryPageId } from "./mobile-navigation";
 import { harmonyTabIcon, mobileTabIcon, mobileTabTitle } from "./mobile-tab-helpers";
 import * as settings from "./settings-style";
@@ -27,8 +28,9 @@ export function MobileSettingsTabs<T extends { id: string; title: string; icon: 
   onSelect,
   platform,
 }: MobileSettingsTabsProps<T>) {
+  const text = useSettingsText();
   return (
-    <nav className={settings.mobileTabBar} aria-label="主要功能">
+    <nav className={settings.mobileTabBar} aria-label={text("主要功能", "Main navigation")}>
       {tabs.map((item) => {
         const fluent = platform === "harmony" ? harmonyTabIcon(item.id) : undefined;
         return (
@@ -58,7 +60,10 @@ export function MobileSettingsTabs<T extends { id: string; title: string; icon: 
                     />
                   )}
                 </span>
-                {mobileTabTitle(item.id, item.title)}
+                {text(
+                  mobileTabTitle(item.id, item.title),
+                  item.id === "home" ? "Home" : item.title,
+                )}
               </>
             }
           />
