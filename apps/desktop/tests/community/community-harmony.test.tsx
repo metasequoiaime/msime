@@ -372,6 +372,41 @@ test("tapping a card outside its pill still opens the detail", async () => {
   expect(await screen.findByRole("button", { name: "下载并试用" })).toBeTruthy();
 });
 
+test("the translated detail keeps an active trial across locale changes", async () => {
+  const client = skinClient();
+  const gallery = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <ToastProvider>
+        <CommunityPage theme="light" skins={client} look="harmony" contributions={false} />
+      </ToastProvider>
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(gallery("en"));
+  fireEvent.click(await screen.findByRole("button", { name: "View skin 纸白" }));
+  const download = await screen.findByRole("button", { name: "Download and try" });
+  await waitFor(() => expect((download as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(download);
+  expect(await screen.findByText("Trying 纸白")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Downloaded and trying this skin. Closing this page will restore your previous skin.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Rate 4 stars" })).toBeNull();
+
+  rerender(gallery("zh-CN"));
+  expect(screen.getByText("正在试用：纸白")).toBeTruthy();
+  expect(screen.getByText("已下载并开始试用；关闭此页会恢复原皮肤。")).toBeTruthy();
+  expect(client.download).toHaveBeenCalledExactlyOnceWith(notTaken, "纸白");
+  expect(client.finishTrial).not.toHaveBeenCalled();
+
+  rerender(gallery("en"));
+  fireEvent.click(screen.getByRole("button", { name: "Restore previous skin" }));
+  expect(await screen.findByText("Restored your previous skin.")).toBeTruthy();
+  expect(client.finishTrial).toHaveBeenCalledExactlyOnceWith("trial-1", false);
+  expect(screen.getByRole("button", { name: "Download and try" })).toBeTruthy();
+});
+
 // 手机上的社区皮肤详情画触屏键盘：设置页根部按宿主提供 `touch`，详情预览不再画 Windows 屏幕键盘的 Win、Alt、Caps Lock。
 test("the skin detail on a touch host previews the touch keyboard", async () => {
   render(

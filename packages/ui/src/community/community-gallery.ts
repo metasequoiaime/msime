@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAsyncActionRunner } from "../core/use-async-action";
 import { appendUniqueById } from "./community-helpers";
 import { communityReportedNotice, type CommunityReportReason } from "./community-report-model";
+import { useSettingsText } from "../settings/settings-language";
 import { useAsyncGeneration } from "../settings/use-async-generation";
 
 export type CommunityGalleryPage<T> = {
@@ -63,6 +64,7 @@ const defaultErrorMessage = (failure: unknown) =>
 const defaultNeedsSignIn = () => false;
 
 type GalleryError = { failure: unknown } | { message: string };
+type GalleryNotice = string | readonly [chinese: string, english: string];
 
 export function useCommunityGallery<T extends { id: string }>({
   client,
@@ -70,6 +72,7 @@ export function useCommunityGallery<T extends { id: string }>({
   errorMessage = defaultErrorMessage,
   needsSignIn = defaultNeedsSignIn,
 }: CommunityGalleryOptions<T>) {
+  const text = useSettingsText();
   const [items, setItems] = useState<T[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [listBusy, setListBusy] = useState(true);
@@ -79,7 +82,7 @@ export function useCommunityGallery<T extends { id: string }>({
     setGalleryError(message ? { message } : null);
   }, []);
   const [selected, setSelected] = useState<T | null>(null);
-  const [actionNotice, setActionNotice] = useState("");
+  const [actionNotice, setActionNotice] = useState<GalleryNotice>("");
   const [mineOnly, setMineOnly] = useState(initialMine);
   const [signInRequired, setSignInRequired] = useState(false);
   const [confirmUnpublish, setConfirmUnpublish] = useState(false);
@@ -242,7 +245,10 @@ export function useCommunityGallery<T extends { id: string }>({
         const updated = await client.detail(selected.id);
         if (!isCurrent(generation)) return;
         setSelected(updated);
-        setActionNotice(`已评分：${stars} 星。`);
+        setActionNotice([
+          `已评分：${stars} 星。`,
+          stars === 1 ? "Rated 1 star." : `Rated ${stars} stars.`,
+        ]);
       });
     },
     [actionBusy, client, isCurrent, runAction, selected],
@@ -250,7 +256,7 @@ export function useCommunityGallery<T extends { id: string }>({
 
   /** Applies an owner edit to both the open detail and its gallery card, ignoring a stale client result. */
   const updateSelected = useCallback(
-    async (update: (id: string) => Promise<T>, notice: string) => {
+    async (update: (id: string) => Promise<T>, notice: GalleryNotice) => {
       if (!selected) return;
       const target = selected;
       await runAction(
@@ -267,7 +273,7 @@ export function useCommunityGallery<T extends { id: string }>({
   );
 
   const unpublishSelected = useCallback(
-    async (successMessage: string) => {
+    async (successMessage: GalleryNotice) => {
       if (!selected || actionBusy) return;
       await runAction(async (generation) => {
         await client.unpublish(selected.id);
@@ -293,7 +299,7 @@ export function useCommunityGallery<T extends { id: string }>({
           await report(selected.id, reason, detail);
           if (!isCurrent(generation)) return;
           reported = true;
-          setActionNotice(communityReportedNotice);
+          setActionNotice([communityReportedNotice, "Report received. We’ll review it soon."]);
         },
         { clearNotice: true },
       );
@@ -310,7 +316,7 @@ export function useCommunityGallery<T extends { id: string }>({
     error: error ? ("failure" in error ? errorMessage(error.failure) : error.message) : "",
     selected,
     actionBusy,
-    actionNotice,
+    actionNotice: typeof actionNotice === "string" ? actionNotice : text(...actionNotice),
     mineOnly,
     signInRequired,
     confirmUnpublish,
