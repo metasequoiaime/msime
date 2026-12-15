@@ -1230,6 +1230,32 @@ final class OnboardingUITests: XCTestCase {
   }
 
   @MainActor
+  func testWelcomeLoginSheetReturnsToLastStep() throws {
+    continueAfterFailure = false
+    let app = XCUIApplication()
+    app.launchArguments = ["--reset-onboarding-for-ui-tests"]
+    app.launch()
+    skipSplash(in: app)
+    let next = app.buttons["nextOnboardingButton"]
+    XCTAssertTrue(next.waitForExistence(timeout: 5))
+    for step in 1...3 {
+      XCTAssertTrue(wait(app.staticTexts["onboardingProgress"], until: "label == '\(step) / 4'"))
+      next.tap()
+    }
+    let login = app.buttons["onboardingSignInButton"]
+    let finish = app.buttons["finishOnboardingButton"]
+    XCTAssertTrue(finish.waitForExistence(timeout: 5))
+    if !login.exists && finish.label == "开始使用" { throw XCTSkip("模拟器已有登录会话") }
+    XCTAssertTrue(login.waitForExistence(timeout: 5))
+    login.tap()
+    let close = app.buttons["accountLoginClose"]
+    XCTAssertTrue(close.waitForExistence(timeout: 5))
+    close.tap()
+    XCTAssertTrue(login.waitForExistence(timeout: 5))
+    XCTAssertEqual(app.staticTexts["onboardingProgress"].label, "4 / 4")
+  }
+
+  @MainActor
   func testReplayedWelcomeStartRespondsOutsideText() {
     let app = XCUIApplication()
     app.launchArguments = ["-hasCompletedOnboarding", "YES"]
@@ -1806,6 +1832,43 @@ final class OnboardingUITests: XCTestCase {
     XCTAssertTrue(confirm.waitForExistence(timeout: 5))
     confirm.tap()
     XCTAssertFalse(app.buttons["savedSkin_" + name].waitForExistence(timeout: 2))
+  }
+
+  @MainActor
+  func testCustomSkinCanUseSystemBackdrop() {
+    let app = XCUIApplication()
+    app.launchArguments = ["-hasCompletedOnboarding", "YES"]
+    func openEditor() {
+      let settingsLink = app.buttons["skinSettingsLink"]
+      XCTAssertTrue(settingsLink.waitForExistence(timeout: 10))
+      settingsLink.tap()
+      app.buttons["skinTab-1"].tap()
+      tapRevealed("customSkinEditorLink", in: app)
+    }
+    app.launch()
+    openEditor()
+    let swatch = app.buttons["skinBackgroundPreset_5"]
+    XCTAssertTrue(swatch.waitForExistence(timeout: 5))
+    swatch.tap()
+    let native = app.buttons["skinEditorNativeBackground"]
+    XCTAssertTrue(native.isHittable)
+    XCTAssertTrue(swatch.isSelected)
+    native.tap()
+    XCTAssertTrue(native.isSelected)
+    XCTAssertFalse(swatch.isSelected)
+    XCTAssertTrue(app.otherElements["fullKeyboardSkinPreview"].exists)
+    let screenshot = XCTAttachment(screenshot: app.screenshot())
+    screenshot.name = "12305-after"
+    screenshot.lifetime = .keepAlways
+    add(screenshot)
+    app.buttons["applyCustomSkin"].tap()
+    app.terminate()
+    app.launch()
+    openEditor()
+    XCTAssertTrue(native.isSelected)
+    native.tap()
+    XCTAssertFalse(native.isSelected)
+    XCTAssertTrue(swatch.isSelected)
   }
 
   @MainActor

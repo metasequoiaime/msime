@@ -2405,6 +2405,49 @@ fn candidate_translation_scope_defaults_to_highlighted_for_new_and_legacy_docume
 }
 
 #[test]
+fn candidate_correction_display_defaults_to_full_and_round_trips() {
+    use crate::preferences::CandidateCorrectionDisplay;
+    let defaults = Preferences::default();
+    assert_eq!(
+        defaults.candidate_correction_display,
+        CandidateCorrectionDisplay::Full
+    );
+    let written = serde_json::to_value(&defaults).unwrap();
+    assert!(!written
+        .as_object()
+        .unwrap()
+        .contains_key("candidate_correction_display"));
+    let mut legacy = written.clone();
+    legacy["candidate_correction_display"] = serde_json::json!("hidden");
+    let parsed = serde_json::from_value::<Preferences>(legacy).unwrap();
+    assert_eq!(
+        parsed.candidate_correction_display,
+        CandidateCorrectionDisplay::Hidden
+    );
+    for (raw, expected) in [
+        ("full", CandidateCorrectionDisplay::Full),
+        ("marker", CandidateCorrectionDisplay::Marker),
+        ("hidden", CandidateCorrectionDisplay::Hidden),
+        ("future", CandidateCorrectionDisplay::Full),
+    ] {
+        let mut document = written.clone();
+        document["candidate_correction_display"] = serde_json::json!(raw);
+        let parsed = serde_json::from_value::<Preferences>(document).unwrap();
+        assert_eq!(parsed.candidate_correction_display, expected, "{raw}");
+    }
+    let marker = Preferences {
+        candidate_correction_display: CandidateCorrectionDisplay::Marker,
+        ..defaults
+    };
+    let round_tripped =
+        serde_json::from_str::<Preferences>(&serde_json::to_string(&marker).unwrap()).unwrap();
+    assert_eq!(
+        round_tripped.candidate_correction_display,
+        CandidateCorrectionDisplay::Marker
+    );
+}
+
+#[test]
 fn candidate_badge_defaults_follow_windows_factory_config() {
     let defaults = Preferences::default();
     assert!(defaults.candidate_fixed_badge);
@@ -4678,6 +4721,7 @@ fn custom_theme_round_trips_every_part() {
         },
         keyboard: Some(TouchKeyboardSkinDesign {
             background: 0x123456,
+            ios_native_background: Some(true),
             photo: Some("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=".into()),
             ..TouchKeyboardSkinDesign::default()
         }),
@@ -4699,6 +4743,15 @@ fn custom_theme_round_trips_every_part() {
     assert_eq!(value["candidate_skin"], "sakura.v2");
     assert_eq!(value["candidate_colors"]["border"], "#707070");
     assert_eq!(value["keyboard"]["background"], 0x123456);
+    assert_eq!(value["keyboard"]["iosNativeBackground"], true);
+    let mut legacy_design = value["keyboard"].clone();
+    legacy_design
+        .as_object_mut()
+        .unwrap()
+        .remove("iosNativeBackground");
+    let legacy: TouchKeyboardSkinDesign = serde_json::from_value(legacy_design.clone()).unwrap();
+    assert_eq!(legacy.ios_native_background, None);
+    assert_eq!(serde_json::to_value(legacy).unwrap(), legacy_design);
     assert_eq!(
         serde_json::from_value::<CustomTheme>(value).unwrap(),
         custom_theme
@@ -4780,6 +4833,7 @@ fn custom_theme_keyboard_matches_apple_fields_and_bounds() {
         photo: Some("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=".into()),
         photo_shade: Some(0.8),
         photo_position: Some(1.0),
+        ios_native_background: None,
     };
     let preferences = Preferences {
         global_theme: crate::theme::GlobalTheme::Custom,
@@ -5163,6 +5217,7 @@ fn navigation_accepts_windows_candidate_arrow_alias() {
     let parsed: NavigationPreferences = serde_json::from_value(value).unwrap();
     assert!(!parsed.arrows);
     assert!(parsed.mouse_wheel);
+    assert!(!parsed.tab_moves_candidate);
     // 旧文档没有这个键时按出厂值读作开（Windows `candidate_horizontal_arrow_navigation` 出厂关，差异已记录）。
     assert!(parsed.left_right);
 }
@@ -5206,6 +5261,7 @@ fn navigation_defaults_and_independent_flags_roundtrip() {
             comma_period: false,
             brackets: true,
             tab: false,
+            tab_moves_candidate: true,
             page_up_down: false,
             mouse_wheel: false,
             arrows: false,

@@ -33,6 +33,7 @@ struct CustomKeyboardSkin: Codable, Equatable, Hashable, Sendable {
   var photo: Data?
   var photoShade: Double?
   var photoPosition: Double?
+  var iosNativeBackground: Bool?
 
 
   var normalized: Self {
@@ -51,6 +52,7 @@ struct CustomKeyboardSkin: Codable, Equatable, Hashable, Sendable {
     result.patternOpacity = patternOpacity.map { $0.isFinite ? SharedNumber.clamped($0, to: 0...0.5) : 0.15 }
     result.photoShade = photoShade.map { $0.isFinite ? SharedNumber.clamped($0, to: 0...0.8) : 0.25 }
     result.photoPosition = photoPosition.map { $0.isFinite ? SharedNumber.clamped($0, to: 0...1) : 0.5 }
+    result.iosNativeBackground = iosNativeBackground == true ? true : nil
     if let photo, photo.count > 512_000 { result.photo = nil }
     result.pattern = (0...3).contains(pattern) ? pattern : 0
     return result

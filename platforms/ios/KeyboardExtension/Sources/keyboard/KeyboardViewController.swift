@@ -3094,7 +3094,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // Truncate the tail. The head of a spelling is what tells the typist where a long composition
     // went wrong, so dropping it is dropping the useful half.
     preeditConfiguration.titleLineBreakMode = .byTruncatingTail
-    preeditConfiguration.baseForegroundColor = KeyboardTheme.current.secondary
+    preeditConfiguration.baseForegroundColor = KeyboardTheme.current.panelSecondary
     preeditConfiguration.titleTextAttributesTransformer = Self.preeditTransformer(scale: preeditFontScale)
     preeditButton.configuration = preeditConfiguration
     preeditButton.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
@@ -3447,7 +3447,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       configuration.title = title
       configuration.image = symbol.flatMap { UIImage(systemName: $0) }
       configuration.preferredSymbolConfigurationForImage = .init(pointSize: 18, weight: .regular)
-      configuration.baseForegroundColor = skin.keyForeground
+      configuration.baseForegroundColor = skin.panelForeground
       configuration.contentInsets = .zero
       configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
         var attributes = attributes
@@ -3891,7 +3891,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         attributes.font = .systemFont(ofSize: size)
         return attributes
       }
-      configuration.baseForegroundColor = KeyboardTheme.current.keyForeground
+      configuration.baseForegroundColor = KeyboardTheme.current.panelForeground
       configuration.background.backgroundColor = .clear
       configuration.background.customView = nil
       configuration.background.strokeWidth = 0
@@ -7852,11 +7852,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     renderCandidateStrip()
   }
 
-  /// 候选行的展开控件：一条 1×22 细线，后面是按键前景色的 40pt 箭头，候选网格打开时箭头翻转。
+  /// 候选行的展开控件含一条 1×22 分隔线和 40pt 箭头，候选网格打开时箭头翻转。
   private func configureExpandButton() {
     var configuration = UIButton.Configuration.plain()
     configuration.image = KeyboardIcon.candidateExpand.image(pointSize: Self.expandIconSide)
-    configuration.baseForegroundColor = KeyboardTheme.current.keyForeground
+    configuration.baseForegroundColor = KeyboardTheme.current.panelForeground
     configuration.contentInsets = .zero
     expandCandidatesButton.configuration = configuration
     expandCandidatesButton.accessibilityLabel = "展开全部候选"
@@ -8275,8 +8275,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       let skin = KeyboardTheme.current
       bar.update(display: editorSpelling.display, editing: spelling.text, caret: spelling.caret,
                  keyGrid: editorSpelling.keyGrid, letterGroups: editorSpelling.letterGroups,
-                 foreground: candidatePalette?.text ?? skin.keyForeground,
-                 accent: candidatePalette?.accent ?? skin.accent)
+                 foreground: candidatePalette?.text ?? skin.panelForeground,
+                 accent: candidatePalette?.accent ?? skin.panelAccent)
     }
     guard bar.isHidden == spellingEditorOpen else { return }
     bar.isHidden = !spellingEditorOpen
@@ -10832,7 +10832,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private func makeCandidateButton(index: Int) -> KeyboardKeyButton {
     var configuration = UIButton.Configuration.plain()
     configuration.titleLineBreakMode = .byTruncatingTail
-    configuration.baseForegroundColor = KeyboardTheme.current.keyForeground
+    configuration.baseForegroundColor = KeyboardTheme.current.panelForeground
     configuration.contentInsets = Self.candidateChipInsets
     // 只有首个词块（空格会上屏的那个）带底色（`updateCandidateButton`）；其余直接放在键盘背景上。
     configuration.background.backgroundColor = .clear
@@ -10952,7 +10952,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let skin = KeyboardTheme.current
     // 关闭「空格确认」时，首个候选不再默认高亮，只有按空格选中（`converting`）时才高亮当前候选。
     let primaryHighlighted = number == 1 && spaceConfirmEnabled
-    let annotationColor = (primaryHighlighted || converting ? candidatePalette?.selectedTranslation : nil) ?? candidatePalette?.secondary ?? skin.secondary
+    let textHasKeyFill = primaryHighlighted && !converting
+    let annotationColor = (primaryHighlighted || converting ? candidatePalette?.selectedTranslation : nil)
+      ?? candidatePalette?.secondary ?? (textHasKeyFill ? skin.secondary : skin.panelSecondary)
     if let palette = candidatePalette, !palette.usesKeyboardStyle {
       // canvas 首选用选中色，其余透明；既有桌面配色保留「首选高亮」取色器的 hover 语义。
       configuration.background.customView = (primaryHighlighted || converting) && palette.showSelectedBar
@@ -10987,14 +10989,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let pinned = markers.contains(where: \.pinned)
     // 坐了首选的双拼纠错（`confident_correction`）同样用强调色画字；键盘自己的配色里首选本来就用 `candidateAccent` 画字，所以它的纠错注释（纠错前的拼写）和释义行也改用这个颜色，不画次要色，和没坐首选的纠错区分开。桌面调色板下首个词块画在选中底色上，调色板给了那里的颜色就照用（字用选中文字色，注释用选中翻译色、其次选中文字色），都没给才用强调色：微信外观的选中底色就是强调色，强调色的字会看不见。展开网格是同一条规则（`KeyboardCandidatePanelView.makeChip`）。
     // 首个词块（开启空格确认时）或当前空格高亮的词块用皮肤的 `candidateAccent`（浅色季节配色加深到 AA），其余位置的固定词仍用强调色。
-    let accent = candidatePalette?.accent ?? ((primaryHighlighted || converting) ? skin.candidateAccent : skin.accent)
+    let accentOnKey = (primaryHighlighted || converting) ? skin.candidateAccent : skin.accent
+    let accent = candidatePalette?.accent
+      ?? (skin.design?.iosNativeBackground == true && !textHasKeyFill ? skin.panelAccent : accentOnKey)
     let onSelectedFill = candidatePalette != nil && (primaryHighlighted || converting)
     let captionColor = confidentCorrection
       ? (onSelectedFill ? candidatePalette?.selectedTranslation ?? candidatePalette?.selectedText : nil) ?? accent : annotationColor
     configuration.baseForegroundColor = pinned || selected
       ? (selected ? candidatePalette?.selectedText : nil) ?? accent
       : confidentCorrection ? (onSelectedFill ? candidatePalette?.selectedText : nil) ?? accent
-      : (primaryHighlighted ? candidatePalette?.selectedText : nil) ?? candidatePalette?.text ?? skin.keyForeground
+      : (primaryHighlighted ? candidatePalette?.selectedText : nil) ?? candidatePalette?.text ?? skin.panelForeground
     // 在线占位行画成次要色，和真候选区分开（#6888）。
     if aiPlaceholder { configuration.baseForegroundColor = annotationColor }
     // The 훈음 is drawn whole, like an inline hint was, so the chip widens to it rather than cutting it to the gloss column; the glosses under it fit that width.
@@ -12375,9 +12379,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     updateSpellingStrip()
     updateSpaceKeyTitle()
     exitLocalModeButton.configuration?.baseForegroundColor = candidatePalette?.accent ?? skin.accent
-    preeditButton.configuration?.baseForegroundColor = candidatePalette?.preeditText ?? candidatePalette?.secondary ?? skin.secondary
-    expandCandidatesButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.keyForeground
-    closePredictionButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.keyForeground
+    preeditButton.configuration?.baseForegroundColor = candidatePalette?.preeditText ?? candidatePalette?.secondary ?? skin.panelSecondary
+    expandCandidatesButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.panelForeground
+    closePredictionButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.panelForeground
     expandDivider.backgroundColor = skin.hairline
     adjustOverlay?.apply(skin: skin)
     oneHandGutter.apply(skin: skin)
@@ -12533,9 +12537,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     candidatePanel?.applyAppearance(palette: candidatePalette, canvas: candidateCanvasSkin)
     candidatePanel?.canvasVisible = candidateCanvasActive
     exitLocalModeButton.configuration?.baseForegroundColor = candidatePalette?.accent ?? skin.accent
-    preeditButton.configuration?.baseForegroundColor = candidatePalette?.preeditText ?? candidatePalette?.secondary ?? skin.secondary
-    expandCandidatesButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.keyForeground
-    closePredictionButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.keyForeground
+    preeditButton.configuration?.baseForegroundColor = candidatePalette?.preeditText ?? candidatePalette?.secondary ?? skin.panelSecondary
+    expandCandidatesButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.panelForeground
+    closePredictionButton.configuration?.baseForegroundColor = candidatePalette?.text ?? skin.panelForeground
     temporaryUndoButton.configuration?.baseForegroundColor = candidatePalette?.accent ?? skin.accent
     renderCandidateStrip()
   }

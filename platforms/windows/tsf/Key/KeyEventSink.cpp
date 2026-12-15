@@ -29,6 +29,7 @@
 #include "../HostPrediction.h"
 #include "../../common/PipeMetadata.h"
 #include "../../common/SecondThirdCandidatePolicy.h"
+#include "../../common/ShiftCandidatePolicy.h"
 #include "../../common/WubiCandidateSelectionPolicy.h"
 #include "../../common/VimMode.h"
 #include "../../common/TrilingualCycle.h"
@@ -37,6 +38,7 @@
 #include "../../../common/ToggleHotkeyChord.h"
 #include "../HostConfiguration.h"
 #include "../../compat/WindowsVersion.h"
+#include "../../src/input/InputKeyPolicy.h"
 #include <atomic>
 #include <chrono>
 #include "../../../../shared/contracts/ipc_negotiation.h"
@@ -179,6 +181,8 @@ struct DeferredShadowState
     // Korean and Zhuyin: whether the composition's list is open once the keys ahead have run (see project_korean_hanja_key).
     bool koreanHanjaListOpen = false;
     bool phraseActive = false;
+    // 与 KeyCompositionState::ordinaryComposition 一致：只在无局部模式、专用英文、联想和面板组码时允许小键盘数字原样提交。
+    bool ordinaryComposition = true;
     bool projectionValid = true;
 };
 
@@ -203,6 +207,48 @@ bool IsBareModifierKey(UINT code)
     }
 }
 
+// 组字首键可能进入局部模式的触发字符（与 Engine 的 local_mode_for_entry / local_mode_for_symbol 对应）。
+bool IsPotentialLocalModePrefix(WCHAR wch)
+{
+    switch (wch)
+    {
+    case L'U':
+    case L'T':
+    case L'K':
+    case L'E':
+    case L'M':
+    case L'J':
+    case L'Y':
+    case L'R':
+    case L'V':
+    case L'C':
+    case L'S':
+    case L'/':
+    case L'@':
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool DeferredShadowAllowsNumpadRawCommit(const DeferredShadowState &shadow, int scheme)
+{
+    const bool commandMode =
+        !shadow.rawInput.empty() && shadow.rawInput.front() == L'/' &&
+        Global::CommandModeEnabled.load(std::memory_order_relaxed);
+    const bool mentionMode =
+        !shadow.rawInput.empty() && shadow.rawInput.front() == L'@' &&
+        Global::MentionModeEnabled.load(std::memory_order_relaxed);
+    return (shadow.inputLength > 0 || shadow.phraseActive) &&
+           shadow.ordinaryComposition &&
+           msime::windows::scheme::NumpadCommitsRaw(scheme) &&
+           !shadow.unicodeMode && !shadow.urlMode && !commandMode && !mentionMode &&
+           !Global::DedicatedEnglish.active(GetTickCount64()) &&
+           !Global::IsExpressionModeComposition(
+               shadow.rawInput.c_str(), shadow.rawInput.size(),
+               Global::ExpressionModeEnabled.load(std::memory_order_relaxed));
+}
+
 void ApplyDeferredKeyState(DeferredShadowState &shadow, const _KEYSTROKE_STATE &keyState, WCHAR wch = 0,
                            UINT code = 0)
 {
@@ -215,6 +261,7 @@ void ApplyDeferredKeyState(DeferredShadowState &shadow, const _KEYSTROKE_STATE &
         shadow.urlMode = false;
         shadow.koreanHanjaListOpen = false;
         shadow.phraseActive = false;
+        shadow.ordinaryComposition = true;
     };
 
     switch (keyState.Function)
@@ -227,11 +274,24 @@ void ApplyDeferredKeyState(DeferredShadowState &shadow, const _KEYSTROKE_STATE &
             clearComposition();
             break;
         }
+        // 普通中文组字里的小键盘数字会立即原样上屏并结束当前组字，后续排队键应看到空闲状态。
+        if (msime::windows::is_numpad_digit_character(code, wch) &&
+            DeferredShadowAllowsNumpadRawCommit(
+                shadow, Global::InputModeScheme.load(std::memory_order_relaxed)))
+        {
+            clearComposition();
+            break;
+        }
         // A Korean letter, or a key Zhuyin spells with, closes the open list and keeps composing.
         shadow.koreanHanjaListOpen = false;
-        if (shadow.inputLength == 0)
+        if (shadow.inputLength == 0 && !shadow.phraseActive)
         {
             shadow.unicodeMode = (wch == L'U');
+            shadow.ordinaryComposition = !keyState.groupedPanelKey && !IsPotentialLocalModePrefix(wch);
+        }
+        else if (keyState.groupedPanelKey)
+        {
+            shadow.ordinaryComposition = false;
         }
         shadow.caret = min(shadow.caret, shadow.rawInput.size());
         if (shadow.rawInput.size() < MAX_PINYIN_LENGTH && wch != L'\0')
@@ -265,6 +325,7 @@ void ApplyDeferredKeyState(DeferredShadowState &shadow, const _KEYSTROKE_STATE &
         shadow.unicodeMode = (wch == L'U');
         shadow.urlMode = false;
         shadow.koreanHanjaListOpen = false;
+        shadow.ordinaryComposition = !keyState.groupedPanelKey && !IsPotentialLocalModePrefix(wch);
         break;
     case FUNCTION_BACKSPACE:
         // 有暂存词段时删空可能恢复读音或上屏，等 Runtime 返回后再分类后续键。
@@ -272,18 +333,24 @@ void ApplyDeferredKeyState(DeferredShadowState &shadow, const _KEYSTROKE_STATE &
         shadow.caret = min(shadow.caret, shadow.rawInput.size());
         if (shadow.caret > 0)
         {
+            const bool wasUrlMode = shadow.urlMode;
             const WCHAR removed = shadow.rawInput[shadow.caret - 1];
             shadow.rawInput.erase(shadow.caret - 1, 1);
             --shadow.caret;
             shadow.urlMode = Global::UrlModeAfterDeletion(shadow.urlMode, shadow.rawInput.c_str(),
                                                           shadow.rawInput.size(), removed,
                                                           shadow.caret == shadow.rawInput.size());
+            if (wasUrlMode && !shadow.urlMode)
+            {
+                shadow.ordinaryComposition = true;
+            }
         }
         shadow.inputLength = shadow.rawInput.size();
         if (shadow.inputLength == 0)
         {
             shadow.candidateActive = false;
             shadow.unicodeMode = false;
+            shadow.ordinaryComposition = true;
         }
         break;
     case FUNCTION_BACKSPACE_SEGMENT:
@@ -317,17 +384,23 @@ void ApplyDeferredKeyState(DeferredShadowState &shadow, const _KEYSTROKE_STATE &
         shadow.caret = min(shadow.caret, shadow.rawInput.size());
         if (shadow.caret < shadow.rawInput.size())
         {
+            const bool wasUrlMode = shadow.urlMode;
             const WCHAR removed = shadow.rawInput[shadow.caret];
             shadow.rawInput.erase(shadow.caret, 1);
             shadow.urlMode = Global::UrlModeAfterDeletion(shadow.urlMode, shadow.rawInput.c_str(),
                                                           shadow.rawInput.size(), removed,
                                                           shadow.caret == shadow.rawInput.size());
+            if (wasUrlMode && !shadow.urlMode)
+            {
+                shadow.ordinaryComposition = true;
+            }
         }
         shadow.inputLength = shadow.rawInput.size();
         if (shadow.inputLength == 0)
         {
             shadow.candidateActive = false;
             shadow.unicodeMode = false;
+            shadow.ordinaryComposition = true;
         }
         break;
     case FUNCTION_MOVE_RIGHT:
@@ -678,6 +751,7 @@ void CMetasequoiaIME::_UninitBareShiftKeyboardHook()
     }
 
     _bareShiftDownMask = 0;
+    _bareShiftOverlapped = false;
     _bareShiftArmed = false;
     _bareShiftFocusGeneration = 0;
     _bareShiftExpireTick = 0;
@@ -704,6 +778,7 @@ LRESULT CALLBACK CMetasequoiaIME::_BareShiftKeyboardHookProc(int code, WPARAM wP
                 {
                     if (owner->_bareShiftDownMask == 0)
                     {
+                        owner->_bareShiftOverlapped = false;
                         owner->_staleModifierMaskAfterFocusLoss &=
                             ~msime::windows::kModifierHotkeyShift;
                         owner->_bareShiftArmed = !IsOtherKeyboardKeyDown(
@@ -717,6 +792,8 @@ LRESULT CALLBACK CMetasequoiaIME::_BareShiftKeyboardHookProc(int code, WPARAM wP
                         owner->_bareShiftExpireTick =
                             GetTickCount64() + static_cast<ULONGLONG>(kModifierHotkeyToggleLimit.count());
                     }
+                    if ((owner->_bareShiftDownMask & ~shiftBit) != 0)
+                        owner->_bareShiftOverlapped = true;
                     owner->_bareShiftDownMask |= shiftBit;
                 }
             }
@@ -730,7 +807,8 @@ LRESULT CALLBACK CMetasequoiaIME::_BareShiftKeyboardHookProc(int code, WPARAM wP
                     owner->_bareShiftArmed = false;
                     if (shouldPost && owner->_msgWndHandle != nullptr)
                     {
-                        PostMessage(owner->_msgWndHandle, WM_BareShiftRelease, owner->_bareShiftSequence, 0);
+                        PostMessage(owner->_msgWndHandle, WM_BareShiftRelease, owner->_bareShiftSequence,
+                                    owner->_bareShiftOverlapped ? 0 : MAKELPARAM(virtualKey, scanCode));
                     }
                 }
             }
@@ -754,12 +832,12 @@ void CMetasequoiaIME::_MarkBareShiftHandled()
     }
 }
 
-void CMetasequoiaIME::_HandleHookedBareShiftRelease(UINT sequence)
+void CMetasequoiaIME::_HandleHookedBareShiftRelease(UINT sequence, UINT virtualKey, UINT scanCode)
 {
     if (_bareShiftHook == nullptr || sequence == 0 || sequence != _bareShiftSequence ||
         sequence == _bareShiftHandledSequence || _bareShiftFocusGeneration != _deferredKeyFocusGeneration ||
         !Global::g_connected || _pThreadMgr == nullptr || _pCompositionProcessorEngine == nullptr ||
-        (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0 || !FanyUtils::ReadConfiguredSwitchLanguageHotkeys().shift)
+        (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0)
     {
         return;
     }
@@ -783,8 +861,7 @@ void CMetasequoiaIME::_HandleHookedBareShiftRelease(UINT sequence)
         return;
     }
 
-    BOOL eaten = FALSE;
-    const bool queued = _QueueInputHotkey(context, Global::MetasequoiaIMEGuidImeModePreserveKey, &eaten);
+    const bool queued = _QueueBareShiftTap(context, virtualKey, scanCode, virtualKey != 0);
     DebugTsfIssue47(L"bare-shift-hook-release", FANY_IME_NO_REQUEST_ID, VK_SHIFT, L'\0', 0, 0, queued ? 1 : 0,
                     _IsComposing(),
                     _pCompositionProcessorEngine ? _pCompositionProcessorEngine->GetVirtualKeyLength() : 0, S_OK);
@@ -997,7 +1074,8 @@ bool CMetasequoiaIME::_MatchModifierReleaseHotkey(WPARAM wParam, _Out_ GUID *hot
     // 布防记录证明这次单按过；不依赖宿主可能陈旧的 GetKeyState。
     if (IsShiftVk(code) && _shiftHotkeyArmed)
     {
-        const bool fire = now < _modifierHotkeyExpire && FanyUtils::ReadConfiguredSwitchLanguageHotkeys().shift;
+        const auto hotkeys = FanyUtils::ReadConfiguredSwitchLanguageHotkeys();
+        const bool fire = now < _modifierHotkeyExpire && (hotkeys.shift || hotkeys.shift_select_candidates);
         _shiftHotkeyArmed = false;
         _ctrlHotkeyArmed = false;
         if (fire)
@@ -1045,6 +1123,12 @@ bool CMetasequoiaIME::_QueueCapsLockTap(_In_ ITfContext *pContext, WPARAM wParam
     }
     // 撤回的那一下带自注入标记，OnTestKeyDown 直接放行、不会再记大写锁定状态，所以在这里记成关。Server 的低级钩子也计入那一下，随后推来的状态同样是关。
     Global::CapsLockEnabled.store(false, std::memory_order_relaxed);
+    if (auto *host = _pCompositionProcessorEngine ? _pCompositionProcessorEngine->GetHostEngineAdapter() : nullptr;
+        host && host->valid())
+    {
+        std::string ignored, error;
+        (void)host->caps_lock(false, &ignored, &error);
+    }
     _RequestLanguageBarCapsIconRefresh();
     // 和单按 Shift 走同一个切换：组字中先上屏原文再切换。
     BOOL queued = FALSE;
@@ -1399,6 +1483,13 @@ BOOL CMetasequoiaIME::_IsKeyEaten(         //
             !freshCompositionState &&
             (isComposing || (candidateMode != CANDIDATE_NONE) ||
              (pCompositionProcessorEngine && pCompositionProcessorEngine->GetVirtualKeyLength() > 0));
+        // 大写锁定时使用英文标点（#11789）：空闲中文态、未锁定始终中文标点且方案支持宿主智能标点时生效。
+        const bool capsLockAsciiPunctuation = Global::CapsLockAsciiPunctuationActive(
+            Global::CapsLockAsciiPunctuationEnabled.load(std::memory_order_relaxed), isCapsLockOn,
+            Global::PunctuationLockMode.load(std::memory_order_relaxed),
+            !Global::DedicatedEnglish.active(GetTickCount64()) &&
+                msime::windows::scheme::HostSmartPunctuation(scheme),
+            isInputInProgress);
 
         // A following space is a local document rewrite only when the last
         // commit armed the smart-punctuation action. Candidate conversion and
@@ -1413,7 +1504,8 @@ BOOL CMetasequoiaIME::_IsKeyEaten(         //
             }
             return TRUE;
         }
-        if (!isInputInProgress && candidateMode == CANDIDATE_NONE && _CanRevertSmartPunctuation(wch))
+        if (!isInputInProgress && candidateMode == CANDIDATE_NONE && !capsLockAsciiPunctuation &&
+            _CanRevertSmartPunctuation(wch))
         {
             if (pKeyState)
             {
@@ -1442,8 +1534,9 @@ BOOL CMetasequoiaIME::_IsKeyEaten(         //
         // "/" and "@" open their modes on an empty composition instead of typing a mark: they start the composition, and the Server hands them to the Engine as its first character.
         if (!isInputInProgress && candidateMode == CANDIDATE_NONE &&
             Global::OpensLocalMode(wch, false,
-                                   isPunctuation != FALSE && Global::PunctuationLockMode.load(std::memory_order_relaxed) !=
-                                                                 Global::PunctuationLock::AlwaysEnglish,
+                                   isPunctuation != FALSE && !capsLockAsciiPunctuation &&
+                                       Global::PunctuationLockMode.load(std::memory_order_relaxed) !=
+                                           Global::PunctuationLock::AlwaysEnglish,
                                    Global::CommandModeEnabled.load(std::memory_order_relaxed),
                                    Global::MentionModeEnabled.load(std::memory_order_relaxed)))
         {
@@ -1477,7 +1570,20 @@ BOOL CMetasequoiaIME::_IsKeyEaten(         //
     if (pCompositionProcessorEngine->IsPunctuation(wch))
     {
         const CANDIDATE_MODE candidateMode = freshCompositionState ? CANDIDATE_NONE : _candidateMode;
-        if ((candidateMode == CANDIDATE_NONE || candidateMode == CANDIDATE_INCREMENTAL) && isPunctuation)
+        const bool isCapsLockOn = (GetKeyState(VK_CAPITAL) & 0x0001) != 0;
+        const bool isInputInProgress =
+            !freshCompositionState &&
+            (_IsComposing() != FALSE || (candidateMode != CANDIDATE_NONE) ||
+             (pCompositionProcessorEngine && pCompositionProcessorEngine->GetVirtualKeyLength() > 0));
+        // 大写锁定时使用英文标点：空闲态跳过中文标点路径，半角直通应用、全角继续落入下方全角分支。
+        const bool capsLockAsciiPunctuation = Global::CapsLockAsciiPunctuationActive(
+            Global::CapsLockAsciiPunctuationEnabled.load(std::memory_order_relaxed), isCapsLockOn,
+            Global::PunctuationLockMode.load(std::memory_order_relaxed),
+            isOpen != FALSE && !Global::DedicatedEnglish.active(GetTickCount64()) &&
+                msime::windows::scheme::HostSmartPunctuation(scheme),
+            isInputInProgress);
+        if ((candidateMode == CANDIDATE_NONE || candidateMode == CANDIDATE_INCREMENTAL) && isPunctuation &&
+            !capsLockAsciiPunctuation)
         {
             if (pKeyState)
             {
@@ -1626,6 +1732,7 @@ STDAPI CMetasequoiaIME::OnSetFocus(BOOL fForeground)
     _ctrlHotkeyArmed = false;
     _bareShiftArmed = false;
     _bareShiftDownMask = 0;
+    _bareShiftOverlapped = false;
     _backspaceHoldArmed = false;
 
     return S_OK;
@@ -1688,6 +1795,7 @@ void CMetasequoiaIME::_EnsureDeferredKeyProjection()
     _deferredProjectedKoreanHanjaListOpen =
         msime::windows::scheme::OpensCandidateList(Global::InputModeScheme.load(std::memory_order_relaxed)) &&
         _IsKoreanHanjaListOpen();
+    _deferredProjectedOrdinaryComposition = composition.ordinaryComposition;
 }
 
 bool CMetasequoiaIME::_DeferredProjectionHasComposition() const
@@ -1715,6 +1823,24 @@ void CMetasequoiaIME::_ApplyDeferredKeyProjection(const _KEYSTROKE_STATE &keySta
     if (keyState.Function == FUNCTION_BACKSPACE_SEGMENT ||
         (keyState.Function == FUNCTION_BACKSPACE && _deferredProjectedPhraseActive))
         _deferredKeyClassificationPending = true;
+    // 这些局部模式开关不在 TSF 镜像里，以及双拼组字中的 `/`（超级简拼）是否留在局部模式要等宿主执行后再分类后续键。
+    const bool startsFreshComposition =
+        (keyState.Function == FUNCTION_INPUT && _deferredProjectedInputLength == 0 && !_deferredProjectedPhraseActive) ||
+        keyState.Function == FUNCTION_FINALIZE_TEXTSTORE_AND_INPUT ||
+        keyState.Function == FUNCTION_FINALIZE_CANDIDATELIST_AND_INPUT;
+    if (startsFreshComposition &&
+        (wch == L'T' || wch == L'K' || wch == L'E' || wch == L'M' || wch == L'J' || wch == L'Y' || wch == L'R' ||
+         wch == L'C' || wch == L'S'))
+    {
+        _deferredKeyClassificationPending = true;
+    }
+    if (keyState.Function == FUNCTION_PUNCTUATION && wch == L'/' &&
+        Global::InputModeScheme.load(std::memory_order_relaxed) == msime::windows::scheme::Shuangpin &&
+        _deferredProjectedInputLength > 0 && !_deferredProjectedPhraseActive &&
+        _deferredProjectedOrdinaryComposition)
+    {
+        _deferredKeyClassificationPending = true;
+    }
     DeferredShadowState shadow;
     shadow.imeOpen = _deferredProjectedImeOpen;
     shadow.punctuationOpen = _deferredProjectedPunctuationOpen;
@@ -1727,6 +1853,7 @@ void CMetasequoiaIME::_ApplyDeferredKeyProjection(const _KEYSTROKE_STATE &keySta
     shadow.urlMode = _deferredProjectedUrlMode;
     shadow.phraseActive = _deferredProjectedPhraseActive;
     shadow.koreanHanjaListOpen = _deferredProjectedKoreanHanjaListOpen;
+    shadow.ordinaryComposition = _deferredProjectedOrdinaryComposition;
     ApplyDeferredKeyState(shadow, keyState, wch, code);
     if (!shadow.projectionValid)
     {
@@ -1739,6 +1866,7 @@ void CMetasequoiaIME::_ApplyDeferredKeyProjection(const _KEYSTROKE_STATE &keySta
         _deferredProjectedUrlMode = false;
         _deferredProjectedPhraseActive = false;
         _deferredProjectedKoreanHanjaListOpen = false;
+        _deferredProjectedOrdinaryComposition = true;
         return;
     }
     _deferredProjectedInputLength = shadow.inputLength;
@@ -1749,6 +1877,7 @@ void CMetasequoiaIME::_ApplyDeferredKeyProjection(const _KEYSTROKE_STATE &keySta
     _deferredProjectedUrlMode = shadow.urlMode;
     _deferredProjectedPhraseActive = shadow.phraseActive;
     _deferredProjectedKoreanHanjaListOpen = shadow.koreanHanjaListOpen;
+    _deferredProjectedOrdinaryComposition = shadow.ordinaryComposition;
     if (keyState.Function == FUNCTION_BACKSPACE && shadow.inputLength == 0)
         _backspaceHoldArmed = true;
 }
@@ -1783,6 +1912,7 @@ void CMetasequoiaIME::_ApplyDeferredPreservedKeyProjection(REFGUID preservedKey)
         _deferredProjectedUrlMode = false;
         _deferredProjectedPhraseActive = false;
         _deferredProjectedKoreanHanjaListOpen = false;
+        _deferredProjectedOrdinaryComposition = true;
         break;
     }
     case CCompositionProcessorEngine::PreservedKeyAction::ToggleDoubleSingleByteMode:
@@ -2080,6 +2210,7 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
         shadow.urlMode = _deferredProjectedUrlMode;
         shadow.phraseActive = _deferredProjectedPhraseActive;
         shadow.koreanHanjaListOpen = _deferredProjectedKoreanHanjaListOpen;
+        shadow.ordinaryComposition = _deferredProjectedOrdinaryComposition;
     }
     else
     {
@@ -2098,6 +2229,7 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
         shadow.koreanHanjaListOpen =
             msime::windows::scheme::OpensCandidateList(Global::InputModeScheme.load(std::memory_order_relaxed)) &&
             _IsKoreanHanjaListOpen();
+        shadow.ordinaryComposition = composition.ordinaryComposition;
     }
 
     if (static_cast<UINT>(wParam) == VK_BACK && _backspaceHoldArmed && IsAutoRepeat(lParam) &&
@@ -2201,6 +2333,12 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
         }
     }
 
+    const bool deferredCapsLockAscii = Global::CapsLockAsciiPunctuationActive(
+        Global::CapsLockAsciiPunctuationEnabled.load(std::memory_order_relaxed), capsLockOn,
+        Global::PunctuationLockMode.load(std::memory_order_relaxed),
+        shadow.imeOpen && !Global::DedicatedEnglish.active(GetTickCount64()) &&
+            msime::windows::scheme::HostSmartPunctuation(scheme),
+        shadow.inputLength > 0 || shadow.candidateActive || shadow.phraseActive);
     _KEYSTROKE_STATE inputState = {};
     WCHAR inputWch = *classifiedWch;
     bool isInputKey = false;
@@ -2232,8 +2370,9 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
         // Match the normal path: "/" and "@" open their modes on an empty composition.
         if (!isInputKey && shadow.inputLength == 0 && !shadow.candidateActive && !shadow.phraseActive &&
             Global::OpensLocalMode(*classifiedWch, false,
-                                   shadow.punctuationOpen && Global::PunctuationLockMode.load(std::memory_order_relaxed) !=
-                                                                 Global::PunctuationLock::AlwaysEnglish,
+                                   shadow.punctuationOpen && !deferredCapsLockAscii &&
+                                       Global::PunctuationLockMode.load(std::memory_order_relaxed) !=
+                                           Global::PunctuationLock::AlwaysEnglish,
                                    Global::CommandModeEnabled.load(std::memory_order_relaxed),
                                    Global::MentionModeEnabled.load(std::memory_order_relaxed)))
         {
@@ -2342,9 +2481,21 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
             break;
         }
 
-        if (*classifiedCode >= L'1' && *classifiedCode <= L'9')
+        const bool validNumpadDigit =
+            msime::windows::is_numpad_digit_character(*classifiedCode, *classifiedWch);
+        if (capturedModifiers == 0 && !_HasGroupedPanelComposition() &&
+            DeferredShadowAllowsNumpadRawCommit(shadow, scheme) && validNumpadDigit)
         {
-            // U-mode: bare digits compose hex; Shift+1..9 selects candidates.
+            // 候选组字时小键盘数字输入数字，主键盘数字仍选候选。
+            return setKeyState(CATEGORY_COMPOSING, FUNCTION_INPUT);
+        }
+        // 小键盘键须实际译出 ASCII 数字才按数字处理，避免 NumLock 关闭或合成键被误写成数字。
+        const auto digit = validNumpadDigit
+                               ? msime::windows::normalize_numpad_digit_key(*classifiedCode)
+                               : *classifiedCode;
+        if (digit >= L'1' && digit <= L'9')
+        {
+            // U 模式：裸数字输入十六进制，Shift+1..9 选候选。
             if (shadow.unicodeMode)
             {
                 const bool shift_only = (capturedModifiers & 0b00000111u) == 0b00000001u;
@@ -2352,14 +2503,18 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
                 {
                     return setKeyState(CATEGORY_CANDIDATE, FUNCTION_SELECT_BY_NUMBER);
                 }
+                if (validNumpadDigit)
+                    *classifiedWch = static_cast<WCHAR>(digit);
                 return setKeyState(CATEGORY_COMPOSING, FUNCTION_INPUT);
             }
             // 普通模式仅裸数字选词；Shift 产生的符号交给下方标点路径，与 Server 的判定一致。
             if (capturedModifiers == 0)
                 return setKeyState(CATEGORY_CANDIDATE, FUNCTION_SELECT_BY_NUMBER);
         }
-        if (*classifiedCode == L'0' && shadow.unicodeMode)
+        if (digit == L'0' && shadow.unicodeMode)
         {
+            if (validNumpadDigit)
+                *classifiedWch = L'0';
             return setKeyState(CATEGORY_COMPOSING, FUNCTION_INPUT);
         }
         if (Global::CommitWithHighlightedCandPunc.count(*classifiedWch) > 0 ||
@@ -2370,7 +2525,7 @@ bool CMetasequoiaIME::_ClassifyDeferredKeyDown(_In_ ITfContext *pContext, WPARAM
         return false;
     }
 
-    if (shadow.punctuationOpen && _pCompositionProcessorEngine->IsPunctuation(*classifiedWch))
+    if (shadow.punctuationOpen && !deferredCapsLockAscii && _pCompositionProcessorEngine->IsPunctuation(*classifiedWch))
     {
         return setKeyState(CATEGORY_COMPOSING, FUNCTION_PUNCTUATION);
     }
@@ -2580,6 +2735,12 @@ void CMetasequoiaIME::_NoteFieldTraitsForServer()
 void CMetasequoiaIME::_ApplyCapsLockEdge(bool enabled)
 {
     Global::CapsLockEnabled.store(enabled, std::memory_order_relaxed);
+    if (auto *host = _pCompositionProcessorEngine ? _pCompositionProcessorEngine->GetHostEngineAdapter() : nullptr;
+        host && host->valid())
+    {
+        std::string ignored, error;
+        (void)host->caps_lock(enabled, &ignored, &error);
+    }
     _RequestLanguageBarCapsIconRefresh();
     _ArmCapsLockTap(!enabled);
 }
@@ -2904,6 +3065,7 @@ void CMetasequoiaIME::_ClearDeferredKeyDowns()
     _deferredProjectedUrlMode = false;
     _deferredProjectedPhraseActive = false;
     _deferredProjectedKoreanHanjaListOpen = false;
+    _deferredProjectedOrdinaryComposition = true;
     _shiftHotkeyArmed = false;
     _ctrlHotkeyArmed = false;
 }
@@ -2941,6 +3103,7 @@ void CMetasequoiaIME::_CompleteDeferredKeyReplay(uint64_t replayToken)
         _deferredProjectedUrlMode = false;
         _deferredProjectedPhraseActive = false;
         _deferredProjectedKoreanHanjaListOpen = false;
+        _deferredProjectedOrdinaryComposition = true;
         (void)_RefreshDeferredRecoveryPrefix(context);
         _deferredKeyInFlight = {};
         _hasDeferredKeyInFlight = false;
@@ -3286,6 +3449,8 @@ void CMetasequoiaIME::_DrainOneDeferredKeyDown()
         MarkNamedpipeSessionDirtyForOwner(this);
         return;
     }
+    if (key.kind == DeferredKeyDown::Kind::ShiftTap && !_ResolveDeferredShiftTap(replayToken))
+        return;
     if (!_ResolveDeferredKeyClassification(replayToken)) return;
     BOOL eaten = FALSE;
     if (key.kind == DeferredKeyDown::Kind::ApplicationKey)
@@ -3341,6 +3506,12 @@ void CMetasequoiaIME::_DrainOneDeferredKeyDown()
     }
     if (_serverUnavailableFallbackActive)
     {
+        if (msime::windows::shift_candidate_request_slot(static_cast<UINT>(key.wParam)))
+        {
+            // 已决定选词的重试不能改成上屏原文。
+            _CompleteDeferredKeyReplay(replayToken);
+            return;
+        }
         _KEYSTROKE_STATE offlineState = key.keyState;
         if (offlineState.Function == FUNCTION_TOGGLE_CHARACTER_SET || offlineState.Function == FUNCTION_TOGGLE_JAPANESE)
         {
@@ -3705,6 +3876,8 @@ CMetasequoiaIME::KeyDownDispatchResult CMetasequoiaIME::_DispatchKeyDown(
             return KeyDownDispatchResult::Complete;
         }
 
+        if (msime::windows::shift_candidate_request_slot(code) && !SupportsShiftCandidateSelection())
+            return KeyDownDispatchResult::Complete;
         if (KeystrokeState.Function == FUNCTION_TOGGLE_CHARACTER_SET && !SupportsCharacterSetShortcut())
         {
             // The transport may have been replaced by an older Server after
@@ -3786,6 +3959,7 @@ CMetasequoiaIME::KeyDownDispatchResult CMetasequoiaIME::_DispatchKeyDown(
         PerfTimer sendKeyEventTimer;
         // 必须在 IPC 和可能重入的 COM 之前注册；worker 可能比本地编辑会话先到。
         if (deferredReplayToken != 0 && KeystrokeState.Function == FUNCTION_INPUT &&
+            !msime::windows::is_numpad_digit_character(code, wch) &&
             Global::InputModeScheme.load(std::memory_order_relaxed) == msime::windows::scheme::Wubi &&
             _pCompositionProcessorEngine->GetHostEngineAdapter() &&
             _pCompositionProcessorEngine->GetHostEngineAdapter()->valid())
@@ -3935,14 +4109,12 @@ STDAPI CMetasequoiaIME::OnTestKeyUp(ITfContext *pContext, WPARAM wParam, LPARAM 
 
     if (IsShiftVk(LOWORD(wParam)))
     {
-        // TSF does not call OnKeyUp after a FALSE test result. Claim and
-        // queue the bare-Shift toggle here while leaving its release visible.
-        // Hosts that never route the release here (Word, mintty) fall back to
-        // the bare-Shift keyboard hook, which _MarkBareShiftHandled() disarms.
+        // 返回 FALSE 后 TSF 不再调用 OnKeyUp。在这里排入单按动作，
+        // 松开事件仍交给应用。没有交来松开的宿主由钩子补上。
         GUID hotkeyGuid = {};
-        BOOL queued = FALSE;
-        const bool toggled =
-            _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) && _QueueInputHotkey(pContext, hotkeyGuid, &queued);
+        const bool toggled = _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) &&
+            _QueueBareShiftTap(pContext, LOWORD(wParam), (static_cast<UINT>(lParam) >> 16) & 0xff,
+                               !_bareShiftOverlapped);
         if (toggled)
         {
             _MarkBareShiftHandled();
@@ -4021,9 +4193,9 @@ STDAPI CMetasequoiaIME::OnKeyUp(ITfContext *pContext, WPARAM wParam, LPARAM lPar
     {
         // Defend against hosts that offer KeyUp without a preceding test.
         GUID hotkeyGuid = {};
-        BOOL queued = FALSE;
-        const bool toggled =
-            _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) && _QueueInputHotkey(pContext, hotkeyGuid, &queued);
+        const bool toggled = _MatchModifierReleaseHotkey(wParam, &hotkeyGuid) &&
+            _QueueBareShiftTap(pContext, LOWORD(wParam), (static_cast<UINT>(lParam) >> 16) & 0xff,
+                               !_bareShiftOverlapped);
         if (toggled)
         {
             _MarkBareShiftHandled();

@@ -122,6 +122,20 @@ int main()
                     FanyImeProtocol::GroupedPanelKeys | FanyImeProtocol::OrderedPreferences |
                     FanyImeProtocol::QuickPhraseCursor | FanyImeProtocol::TrilingualCycle)) == 0);
     static_assert(FanyImePipeEventType::OpenCloudClipboard == 18);
+    const auto shiftSelection = FanyImeProtocol::Capabilities | FanyImeProtocol::ShiftCandidateSelection;
+    const auto shiftHello = FanyImeProtocol::Hello(7, 24, shiftSelection);
+    const auto shiftNewServer = FanyImeProtocol::Negotiate(shiftHello, shiftSelection);
+    CHECK(shiftNewServer.accepted && shiftNewServer.capabilities == shiftSelection);
+    const auto shiftReply = FanyImeProtocol::Reply(shiftHello, shiftNewServer);
+    CHECK(FanyImeProtocol::AcceptReply(shiftReply, 24));
+    // ShiftCandidateSelection 位于高 16 位，校验握手回复的完整能力位往返。
+    CHECK(FanyImeProtocol::ReplyCapabilities(shiftReply) == shiftSelection);
+    const auto shiftOldServer = FanyImeProtocol::Negotiate(shiftHello);
+    CHECK(shiftOldServer.accepted &&
+          (shiftOldServer.capabilities & FanyImeProtocol::ShiftCandidateSelection) == 0);
+    CHECK((FanyImeProtocol::ReplyCapabilities(FanyImeProtocol::Reply(shiftHello, shiftOldServer)) &
+           FanyImeProtocol::ShiftCandidateSelection) == 0);
+    CHECK((FanyImeProtocol::Negotiate(hello, shiftSelection).capabilities & FanyImeProtocol::ShiftCandidateSelection) == 0);
     // JapaneseToggleShortcut 同样是可选能力，不和已有的能力位重叠。
     static_assert((FanyImeProtocol::Capabilities & FanyImeProtocol::JapaneseToggleShortcut) == 0);
     static_assert((FanyImeProtocol::RequiredCapabilities & FanyImeProtocol::JapaneseToggleShortcut) == 0);
@@ -205,7 +219,8 @@ int main()
     static_assert(FanyImeWorkerReplyType::HostOnlineCandidates == 36);
     static_assert(FanyImeWorkerReplyType::PreferenceTransition == 37);
     static_assert(FanyImeWorkerReplyType::PreserveEnglishPunctuationChanged == 38);
-    static_assert(FanyImeWorkerReplyType::MaxKnown == FanyImeWorkerReplyType::PreserveEnglishPunctuationChanged);
+    static_assert(FanyImeWorkerReplyType::CapsLockAsciiPunctuationChanged == 39);
+    static_assert(FanyImeWorkerReplyType::MaxKnown == FanyImeWorkerReplyType::CapsLockAsciiPunctuationChanged);
     static_assert(FanyImeVoiceControl::Start == 1);
     static_assert(FanyImeVoiceControl::Stop == 2);
     static_assert(FanyImeVoiceControl::Cancel == 3);

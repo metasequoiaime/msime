@@ -338,10 +338,8 @@ pub fn cut_pinyin_by_mode(pinyin: &str, mode: CutMode) -> Vec<Vec<String>> {
         }
     }
     let greedy = cut_pinyin_greedy(pinyin, false);
-    if mode == CutMode::Correction {
-        if let Some(literal) = cut_with_only_unfinished_tail(pinyin, &greedy) {
-            return vec![literal];
-        }
+    if let Some(literal) = cut_with_only_unfinished_tail(pinyin, &greedy) {
+        return vec![literal];
     }
     if greedy.is_empty() {
         Vec::new()
@@ -703,6 +701,8 @@ mod tests {
             ("gon'gan", "gon'gan"),
             ("fan'gan", "fan'gan"),
             ("fangan", "fan'gan"),
+            ("tiananyueh", "tian'an'yue'h"),
+            ("qingtianansh", "qing'tian'an'sh"),
         ] {
             let cuts = cut_pinyin_by_mode(raw, CutMode::Greedy);
             assert_eq!(cuts.len(), 1);

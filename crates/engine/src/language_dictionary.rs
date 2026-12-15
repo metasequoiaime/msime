@@ -76,6 +76,34 @@ pub fn open_read_only(path: &Path) -> Result<LanguageDictionary> {
 }
 
 impl LanguageDictionary {
+    /// 按完整读音的后继音节范围查长词，再核对已上屏词的词面。返回长词的完整读音与原文。
+    pub(crate) fn next_words(
+        &self,
+        key: &str,
+        word: &str,
+        limit: usize,
+    ) -> Result<Vec<crate::dictionary::DictRow>> {
+        if key.is_empty() || word.is_empty() || limit == 0 {
+            return Ok(Vec::new());
+        }
+        let lower = format!("{key} ");
+        let upper = format!("{key}!");
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let mut statement = self.connection.prepare_cached(
+            "SELECT MIN(key), text, MAX(weight) FROM entries
+             WHERE key >= ?1 AND key < ?2 AND substr(text, 1, length(?3)) = ?3 AND text <> ?3
+             GROUP BY text ORDER BY MAX(weight) DESC, text LIMIT ?4",
+        )?;
+        let rows = statement.query_map((&lower, &upper, word, limit), |row| {
+            Ok(crate::dictionary::DictRow {
+                key: row.get(0)?,
+                value: row.get(1)?,
+                weight: row.get(2)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// 浏览全部词条，或按编码前缀、词条文字筛选后分页；`instr` 按字面处理通配符。
     pub(crate) fn browse(
         &self,

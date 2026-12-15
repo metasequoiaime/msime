@@ -533,7 +533,7 @@ final class ImeBottomRow {
         return emojiButton;
     }
 
-    /** 底行句号键：中文标点模式画「。」，否则「.」；发出的都是 `.`，由 Engine 按标点模式转换。手写底行上长按输入叹号（{@link KeyboardActionRow#usesHandwritingMarks}），其他底行长按不做事。 */
+    /** 句号点按交给引擎。手写底行长按输入叹号，中文 26 键长按打开标点选项。 */
     private Button periodButton() {
         if (periodButton == null) {
             KeyHintButton period = new KeyHintButton(s);
@@ -543,10 +543,14 @@ final class ImeBottomRow {
             s.imeStyler.styleButton(period, false);
             s.bindCountedAction(period, () -> s.type('.'));
             period.setOnLongClickListener(ignored -> {
-                if (!s.handwritingMarksShown()) return false;
-                s.imeKeyFeedback.playFeedback(period);
-                s.countKey(period);
-                s.type('!');
+                if (s.handwritingMarksShown()) {
+                    s.imeKeyFeedback.playFeedback(period);
+                    s.countKey(period);
+                    s.type('!');
+                    return true;
+                }
+                if (!showsChinesePeriodOptions()) return false;
+                s.imeLayoutRows.showChinesePeriodOptions(period);
                 return true;
             });
             periodButton = s.keyId(period, "Period");
@@ -606,13 +610,20 @@ final class ImeBottomRow {
         if (periodButton == null) return;
         String periodFace = s.symbolFace(".");
         boolean exclamation = s.handwritingMarksShown();
+        boolean options = showsChinesePeriodOptions();
         // 句号沿用字体里的大小和基线位置，避免放大居中后看起来像圆圈。
         periodButton.setText(periodFace);
-        periodButton.setCornerHint(exclamation
-            ? s.symbolFace("!") : "");
-        periodButton.setContentDescription("按键 " + periodFace + (exclamation ? "；长按输入叹号" : ""));
+        periodButton.setCornerHint(exclamation ? s.symbolFace("!") : options ? "⋯" : "");
+        periodButton.setContentDescription("按键 " + periodFace + (exclamation ? "；长按输入叹号"
+            : options ? "；长按选择标点" : ""));
         // type('.') 没有会话时也会直接上屏字面句点（密码框等），与旁边的逗号键一致。
         ViewPolicy.setEnabled(periodButton, s.connection != null);
+    }
+
+    private boolean showsChinesePeriodOptions() {
+        return s.keyboardLayer == KeyboardLayout.Layer.LETTERS
+            && s.imeLetterRows.drawnTouchLayout() == KeyboardLayout.STANDARD_TOUCH_LAYOUT
+            && s.sendsChinesePunctuation();
     }
 
     /** 按当前键面重挂常驻按键，保留空格手势与删除连按的状态和监听器。 */
@@ -660,15 +671,18 @@ final class ImeBottomRow {
         TouchKeyStyle.NumberPadSpace numberPadSpace = s.numberPadSpace;
         // 中/英在空格左边同样是位置习惯，密码框和数字字段里照用户的选择，不退回。
         boolean languageLeft = s.languageKeyLeft;
+        LanguageCyclePosition cycle = split || numberPad || layout == KeyboardLayout.HANDWRITING_LAYOUT
+            ? LanguageCyclePosition.ORIGINAL : s.imeLetterRows.cyclePosition();
         String signature = layout + ":" + numberPad + ":" + globe + ":" + ownBottom + ":" + split + ":" + swapLanguageNumber
             + ":" + english + ":" + style + ":" + symbolFirst + ":" + numberPadSpace.resolved() + ":" + languageLeft
-            + ":" + shuangpinZero
-            + (split ? ":" + s.imeLetterRows.splitWidthDp() : "")
+            + ":" + shuangpinZero + ":" + cycle
+            + (split ? ":" + s.imeLetterRows.splitWidthDp() + ":" + s.splitKeyboardGapPercent() + ":" + s.splitKeyboardGapExplicit() : "")
             + (split && s.quickPunctuationButton != null ? ":" + s.quickPunctuationButton.getVisibility() : "");
         // 数字九宫格的底行跟着进入它的键面排：返回键留在原来 123 那一格（签名里已有 layout，换入口会重排）。
         java.util.List<KeyboardActionRow.DesignEntry> entries = ownBottom ? java.util.List.of()
             : numberPad ? KeyboardActionRow.numberPadEntries(layout, globe, swapLanguageNumber, style, symbolFirst, numberPadSpace, languageLeft)
             : KeyboardActionRow.designEntries(layout, globe, swapLanguageNumber, false, english, style, symbolFirst, numberPadSpace, languageLeft);
+        entries = cycle.align(entries);
         if (shuangpinZero && !entries.isEmpty()) entries = numberPad ? KeyboardActionRow.withShuangpinZeroShare(entries)
             : KeyboardActionRow.withShuangpinZero(entries, false);
         // 每次重申可见性：回复面板会藏起功能行，长按语音保留原行测量与触摸流并覆盖它。
@@ -686,9 +700,12 @@ final class ImeBottomRow {
         }
         s.actionRowSignature = signature;
         s.actionRow.removeAllViews();
+        java.util.List<KeyboardActionRow.DesignEntry> placed = split && numberPad
+            ? new java.util.ArrayList<>(entries.size()) : null;
         for (KeyboardActionRow.DesignEntry entry : entries) {
             Button key = actionRowKey(entry.slot());
             if (key == null) continue;
+            if (placed != null) placed.add(entry);
             placeKey(s.actionRow, entry.slot(), key, LayoutPolicy.weightedMatchParentParams(entry.weight()));
         }
         // 样式第一次把句号键排进底行时它刚建好，键面还是建键时的「.」，这里按当前标点模式补上。
@@ -696,7 +713,10 @@ final class ImeBottomRow {
         // The quick punctuation key hides itself when the scheme has no punctuation to offer, and
         // the loop above just told every slot it was visible.
         if (!ownBottom) s.updateQuickPunctuation();
-        if (split) s.imeLetterRows.splitSpaceRow(s.actionRow);
+        if (split) {
+            if (numberPad) s.imeLetterRows.splitNumberPadActionRow(s.actionRow, placed);
+            else s.imeLetterRows.splitSpaceRow(s.actionRow);
+        }
         s.imeStyler.applyKeyboardGeometry();
     }
 }
