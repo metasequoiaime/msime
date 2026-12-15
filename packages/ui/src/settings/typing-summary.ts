@@ -1,5 +1,8 @@
 import { clamp } from "../core/number";
+import type { SettingsText } from "./settings-language";
 import type { TypingBreakdown } from "./typing-speed";
+
+const chineseText: SettingsText = (chinese) => chinese;
 
 /**
  * 打字统计 `summary` 操作的返回：「统计」页的概览、习惯、按键和成就，在 Rust 里（`crates/client-services/src/typing_statistics/metrics.rs`）统一算一次，各平台显示的数字因此一致。字段名沿用 serde 名，即 snake_case；Rust 的 `Option` 在这里是 `null`，页面把它显示为「—」而不是 0。
@@ -84,11 +87,13 @@ function tenths(value: number): string {
 }
 
 /** 主数字下面的周环比一行；上周没有可比数据时为 null。 */
-export function weekDelta(current: number, previous: number): string | null {
+export function weekDelta(current: number, previous: number, text = chineseText): string | null {
   if (previous <= 0) return null;
   const percent = Math.round(((current - previous) * 100) / previous);
-  if (percent === 0) return "和上周持平";
-  return percent > 0 ? `比上周多 ${percent}%` : `比上周少 ${-percent}%`;
+  if (percent === 0) return text("和上周持平", "Same as last week");
+  return percent > 0
+    ? text(`比上周多 ${percent}%`, `Up ${percent}% from last week`)
+    : text(`比上周少 ${-percent}%`, `Down ${-percent}% from last week`);
 }
 
 /** 取整的数，null 时为「—」。 */
@@ -112,11 +117,17 @@ export function decimal(value: number | null): string {
 }
 
 /** 平均速度与上周相比；两周都有速度时才有值，否则为 null。 */
-export function speedDelta(current: number | null, previous: number | null): string | null {
+export function speedDelta(
+  current: number | null,
+  previous: number | null,
+  text = chineseText,
+): string | null {
   if (current === null || previous === null) return null;
   const difference = Math.round(current) - Math.round(previous);
-  if (difference === 0) return "和上周一样快";
-  return difference > 0 ? `比上周快 ${difference} 字` : `比上周慢 ${-difference} 字`;
+  if (difference === 0) return text("和上周一样快", "Same as last week");
+  return difference > 0
+    ? text(`比上周快 ${difference} 字`, `Up ${difference} chars/min from last week`)
+    : text(`比上周慢 ${-difference} 字`, `Down ${-difference} chars/min from last week`);
 }
 
 /** 每字按键数与上周相比；两周都有值时才有值，否则为 null。 */
@@ -146,11 +157,15 @@ function clock(hour: number): number {
 }
 
 /** 用文字说出最忙的两小时，如 `晚上 9–11 点`；没有高峰时为 null。 */
-export function peakLabel(window: PeakWindow | null): string | null {
+export function peakLabel(window: PeakWindow | null, text = chineseText): string | null {
   if (!window) return null;
   const start = ((window.start % hoursPerDay) + hoursPerDay) % hoursPerDay;
   const end = ((window.end % hoursPerDay) + hoursPerDay) % hoursPerDay;
-  return `${period(start)} ${clock(start)}–${clock(end)} 点`;
+  const hour = (value: number) => String(value).padStart(2, "0");
+  return text(
+    `${period(start)} ${clock(start)}–${clock(end)} 点`,
+    `${hour(start)}:00–${hour(end)}:00`,
+  );
 }
 
 /** 把 `2026-09-28` 写成 `9 月 28 日`；其他输入原样返回。 */
@@ -160,11 +175,13 @@ export function monthDay(day: string): string {
 }
 
 /** `YYYY-MM-DD` 本地日是星期几，`一` … `日`；日期格式不对时为空串。 */
-export function weekdayLabel(day: string): string {
+export function weekdayLabel(day: string, text = chineseText, full = false): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!match) return "";
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return "日一二三四五六"[date.getDay()];
+  const weekday = "日一二三四五六"[date.getDay()];
+  if (text("zh-CN", "en") === "zh-CN") return full ? `星期${weekday}` : weekday;
+  return date.toLocaleDateString("en", { weekday: full ? "long" : "short" });
 }
 
 export function unlocked(badge: AchievementSummary): boolean {

@@ -1,4 +1,5 @@
 import { withUnknown, type TypingBreakdown } from "./typing-speed";
+import type { SettingsText } from "./settings-language";
 
 type StatisticsBreakdownSource = {
   total: number;
@@ -39,16 +40,19 @@ function shares(groups: [string, number][]): BreakdownShare[] {
 /**
  * 统计概览上的「输入构成」：汉字、英文、符号（数字、标点和符号）、表情，以及「其他」（其他文字加上未分类的剩余部分）。只列出有字符的分组。分组方式与 Android 的 `TypingStatisticsSummary.composition` 一致。
  */
-export function summaryComposition(characters: Record<string, number>): BreakdownShare[] {
+export function summaryComposition(
+  characters: Record<string, number>,
+  text: SettingsText = (chinese) => chinese,
+): BreakdownShare[] {
   return shares([
-    ["汉字", count(characters, "han")],
-    ["英文", count(characters, "latin")],
+    [text("汉字", "Han characters"), count(characters, "han")],
+    [text("英文", "Latin letters"), count(characters, "latin")],
     [
-      "符号",
+      text("符号", "Symbols"),
       count(characters, "number") + count(characters, "punctuation") + count(characters, "symbol"),
     ],
-    ["表情", count(characters, "emoji")],
-    ["其他", count(characters, "otherLetter") + count(characters, "unknown")],
+    [text("表情", "Emoji"), count(characters, "emoji")],
+    [text("其他", "Other"), count(characters, "otherLetter") + count(characters, "unknown")],
   ]);
 }
 

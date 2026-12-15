@@ -13,6 +13,10 @@ import type {
   TypingSummary,
 } from "../../../../packages/ui/src/settings/typing-summary";
 import { summaryMethods } from "../../../../packages/ui/src/settings/typing-breakdown";
+import {
+  SettingsLanguageContext,
+  type SettingsLanguage,
+} from "../../../../packages/ui/src/settings/settings-language";
 import { answerConfirm } from "../support/confirm";
 
 afterEach(() => {
@@ -219,6 +223,48 @@ test("missing figures read as a dash rather than zero", async () => {
   expect(tile("单次最长").getAttribute("aria-label")).toBe("单次最长 —，还没有记录");
   expect(screen.queryByRole("heading", { name: "选词位置" })).toBeNull();
 });
+
+test.each(["harmony", "hm2"] as const)(
+  "%s rewords the same statistics without reloading them",
+  async (look) => {
+    const value = client();
+    const page = (language: SettingsLanguage) => (
+      <SettingsLanguageContext.Provider value={language}>
+        <ToastProvider>
+          <TypingStatisticsPage client={value} mobile={look === "harmony"} look={look} />
+        </ToastProvider>
+      </SettingsLanguageContext.Provider>
+    );
+    const view = render(page("en"));
+    const hero = await screen.findByRole("region", { name: "7-day overview" });
+    expect(within(hero).getByText("12,846")).toBeTruthy();
+    expect(within(hero).getByText("Up 18% from last week")).toBeTruthy();
+    expect(
+      within(hero).getByRole("img", { name: /Daily characters.*1,286 characters/ }),
+    ).toBeTruthy();
+    expect(tile("Average speed").getAttribute("aria-label")).toBe(
+      "Average speed 52 chars/min, Up 4 chars/min from last week",
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Habits" }));
+    expect(
+      screen.getByRole("img", { name: /Typing heatmap.*56 active days/ }).children,
+    ).toHaveLength(84);
+    expect(screen.getByText("Peak: 21:00–23:00")).toBeTruthy();
+    expect(
+      screen.getByRole("img", {
+        name: "Character breakdown: Han characters 82%, Latin letters 11%, Symbols 5%, Emoji 2%",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("Counts stay on this device and exclude typed text.")).toBeTruthy();
+
+    view.rerender(page("zh-CN"));
+    expect(screen.getByRole("tab", { name: "习惯" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("最常在 晚上 9–11 点")).toBeTruthy();
+    expect(value.load).toHaveBeenCalledOnce();
+    expect(value.summary).toHaveBeenCalledOnce();
+  },
+);
 
 test("习惯 and 按键 draw the summary's habits and key figures", async () => {
   renderPage(client());
