@@ -1,4 +1,5 @@
 #include "SessionPump.h"
+#include "../../common/ShiftCandidatePolicy.h"
 #include "InternalEventFlags.h"
 #include "ipc_negotiation.h"
 #include "PipeMetadata.h"
@@ -77,6 +78,12 @@ PumpResult SessionPump::run(const PipeTicket &ticket) {
            PipeMetadata::key_modifiers(packet->modifiers_down) != 0 ||
            packet->wch < 'a' || packet->wch > 'z' ||
            packet->keycode != static_cast<std::uint32_t>(packet->wch - 'a' + 'A')))
+        return PumpResult::DispatchFailed;
+      if (packet->event_type == FanyImePipeEventType::KeyEvent &&
+          shift_candidate_request_slot(packet->keycode) &&
+          (!(ticket.capabilities & FanyImeProtocol::ShiftCandidateSelection) ||
+           PipeMetadata::key_modifiers(packet->modifiers_down) != 0 ||
+           packet->wch != 0 || packet->pinyin_length != 0))
         return PumpResult::DispatchFailed;
       FocusRoute route;
       uint64_t current_preference_revision = 0;
@@ -176,6 +183,8 @@ PumpResult SessionPump::run(const PipeTicket &ticket) {
               if (!transport_.current(ticket))
                 return;
               auto delivered_packet = packet;
+              // 候选是否保留只认输入线程的处理结果。
+              delivered_packet.modifiers_down &= ~internal_retained_late_hide;
               const bool late_hide =
                   packet.event_type == FanyImePipeEventType::HideCandidateWnd &&
                   input_.current_task_wait() >= std::chrono::milliseconds(24);
@@ -189,6 +198,8 @@ PumpResult SessionPump::run(const PipeTicket &ticket) {
                   delivered_packet.modifiers_down |= internal_continuation_hide;
                 if (disposition == HideCandidateDisposition::PredictionKept)
                   delivered_packet.modifiers_down |= internal_prediction_hide;
+                if (disposition == HideCandidateDisposition::Late)
+                  delivered_packet.modifiers_down |= internal_retained_late_hide;
               }
               if (route.route &&
                   packet.event_type == FanyImePipeEventType::ShowCandidateWnd &&

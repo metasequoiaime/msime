@@ -1,4 +1,5 @@
 #include "../../common/CharacterWidthText.h"
+#include "../../common/PanelCharacter.h"
 #include "ReplyComposer.h"
 #include "CandidateContinuation.h"
 #include "CandidateSources.h"
@@ -71,7 +72,8 @@ bool commit_conversion(const nlohmann::json &transition, bool traditional) {
 }
 // 原文与转换后都核对真实尾段；简繁转换的巧合不能修复原本失配的位置。
 std::optional<std::string> projected_cursor_suffix(const nlohmann::json &transition,
-                                                  bool supported, bool traditional) {
+                                                  bool supported, bool traditional,
+                                                  uint32_t variant) {
   if (!supported)
     return std::nullopt;
   const auto commit = transition.find("commit");
@@ -84,8 +86,8 @@ std::optional<std::string> projected_cursor_suffix(const nlohmann::json &transit
   if (tail.size() > text.size() || text.compare(text.size() - tail.size(), tail.size(), tail) != 0)
     return std::nullopt;
   const bool convert = commit_conversion(transition, traditional);
-  const auto output = simplified_to_traditional(text, convert);
-  const auto converted_tail = simplified_to_traditional(tail, convert);
+  const auto output = simplified_to_traditional(text, convert, variant);
+  const auto converted_tail = simplified_to_traditional(tail, convert, variant);
   if (converted_tail.size() > output.size() ||
       output.compare(output.size() - converted_tail.size(), converted_tail.size(), converted_tail) != 0)
     return std::nullopt;
@@ -123,8 +125,8 @@ ReplyComposer::stage(const KeyResult &result, ReplyPath path, bool uiless,
   const auto delta =
       commit.is_null() ? std::string{} : commit.get<std::string>();
   const auto output_delta =
-      simplified_to_traditional(delta, commit_conversion(result.transition, traditional_output_));
-  const auto cursor_suffix = projected_cursor_suffix(result.transition, cursor_supported_, traditional_output_);
+      simplified_to_traditional(delta, commit_conversion(result.transition, traditional_output_), traditional_variant_);
+  const auto cursor_suffix = projected_cursor_suffix(result.transition, cursor_supported_, traditional_output_, traditional_variant_);
   const auto cursor = cursor_view(cursor_suffix);
   // By name, not by position: PendingReply has gained fields twice, and a
   // positional list silently shifts every value past the new one rather than
@@ -134,6 +136,7 @@ ReplyComposer::stage(const KeyResult &result, ReplyPath path, bool uiless,
   next.host_navigation = navigation_for(path);
   next.next_prefix = display_prefix;
   next.traditional_output = traditional_output_;
+  next.traditional_variant = traditional_variant_;
   const auto invalid = [&] {
     next.encoded = EncodedReply{ReplyError::InvalidFields, {}};
   };
@@ -300,6 +303,7 @@ const PendingReply &ReplyComposer::dispatch(
   if (pending_ || packet.client_id != client_ || epoch != epoch_)
     throw std::logic_error("Pending or expired Windows reply route");
   traditional_output_ = traditional_projection(session);
+  traditional_variant_ = session.traditional_variant();
   if (session_ && session.view().at("session").get<uint64_t>() != session_)
     throw std::logic_error("Reply changed host session");
   if (path == ReplyPath::LocalCommit && session.input_enabled()) {
@@ -373,10 +377,12 @@ const PendingReply &ReplyComposer::dispatch(
 }
 std::optional<PendingReply> ReplyComposer::basic_key(
     ServerSession &session, const FanyImeNamedpipeData &packet, uint64_t epoch,
-    TsfPreeditStyle style, std::optional<std::string> local_text) {
+    TsfPreeditStyle style, std::optional<std::string> local_text,
+    bool move_candidate_with_tab) {
   if (pending_ || packet.client_id != client_ || epoch != epoch_)
     throw std::logic_error("Pending or expired Windows reply route");
   traditional_output_ = traditional_projection(session);
+  traditional_variant_ = session.traditional_variant();
   if (style != TsfPreeditStyle::Local && style != TsfPreeditStyle::Pinyin &&
       style != TsfPreeditStyle::Empty)
     throw std::invalid_argument("Invalid TSF preedit style");
@@ -385,7 +391,7 @@ std::optional<PendingReply> ReplyComposer::basic_key(
   if (auto restored = restore_segment(session, packet, epoch))
     return restored;
   if (translation_page_active_) {
-    if (auto translation = translation_page_key(session, packet, epoch))
+    if (auto translation = translation_page_key(session, packet, epoch, move_candidate_with_tab))
       return translation;
   }
   // Ahead of the reset route, which would treat Escape as discarding the syllable when with the list open it only closes the list.
@@ -421,8 +427,10 @@ std::optional<PendingReply> ReplyComposer::basic_key(
   if (auto korean = korean_syllable_end(session, packet, epoch))
     return korean;
   // 释义列的快捷键要排在通用修饰键规则前面：那条规则把其他 Ctrl、Alt 组合交还给应用。
-  if (auto gloss = gloss_column_key(session, packet, epoch, armed_gloss))
-    return gloss;
+  if (!move_candidate_with_tab) {
+    if (auto gloss = gloss_column_key(session, packet, epoch, armed_gloss))
+      return gloss;
+  }
   // Control+Enter is a candidate-only translation action. It must be checked
   // before the generic modifier fallback, which intentionally forwards other
   // Control combinations to the host application.
@@ -462,6 +470,8 @@ std::optional<PendingReply> ReplyComposer::basic_key(
     return std::nullopt;
   const auto key = normalize_digit_key(packet.keycode);
   const auto modifiers = PipeMetadata::key_modifiers(packet.modifiers_down);
+  if (modifiers == 0 && numpad_digit_commits_raw(view, packet.keycode, packet.wch))
+    return dispatch(session, packet, epoch, ReplyPath::HostCharacter, uiless);
   const bool digit = key >= '1' && key <= '9';
   if (japanese_space_applies(view_scheme(view), key, modifiers, uiless,
                              !view.at("editing_text").get_ref<const std::string &>().empty()))
@@ -515,6 +525,7 @@ std::optional<PendingReply> ReplyComposer::toggle_character_set(
   if (apply)
     (void)session.toggle_traditional_output(epoch);
   traditional_output_ = traditional_projection(session);
+  traditional_variant_ = session.traditional_variant();
   KeyResult result{client_, epoch_, packet.request_id, false,
                    nlohmann::json{{"commit", nullptr}, {"view", session.view()}}};
   return stage(result, ReplyPath::NoReply,
@@ -536,6 +547,7 @@ std::optional<PendingReply> ReplyComposer::toggle_japanese(
       persist)
     (void)persist();
   traditional_output_ = traditional_projection(session);
+  traditional_variant_ = session.traditional_variant();
   KeyResult result{client_, epoch_, packet.request_id, false,
                    nlohmann::json{{"commit", nullptr}, {"view", view}}};
   return stage(result, ReplyPath::NoReply,
@@ -547,6 +559,7 @@ ReplyComposer::edit(ServerSession &session, const FanyImeNamedpipeData &packet,
   if (pending_ || packet.client_id != client_ || epoch != epoch_)
     throw std::logic_error("Pending or expired Windows reply route");
   traditional_output_ = traditional_projection(session);
+  traditional_variant_ = session.traditional_variant();
   if (style != TsfPreeditStyle::Local && style != TsfPreeditStyle::Pinyin &&
       style != TsfPreeditStyle::Empty)
     throw std::invalid_argument("Invalid TSF preedit style");
@@ -611,6 +624,7 @@ ReplyComposer::navigate(ServerSession &session,
   if (pending_ || packet.client_id != client_ || epoch != epoch_)
     throw std::logic_error("Pending or expired Windows reply route");
   traditional_output_ = traditional_projection(session);
+  traditional_variant_ = session.traditional_variant();
   if (session_ && session.view().at("session").get<uint64_t>() != session_)
     throw std::logic_error("Reply changed host session");
   auto result = session.navigate(packet, epoch, bindings);
@@ -665,6 +679,7 @@ std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &sessi
     bool continuation_supported, bool server_uiless) {
   if (pending_ || !session.input_enabled()) return std::nullopt;
   traditional_output_ = traditional_projection(session);
+  traditional_variant_ = session.traditional_variant();
   const auto view = session.view();
   // 释义页和它底下的 Engine 列表同 session、同 generation，序号也一样从 0 起；点的是哪一张表只能看释义页编号，对不上就是点在了已经换掉的那张表上。释义页打开时按画出来的那一页核对代次：它停在打开时的 generation，Engine 的列表可能已经因为云候选、AI 候选到达换了代次，而候选窗不拿它们盖掉释义页（CandidateMailbox::refresh_view）。
   const auto &shown = translation_page_active_ ? translation_page_view_.at("view") : view;
@@ -684,7 +699,7 @@ std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &sessi
       return std::nullopt;
     armed_gloss_column_ = 0;
     const auto text = simplified_to_traditional(translation_page_items_[index],
-                                                traditional_output_);
+                                                traditional_output_, traditional_variant_);
     session.cancel_after_host_commit(epoch_);
     // 送达后候选窗和 confirm_ui_delivery 都读 transition 的 view，所以和 Engine 的转换一样包成 {commit, view}。
     nlohmann::json transition{{"commit", nullptr}, {"view", session.view()}};
@@ -692,6 +707,7 @@ std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &sessi
     next.source = {client_, epoch_, 0, true, std::move(transition)};
     next.next_prefix.clear();
     next.traditional_output = traditional_output_;
+    next.traditional_variant = traditional_variant_;
     next.ui_selection = ui_complete_selection(prefix_ + text);
     next.committed_text = prefix_ + text;
     if (!next.ui_selection)
@@ -711,8 +727,8 @@ std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &sessi
   const auto delta =
       commit.is_null() ? std::string{} : commit.get<std::string>();
   const auto output_delta =
-      simplified_to_traditional(delta, commit_conversion(transition, traditional_output_));
-  const auto cursor_suffix = projected_cursor_suffix(transition, cursor_supported_, traditional_output_);
+      simplified_to_traditional(delta, commit_conversion(transition, traditional_output_), traditional_variant_);
+  const auto cursor_suffix = projected_cursor_suffix(transition, cursor_supported_, traditional_output_, traditional_variant_);
   const auto cursor = cursor_view(cursor_suffix);
   const auto &next_view = transition.at("view");
   const auto raw = next_view.at("editing_text").get<std::string>();
@@ -720,6 +736,7 @@ std::optional<PendingReply> ReplyComposer::select_candidate(ServerSession &sessi
   next.next_prefix = runtime_phrase_ ? next_view.value("phrase_prefix", std::string{}) : prefix_;
   next.source = {client_, epoch_, 0, true, std::move(transition)};
   next.traditional_output = traditional_output_;
+  next.traditional_variant = traditional_variant_;
   // 部分选词的前缀可能已经留在 Runtime，旧 TIP 的键击缓冲仍需要收到新状态。
   const bool server_continues = server_uiless && !raw.empty() &&
       (raw != raw_before || next.next_prefix != prefix_);
@@ -770,6 +787,7 @@ std::optional<PendingReply> ReplyComposer::commit_candidate_translation(
       (packet.modifiers_down & PipeMetadata::CandidateActive) == 0)
     return std::nullopt;
   traditional_output_ = traditional_projection(session);
+  traditional_variant_ = session.traditional_variant();
   const auto view = session.view();
   if (!view.at("focused").get<bool>() || view.at("candidates").empty())
     return std::nullopt;
@@ -817,7 +835,7 @@ std::optional<PendingReply> ReplyComposer::commit_candidate_translation(
   }
   // Like the reference HandleTranslationCommitKey, a single sense is committed as exact text and the composition is dropped: the gloss is not a candidate the user picked, so it must not go through selection and teach the Engine.
   const auto output = simplified_to_traditional(
-      first_translation_sense(translation), traditional_output_);
+      first_translation_sense(translation), traditional_output_, traditional_variant_);
   session.cancel_after_host_commit(epoch);
   // 送达后候选窗从 transition 的 view 收起（candidate_presentation），所以和 Engine 的转换一样包成 {commit, view}。
   const nlohmann::json transition{{"commit", nullptr}, {"view", session.view()}};
@@ -827,6 +845,7 @@ std::optional<PendingReply> ReplyComposer::commit_candidate_translation(
   next.next_prefix.clear();
   next.committed_text = prefix_ + output;
   next.traditional_output = traditional_output_;
+  next.traditional_variant = traditional_variant_;
   session_ = expected_session;
   pending_ = std::move(next);
   return pending_;
@@ -838,7 +857,7 @@ std::optional<PendingReply> ReplyComposer::gloss_column_key(
   if (packet.event_type != FanyImePipeEventType::KeyEvent ||
       (packet.modifiers_down & PipeMetadata::CandidateActive) == 0)
     return std::nullopt;
-  const auto key = normalize_digit_key(packet.keycode);
+  const auto key = packet.keycode;
   const auto modifiers = PipeMetadata::key_modifiers(packet.modifiers_down);
   const bool digit = key >= '1' && key <= '9';
   const bool tab = key == 0x09 && (modifiers == 0 || modifiers == gloss_modifier_shift);
@@ -885,7 +904,7 @@ std::optional<PendingReply> ReplyComposer::gloss_column_key(
       highlighted = index;
   // 和 Ctrl+Enter 只有一条释义时一样：释义按繁体输出开关转换后原样上屏，组字整个取消。
   const auto commit = [&](const std::string &gloss) {
-    const auto output = simplified_to_traditional(gloss, traditional_output_);
+    const auto output = simplified_to_traditional(gloss, traditional_output_, traditional_variant_);
     const auto expected_session = view.at("session").get<uint64_t>();
     session.cancel_after_host_commit(epoch);
     // 送达后候选窗从 transition 的 view 收起（candidate_presentation），所以和 Engine 的转换一样包成 {commit, view}。
@@ -896,6 +915,7 @@ std::optional<PendingReply> ReplyComposer::gloss_column_key(
     next.next_prefix.clear();
     next.committed_text = prefix_ + output;
     next.traditional_output = traditional_output_;
+    next.traditional_variant = traditional_variant_;
     session_ = expected_session;
     pending_ = std::move(next);
     return pending_;
@@ -947,6 +967,7 @@ PendingReply ReplyComposer::translation_page_reply(
   next.encoded = navigation_reply(packet.request_id, NavigationReply::Ignored);
   next.next_prefix = prefix_;
   next.traditional_output = traditional_output_;
+  next.traditional_variant = traditional_variant_;
   session_ = transition.at("view").at("session").get<uint64_t>();
   pending_ = std::move(next);
   return *pending_;
@@ -973,6 +994,7 @@ std::optional<PendingReply> ReplyComposer::restore_segment(
   next.source = std::move(result);
   next.next_prefix = entry.previous_prefix;
   next.traditional_output = traditional_output_;
+  next.traditional_variant = traditional_variant_;
   next.segment_restore = entry;
   next.restoring_segment = true;
   if (!raw.empty() && !entry.previous_prefix.empty())
@@ -1075,13 +1097,14 @@ std::optional<PendingReply> ReplyComposer::korean_syllable_end(
 
 std::optional<PendingReply> ReplyComposer::translation_page_key(
     ServerSession &session, const FanyImeNamedpipeData &packet,
-    uint64_t epoch) {
+    uint64_t epoch, bool move_candidate_with_tab) {
   if (!translation_page_active_)
     return std::nullopt;
   if (packet.event_type != FanyImePipeEventType::KeyEvent)
     return std::nullopt;
   // 普通组字的增量候选里 TIP 只给释义页认的键（空格、数字、翻页和上下方向键）带 CandidateActive（tsf/Global/CandidateActiveKeyPolicy.h），所以不带这一位的键（字母、退格、回车）都不是翻看释义页的键。释义页就此关闭，和通配转换里每个键都带这一位时一样，免得它活到下一次组字，让那时的空格、数字上屏旧义项。
-  if ((packet.modifiers_down & PipeMetadata::CandidateActive) == 0) {
+  if (move_candidate_with_tab ||
+      (packet.modifiers_down & PipeMetadata::CandidateActive) == 0) {
     translation_page_active_ = false;
     translation_page_items_.clear();
     translation_page_view_ = {};
@@ -1089,7 +1112,7 @@ std::optional<PendingReply> ReplyComposer::translation_page_key(
   }
   if (PipeMetadata::key_modifiers(packet.modifiers_down) != 0)
     return std::nullopt;
-  const auto key = normalize_digit_key(packet.keycode);
+  const auto key = packet.keycode;
   const bool navigation = packet.keycode == 0x21 || packet.keycode == 0x22 ||
                           packet.keycode == 0x23 || packet.keycode == 0x24 ||
                           packet.keycode == 0x26 || packet.keycode == 0x28;
@@ -1117,7 +1140,7 @@ std::optional<PendingReply> ReplyComposer::translation_page_key(
   if (index >= translation_page_items_.size())
     return translation_page_reply(packet, epoch, translation_page_view_);
   const auto text = simplified_to_traditional(translation_page_items_[index],
-                                              traditional_output_);
+                                              traditional_output_, traditional_variant_);
   session.cancel_after_host_commit(epoch);
   // 送达后候选窗从 transition 的 view 收起（candidate_presentation），所以和 Engine 的转换一样包成 {commit, view}。
   const nlohmann::json transition{{"commit", nullptr}, {"view", session.view()}};
@@ -1127,6 +1150,7 @@ std::optional<PendingReply> ReplyComposer::translation_page_key(
   next.next_prefix.clear();
   next.committed_text = prefix_ + text;
   next.traditional_output = traditional_output_;
+  next.traditional_variant = traditional_variant_;
   translation_page_active_ = false;
   translation_page_items_.clear();
   translation_page_view_ = {};
@@ -1209,6 +1233,7 @@ std::optional<PendingReply> ReplyComposer::configured_key(
   if (pending_ || packet.client_id != client_ || epoch != epoch_)
     throw std::logic_error("Pending or expired Windows reply route");
   traditional_output_ = traditional_projection(session);
+  traditional_variant_ = session.traditional_variant();
   if (style != TsfPreeditStyle::Local && style != TsfPreeditStyle::Pinyin &&
       style != TsfPreeditStyle::Empty)
     throw std::invalid_argument("Invalid TSF preedit style");
@@ -1220,6 +1245,27 @@ std::optional<PendingReply> ReplyComposer::configured_key(
                     (packet.modifiers_down & FanyImePipeFlags::UiLess) != 0);
   }
   const auto panel_view = session.view();
+  if (const auto slot = packet.event_type == FanyImePipeEventType::KeyEvent
+                            ? shift_candidate_request_slot(packet.keycode)
+                            : std::nullopt) {
+    // 固定选当前页的候选本身。释义预选或数字拼写规则不能截走这个请求。
+    armed_gloss_column_ = 0;
+    translation_page_active_ = false;
+    translation_page_items_.clear();
+    translation_page_view_ = {};
+    nlohmann::json transition{{"handled", true}, {"commit", nullptr},
+                              {"diagnostic", nullptr}, {"view", panel_view}};
+    if (session.input_enabled()) {
+      if (const auto *picked = visible_page_candidate(panel_view.at("candidates"), *slot)) {
+        const auto &id = picked->at("id");
+        transition = session.select(epoch, id.at("generation").get<uint64_t>(),
+                                    id.at("index").get<size_t>());
+      }
+    }
+    return stage({client_, epoch_, packet.request_id, true, std::move(transition)},
+                 ReplyPath::Selection,
+                 (packet.modifiers_down & FanyImePipeFlags::UiLess) != 0);
+  }
   const auto text = static_cast<uint32_t>(packet.wch);
   if (panel_view.value("key_grid", std::string{"none"}) == "eighteen_key" &&
       !panel_view.at("editing_text").get_ref<const std::string &>().empty() &&
@@ -1241,7 +1287,8 @@ std::optional<PendingReply> ReplyComposer::configured_key(
       return selected;
     }
   if (auto basic =
-          basic_key(session, packet, epoch, style, std::move(local_text)))
+          basic_key(session, packet, epoch, style, std::move(local_text),
+                    tab_moves_candidate(packet, bindings)))
     return basic;
   // basic_key checked pending/route/style and left unsupported keys untouched.
   const auto current = session.view();

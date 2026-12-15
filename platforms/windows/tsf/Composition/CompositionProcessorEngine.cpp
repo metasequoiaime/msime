@@ -21,6 +21,7 @@
 #include "Ipc.h"
 #include "FanyUtils.h"
 #include "FanyLog.h"
+#include "../../src/input/InputKeyPolicy.h"
 #include "../../common/SecondThirdCandidatePolicy.h"
 #include "../../common/WubiCandidateSelectionPolicy.h"
 #include "../../common/PreservedEnglishPunctuation.h"
@@ -221,7 +222,9 @@ bool CCompositionProcessorEngine::InitializeHostSession(const std::string &optio
     if (_pOwnerThreadMgr)
         CCompartment(_pOwnerThreadMgr, _tfClientId, Global::MetasequoiaIMEGuidCompartmentDoubleSingleByte)
             ._GetCompartmentBOOL(fullwidth);
-    return msime::tsf::create_host_session(*_hostEngineAdapter, options, preferenceSnapshot, error, fullwidth != FALSE);
+    return msime::tsf::create_host_session(*_hostEngineAdapter, options, preferenceSnapshot, error,
+                                           fullwidth != FALSE,
+                                           Global::CapsLockEnabled.load(std::memory_order_relaxed));
 }
 
 bool CCompositionProcessorEngine::RefreshHostSessionForDictionaryMaintenance(bool composing)
@@ -2333,14 +2336,17 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
         return TRUE;
     }
 
-    // U 模式：裸数字输入十六进制，Shift+1..9 选候选。
-    if (composition.unicodeMode && uCode >= L'0' && uCode <= L'9')
+    // U 模式：裸数字输入十六进制，Shift+1..9 选候选；小键盘键须实际译出 ASCII 数字才按数字处理。
+    const WCHAR currentWch = pwch ? *pwch : 0;
+    const bool validNumpadDigit = msime::windows::is_numpad_digit_character(uCode, currentWch);
+    const auto digit = validNumpadDigit ? msime::windows::normalize_numpad_digit_key(uCode) : uCode;
+    if (composition.unicodeMode && digit >= L'0' && digit <= L'9')
     {
         const bool shift_down = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
         const bool ctrl_down = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
         const bool alt_down = (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
         const bool shift_only = shift_down && !ctrl_down && !alt_down;
-        if (shift_only && uCode >= L'1' && uCode <= L'9')
+        if (shift_only && digit >= L'1' && digit <= L'9')
         {
             if (pKeyState)
             {
@@ -2354,6 +2360,8 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
             pKeyState->Category = CATEGORY_COMPOSING;
             pKeyState->Function = FUNCTION_INPUT;
         }
+        if (pwch && validNumpadDigit)
+            *pwch = static_cast<WCHAR>(digit);
         return TRUE;
     }
     if (composition.unicodeMode && composition.rawInput.size() == 1 && uCode == VK_OEM_PLUS && pwch &&
@@ -2417,6 +2425,21 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
     }
     else if (Global::OpensUrlMode(composition.rawInput.c_str(), composition.rawInput.size(), composition.caret,
                                   pwch ? *pwch : 0, detectsUrls, Global::DedicatedEnglish.active(GetTickCount64())))
+    {
+        if (pKeyState)
+        {
+            pKeyState->Category = CATEGORY_COMPOSING;
+            pKeyState->Function = FUNCTION_INPUT;
+        }
+        return TRUE;
+    }
+
+    if ((fComposing || candidateMode != CANDIDATE_NONE || composition.phraseActive) &&
+        composition.ordinaryComposition &&
+        !Global::DedicatedEnglish.active(GetTickCount64()) &&
+        (GetAsyncKeyState(VK_SHIFT) & 0x8000) == 0 &&
+        msime::windows::scheme::NumpadCommitsRaw(Global::InputModeScheme.load(std::memory_order_relaxed)) &&
+        validNumpadDigit)
     {
         if (pKeyState)
         {
@@ -2986,10 +3009,15 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
         }
     }
 
+    // 小键盘键只有在 NumLock 开启实际译出数字且未按 Shift 时才进入数字选词，避免关闭 NumLock 或合成键落入候选范围。
+    const bool numpadBlockedFromSelection =
+        msime::windows::is_numpad_digit_key(uCode) &&
+        (!validNumpadDigit || (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0);
+
     //
     // Check whether the keystroke is number(for selecting candidate) and is in the range
     //
-    if (IsKeystrokeRange(uCode, pKeyState, candidateMode))
+    if (!numpadBlockedFromSelection && IsKeystrokeRange(uCode, pKeyState, candidateMode))
     {
         return TRUE;
     }
@@ -2998,7 +3026,7 @@ BOOL CCompositionProcessorEngine::IsVirtualKeyNeed( //
         return FALSE;
     }
 
-    if (*pwch && !IsVirtualKeyKeystrokeComposition(uCode, pKeyState, FUNCTION_NONE))
+    if (pwch && *pwch && !IsVirtualKeyKeystrokeComposition(uCode, pKeyState, FUNCTION_NONE))
     {
         if (pKeyState)
         {

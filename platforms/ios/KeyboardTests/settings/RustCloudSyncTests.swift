@@ -103,6 +103,62 @@ final class RustCloudSyncTests: XCTestCase {
     XCTAssertEqual(sync.status.statusLine, "云端数据已被清空，已关闭同步，本机数据没有改动")
   }
 
+  /// 挂起前台检查，等用户成功打开开关之后才交回旧状态。旧检查既不能吞掉首次同步，也不能弹出旧选择。
+  func testEnablingWhileActiveCheckIsInFlightRunsAfterItFinishes() async throws {
+    let release = DispatchSemaphore(value: 0)
+    let stale = FakeRust.ok(["outcome": "needs_choice", "status": status(enabled: false)])
+    let enabled = FakeRust.ok(status(line: "等待同步"))
+    let synced = FakeRust.ok(["outcome": "finished", "status": status(line: "已同步")])
+    FakeRust.answer { call in
+      switch call.operation {
+      case "set_enabled": return enabled
+      case "run" where call.action["trigger"] as? String == "active":
+        guard release.wait(timeout: .now() + 5) == .success else { return FakeRust.failure("timeout") }
+        return stale
+      case "run": return synced
+      default: return FakeRust.failure("cloud_sync_invalid")
+      }
+    }
+    let sync = sync()
+    sync.onActive()
+    try await settle { !FakeRust.calls("run").isEmpty }
+    XCTAssertEqual(FakeRust.calls("run").count, 1)
+    try await sync.setEnabled(true)
+    sync.onActive()
+    release.signal()
+    try await settle { sync.status.statusLine == "已同步" }
+    XCTAssertEqual(FakeRust.calls("run").compactMap { $0.action["trigger"] as? String }, ["active", "enable"])
+    XCTAssertTrue(sync.status.enabled)
+    XCTAssertEqual(sync.status.statusLine, "已同步")
+    XCTAssertFalse(sync.asksFirstRun)
+  }
+
+  /// 「我的」页先读到的开关值晚于用户的操作返回时，不能盖掉刚刚写入的关闭状态。
+  func testLateRefreshDoesNotUndoSwitchChange() async throws {
+    let release = DispatchSemaphore(value: 0)
+    let stale = FakeRust.ok(status())
+    let disabled = FakeRust.ok(status(enabled: false, line: "已关闭"))
+    FakeRust.answer { call in
+      switch call.operation {
+      case "status":
+        guard release.wait(timeout: .now() + 5) == .success else { return FakeRust.failure("timeout") }
+        return stale
+      case "set_enabled": return disabled
+      default: return FakeRust.failure("cloud_sync_invalid")
+      }
+    }
+    let sync = sync()
+    let refresh = Task { await sync.refresh() }
+    try await settle { !FakeRust.calls("status").isEmpty }
+    XCTAssertEqual(FakeRust.calls("status").count, 1)
+    try await sync.setEnabled(false)
+    release.signal()
+    await refresh.value
+    XCTAssertFalse(sync.status.enabled)
+    XCTAssertEqual(sync.status.statusLine, "已关闭")
+    XCTAssertTrue(FakeRust.calls("run").isEmpty)
+  }
+
   func testEnablingNeedsAnAccountAndSigningOutClearsTheProgress() async throws {
     FakeRust.answer { call in
       switch call.operation {

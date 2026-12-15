@@ -107,6 +107,9 @@ public:
   bool send_caps_lock(const FocusLease &lease, bool enabled) {
     return controller_->send_caps_lock(lease, enabled);
   }
+  bool set_caps_lock(bool enabled) {
+    return controller_->set_caps_lock(enabled);
+  }
   VoiceCompositionResult send_voice_composition(
       const FocusLease &lease, uint32_t message, std::wstring_view text,
       wchar_t generation) {

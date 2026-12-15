@@ -45,7 +45,7 @@ int main() {
     auto frames = tsf_config_frames(config);
     // Every setting the TIP consumes gets a frame; it kept compiled defaults
     // because the Server encoded none of them.
-    require(frames.size() == 14);
+    require(frames.size() == 15);
     config.preference_revision = 42;
     const auto ordered = tsf_config_frames(config, true);
     require(ordered.size() == frames.size());
@@ -72,7 +72,8 @@ int main() {
         FanyImeWorkerReplyType::SecondThirdCandidateChanged,
         FanyImeWorkerReplyType::PunctuationMarksChanged,
         FanyImeWorkerReplyType::WubiCandidateSelectionChanged,
-        FanyImeWorkerReplyType::PreserveEnglishPunctuationChanged};
+        FanyImeWorkerReplyType::PreserveEnglishPunctuationChanged,
+        FanyImeWorkerReplyType::CapsLockAsciiPunctuationChanged};
     for (size_t i = 0; i < frames.size(); ++i)
       require(frame_type(frames[i]) == expected[i]);
 
@@ -236,7 +237,16 @@ int main() {
       preserved.preserve_english = msime::windows::preserved_english_mask("\\`/a\"`");
       require(frame_text(tsf_config_frames(preserved)[13]) == L"p\\`\"");
     }
-    static_assert(FanyImeWorkerReplyType::PreserveEnglishPunctuationChanged <=
+    static_assert(FanyImeWorkerReplyType::PreserveEnglishPunctuationChanged <
+            FanyImeWorkerReplyType::MaxKnown);
+    // 大写锁定时使用英文标点（#11789）单独一帧，追加在最后：缺省是 "0"，打开时是 "1"。
+    require(frame_text(tsf_config_frames(TsfLocalConfig{})[14]) == L"0");
+    {
+      TsfLocalConfig caps_ascii;
+      caps_ascii.caps_lock_ascii_punctuation = true;
+      require(frame_text(tsf_config_frames(caps_ascii)[14]) == L"1");
+    }
+    static_assert(FanyImeWorkerReplyType::CapsLockAsciiPunctuationChanged <=
             FanyImeWorkerReplyType::MaxKnown);
 
     // Caps Lock travels on its own frame rather than in the configuration set:

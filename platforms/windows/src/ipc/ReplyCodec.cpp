@@ -261,7 +261,7 @@ void apply_punctuation_marks(TsfLocalConfig &config, std::string_view quote_styl
 
 std::vector<std::vector<uint8_t>> tsf_config_frames(const TsfLocalConfig &config, bool ordered_preferences) {
   std::vector<std::vector<uint8_t>> frames;
-  frames.reserve(12);
+  frames.reserve(15);
   // The paging frame carries the preedit style after a '|', which is how the
   // TIP receives it - there is no separate message type for it.
   std::wstring paging = config.paging_comma_period ? L"1" : L"0";
@@ -328,6 +328,9 @@ std::vector<std::vector<uint8_t>> tsf_config_frames(const TsfLocalConfig &config
   // 追加在最后；旧 TIP 丢掉这个帧，这些键照旧出中文标点。
   frames.push_back(worker_text_frame(FanyImeWorkerReplyType::PreserveEnglishPunctuationChanged,
                                      preserved_english_payload(config.preserve_english)));
+  // 追加在最后；旧 TIP 丢掉这个帧，保持关闭。
+  frames.push_back(worker_flag_frame(FanyImeWorkerReplyType::CapsLockAsciiPunctuationChanged,
+                                     config.caps_lock_ascii_punctuation));
   return frames;
 }
 

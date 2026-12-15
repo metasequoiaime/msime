@@ -13,6 +13,7 @@ import { BusinessErrorPolicy } from './BusinessErrorPolicy';
 import { VoiceRecordingBehaviourPolicy } from './input/VoiceRecordingBehaviourPolicy';
 import { KeyboardSkin } from './skin/KeyboardSkin';
 import { CandidateColors, GlobalTheme } from './skin/GlobalTheme';
+import { SystemAppearanceObserver } from './skin/SystemAppearanceObserver';
 import { EnglishLetterCaseState, LetterCaseMode } from './input/EnglishLetterCaseState';
 import { LetterKeyFacePolicy } from './input/LetterKeyFacePolicy';
 import { ChineseHelpcodePolicy } from './input/ChineseHelpcodePolicy';
@@ -519,12 +520,6 @@ const CLIPBOARD_TAB_CLOUD: string = 'cloud';
 // Enough results to scroll through; a one-letter search would otherwise lay out the whole catalog.
 const EMOJI_SEARCH_LIMIT: number = 512;
 
-/** The shared touch-scheme record this view writes when the picker changes scheme. */
-interface TouchKeyboardSchemes {
-  enabled: string[];
-  selected: string;
-}
-
 /** One tab across the top of the emoji surface, in the order they are drawn. */
 interface EmojiPanelTab {
   id: string;
@@ -991,6 +986,7 @@ struct KeyboardView {
     new CanvasRenderingContext2D(new RenderingContextSettings(true));
   /** 浮动键盘拖动条按下时手指在屏幕上的位置（vp）。 */
   private floatingTouchOrigin: [number, number] = [0, 0];
+  private readonly systemAppearanceObserver: SystemAppearanceObserver = new SystemAppearanceObserver();
 
   aboutToAppear(): void {
     // 扩展能力按上次记下的键面定了第一帧的高度（`TouchLayoutStylePolicy.firstPanel`）；从那个高度出发核对，键面与记下的不同时 `syncStripHeight` 再改高度。要在下面任何一个带 @Watch 的状态被赋值之前定下。
@@ -1102,6 +1098,9 @@ struct KeyboardView {
         }
       }
     };
+    this.systemAppearanceObserver.start(this.getUIContext(), (dark: boolean): void => {
+      KeyboardSession.shared.updateSystemAppearance(dark);
+    });
     this.applySettings();
     // The editor may already be attached by the time the view appears, in which case its override
     // never produced a callback and has to be read off the session here.
@@ -1267,6 +1266,7 @@ struct KeyboardView {
   }
 
   aboutToDisappear(): void {
+    this.systemAppearanceObserver.stop();
     display.off('change', this.displayChanged);
     KeyboardSession.shared.onChanged = undefined;
     KeyboardSession.shared.onClipboardHistoryChanged = undefined;
@@ -2760,20 +2760,11 @@ struct KeyboardView {
     // Every field one scheme decides moves together, including the record of the Chinese scheme a
     // Japanese choice replaces; writing the Engine's scheme alone is what loses it.
     const changes: Map<string, Object> = KeyboardSession.shared.schemeChanges(candidate);
-    // 共享校验会拒绝未启用的已选方案。选择器只提供已启用的方案；但面板的「手写」磁贴可以在用户于选择器中关闭手写时选中它，所以选中时一并启用。
-    const enabled: string[] = this.settings.enabledSchemes.includes(candidate.preferenceId)
-      ? this.settings.enabledSchemes : this.settings.enabledSchemes.concat([candidate.preferenceId]);
-    const schemes: TouchKeyboardSchemes = {
-      enabled: enabled, selected: candidate.preferenceId
-    };
-    changes.set('touch_keyboard_schemes', schemes);
-    if (!KeyboardSession.shared.changePreferences(changes)) {
+    if (!KeyboardSession.shared.changePreferences(changes, candidate)) {
       return false;
     }
     this.schemeBeforeHandwriting = null;
-    if (enabled !== this.settings.enabledSchemes) {
-      this.settings = KeyboardSession.shared.preferences();
-    }
+    this.settings = KeyboardSession.shared.preferences();
     KeyboardSession.shared.useScheme(KeyboardScheme.engineSchemeOf(candidate),
       changes.get('shuangpin_profile') as string);
     if (this.english) {
@@ -4778,7 +4769,7 @@ struct KeyboardView {
         candidate.annotationIsTranslation ? null : annotation,
         candidate.annotationIsTranslation ? annotation : null, true)
       + CandidatePronunciationPolicy.accessibilitySuffix(candidate.pronunciation)
-      + CorrectionMarkPolicy.accessibilitySuffix(candidate.confidentCorrection);
+      + CorrectionMarkPolicy.accessibilitySuffix(candidate.confidentCorrection || candidate.correctionMarker === true);
     return KeyAccessibilityPolicy.candidate(index + 1, candidate.text, candidate.hint, suffix);
   }
 
@@ -10248,7 +10239,7 @@ struct KeyboardView {
   /** 一个格子跨几列：普通词一列，长的（如整句或日文转换结果）多列，这样能完整读到，而不是只截到开头几个字。 */
   private expandedSpan(index: number): number {
     if (index < 0 || index >= this.expanded.length) return 1;
-    const natural: number = ExpandedCandidateLayout.width(this.expanded[index].text, this.expandedFontSize(),
+    const natural: number = ExpandedCandidateLayout.width(this.expandedCandidateText(this.expanded[index]), this.expandedFontSize(),
       EXPANDED_CELL_PADDING_VP, this.expandedInnerWidth());
     return ExpandedCandidateLayout.span(natural, this.expandedColumnWidth(), EXPANDED_GAP_VP, this.expandedColumns());
   }
@@ -10274,9 +10265,13 @@ struct KeyboardView {
 
   /** 同一座位换到另一代或另一来源时，重建格子并绑定新候选的点选身份。 */
   private expandedCellKey(cell: ExpandedCandidateDrawingCell): string {
-    return `${cell.index}:${cell.candidate.text}:${this.expandedHighlighted(cell.index)}:`
+    return `${cell.index}:${this.expandedCandidateText(cell.candidate)}:${this.expandedHighlighted(cell.index)}:`
       + `${cell.candidate.confidentCorrection}:${cell.span}:${JSON.stringify(cell.candidate.id)}:`
       + JSON.stringify(cell.candidate.subject);
+  }
+
+  private expandedCandidateText(candidate: ExpandedCandidate): string {
+    return candidate.text + (candidate.correctionMarker === true ? ' *' : '');
   }
 
   /** 当工具条显示的是网格所列列表的开头时，网格标出工具条高亮的那个候选。 */
@@ -10288,9 +10283,10 @@ struct KeyboardView {
   /** 读屏对一个格子朗读的内容：序号、词，以及工具条会在其下方绘制的注释。 */
   private expandedLabel(index: number): string {
     const gloss: string = this.expandedGlossLine(index);
-    return KeyAccessibilityPolicy.candidate(index + 1, this.expanded[index].text, '',
+    const candidate: ExpandedCandidate = this.expanded[index];
+    return KeyAccessibilityPolicy.candidate(index + 1, candidate.text, '',
       (gloss.length > 0 ? `，${gloss}` : '')
-        + CorrectionMarkPolicy.accessibilitySuffix(this.expanded[index].confidentCorrection));
+        + CorrectionMarkPolicy.accessibilitySuffix(candidate.confidentCorrection || candidate.correctionMarker === true));
   }
 
   /**
@@ -10345,7 +10341,7 @@ struct KeyboardView {
         ForEach(this.expandedRows(), (row: ExpandedCandidateDrawingCell[]) => {
           Row({ space: EXPANDED_GAP_VP }) {
             ForEach(row, (cell: ExpandedCandidateDrawingCell) => {
-              Text(cell.candidate.text)
+              Text(this.expandedCandidateText(cell.candidate))
                 .width(this.expandedCandidateWidth(cell.span))
                 .height(this.expandedCellHeight())
                 .padding({ left: EXPANDED_CELL_PADDING_VP, right: EXPANDED_CELL_PADDING_VP })

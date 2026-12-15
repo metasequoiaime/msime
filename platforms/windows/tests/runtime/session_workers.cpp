@@ -901,6 +901,29 @@ void session_worker_tests(const std::string &options) {
               !next_mode->fullwidth);
       require(controller.request_mode(lease, WorkerMode::Chinese) ==
               ModeRequestResult::Rejected);
+
+      // Win+. 只暂停焦点，切换到别的输入法则要立即收起工具栏，不能等管道断开。
+      packet.event_type = FanyImePipeEventType::ClientSuspended;
+      packet.request_id = 0;
+      mode_transport.push(packet);
+      mode_transport.wait_started(7);
+      require(!controller.mode_view() && controller.mode_active());
+      packet.event_type = FanyImePipeEventType::ClientDeactivated;
+      packet.request_id = 78;
+      mode_transport.push(packet);
+      mode_transport.wait_started(8);
+      require(!controller.mode_active() && mode_transport.current(a));
+
+      // 旧会话的 Aux 兜底即使收到成功回执，也不能清掉新激活的会话。
+      packet.event_type = FanyImePipeEventType::ClientActivated;
+      packet.request_id = 79;
+      mode_transport.push(packet);
+      mode_transport.wait_started(9);
+      require(controller.mode_active());
+      require(controller.deactivate_terminal(a.client, 78));
+      require(controller.mode_active());
+      require(controller.deactivate_terminal(a.client, 79));
+      require(!controller.mode_active());
     } else {
       require(controller.request_mode(lease, WorkerMode::Fullwidth) ==
               ModeRequestResult::WriteFailed);

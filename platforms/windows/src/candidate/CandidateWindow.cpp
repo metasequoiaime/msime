@@ -113,7 +113,7 @@ std::wstring tooltip_wide(const std::string &text) {
 }
 // Text width in device independent pixels. DirectWrite is the same engine the renderer draws with, so the card cannot be sized for a different shaping. `weight` 是这段文字画出来的字重：候选文字用 `candidate_font_weight`，预编辑至少半粗。
 double measured_width(msimeui::DeviceResources &device, const std::wstring &text,
-                      const std::wstring &family, float size,
+                      const std::wstring &family, const wchar_t *han_family, float size,
                       IDWriteFontFallback *fallback,
                       DWRITE_FONT_WEIGHT weight = DWRITE_FONT_WEIGHT_NORMAL) {
   if (text.empty() || size <= 0.0f)
@@ -126,10 +126,10 @@ double measured_width(msimeui::DeviceResources &device, const std::wstring &text
   Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
   DWRITE_TEXT_METRICS metrics{};
   if (factory && format &&
-      SUCCEEDED(compat::CreateTextLayoutWithWindows7Emoji(factory, text.c_str(),
+      SUCCEEDED(create_candidate_text_layout(factory, text.c_str(),
                                           static_cast<UINT32>(text.size()),
                                           format, 8192.0f, size * 4.0f,
-                                          layout.GetAddressOf())) &&
+                                          han_family, layout.GetAddressOf())) &&
       layout && SUCCEEDED(layout->GetMetrics(&metrics)))
     return metrics.widthIncludingTrailingWhitespace;
   // Without a usable factory the card is still sized, just less precisely.
@@ -137,7 +137,7 @@ double measured_width(msimeui::DeviceResources &device, const std::wstring &text
 }
 // 一行文字画出来有多高（DIP，向上取整），和 macOS 的 MSIMECandidateTextHeight 一样：回退字体的字形可能比主字体高，所以按要画的文字量；文字为空时量的是主字体自己的一行。量不了时按 1.35 倍字号估算。
 double measured_line_height(msimeui::DeviceResources &device, const std::wstring &text,
-                            const std::wstring &family, float size,
+                            const std::wstring &family, const wchar_t *han_family, float size,
                             IDWriteFontFallback *fallback, DWRITE_FONT_WEIGHT weight) {
   auto *factory = device.GetDWriteFactory();
   auto *format = device.GetTextFormat(
@@ -147,10 +147,10 @@ double measured_line_height(msimeui::DeviceResources &device, const std::wstring
   Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
   DWRITE_TEXT_METRICS metrics{};
   if (size > 0.0f && factory && format &&
-      SUCCEEDED(compat::CreateTextLayoutWithWindows7Emoji(factory, text.c_str(),
+      SUCCEEDED(create_candidate_text_layout(factory, text.c_str(),
                                           static_cast<UINT32>(text.size()),
                                           format, 8192.0f, size * 4.0f,
-                                          layout.GetAddressOf())) &&
+                                          han_family, layout.GetAddressOf())) &&
       layout && SUCCEEDED(layout->GetMetrics(&metrics)) && metrics.height > 0.0f)
     return std::ceil(static_cast<double>(metrics.height));
   return static_cast<double>(size) * 1.35;
@@ -165,7 +165,7 @@ std::wstring pager_label(const CandidatePresentation &value, bool shown) {
 }
 // Height of text wrapped to `width` DIPs, with the same top aligned, wrapping format paint() draws a run below the first line with.
 double wrapped_height(msimeui::DeviceResources &device, const std::wstring &text,
-                      const std::wstring &family, float size, double width,
+                      const std::wstring &family, const wchar_t *han_family, float size, double width,
                       IDWriteFontFallback *fallback, DWRITE_FONT_WEIGHT weight) {
   if (text.empty() || size <= 0.0f || !(width > 0.0))
     return 0.0;
@@ -177,14 +177,14 @@ double wrapped_height(msimeui::DeviceResources &device, const std::wstring &text
   Microsoft::WRL::ComPtr<IDWriteTextLayout> layout;
   DWRITE_TEXT_METRICS metrics{};
   if (factory && format &&
-      SUCCEEDED(compat::CreateTextLayoutWithWindows7Emoji(factory, text.c_str(),
+      SUCCEEDED(create_candidate_text_layout(factory, text.c_str(),
                                           static_cast<UINT32>(text.size()),
                                           format, static_cast<float>(width),
-                                          65536.0f, layout.GetAddressOf())) &&
+                                          65536.0f, han_family, layout.GetAddressOf())) &&
       layout && SUCCEEDED(layout->GetMetrics(&metrics)))
     return std::ceil(metrics.height);
   // Same fallback as the shipped presenter: whole lines of the estimated width.
-  return std::ceil(measured_width(device, text, family, size, fallback, weight) / width) *
+  return std::ceil(measured_width(device, text, family, han_family, size, fallback, weight) / width) *
          static_cast<double>(size) * 1.25;
 }
 // 四个角各用自己圆角的矩形，依次是左上、右上、右下、左下，皮肤 `item_corners_follow_card` 的高亮用它。每个半径不超过短边的一半；建不出几何时为空，调用方退回普通圆角矩形。
@@ -576,11 +576,17 @@ bool CandidateWindow::set_fonts(const CandidateFontSettings &settings) {
         }
       }
     }
+    const auto raw_han = settings.han_family
+                             ? std::optional<std::wstring>{wide(*settings.han_family)}
+                             : std::nullopt;
+    auto han = resolve_candidate_han_font(raw_han, fallback, installed_font);
+    if (!han.empty()) han = native_font_alias(han);
     primary = native_font_alias(primary);
     for (auto &name : fallback)
       name = native_font_alias(name);
     auto remembered = settings;
     configured_font_family_ = std::move(primary);
+    configured_han_font_family_ = std::move(han);
     configured_fallback_families_ = std::move(fallback);
     // An active skin font stays first; only the configured faces behind it change.
     apply_font_chain();
@@ -634,13 +640,15 @@ void CandidateWindow::set_layout(CandidateLayoutSettings settings) {
       wubi_code_hint_ == settings.wubi_code_hint &&
       show_app_logo_ == settings.show_app_logo &&
       reserved_gloss_lines_ == settings.reserved_gloss_lines &&
-      show_page_number_ == settings.show_page_number)
+      show_page_number_ == settings.show_page_number &&
+      correction_display_ == settings.correction_display)
     return;
   horizontal_ = settings.horizontal;
   show_preedit_ = settings.show_preedit;
   show_preedit_area_ = settings.show_preedit_area;
   show_app_logo_ = settings.show_app_logo;
   show_page_number_ = settings.show_page_number;
+  correction_display_ = settings.correction_display;
   reserved_gloss_lines_ = settings.reserved_gloss_lines;
   // The hint is applied by the reader; remembering it here is what repaints an unchanged generation when it is toggled.
   wubi_code_hint_ = settings.wubi_code_hint;
@@ -733,7 +741,10 @@ std::optional<CandidatePresentation> CandidateWindow::read_presentation() const 
   // 非阻塞读取争用不代表组字结束。只沿用仍属当前焦点的可见帧，真实快照（包括明确隐藏）始终优先。
   if (!value && !finishing_animation_ && shown_ && shown_->visible &&
       lease_current_ && lease_current_(shown_->lease))
-    return shown_;
+    value = shown_;
+  // 定位与绘制共用过滤后的帧，避免测量尺寸和实际绘制的纠错标注不一致导致截断或漏滤。
+  if (value)
+    apply_correction_display(*value, correction_display_);
   return value;
 }
 
@@ -1159,7 +1170,7 @@ CandidateBounds CandidateWindow::card_bounds(const CandidatePresentation &value,
   // 拼音里画插入点时，光标两边的字各让开一点（candidate_preedit_caret），宽度先留出来。
   if (show_preedit_ && show_preedit_area_)
     input.preedit_width =
-        measured_width(device_, wide(value.preedit), font_family_,
+        measured_width(device_, wide(value.preedit), font_family_, han_font_family(),
                        static_cast<float>(preedit_font_size_), font_fallback_.Get(),
                        preedit_weight_) +
         (value.preedit_caret != std::string::npos ? candidate_preedit_caret_slot : 0.0);
@@ -1169,12 +1180,12 @@ CandidateBounds CandidateWindow::card_bounds(const CandidatePresentation &value,
                          : input.skin.expand_panel
                          ? 0.0
                          : measured_width(device_, pager_label(value, show_page_number_),
-                                          font_family_,
+                                          font_family_, han_font_family(),
                                           static_cast<float>(CandidateCardMetrics{}.pager_font),
                                           font_fallback_.Get(), font_weight_);
   // 首行右侧的提示（光标后编辑的「候选编辑：光标后」）和页码同一个字号；没有提示时宽度为 0，卡片和以前一样大。
   input.hint_width = show_preedit_area_
-                         ? measured_width(device_, wide(candidate_header_hint(value)), font_family_,
+                         ? measured_width(device_, wide(candidate_header_hint(value)), font_family_, han_font_family(),
                                           static_cast<float>(CandidateCardMetrics{}.pager_font),
                                           font_fallback_.Get(), font_weight_)
                          : 0.0;
@@ -1272,7 +1283,7 @@ CandidateWindow::measure_items(const CandidatePresentation &value) {
   items.reserve(value.candidates.size());
   for (const auto &candidate : value.candidates) {
     auto width = [&](const std::string &text, double size) {
-      return measured_width(device_, wide(text), font_family_,
+      return measured_width(device_, wide(text), font_family_, han_font_family(),
                             static_cast<float>(size), font_fallback_.Get(), font_weight_);
     };
     const auto secondary = candidate_secondary_run(candidate);
@@ -1292,19 +1303,19 @@ double CandidateWindow::number_label_width(size_t count,
           .number_font);
   double widest = 0.0;
   for (size_t number = 1; number <= (std::min)(count, size_t{9}); ++number)
-    widest = (std::max)(widest, measured_width(device_, std::to_wstring(number), font_family_,
+    widest = (std::max)(widest, measured_width(device_, std::to_wstring(number), font_family_, han_font_family(),
                                                size, font_fallback_.Get(), font_weight_));
   return widest;
 }
 double CandidateWindow::candidate_line_height(const CandidatePresentation &value) {
   const auto size = static_cast<float>(font_size_);
-  double tallest = measured_line_height(device_, std::wstring{}, font_family_, size,
+  double tallest = measured_line_height(device_, std::wstring{}, font_family_, han_font_family(), size,
                                         font_fallback_.Get(), font_weight_);
   // 候选文字和注释分开量：两段各自不超过 wide() 的上限，连起来可能超过。
   for (const auto &candidate : value.candidates)
     for (const auto &run : {candidate_primary_text(candidate), candidate_annotation_run(candidate)})
       if (!run.empty())
-        tallest = (std::max)(tallest, measured_line_height(device_, wide(run), font_family_, size,
+        tallest = (std::max)(tallest, measured_line_height(device_, wide(run), font_family_, han_font_family(), size,
                                                            font_fallback_.Get(), font_weight_));
   return tallest;
 }
@@ -1326,7 +1337,7 @@ double CandidateWindow::reserved_secondary_height(size_t lines) {
   std::wstring placeholder = L"X";
   for (size_t line = 1; line < lines; ++line)
     placeholder += L"\nX";
-  return wrapped_height(device_, placeholder, font_family_,
+  return wrapped_height(device_, placeholder, font_family_, han_font_family(),
                         static_cast<float>(metrics.translation_font), 8192.0,
                         font_fallback_.Get(), font_weight_);
 }
@@ -1355,7 +1366,7 @@ CandidateWindow::wrap_measure(const CandidatePresentation &value) {
                           run == CandidateRun::text ? item.text
                           : translation            ? item.translation
                                                    : item.annotation,
-                          font_family_, translation ? translation_font : font,
+                          font_family_, han_font_family(), translation ? translation_font : font,
                           width, font_fallback_.Get(), font_weight_);
   };
 }
@@ -1527,7 +1538,7 @@ void CandidateWindow::paint() {
   // 首行右侧的提示，和 card_bounds 量的是同一串字、同一个字号，有它时首行一定在；没有时宽度为 0，这一帧和没有这项功能时一样画。
   const auto hint_label = wide(candidate_header_hint(*value));
   const double hint_width = show_preedit_area_
-                                ? measured_width(device_, hint_label, font_family_,
+                                ? measured_width(device_, hint_label, font_family_, han_font_family(),
                                                  static_cast<float>(CandidateCardMetrics{}.pager_font),
                                                  font_fallback_.Get(), font_weight_)
                                 : 0.0;
@@ -1629,6 +1640,12 @@ void CandidateWindow::paint() {
       throw std::runtime_error("Candidate text format unavailable");
     set_candidate_font_fallback(value, font_fallback_.Get());
     return value;
+  };
+  auto draw_text = [&](const wchar_t *text, UINT32 length, IDWriteTextFormat *text_format,
+                       const D2D1_RECT_F &box, ID2D1Brush *ink,
+                       D2D1_DRAW_TEXT_OPTIONS options = D2D1_DRAW_TEXT_OPTIONS_NONE) {
+    draw_candidate_text(device_.GetDWriteFactory(), target, text, length, text_format,
+                        box, ink, han_font_family(), options);
   };
   // 皮肤与用户偏好的先后，和颜色、字体的叠法一样：用户在设置里真正能改的项由用户说了算，其余的由皮肤包决定，皮肤没写的回到调色板。卡片圆角是用户的 candidate_corner_radius，其次皮肤的 corner_radius_dip，再次调色板；高亮圆角是皮肤的 item_corner_radius_dip 或调色板的，用户设了卡片圆角时仍被它封顶（candidate_row_radius）；外框线宽、阴影档位、材质和版式 Windows 上没有用户偏好，皮肤直接决定；用户的不透明度照常淡化卡片底色、背景图和外框。
   const float border_width = skin_layout_.border_width.value_or(palette_.border_width);
@@ -1813,7 +1830,7 @@ void CandidateWindow::paint() {
                   rect->bottom - box_height,
                   rect->left + (rect->right - rect->left - box_width) * align + box_width, rect->bottom};
               const auto text = candidate_decoration_text(device_.GetDWriteFactory(),
-                  format(overlay.fontSizeDip, DWRITE_TEXT_ALIGNMENT_LEADING), wide(word), overlay, box);
+                  format(overlay.fontSizeDip, DWRITE_TEXT_ALIGNMENT_LEADING), wide(word), overlay, box, han_font_family());
               if (text)
                 target->DrawTextLayout(text->origin, text->layout.Get(),
                     brush(parse_css_color(overlay.color, candidate_rgb(0xffffff))),
@@ -1842,12 +1859,12 @@ void CandidateWindow::paint() {
       metrics.list_arrows ? std::nullopt
                           : candidate_pager_layout(
                                 frame.card_width,
-                                measured_width(device_, label, font_family_,
+                                measured_width(device_, label, font_family_, han_font_family(),
                                                static_cast<float>(metrics.pager_font),
                                                font_fallback_.Get(), font_weight_),
                                 metrics);
   if (pager) {
-    compat::DrawTextWithWindows7Emoji(device_.GetDWriteFactory(), target, label.c_str(), static_cast<UINT32>(label.size()),
+    draw_text(label.c_str(), static_cast<UINT32>(label.size()),
                       format(metrics.pager_font, DWRITE_TEXT_ALIGNMENT_TRAILING),
                       box(pager->indicator), brush(palette_.number));
     // The previous arrow is dimmed on the first page, where it does nothing. The next one never is: the Engine fetches candidates lazily, so the page count grows as the user pages and the last page counted is not known to be the last.
@@ -1855,17 +1872,17 @@ void CandidateWindow::paint() {
     if (value->page == 0)
       previous_color.a *= 0.4f;
     const wchar_t previous_glyph[] = L"\u2039", next_glyph[] = L"\u203A";
-    compat::DrawTextWithWindows7Emoji(device_.GetDWriteFactory(), target, previous_glyph, 1,
+    draw_text(previous_glyph, 1,
                       format(metrics.pager_font, DWRITE_TEXT_ALIGNMENT_CENTER),
                       box(pager->previous), brush(previous_color));
-    compat::DrawTextWithWindows7Emoji(device_.GetDWriteFactory(), target, next_glyph, 1,
+    draw_text(next_glyph, 1,
                       format(metrics.pager_font, DWRITE_TEXT_ALIGNMENT_CENTER),
                       box(pager->next), brush(palette_.number));
   }
   // 光标后编辑的提示：首行右侧、翻页之前，和页码一样是次要色、页码字号，右对齐，不能点。
   const auto hint = candidate_header_hint_bounds(frame.card_width, hint_width, pager, metrics);
   if (hint)
-    compat::DrawTextWithWindows7Emoji(device_.GetDWriteFactory(), target, hint_label.c_str(),
+    draw_text(hint_label.c_str(),
                                       static_cast<UINT32>(hint_label.size()),
                                       format(metrics.pager_font, DWRITE_TEXT_ALIGNMENT_TRAILING),
                                       box(*hint), brush(palette_.number),
@@ -1882,16 +1899,16 @@ void CandidateWindow::paint() {
   if (!effect_badge_elsewhere_ && typing_effect_shows_combo(effect_.combo, effect_elapsed)) {
     const auto combo = L"\u00D7" + std::to_wstring(effect_.combo);
     const double combo_width = measured_width(
-        device_, combo, font_family_, static_cast<float>(metrics.pager_font),
+        device_, combo, font_family_, han_font_family(), static_cast<float>(metrics.pager_font),
         font_fallback_.Get(), DWRITE_FONT_WEIGHT_SEMI_BOLD);
     const double reading_width =
-        show_preedit_ && show_preedit_area_ ? measured_width(device_, wide(value->preedit), font_family_,
+        show_preedit_ && show_preedit_area_ ? measured_width(device_, wide(value->preedit), font_family_, han_font_family(),
                                        static_cast<float>(preedit_font_size_),
                                        font_fallback_.Get(), preedit_weight_)
                       : 0.0;
     if (static_cast<double>(preedit_rect.left) + reading_width + metrics.pager_gap + combo_width <=
         static_cast<double>(preedit_rect.right))
-      compat::DrawTextWithWindows7Emoji(device_.GetDWriteFactory(), target, combo.c_str(), static_cast<UINT32>(combo.size()),
+      draw_text(combo.c_str(), static_cast<UINT32>(combo.size()),
                         format(metrics.pager_font, DWRITE_TEXT_ALIGNMENT_TRAILING, false,
                                false, DWRITE_FONT_WEIGHT_SEMI_BOLD),
                         preedit_rect, brush(flash > 0.0f && effect_.tier_up ? effect_accent_ : palette_.number),
@@ -1919,24 +1936,24 @@ void CandidateWindow::paint() {
                        value->preedit_caret <= value->preedit.size();
     // Same clamp, same reason as the candidate rows below: a long enough reading would otherwise be drawn past the card, or under the pager.
     if (rect.right > rect.left && !caret) {
-      compat::DrawTextWithWindows7Emoji(device_.GetDWriteFactory(), target, text.c_str(), static_cast<UINT32>(text.size()), preedit_format, rect,
+      draw_text(text.c_str(), static_cast<UINT32>(text.size()), preedit_format, rect,
                        preedit_brush, D2D1_DRAW_TEXT_OPTIONS_CLIP);
     } else if (rect.right > rect.left) {
       // The insertion point. Without it, moving left or right inside a long pinyin string gave no indication of where the next key would land. 和 macOS 一样，光标在拼音中间时两边的字让开，不压字；拼音长过这一段时整行左移，插入点总在看得见的地方（candidate_preedit_caret）。
       const auto before = wide(value->preedit.substr(0, value->preedit_caret));
       const auto after = text.substr((std::min)(before.size(), text.size()));
       const auto place = candidate_preedit_caret(
-          measured_width(device_, before, font_family_, static_cast<float>(preedit_font_size_),
+          measured_width(device_, before, font_family_, han_font_family(), static_cast<float>(preedit_font_size_),
                          font_fallback_.Get(), preedit_weight_),
           !after.empty(), static_cast<double>(rect.right - rect.left));
       const float scroll = static_cast<float>(place.scroll);
       target->PushAxisAlignedClip(rect, D2D1_ANTIALIAS_MODE_ALIASED);
       if (!before.empty())
-        compat::DrawTextWithWindows7Emoji(device_.GetDWriteFactory(), target, before.c_str(), static_cast<UINT32>(before.size()), preedit_format,
+        draw_text(before.c_str(), static_cast<UINT32>(before.size()), preedit_format,
                          D2D1_RECT_F{rect.left - scroll, rect.top, rect.right, rect.bottom},
                          preedit_brush);
       if (!after.empty())
-        compat::DrawTextWithWindows7Emoji(device_.GetDWriteFactory(), target, after.c_str(), static_cast<UINT32>(after.size()), preedit_format,
+        draw_text(after.c_str(), static_cast<UINT32>(after.size()), preedit_format,
                          D2D1_RECT_F{rect.left + static_cast<float>(place.after), rect.top,
                                      (std::max)(rect.right, rect.left + static_cast<float>(place.after)),
                                      rect.bottom},
@@ -2087,8 +2104,7 @@ void CandidateWindow::paint() {
     // 序号从行左缘 number_left 处左对齐（缺省 8 DIP，皮肤写了 number_inset 时是它），到候选文字之前为止，和第一行文字竖直居中，和 macOS 一样。number_scale 让序号字号小到画不出（0）时就不画。
     const auto number_label = std::to_wstring(i + 1);
     if (metrics.number_font >= 1.0)
-      compat::DrawTextWithWindows7Emoji(device_.GetDWriteFactory(), target,
-          number_label.c_str(), static_cast<UINT32>(number_label.size()),
+      draw_text(number_label.c_str(), static_cast<UINT32>(number_label.size()),
           format(metrics.number_font, DWRITE_TEXT_ALIGNMENT_LEADING),
           D2D1_RECT_F{rect.left + static_cast<float>(metrics.number_left), rect.top,
                       rect.left + gutter, rect.top + first_line},
@@ -2105,10 +2121,10 @@ void CandidateWindow::paint() {
           static_cast<UINT32>(wide(value->candidates[i].text.substr(0, dim_bytes)).size());
       if (auto *factory = device_.GetDWriteFactory();
           !(factory &&
-            SUCCEEDED(compat::CreateTextLayoutWithWindows7Emoji(
+            SUCCEEDED(create_candidate_text_layout(
                 factory, text.c_str(), static_cast<UINT32>(text.size()), text_format,
                 (std::max)(text_rect.right - text_rect.left, 0.0f),
-                (std::max)(text_rect.bottom - text_rect.top, 0.0f), dimmed.GetAddressOf())) &&
+                (std::max)(text_rect.bottom - text_rect.top, 0.0f), han_font_family(), dimmed.GetAddressOf())) &&
             dimmed && SUCCEEDED(dimmed->SetDrawingEffect(brush(number_color),
                                                          DWRITE_TEXT_RANGE{0, dim_length}))))
         dimmed.Reset();
@@ -2119,8 +2135,7 @@ void CandidateWindow::paint() {
                              brush(row_text_color),
                              compat::enable_color_font(D2D1_DRAW_TEXT_OPTIONS_CLIP));
     else
-      compat::DrawTextWithWindows7Emoji(device_.GetDWriteFactory(), target,
-          text.c_str(), static_cast<UINT32>(text.size()), text_format, text_rect,
+      draw_text(text.c_str(), static_cast<UINT32>(text.size()), text_format, text_rect,
           brush(row_text_color), D2D1_DRAW_TEXT_OPTIONS_CLIP);
     // The annotation takes the candidate text's colour, as macOS draws it with titleAttributes: the fixed-position colour on an unselected fixed row, the selected text colour on the selected row. The translation is the theme's secondary colour: a package's translation colour, or else the number colour (selected_number on the selected row); on an opaque selection fill a package's translation colour is replaced by one derived from the selected text colour, and selected_number is kept only when it reads at 4.5:1 (candidate_row_translation_color); 未高亮的固定排位候选没有皮肤释义色时用它正文色的 0.62 倍透明度。
     const auto annotation_color =
@@ -2136,7 +2151,7 @@ void CandidateWindow::paint() {
       const auto run_text = wide(run);
       const float left = rect.left + gutter + static_cast<float>(box.x);
       const float top = rect.top + static_cast<float>(box.y);
-      compat::DrawTextWithWindows7Emoji(device_.GetDWriteFactory(), target, run_text.c_str(), static_cast<UINT32>(run_text.size()),
+      draw_text(run_text.c_str(), static_cast<UINT32>(run_text.size()),
                         format(size, DWRITE_TEXT_ALIGNMENT_LEADING, box.below),
                         D2D1_RECT_F{left, top, rect.right,
                                     top + static_cast<float>(box.height)},
@@ -2170,12 +2185,12 @@ void CandidateWindow::paint() {
       };
       const float left = rect.left + gutter + static_cast<float>(item.translation.x);
       bool ready =
-          SUCCEEDED(compat::CreateTextLayoutWithWindows7Emoji(factory,
+          SUCCEEDED(create_candidate_text_layout(factory,
               run_text.c_str(), static_cast<UINT32>(run_text.size()),
               format(metrics.translation_font, DWRITE_TEXT_ALIGNMENT_LEADING,
                      item.translation.below),
               (std::max)(rect.right - left, 0.0f),
-              static_cast<float>(item.translation.height), styled.GetAddressOf())) &&
+              static_cast<float>(item.translation.height), han_font_family(), styled.GetAddressOf())) &&
           styled;
       if (ready && armed)
         ready = SUCCEEDED(styled->SetUnderline(TRUE, range(armed->first, armed->second)));
@@ -2221,7 +2236,7 @@ void CandidateWindow::paint() {
         target->FillRoundedRectangle(D2D1_ROUNDED_RECT{rect, row_radius, row_radius},
                                      brush(palette_.hover));
       const auto text = wide((*grid.items)[grid.start + slot].text);
-      compat::DrawTextWithWindows7Emoji(device_.GetDWriteFactory(), target, text.c_str(), static_cast<UINT32>(text.size()),
+      draw_text(text.c_str(), static_cast<UINT32>(text.size()),
                        format(font_size_, DWRITE_TEXT_ALIGNMENT_LEADING),
                        D2D1_RECT_F{rect.left + gutter, rect.top, rect.right, rect.bottom},
                        brush(cell_text), D2D1_DRAW_TEXT_OPTIONS_CLIP);
@@ -2515,7 +2530,7 @@ std::vector<double> CandidateWindow::grid_widths(const ExpandGrid &grid) {
     auto found = grid_width_cache_.find(text);
     if (found == grid_width_cache_.end())
       found = grid_width_cache_
-                  .emplace(text, measured_width(device_, wide(text), font_family_,
+                  .emplace(text, measured_width(device_, wide(text), font_family_, han_font_family(),
                                                 static_cast<float>(font_size_),
                                                 font_fallback_.Get(), font_weight_))
                   .first;
