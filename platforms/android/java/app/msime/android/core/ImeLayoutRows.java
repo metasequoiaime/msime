@@ -1383,6 +1383,16 @@ final class ImeLayoutRows {
         showChoiceOptions(anchor, choices, this::commitNineKeyHoldOption);
     }
 
+    /** 按选项上的字面上屏，中文标点模式也能输入半角句点和下划线。 */
+    void showChinesePeriodOptions(Button anchor) {
+        showChoiceOptions(anchor, java.util.List.of("：", "～", ".", "_"), choice -> {
+            dismissNineKeyHoldOptions();
+            if (s.connection == null) return;
+            s.command(2);
+            s.commitText(choice);
+        });
+    }
+
     private LinearLayout showChoiceOptions(Button anchor, java.util.List<String> choices,
             java.util.function.Consumer<String> action) {
         dismissNineKeyHoldOptions();
