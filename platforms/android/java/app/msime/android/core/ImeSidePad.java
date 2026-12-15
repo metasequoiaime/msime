@@ -22,6 +22,9 @@ final class ImeSidePad {
     private final MSIMEInputService s;
     private KeyboardKeyArea pad;
     private View spacer;
+    private LinearLayout bottom;
+    private Button decimal;
+    private Button cycleLanguage;
 
     ImeSidePad(MSIMEInputService s) {
         this.s = s;
@@ -57,6 +60,24 @@ final class ImeSidePad {
     void forget() {
         pad = null;
         spacer = null;
+        bottom = null;
+        decimal = null;
+        cycleLanguage = null;
+    }
+
+    /** 交换后轮换键与小数点共用原来一格，侧栏的数字和删除键的宽度照旧。 */
+    void setCycleLanguage(Button key, boolean first) {
+        if (key != null) pad();
+        if (bottom == null || (cycleLanguage == key
+                && (key == null || bottom.indexOfChild(key) == (first ? 0 : 1)))) return;
+        if (cycleLanguage != null && cycleLanguage.getParent() == bottom) bottom.removeView(cycleLanguage);
+        cycleLanguage = key;
+        decimal.setLayoutParams(LayoutPolicy.weightedMatchParentParams(key == null ? 1f : 0.5f));
+        if (key != null) {
+            if (key.getParent() instanceof ViewGroup previous) previous.removeView(key);
+            bottom.addView(key, first ? 0 : 1, LayoutPolicy.weightedMatchParentParams(0.5f));
+        }
+        s.imeStyler.applySidePadGeometry(pad);
     }
 
     private KeyboardKeyArea build() {
@@ -77,9 +98,10 @@ final class ImeSidePad {
         }
         area.addView(grid, LayoutPolicy.matchWidthHeightPx(s.pixels(KeyboardGeometry.KEY_ROW_HEIGHT_DP * 3)));
 
-        LinearLayout bottom = LayoutPolicy.row(context);
+        bottom = LayoutPolicy.row(context);
         bottom.setTag(KeyboardHeightRole.bottomRow());
-        s.imeLayoutRows.addNineKey(bottom, s.imeLayoutRows.nineKeyDecimalKey());
+        decimal = s.imeLayoutRows.nineKeyDecimalKey();
+        s.imeLayoutRows.addNineKey(bottom, decimal);
         s.imeLayoutRows.addNineKey(bottom, digitKey("0"));
         Runnable deleteAction = () -> {
             if (s.connection != null && !s.command(0)) s.deleteCodePointBeforeCursor();

@@ -14889,6 +14889,7 @@ static void TestCrossCommitSpacingReentrancy() {
         [client insertText:@" " replacementRange:NSMakeRange(NSNotFound, NSNotFound)];
     };
     assert([controller handleEvent:LayoutKey(15, @"R", NSEventModifierFlagShift) client:client]);
+    DrainMainQueue();
     assert([client.document isEqual:@"用Ru "]);
     // 原始写入本身重入，也不能让外层事后改写较新的文字。
     client.document = @"用";
@@ -14899,6 +14900,7 @@ static void TestCrossCommitSpacingReentrancy() {
         assert([controller handleEvent:LayoutKey(1, @"s", 0) client:client]);
     };
     assert([controller handleEvent:LayoutKey(15, @"R", NSEventModifierFlagShift) client:client]);
+    DrainMainQueue();
     assert([client.document isEqual:@"用Rus"]);
     // 退格和导航维持原来的 NO；查询过期后不补写被删掉的 R。
     client.document = @"用";
@@ -14911,6 +14913,7 @@ static void TestCrossCommitSpacingReentrancy() {
         client.selection = NSMakeRange(0, 0);
     };
     assert([controller handleEvent:LayoutKey(15, @"R", NSEventModifierFlagShift) client:client]);
+    DrainMainQueue();
     assert([client.document isEqual:@"用"] && client.selection.location == 0);
     // 普通上屏查询里重入新组字，不让旧上屏清掉它的标记或视图。
     client.document = @"Rust";
@@ -14920,6 +14923,7 @@ static void TestCrossCommitSpacingReentrancy() {
     client.duringContextRead = ^{ [controller apply:@{@"view":nextView}]; };
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"},
                         @"view":@{@"editing_text":@"", @"candidates":@[]}}];
+    DrainMainQueue();
     assert([client.document isEqual:@"Rust写"] && [client.marked isEqual:@"n"]);
     assert([[controller valueForKey:@"view"] isEqual:nextView]);
     // 最后的显式替换同样可能重入；替换完成后不能再画旧空标记。
@@ -14928,6 +14932,7 @@ static void TestCrossCommitSpacingReentrancy() {
     client.duringReplacement = ^{ [controller apply:@{@"view":nextView}]; };
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"},
                         @"view":@{@"editing_text":@"", @"candidates":@[]}}];
+    DrainMainQueue();
     assert([client.document isEqual:@"Rust 写"] && [client.marked isEqual:@"n"]);
     assert([[controller valueForKey:@"view"] isEqual:nextView]);
     // 无副作用的抬键只取消格式化，不能阻止已完成上屏清理旧候选。
@@ -14940,6 +14945,7 @@ static void TestCrossCommitSpacingReentrancy() {
         [controller handleEvent:up client:client];
     };
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idleAfterCommit}];
+    DrainMainQueue();
     assert([[controller valueForKey:@"view"] isEqual:idleAfterCommit]);
     assert([client.marked isEqual:@""]);
     // 查询回调里变更开关也取消剩余读取及格式化。
@@ -14947,6 +14953,7 @@ static void TestCrossCommitSpacingReentrancy() {
     client.selection = NSMakeRange(4, 0);
     client.duringContextRead = ^{ [prefs applySharedInputPreferences:@{}]; };
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idleAfterCommit}];
+    DrainMainQueue();
     assert([client.document isEqual:@"Rust写"]);
     [prefs applySharedInputPreferences:@{@"cross_commit_spacing":@YES, @"cross_commit_spacing_excluded_apps":@[]}];
     // 安全或焦点变化只取消格式化，已经落地的原文保留。
@@ -14956,12 +14963,14 @@ static void TestCrossCommitSpacingReentrancy() {
     client.duringContextRead = ^{ controller.secureInput = YES; };
     NSDictionary *idle = @{@"editing_text":@"", @"candidates":@[]};
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.document isEqual:@"Rust写"]);
     controller.secureInput = NO;
     prefs.englishMode = YES;
     ShortcutClient *other = [ShortcutClient new];
     client.duringBundleRead = ^{ [controller setValue:other forKey:@"activeClient"]; };
     assert([controller handleEvent:LayoutKey(15, @"R", NSEventModifierFlagShift) client:client]);
+    DrainMainQueue();
     assert([client.document isEqual:@"Rust写R"]);
     [controller setValue:client forKey:@"activeClient"];
     [controller setValue:nil forKey:@"view"];
@@ -15322,11 +15331,14 @@ static void TestCrossCommitSpacingInTextView() {
     ModeController *controller = [ModeController alloc];
     [controller setValue:prefs forKey:@"appearance"];
     [controller setValue:textView forKey:@"activeClient"];
-    for (NSString *letter in @[@"R", @"u", @"s", @"t"])
+    for (NSString *letter in @[@"R", @"u", @"s", @"t"]) {
         assert([controller handleEvent:LayoutKey(32, letter, 0) client:textView]);
+        DrainMainQueue();
+    }
     prefs.englishMode = NO;
     NSDictionary *idle = @{@"scheme":@0, @"editing_text":@"", @"candidates":@[]};
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([textView.string isEqual:@"用 Rust 写"] && textView.selectedRange.location == textView.string.length);
     // 真实 marked text 被替换后读取刚上屏部分，既不读拼音，也不改右侧文本。
     textView.string = @"Rust右";
@@ -15334,6 +15346,7 @@ static void TestCrossCommitSpacingInTextView() {
     [textView setMarkedText:@"xie" selectionRange:NSMakeRange(3, 0) replacementRange:NSMakeRange(NSNotFound, NSNotFound)];
     [controller setValue:@YES forKey:@"clientHasMarkedText"];
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([textView.string isEqual:@"Rust 写右"] && textView.selectedRange.location == 6);
     MSIMERemoveTestPreferenceSuite(defaults, suite);
 }
@@ -15356,19 +15369,24 @@ static void TestCrossCommitSpacing() {
     NSDictionary *idle = @{@"scheme":@0, @"editing_text":@"", @"candidates":@[]};
     [controller setValue:idle forKey:@"view"];
     assert([controller handleEvent:LayoutKey(15, @"R", NSEventModifierFlagShift) client:client]);
+    DrainMainQueue();
     assert([client.document isEqual:@"用 R"]);
     assert(![controller valueForKey:@"session"]);
     for (NSString *letter in @[@"u", @"s", @"t"]) {
         assert([controller handleEvent:LayoutKey(32, letter, 0) client:client]);
+        DrainMainQueue();
     }
     prefs.englishMode = NO;
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.document isEqual:@"用 Rust 写"]);
     [controller apply:@{@"commit":@"Rust", @"commit_context":@{@"scheme":@0, @"local_mode":@"temporary_english"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.document isEqual:@"用 Rust 写 Rust"]);
     [prefs applySharedInputPreferences:@{@"cross_commit_spacing":@YES, @"cross_commit_spacing_excluded_apps":@[@"COM.EXAMPLE.WRITER"]}];
     NSUInteger reads = client.documentReads;
     [controller apply:@{@"commit":@"字", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.document hasSuffix:@"Rust字"] && client.documentReads == reads);
     prefs.englishMode = YES;
     assert(![controller handleEvent:LayoutKey(15, @"R", NSEventModifierFlagShift) client:client]);
@@ -15378,26 +15396,31 @@ static void TestCrossCommitSpacing() {
     for (NSString *mode in @[@"url", @"date_time", @"calculator", @"temporary_japanese"]) {
         reads = client.documentReads;
         [controller apply:@{@"commit":@"A", @"commit_context":@{@"scheme":@0, @"local_mode":mode}, @"view":idle}];
+        DrainMainQueue();
         assert([client.committed isEqual:@"A"] && client.documentReads == reads);
     }
     controller.secureInput = YES;
     reads = client.documentReads;
     [controller apply:@{@"commit":@"字", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.committed isEqual:@"字"] && client.documentReads == reads);
     controller.secureInput = NO;
     prefs.fullWidthInput = YES;
     reads = client.documentReads;
     [controller apply:@{@"commit":@"A", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.committed isEqual:@"A"] && client.documentReads == reads);
     prefs.fullWidthInput = NO;
     // 鼠标选择替换已有文字，使用替换起点之前的实时前文，不使用上次上屏的影子。
     client.document = @"Rust旧";
     client.selection = NSMakeRange(4, 1);
     [controller apply:@{@"commit":@"新", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.document isEqual:@"Rust 新"]);
     [prefs applySharedInputPreferences:@{}];
     reads = client.documentReads;
     [controller apply:@{@"commit":@"A", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.committed isEqual:@"A"] && client.documentReads == reads);
     MSIMERemoveTestPreferenceSuite(defaults, suite);
 }
