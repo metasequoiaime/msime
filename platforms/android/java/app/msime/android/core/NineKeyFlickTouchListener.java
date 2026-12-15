@@ -2,24 +2,29 @@ package app.msime.android;
 
 import android.view.MotionEvent;
 import android.view.View;
+import app.msime.android.core.InputViewValuePolicy;
+import org.json.JSONObject;
 
-/** 九键 flick 先接管超过阈值的触摸，再按方向决定字母；组字中超过阈值按点按这一键处理（#11915）；长按弹窗保留原有拖选。 */
+/** 九键滑动在首次超过阈值时确定动作；长按弹窗保留原有拖选。 */
 final class NineKeyFlickTouchListener implements View.OnTouchListener {
     private final MSIMEInputService service;
     private final ImeLayoutRows rows;
     private final NineKeyDigitButton button;
     private final String letters;
+    private final String digit;
     private float downX;
     private float downY;
     private boolean consumed;
     private boolean tap;
-    private NineKeyFlickPolicy.Letter letter = NineKeyFlickPolicy.Letter.NONE;
+    private boolean digitFlick;
+    private String flickText = "";
 
     NineKeyFlickTouchListener(MSIMEInputService service, ImeLayoutRows rows,
             NineKeyDigitButton button, NineKeyLayout.Key key) {
         this.service = service;
         this.rows = rows;
         this.button = button;
+        digit = NineKeyLayout.digitInput(key);
         letters = key.digit() == 1 ? "" : key.label().toLowerCase(java.util.Locale.ROOT);
     }
 
@@ -32,7 +37,8 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                 downY = DimensionPolicy.fromPixels(service, event.getY());
                 consumed = false;
                 tap = false;
-                letter = NineKeyFlickPolicy.Letter.NONE;
+                digitFlick = false;
+                flickText = "";
                 return false;
             }
             case MotionEvent.ACTION_MOVE -> {
@@ -44,18 +50,23 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                 if (service.nineKeyHoldPopup != null) return false;
                 float x = DimensionPolicy.fromPixels(service, event.getX());
                 float y = DimensionPolicy.fromPixels(service, event.getY());
-                if (Math.max(Math.abs(x - downX), Math.abs(y - downY)) <= service.nineKeyFlickThreshold)
-                    return false;
+                float dx = x - downX;
+                float dy = y - downY;
+                if (Math.max(Math.abs(dx), Math.abs(dy)) <= service.nineKeyFlickThreshold) return false;
                 consumed = true;
-                // 组字中 flick 的字母要先把已打的数字原样上屏（commitNineKeyHoldOption），手指滑过阈值就退回点按。
-                tap = NineKeyFlickPolicy.asTap(service.hasEngineComposition(),
+                digitFlick = dy < 0 && -dy >= Math.abs(dx) && upDigitEnabled();
+                // 组字中保留字母滑动的点按回退；显式上滑数字沿用数字层的提交方式。
+                tap = !digitFlick && NineKeyFlickPolicy.asTap(service.hasEngineComposition(),
                     service.localSettings.bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS), letters);
-                letter = tap ? NineKeyFlickPolicy.Letter.NONE
-                    : NineKeyFlickPolicy.letter(downX, downY, x, y, letters, service.nineKeyFlickThreshold);
+                if (digitFlick) {
+                    flickText = digit;
+                } else if (!tap) {
+                    flickText = NineKeyFlickPolicy.character(letters,
+                        NineKeyFlickPolicy.letter(downX, downY, x, y, letters, service.nineKeyFlickThreshold));
+                }
                 cancelButton(event);
-                button.setPressed(tap || letter != NineKeyFlickPolicy.Letter.NONE);
-                String character = NineKeyFlickPolicy.character(letters, letter);
-                if (!character.isEmpty()) service.imeLetterRows.updateKeyPreviewLabel(button, character);
+                button.setPressed(tap || !flickText.isEmpty());
+                if (!flickText.isEmpty()) service.imeLetterRows.updateKeyPreviewLabel(button, flickText);
                 return true;
             }
             case MotionEvent.ACTION_UP -> {
@@ -71,12 +82,11 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                     button.performClick();
                     return true;
                 }
-                String character = NineKeyFlickPolicy.character(letters, letter);
-                letter = NineKeyFlickPolicy.Letter.NONE;
-                if (!character.isEmpty()) {
+                if (!flickText.isEmpty()) {
                     service.imeKeyFeedback.playFeedback(button);
                     service.countKey(button);
-                    rows.commitNineKeyHoldOption(character);
+                    if (digitFlick) rows.commitNineKeyLiteral(flickText);
+                    else rows.commitNineKeyHoldOption(flickText);
                 }
                 return true;
             }
@@ -84,12 +94,25 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                 rows.cancelLetterOptions(button);
                 consumed = false;
                 tap = false;
-                letter = NineKeyFlickPolicy.Letter.NONE;
+                digitFlick = false;
+                flickText = "";
                 button.setPressed(false);
                 return false;
             }
             default -> { return consumed; }
         }
+    }
+
+    private boolean upDigitEnabled() {
+        if (service.preferencesSnapshot == null
+                || !InputSchemeTraits.active(InputViewValuePolicy.scheme(service.view, -1),
+                    InputSchemeTraits.QUANPIN, service.dedicatedEnglish)
+                || !InputViewValuePolicy.booleanValue(service.view, "nine_key", false)
+                || !"none".equals(InputViewValuePolicy.textOr(service.view, "local_mode", "none"))) {
+            return false;
+        }
+        JSONObject preferences = service.preferencesSnapshot.optJSONObject("preferences");
+        return preferences != null && preferences.optBoolean(NineKeyFlickPolicy.UP_DIGIT_PREFERENCE);
     }
 
     private void cancelButton(MotionEvent event) {

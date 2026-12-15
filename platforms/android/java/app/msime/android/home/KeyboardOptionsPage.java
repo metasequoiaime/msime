@@ -330,7 +330,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         // 只管画不画，不跟着「滑动输入符号」置灰：关掉滑动后长按仍输入角标，键面上的角标仍有用（#10587）。
         gestures.toggle("显示字母键角标", null, settings.bool(AndroidLocalSettings.LETTER_CORNER_HINTS),
             checked -> saveLocalSetting(AndroidLocalSettings.LETTER_CORNER_HINTS, checked)).help("26 键和 14/18 键字母键右上角显示长按或滑动输入的符号；关闭后只是不显示，长按和滑动照样输入");
-        // 九键字母 flick 只在拼音九键可用；方向和阈值三端共用，数字改由长按输入。旧的数字滑动字段继续保留以兼容旧文档，但不再作为设置入口。
+        // 字母和数字滑动使用同一个阈值。
         boolean quanpinNineKey = KeyboardScheme.QUANPIN_NINE_KEY.offeredBy(edition);
         if (quanpinNineKey) {
             gestures.toggle("九键精确拼写", null, preferences.optBoolean("touch_nine_key_precise"),
@@ -340,15 +340,19 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             gestures.toggle("九键滑动输入字母", null, flickLetters,
                 checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.NINE_KEY_FLICK_LETTERS,
                     checked, this::reload, this::reload))
-                .help("空闲时上滑、左滑、右滑输入字母。关闭后滑动按点按处理，长按仍可选数字或字母");
+                .help("空闲时按方向滑出字母。关闭后字母滑动按点按处理，长按仍可选数字或字母");
+            boolean flickUpDigit = preferences.optBoolean(NineKeyFlickPolicy.UP_DIGIT_PREFERENCE);
+            gestures.toggle("九键上滑输入数字", null, flickUpDigit,
+                checked -> savePreference(NineKeyFlickPolicy.UP_DIGIT_PREFERENCE, checked))
+                .help("上滑 1–9 键输入键上标注的数字。关闭时，上滑沿用字母手势设置。");
             // 与键盘同一套读法（NineKeyFlickPolicy.threshold），设置页显示的就是键盘实际用的阈值。
             int threshold = NineKeyFlickPolicy.threshold(preferences.opt(NineKeyFlickPolicy.PREFERENCE));
             gestures.slider("九键 flick 阈值", null,
                 NineKeyFlickPolicy.MIN_THRESHOLD_DP, NineKeyFlickPolicy.MAX_THRESHOLD_DP,
                 NineKeyFlickPolicy.THRESHOLD_STEP_DP, threshold,
                 value -> value + " dp", value -> savePreference(NineKeyFlickPolicy.PREFERENCE, value))
-                .help("手指移动超过这个距离才输入上、左或右方向对应的字母；数字请长按输入")
-                .setEnabled(flickLetters);
+                .help("手指移动超过这个距离才按所选方向输入字母或数字")
+                .setEnabled(flickLetters || flickUpDigit);
             String compositionAction = settings.choice(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION);
             GroupCard.Row[] compositionActionRow = new GroupCard.Row[1];
             compositionActionRow[0] = gestures.nav("九键组字按钮", null,

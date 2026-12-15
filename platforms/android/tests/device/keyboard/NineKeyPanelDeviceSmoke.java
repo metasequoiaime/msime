@@ -33,7 +33,7 @@ public final class NineKeyPanelDeviceSmoke extends DeviceSmoke {
     }
 
     @Override protected void runChecks() throws Exception {
-        if (flick != null) { new NineKeyFlickDeviceChecks(this).run("before".equals(flick)); return; }
+        if (flick != null) { new NineKeyFlickDeviceChecks(this).run(flick); return; }
         File root = getTargetContext().getFilesDir();
         JSONObject options = new JSONObject(new String(
             Files.readAllBytes(new File(root, "runtime-options.json").toPath()),
