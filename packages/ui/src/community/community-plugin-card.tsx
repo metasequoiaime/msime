@@ -1,4 +1,5 @@
-import { kindLabels } from "../settings/plugin-catalog-helpers";
+import { pluginKindTitle } from "../settings/plugin-catalog-helpers";
+import { useSettingsText } from "../settings/settings-language";
 import { CommunityCardAuthor } from "./community-card-author";
 import { CommunityCardMetrics } from "./community-card-metrics";
 import { CommunityCard } from "./community-card";
@@ -13,11 +14,15 @@ export interface CommunityPluginCardProps {
 
 /** 社区插件图库卡片，打开详情的动作由调用方提供。 */
 export function CommunityPluginCard({ plugin, open }: CommunityPluginCardProps) {
+  const text = useSettingsText();
   return (
-    <CommunityCard aria-label={`查看插件 ${plugin.name}`} onClick={open}>
+    <CommunityCard
+      aria-label={text(`查看插件 ${plugin.name}`, `View plugin ${plugin.name}`)}
+      onClick={open}
+    >
       <strong className={style.cardTitle}>{plugin.name}</strong>
       <CommunityCardAuthor
-        prefix={kindLabels[plugin.kind]}
+        prefix={pluginKindTitle(plugin.kind, text)}
         author={plugin.author}
         owned={plugin.owned}
         removed={plugin.moderation === "removed"}

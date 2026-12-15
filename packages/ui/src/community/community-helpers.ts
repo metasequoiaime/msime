@@ -226,38 +226,70 @@ export function candidateSkinMessage(error: unknown, publishing = false): string
   return "社区暂时不可用，请稍后重试。";
 }
 
-/**
- * Fixed sentences for the plugin gallery and its publish dialog. Pack failures come back with client-services' `plugin_*` codes, which read as they do on the 插件 page, and the community ones with the host's HTTP-status `community_*` codes; backend text is never shown. `publishing` picks the sentence for a `community_invalid` or `community_conflict` publish, where the server has rejected something only it can check.
- */
-export function communityPluginMessage(error: unknown, publishing = false): string {
-  const moderation = communityModerationMessage(error);
-  const status = communityStatusMessage(error, {
-    community_forbidden: "下载后才能评分，且不能给自己的作品评分。",
-    community_conflict: publishing
-      ? "发布信息已变更，或已达到发布上限（最多 20 个、合计 32 MB）。"
-      : "作品状态已变化，请刷新后重试。",
-    community_rate_limited: publishing
-      ? "每小时最多发布 10 次，请稍后再试。"
-      : communityStatusMessages.community_rate_limited,
-    ...(publishing && {
-      community_invalid: "服务器未接受这个插件：请确认名称、说明和包内容符合发布要求。",
-    }),
-  });
+/** 插件图库及投稿按宿主的错误码显示。服务器拒绝发布时用发布流程专用文案。 */
+export function communityPluginMessage(
+  error: unknown,
+  publishing = false,
+  text: SettingsText = chineseText,
+): string {
+  const moderation = communityModerationMessage(error, text);
+  const status = communityStatusMessage(
+    error,
+    {
+      community_forbidden: text(
+        "下载后才能评分，且不能给自己的作品评分。",
+        "Install the plugin to rate it. You can rate other authors’ plugins.",
+      ),
+      community_conflict: publishing
+        ? text(
+            "发布信息已变更，或已达到发布上限（最多 20 个、合计 32 MB）。",
+            "The post changed, or you reached the publishing limit of 20 plugins or 32 MB in total.",
+          )
+        : text("作品状态已变化，请刷新后重试。", "This post changed. Refresh and try again."),
+      ...(publishing && {
+        community_rate_limited: text(
+          "每小时最多发布 10 次，请稍后再试。",
+          "You can publish up to 10 times per hour. Try again later.",
+        ),
+        community_invalid: text(
+          "服务器未接受这个插件：请确认名称、说明和包内容符合发布要求。",
+          "The server rejected this plugin. Check the name, description, and package contents.",
+        ),
+      }),
+    },
+    text,
+  );
   if (moderation) return moderation;
   if (status) return status;
   switch (errorCode(error)) {
     case "plugin_community_too_large":
-      return "插件压缩后不能超过 8 MB。";
+      return text("插件压缩后不能超过 8 MB。", "The compressed plugin must be 8 MB or smaller.");
     case "plugin_community_checksum":
-      return "下载的插件已损坏，请重试。";
+      return text("下载的插件已损坏，请重试。", "The downloaded plugin is damaged. Try again.");
     case "plugin_community_mismatch":
-      return "下载的插件与作品信息不符，已停止安装。";
+      return text(
+        "下载的插件与作品信息不符，已停止安装。",
+        "Installation stopped because the download does not match the plugin’s listing.",
+      );
     case "plugin_community_script_unsupported":
-      return "服务器暂时还不接受脚本插件，可能尚未更新，请稍后再试。数据类插件不受影响。";
+      return text(
+        "服务器暂时还不接受脚本插件，可能尚未更新，请稍后再试。数据类插件不受影响。",
+        "The server cannot accept script plugins yet. Try again later or publish a data plugin.",
+      );
     case "storage":
-      return "无法读写插件目录，请检查数据目录的权限。";
+      return text(
+        "无法读写插件目录，请检查数据目录的权限。",
+        "Could not read or write the plugin folder. Check permissions for the data folder.",
+      );
   }
-  return pluginErrorMessage(error, "社区暂时不可用，请稍后重试。");
+  return pluginErrorMessage(
+    error,
+    text(
+      "社区暂时不可用，请稍后重试。",
+      "The community is temporarily unavailable. Try again later.",
+    ),
+    text,
+  );
 }
 
 /** A package size in megabytes with one decimal, as the publish dialog states it against the 2 MB limit. */
