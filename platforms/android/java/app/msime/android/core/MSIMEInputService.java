@@ -163,6 +163,7 @@ public final class MSIMEInputService extends InputMethodService {
     ImeStickers imeStickers;
     /** 「我的词条」经 WebDAV 网盘同步在键盘进程里的触发（改词后记录、按 Rust 给的间隔定时），见 {@link ImeDictionarySync}。 */
     private ImeDictionarySync imeDictionarySync;
+    private ImeSettingsWebDavSync imeSettingsWebDavSync;
     long session;
     InputConnection connection;
     private EditorBridge bridge = new EditorBridge();
@@ -2221,6 +2222,8 @@ public final class MSIMEInputService extends InputMethodService {
         clearClipboardImages();
         imeDictionarySync = new ImeDictionarySync(this, main);
         imeDictionarySync.start();
+        imeSettingsWebDavSync = new ImeSettingsWebDavSync(this, main);
+        imeSettingsWebDavSync.start();
         // 键盘进程被系统回收后，下一次弹出键盘先要走这里（#9916）。这时还没进输入框，隐私判断没有依据，耗时先留着，进了允许记录的输入框再写（onStartInput）。
         imeDebugOverlay.holdServiceCreate(SystemClock.uptimeMillis() - createStartedAt);
     }
@@ -2557,6 +2560,7 @@ public final class MSIMEInputService extends InputMethodService {
         // 还欠着的快照处理（刚离开输入框还在等空闲的，或被后面的输入框取消、一直没做成的）在关掉工作线程前排进去，与原来失焦即排队时一样不丢这一轮。
         if (dictionarySnapshotBacklog.owed()) scheduleDictionarySnapshotProcessing(true);
         if (imeDictionarySync != null) imeDictionarySync.stop();
+        if (imeSettingsWebDavSync != null) imeSettingsWebDavSync.stop();
         preferencesWorker.shutdown();
         // Queued before the shutdown, so the worker still writes it.
         flushKeyPresses();
