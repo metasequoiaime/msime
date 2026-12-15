@@ -34,18 +34,23 @@ struct PatchRequest {
     preferences_directory: String,
     expected_revision: u64,
     patch: Value,
+    #[serde(default)]
+    preserve_quanpin_autocorrect: bool,
 }
 
 fn patch(bytes: &[u8]) -> Result<Value, String> {
     let request: PatchRequest =
         serde_json::from_slice(bytes).map_err(|_| "invalid preferences patch request")?;
     let store = PreferencesStore::new(preferences_directory(&request.preferences_directory)?);
-    let saved = store
-        .apply_patch(request.expected_revision, &request.patch)
-        .map_err(|error| match error {
-            PreferencesError::Conflict => "conflict".to_owned(),
-            other => other.to_string(),
-        })?;
+    let saved = if request.preserve_quanpin_autocorrect {
+        store.apply_quanpin_autocorrect_patch(request.expected_revision, &request.patch)
+    } else {
+        store.apply_patch(request.expected_revision, &request.patch)
+    }
+    .map_err(|error| match error {
+        PreferencesError::Conflict => "conflict".to_owned(),
+        other => other.to_string(),
+    })?;
     // 与 msime_client_save_preferences 相同：关掉剪贴板历史的那次写入同时清空已存的历史。
     if !saved.preferences.clipboard_history {
         store

@@ -21,6 +21,11 @@ pub const UPDATE_AUTO_DOWNLOAD: &str = "update_auto_download";
 pub const ADD_SELECTED_WORD: &str = "keybindings.add_selected_word";
 /// 「打开云剪贴板」快捷键（#11677）。
 pub const OPEN_CLOUD_CLIPBOARD: &str = "keybindings.open_cloud_clipboard";
+/// 四类全拼纠错，顺序和原生输入页一致。
+pub const QUANPIN_AUTOCORRECT_NEIGHBOR: &str = "quanpin.autocorrect_neighbor";
+pub const QUANPIN_AUTOCORRECT_TRANSPOSITION: &str = "quanpin.autocorrect_transposition";
+pub const QUANPIN_AUTOCORRECT_MISSING: &str = "quanpin.autocorrect_missing";
+pub const QUANPIN_AUTOCORRECT_EXTRA: &str = "quanpin.autocorrect_extra";
 
 /// 算规则要用到的宿主状态。
 #[derive(Debug, Clone, Copy)]
@@ -39,6 +44,9 @@ pub struct ControlState {
     pub offered: bool,
     /// 没出现的行一律为假。
     pub enabled: bool,
+    /// 由共享规则解析的开关状态，例如缺字段时的全拼纠错读法。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effective_value: Option<bool>,
 }
 
 /// 「保留英文的标点」里的一个键。`key` 是写进 `preserve_english_punctuation` 的值，`ascii` 是保留英文时上屏的字（与 `key` 相同），`chinese` 是不保留时它在中文标点下出的字。
@@ -52,7 +60,7 @@ pub struct PreservableKey {
 /// 原生设置页要的全部规则结果。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ControlsView {
-    /// 固定顺序：#11804、#11846、#11859、#11863、#11890、#11681、#11949、#11677。
+    /// 固定顺序：#11804、#11846、#11859、#11863、#11890、#11681、#11949、#11677、#12346 四类全拼纠错。
     pub controls: Vec<ControlState>,
     /// 标点契约 `preserveEnglish` 段的全部键，按契约顺序，见 [`crate::punctuation::preservable_english_catalog`]。
     pub preserve_english_keys: Vec<PreservableKey>,
@@ -75,6 +83,12 @@ pub fn settings_controls(preferences: &Preferences, host: &SettingsHost<'_>) -> 
         key,
         offered,
         enabled: offered && enabled,
+        effective_value: None,
+    };
+    let quanpin_autocorrect = macos && host.edition.offers(InputScheme::Quanpin);
+    let autocorrect_row = |key, enabled| ControlState {
+        effective_value: quanpin_autocorrect.then_some(enabled),
+        ..row(key, quanpin_autocorrect, true)
     };
     // 保留英文只作用在中文标点表上：引擎给日文方案换日文标点表，韩文、越南文、藏文方案不出中文标点、一律写半角 ASCII（`msime_engine` 的 `uses_chinese_punctuation` 和 `is_japanese` 两个分支），剩下的正好是中文方案。
     let chinese_punctuation_table = host
@@ -116,6 +130,22 @@ pub fn settings_controls(preferences: &Preferences, host: &SettingsHost<'_>) -> 
             row(ADD_SELECTED_WORD, host.platform.is_desktop(), true),
             // 原生设置页里只有 macOS 有云剪贴板面板；Windows 的录键在它自己的原生设置里，iOS 没有这个面板。
             row(OPEN_CLOUD_CLIPBOARD, macos, true),
+            autocorrect_row(
+                QUANPIN_AUTOCORRECT_NEIGHBOR,
+                preferences.quanpin.autocorrect_neighbor,
+            ),
+            autocorrect_row(
+                QUANPIN_AUTOCORRECT_TRANSPOSITION,
+                preferences.quanpin.autocorrect_transposition,
+            ),
+            autocorrect_row(
+                QUANPIN_AUTOCORRECT_MISSING,
+                preferences.quanpin.autocorrect_missing_enabled(),
+            ),
+            autocorrect_row(
+                QUANPIN_AUTOCORRECT_EXTRA,
+                preferences.quanpin.autocorrect_extra_enabled(),
+            ),
         ],
         preserve_english_keys: crate::punctuation::preservable_english_catalog()
             .map(|(key, chinese)| PreservableKey {
@@ -204,8 +234,39 @@ mod tests {
                 UPDATE_AUTO_DOWNLOAD,
                 ADD_SELECTED_WORD,
                 OPEN_CLOUD_CLIPBOARD,
+                QUANPIN_AUTOCORRECT_NEIGHBOR,
+                QUANPIN_AUTOCORRECT_TRANSPOSITION,
+                QUANPIN_AUTOCORRECT_MISSING,
+                QUANPIN_AUTOCORRECT_EXTRA,
             ]
         );
+    }
+
+    #[test]
+    fn quanpin_autocorrect_projects_values_in_macos_editions_that_offer_quanpin() {
+        for (id, schemes) in contract_editions() {
+            let edition = Edition::by_id(&id).expect("edition");
+            let has_quanpin = schemes.iter().any(|scheme| scheme == "quanpin");
+            for platform in PLATFORMS {
+                let mut preferences = Preferences::for_edition(edition);
+                preferences.quanpin.autocorrect_neighbor = false;
+                preferences.quanpin.autocorrect_transposition = false;
+                preferences.quanpin.autocorrect_extra = Some(true);
+                let offered = platform == HostPlatform::Macos && has_quanpin;
+                let view = view(&preferences, platform, edition, &[]);
+                for (key, enabled) in [
+                    (QUANPIN_AUTOCORRECT_NEIGHBOR, false),
+                    (QUANPIN_AUTOCORRECT_TRANSPOSITION, false),
+                    (QUANPIN_AUTOCORRECT_MISSING, false),
+                    (QUANPIN_AUTOCORRECT_EXTRA, true),
+                ] {
+                    let state = view.control(key).unwrap();
+                    assert_eq!(state.offered, offered, "{id} {platform:?} {key}");
+                    assert_eq!(state.enabled, offered, "{id} {platform:?} {key}");
+                    assert_eq!(state.effective_value, offered.then_some(enabled));
+                }
+            }
+        }
     }
 
     #[test]

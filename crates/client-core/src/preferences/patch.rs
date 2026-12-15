@@ -2,8 +2,10 @@
 
 use super::{
     deserialize_keeping_unknown, document_for_disk, newer_list_values, Preferences,
-    PreferencesError, PreferencesSnapshot, PreferencesStore, UnknownPreferenceField,
+    PreferencesError, PreferencesSnapshot, PreferencesStore, QuanpinPreferences,
+    UnknownPreferenceField,
 };
+use serde_json::{json, Value};
 
 impl PreferencesStore {
     /// 在偏好锁内合并局部字段。`null` 删除键，数组整体替换；未知键只能沿用盘上已有的值。
@@ -11,6 +13,24 @@ impl PreferencesStore {
         &self,
         expected_revision: u64,
         patch: &serde_json::Value,
+    ) -> Result<PreferencesSnapshot, PreferencesError> {
+        self.apply_patch_locked(expected_revision, patch, false)
+    }
+
+    /// 写一个全拼纠错开关，同时保留其它开关在当前修订下的有效值。
+    pub fn apply_quanpin_autocorrect_patch(
+        &self,
+        expected_revision: u64,
+        patch: &Value,
+    ) -> Result<PreferencesSnapshot, PreferencesError> {
+        self.apply_patch_locked(expected_revision, patch, true)
+    }
+
+    fn apply_patch_locked(
+        &self,
+        expected_revision: u64,
+        patch: &Value,
+        preserve_quanpin_autocorrect: bool,
     ) -> Result<PreferencesSnapshot, PreferencesError> {
         if !patch.is_object() {
             return Err(PreferencesError::InvalidPatch);
@@ -20,6 +40,13 @@ impl PreferencesStore {
         if current.revision != expected_revision {
             return Err(PreferencesError::Conflict);
         }
+        let expanded;
+        let patch = if preserve_quanpin_autocorrect {
+            expanded = quanpin_autocorrect_patch(&current.preferences.quanpin, patch)?;
+            &expanded
+        } else {
+            patch
+        };
         let (next, retained_unknown, removed_unknown) = prepare_patch(&current, &unknown, patch)?;
         self.save_locked(
             current,
@@ -30,6 +57,44 @@ impl PreferencesStore {
             removed_unknown,
         )
     }
+}
+
+/// 明确修改旧开关时，保留漏打和多打各自原先的有效值。这一步只在通过修订号检查后执行。
+fn quanpin_autocorrect_patch(
+    current: &QuanpinPreferences,
+    patch: &Value,
+) -> Result<Value, PreferencesError> {
+    let fields = patch
+        .as_object()
+        .filter(|object| object.len() == 1)
+        .and_then(|object| object.get("quanpin"))
+        .and_then(Value::as_object)
+        .filter(|object| object.len() == 1)
+        .ok_or(PreferencesError::InvalidPatch)?;
+    let (key, value) = fields.iter().next().ok_or(PreferencesError::InvalidPatch)?;
+    if !value.is_boolean() {
+        return Err(PreferencesError::InvalidPatch);
+    }
+    let mut fields = fields.clone();
+    match key.as_str() {
+        "autocorrect_neighbor" | "autocorrect_transposition" => {
+            if current.autocorrect_missing.is_none() {
+                fields.insert(
+                    "autocorrect_missing".into(),
+                    json!(current.autocorrect_missing_enabled()),
+                );
+            }
+            if current.autocorrect_extra.is_none() {
+                fields.insert(
+                    "autocorrect_extra".into(),
+                    json!(current.autocorrect_extra_enabled()),
+                );
+            }
+        }
+        "autocorrect_missing" | "autocorrect_extra" => {}
+        _ => return Err(PreferencesError::InvalidPatch),
+    }
+    Ok(json!({"quanpin": fields}))
 }
 
 /// 预检和锁内应用共用的规则；这里只构造结果，不接触磁盘。

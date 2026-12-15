@@ -28,6 +28,7 @@ private final class FakeDocument: @unchecked Sendable {
   private var recorded: [(entry: NativeSettingsEntry, request: [String: Any])] = []
   var offered = true
   var backtickOffered = true
+  var autocorrectOffered = false
 
   var calls: [(entry: NativeSettingsEntry, request: [String: Any])] { lock.lock(); defer { lock.unlock() }; return recorded }
   var current: (revision: UInt64, preferences: [String: Any]) { lock.lock(); defer { lock.unlock() }; return (revision, preferences) }
@@ -69,6 +70,8 @@ private final class FakeDocument: @unchecked Sendable {
         "revision": revision,
         "controls": [
           ["key": "quanpin_helpcode.component_filter_backtick", "offered": backtickOffered, "enabled": backtickOffered],
+          ["key": SettingsKey.quanpinAutocorrectNeighbor, "offered": autocorrectOffered,
+           "enabled": autocorrectOffered, "effective_value": true],
           ["key": "keybindings.shift_tap_uppercase_english", "offered": true,
            "enabled": (preferences["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool ?? true],
           ["key": "keybindings.symbol_panel_left_option_hold", "offered": true, "enabled": true],
@@ -130,6 +133,7 @@ private final class FakeDocument: @unchecked Sendable {
     try await testShiftTapUppercaseEnglish()
     try await testLeftOptionHold()
     try await testComponentFilterBacktick()
+    await testQuanpinAutocorrectIntentSurvivesConflict()
     try await testUpdateAutoDownload()
     try await testAddSelectedWordHotkey()
     testHotkeyChordNames()
@@ -143,6 +147,34 @@ private final class FakeDocument: @unchecked Sendable {
     await NativeSettingsWubiPlacementTest.run()
     try await NativeSettingsWebDAVTest.run()
     print("NativeSettingsUITest passed")
+  }
+
+  @MainActor static func testQuanpinAutocorrectIntentSurvivesConflict() async {
+    let document = FakeDocument()
+    document.backtickOffered = false
+    document.autocorrectOffered = true
+    let settings = store(document)
+    await settings.reload()
+    let key = SettingsKey.quanpinAutocorrectNeighbor
+    check(settings.value(key) == nil, "旧文档没有邻键字段")
+    check(settings.controls?.control(key)?.effectiveValue == true, "使用 Rust 给出的有效初值")
+    check(settings.controls.map { NativeSettingsPage.available(in: $0).contains(.input) } == true,
+          "只有纠错可用时也有输入页")
+
+    document.externalPatch(["quanpin": ["autocorrect_missing": false]])
+    let saved = await settings.writeQuanpinAutocorrect(key, false).value
+    check(saved && settings.value(key) as? Bool == false, "冲突后重试并读回邻键开关")
+    let requests = document.calls.filter { $0.entry == .preferencesPatch }.map(\.request)
+    check(requests.count == 2, "只重试一次")
+    for request in requests {
+      let patch = request["patch"] as? [String: [String: Bool]]
+      check(request["preserve_quanpin_autocorrect"] as? Bool == true &&
+              patch == ["quanpin": ["autocorrect_neighbor": false]], "重试保留纠错意图且只写被选中的一项")
+    }
+    check(settings.value(SettingsKey.quanpinAutocorrectMissing) as? Bool == false, "保留另一进程已经写下的值")
+    let ordinary = await settings.write("smart_punctuation", false).value
+    let ordinaryRequest = document.calls.last { $0.entry == .preferencesPatch }?.request
+    check(ordinary && ordinaryRequest?["preserve_quanpin_autocorrect"] == nil, "其他偏好仍发送原来的补丁")
   }
 
   @MainActor static func testLoadAndRules() async throws {

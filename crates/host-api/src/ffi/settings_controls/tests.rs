@@ -257,7 +257,7 @@ fn controls_read_the_edition_recorded_in_the_directory() {
     let directory = directory_of(&root);
     let full = controls_for(&directory, "macos", json!(["quanpin", "wubi"]));
     assert_eq!(full["revision"], json!(0));
-    assert_eq!(full["controls"].as_array().unwrap().len(), 8);
+    assert_eq!(full["controls"].as_array().unwrap().len(), 12);
     assert_eq!(full["preserve_english_keys"].as_array().unwrap().len(), 21);
     assert_eq!(
         row(&full, "quanpin_helpcode.component_filter_backtick")["offered"],
@@ -316,6 +316,98 @@ fn controls_follow_the_stored_preferences() {
         row(&windows, "keybindings.open_cloud_clipboard")["offered"],
         json!(false)
     );
+}
+
+fn independent_patch(directory: &str, revision: u64, patch: Value) -> Value {
+    call(
+        msime_client_preferences_patch,
+        &json!({
+            "preferences_directory": directory, "expected_revision": revision,
+            "patch": patch, "preserve_quanpin_autocorrect": true
+        }),
+    )
+}
+
+#[test]
+fn quanpin_toggle_replays_against_the_latest_legacy_and_explicit_values() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = directory_of(&root);
+    let original = ok(apply(
+        &directory,
+        0,
+        json!({"quanpin": {
+            "autocorrect_neighbor": false, "autocorrect_transposition": false
+        }}),
+    ));
+    let revision = original["revision"].as_u64().unwrap();
+    let legacy = &original["preferences"]["quanpin"];
+    assert!(legacy.get("autocorrect_missing").is_none());
+    assert!(legacy.get("autocorrect_extra").is_none());
+    let view = controls_for(&directory, "macos", json!([]));
+    assert_eq!(
+        row(&view, "quanpin.autocorrect_missing")["effective_value"],
+        json!(false)
+    );
+    assert_eq!(
+        row(&view, "quanpin.autocorrect_extra")["effective_value"],
+        json!(false)
+    );
+
+    // 另一个进程显式设了漏打，多打仍继承。重试只补多打，保留它写下的漏打。
+    let concurrent = ok(apply(
+        &directory,
+        revision,
+        json!({"quanpin": {"autocorrect_missing": true}, "learning": false}),
+    ));
+    let before_retry = on_disk(&directory);
+    let change = json!({"quanpin": {"autocorrect_neighbor": true}});
+    assert_eq!(
+        error(independent_patch(&directory, revision, change.clone())),
+        "conflict"
+    );
+    assert_eq!(on_disk(&directory), before_retry);
+    let rebased = ok(independent_patch(
+        &directory,
+        concurrent["revision"].as_u64().unwrap(),
+        change,
+    ));
+    assert_eq!(rebased["preferences"]["learning"], json!(false));
+    let quanpin = &rebased["preferences"]["quanpin"];
+    assert_eq!(quanpin["autocorrect_neighbor"], json!(true));
+    assert_eq!(quanpin["autocorrect_transposition"], json!(false));
+    assert_eq!(quanpin["autocorrect_missing"], json!(true));
+    assert_eq!(quanpin["autocorrect_extra"], json!(false));
+
+    let only_extra = ok(independent_patch(
+        &directory,
+        rebased["revision"].as_u64().unwrap(),
+        json!({"quanpin": {"autocorrect_extra": true}}),
+    ));
+    assert_eq!(load(&directory), only_extra);
+    assert_eq!(
+        only_extra["preferences"]["quanpin"]["autocorrect_missing"],
+        json!(true)
+    );
+    assert_eq!(
+        only_extra["preferences"]["quanpin"]["autocorrect_extra"],
+        json!(true)
+    );
+    let latest = controls_for(&directory, "macos", json!([]));
+    assert_eq!(
+        row(&latest, "quanpin.autocorrect_extra")["effective_value"],
+        json!(true)
+    );
+
+    let latest_revision = only_extra["revision"].as_u64().unwrap();
+    let stored = on_disk(&directory);
+    for invalid in [
+        json!({"learning": false}),
+        json!({"quanpin": {"autocorrect_missing": null}}),
+        json!({"quanpin": {"autocorrect_neighbor": false, "autocorrect_extra": false}}),
+    ] {
+        assert!(!error(independent_patch(&directory, latest_revision, invalid)).is_empty());
+        assert_eq!(on_disk(&directory), stored);
+    }
 }
 
 #[test]
