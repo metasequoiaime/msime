@@ -91,7 +91,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     if (!window.create(instance)) return 1;
     return window.run(show);
   }
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+  return msime::windows::win7::HandwritingWindow::run_modern(instance, show);
+#else
   msime::windows::win7::HandwritingWindow window;
   if (!window.create(instance)) return 1;
   return window.run(show);
+#endif
 }

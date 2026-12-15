@@ -1330,7 +1330,7 @@ int wmain(int argc, wchar_t **argv) {
     const auto configured_shell = configured_shell_command();
     const auto panel_host = configured_panel_host();
     const auto settings_request = shell_surface_request(TrayMenuCommand::OpenSettings);
-    const auto preview_request = shell_surface_request(TrayMenuCommand::OpenEmojiPanel);
+    const auto handwriting_request = shell_surface_request(TrayMenuCommand::OpenHandwritingPanel);
     const auto cloud_clipboard_request = shell_surface_request(TrayMenuCommand::OpenCloudClipboard);
     const auto cloud_dictionary_request = shell_surface_request(TrayMenuCommand::OpenCloudDictionary);
     const auto vocabulary_request = shell_surface_request(TrayMenuCommand::OpenVocabulary);
@@ -1338,10 +1338,8 @@ int wmain(int argc, wchar_t **argv) {
                                     ? shell_executable(shell_directory, configured_shell,
                                                        *settings_request, panel_host)
                                     : std::nullopt;
-    const auto preview_shell = preview_request
-                                   ? shell_executable(shell_directory, {}, *preview_request,
-                                                      panel_host)
-                                   : std::nullopt;
+    const bool handwriting_available = MSIME_EDITION_HANDWRITING != 0 && handwriting_request &&
+        shell_executable(shell_directory, {}, *handwriting_request, panel_host).has_value();
     const bool cloud_clipboard_available = cloud_clipboard_request &&
         shell_executable(shell_directory, {}, *cloud_clipboard_request, panel_host).has_value();
     // GameHostCandidate 在开发版和预览版里也宣告，否则它们永远走不到游戏会话的兜底定位和独占抑制。FieldTraits 同理：没有它，密码框里的音乐和提权窗口的属性在开发版里无从验证。
@@ -2043,7 +2041,7 @@ int wmain(int argc, wchar_t **argv) {
     toolbar.set_character_set_action([&] {
       (void)character_set_clicks.submit(CharacterSetClick{{}, reinterpret_cast<uintptr_t>(GetForegroundWindow())});
     });
-    toolbar.set_shell_available(settings_shell.has_value(), preview_shell.has_value());
+    toolbar.set_shell_available(settings_shell.has_value(), handwriting_available);
     toolbar.set_settings_action([&] {
       const auto request = shell_surface_request(TrayMenuCommand::OpenSettings);
       if (request) (void)launch_shell(*request);
@@ -2051,15 +2049,14 @@ int wmain(int argc, wchar_t **argv) {
     toolbar.set_emoji_action([&] { (void)open_emoji(); });
     toolbar.set_keyboard_action([&] { (void)open_screen_keyboard(); });
     toolbar.set_handwriting_action([&] {
-      const auto request = shell_surface_request(TrayMenuCommand::OpenHandwritingPanel);
-      if (request) (void)launch_shell(*request);
+      if (handwriting_available) (void)launch_shell(*handwriting_request);
     });
     // 与托盘的语音一行和语音快捷键的切换走同一个会话：没在录就开始，在录就结束。
     toolbar.set_voice_action([&] { (void)voice->toggle(); });
     TrayMenuCapabilities menu_capabilities;
     menu_capabilities.emoji_panel = true;
     // 手写模型只认汉字，不提供手写的版本（日文、越南文和藏文版）托盘菜单里没有手写，安装包里也没有手写模型。
-    menu_capabilities.handwriting_panel = preview_shell.has_value() && MSIME_EDITION_HANDWRITING != 0;
+    menu_capabilities.handwriting_panel = handwriting_available;
     menu_capabilities.keyboard_panel = true;
     menu_capabilities.voice_input = true;
     menu_capabilities.settings = settings_shell.has_value();

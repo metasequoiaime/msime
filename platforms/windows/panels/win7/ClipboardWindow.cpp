@@ -1,4 +1,5 @@
 #include "ClipboardWindow.h"
+#include "PanelClipboard.h"
 #include "PanelContext.h"
 #include "../../src/input/NativeTextInput.h"
 #include "../../compat/WindowsDpi.h"
@@ -75,17 +76,7 @@ private:
   std::optional<Completion> completed_;
   std::thread thread_;
 };
-bool copy_text(HWND owner, std::wstring_view text) {
-  const auto memory = GlobalAlloc(GMEM_MOVEABLE, (text.size() + 1) * sizeof(wchar_t));
-  if (!memory) return false;
-  const auto bytes = static_cast<wchar_t*>(GlobalLock(memory));
-  if (!bytes) { GlobalFree(memory); return false; }
-  std::copy(text.begin(), text.end(), bytes); bytes[text.size()] = L'\0'; GlobalUnlock(memory);
-  if (!OpenClipboard(owner)) { GlobalFree(memory); return false; }
-  const bool copied = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, memory); CloseClipboard();
-  if (!copied) GlobalFree(memory);
-  return copied;
-}
+
 } // namespace
 struct ClipboardWindow::State {
   struct Entry { std::string text; bool pinned; };
@@ -157,7 +148,7 @@ struct ClipboardWindow::State {
     if (result->insert && loaded && enabled) {
       const auto text = shared::control_text::wide(*result->insert);
       if (result->operation == "prepare_copy") {
-        const bool copied = copy ? copy(host, text) : copy_text(host, text);
+        const bool copied = copy ? copy(host, text) : copy_panel_text(host, text);
         notice(copied ? L"已复制。" : L"复制失败，请稍后重试。"); return;
       }
       const bool sent = insert ? insert(text) : target.Insert(text, host, PanelTextSendInputExtraInfo);

@@ -48,8 +48,8 @@ int main() {
     // row - which this process owns - stays out of the contract.
     require(shell_surface_request(TrayMenuCommand::OpenEmojiPanel)->panel ==
             "emoji");
-    require(shell_surface_request(TrayMenuCommand::OpenHandwritingPanel)
-                ->panel == "handwriting");
+    const auto handwriting = shell_surface_request(TrayMenuCommand::OpenHandwritingPanel);
+    require(handwriting && handwriting->panel == "handwriting");
     require(shell_surface_request(TrayMenuCommand::OpenKeyboardPanel)->panel ==
             "keyboard");
     // The tray's 语音 row toggles the Server's own voice input, so it is not a shell surface.
@@ -105,7 +105,8 @@ int main() {
       require(request && !request->panel.empty() && request->page.empty());
       const bool native_by_default = command == TrayMenuCommand::OpenCloudClipboard ||
                                      command == TrayMenuCommand::OpenCloudDictionary ||
-                                     command == TrayMenuCommand::OpenVocabulary;
+                                     command == TrayMenuCommand::OpenVocabulary ||
+                                     command == TrayMenuCommand::OpenHandwritingPanel;
       const auto automatic_file = native_by_default ? native_panels_file : panels_file;
       require(shell_executable_names(*request, PanelHost::Shared) ==
               std::vector<std::wstring>{automatic_file});
@@ -258,6 +259,8 @@ int main() {
             (std::wstring_view(native_panels_file) == panels_file));
     require(shell_executable(root, {}, *vocabulary, PanelHost::Shared).has_value() ==
             (std::wstring_view(native_panels_file) == panels_file));
+    require(shell_executable(root, {}, *handwriting, PanelHost::Shared).has_value() ==
+            (std::wstring_view(native_panels_file) == panels_file));
     std::ofstream(root / native_panels_file) << "fixture";
     require(shell_executable(root, {}, *cloud, PanelHost::Shared) == root / native_panels_file);
     require(shell_executable(root, {}, *cloud_dictionary, PanelHost::Shared) == root / native_panels_file);
@@ -265,6 +268,7 @@ int main() {
     if (std::wstring_view(native_panels_file) != panels_file) {
       std::filesystem::remove(root / panels_file);
       require(shell_executable(root, {}, *vocabulary, PanelHost::Shared) == root / native_panels_file);
+      require(shell_executable(root, {}, *handwriting, PanelHost::Shared) == root / native_panels_file);
       require(shell_executable(root, {}, *cloud_dictionary, PanelHost::Shared) == root / native_panels_file);
       require(!shell_executable(root, {}, emoji, PanelHost::Shared));
       std::ofstream(root / panels_file) << "fixture";

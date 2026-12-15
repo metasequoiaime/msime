@@ -54,7 +54,9 @@ bool launch_shell_surface_impl(const std::filesystem::path &executable,
   WaitForInputIdle(process.hProcess, 1500);
   ForegroundWindow foreground{process.dwProcessId};
   EnumWindows(find_process_window, reinterpret_cast<LPARAM>(&foreground));
-  if (foreground.window) {
+  // 手写等输入面板用 WS_EX_NOACTIVATE 保留打开前的编辑器，启动器也要遵守。
+  if (foreground.window &&
+      (GetWindowLongPtrW(foreground.window, GWL_EXSTYLE) & WS_EX_NOACTIVATE) == 0) {
     ShowWindow(foreground.window, SW_RESTORE);
     SetForegroundWindow(foreground.window);
   }

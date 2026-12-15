@@ -139,7 +139,8 @@ shell_executable_names(const ShellSurfaceRequest &request, PanelHost panel_host)
   if (request.panel.empty())
     return {L"msime-client-settings.exe"};
   if (panel_host == PanelHost::Native || request.panel == cloud_clipboard_panel_route ||
-      request.panel == "cloud-dictionary" || request.panel == "vocabulary")
+      request.panel == "cloud-dictionary" || request.panel == "vocabulary" ||
+      request.panel == "handwriting")
     return {L"msime-client-panels.exe"};
   return {L"MSIME.exe"};
 #endif
