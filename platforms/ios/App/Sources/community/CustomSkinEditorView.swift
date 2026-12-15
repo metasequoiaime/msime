@@ -147,6 +147,47 @@ struct CustomSkinEditorView: View {
     }
   }
 
+  private var keyboardSpacingSection: some View {
+    Section {
+      keyboardSpacingSlider("键距", field: \.keySpacing, fallback: KeyboardLayoutPreference.keySpacing,
+                            range: KeyboardSkinLayout.keySpacingRange, id: "skinKeySpacing")
+      keyboardSpacingSlider("行距", field: \.rowSpacing, fallback: KeyboardLayoutPreference.rowSpacing,
+                            range: KeyboardSkinLayout.rowSpacingRange, id: "skinRowSpacing")
+      keyboardSpacingSlider("左右边距", field: \.horizontalPadding, fallback: 7,
+                            range: KeyboardSkinLayout.horizontalPaddingRange, id: "skinHorizontalPadding")
+      keyboardSpacingSlider("上下边距", field: \.verticalPadding, fallback: 7,
+                            range: KeyboardSkinLayout.verticalPaddingRange, id: "skinVerticalPadding")
+      if design.iosLayout != nil {
+        Button("恢复全局间距") { update(\.iosLayout, nil) }
+          .accessibilityIdentifier("resetSkinSpacing")
+      }
+    } header: {
+      DesignSectionHeader(title: "键盘间距", info: "改过的间距随这套皮肤保存。其余项目使用全局键盘设置。")
+    }
+  }
+
+  private func keyboardSpacingSlider(
+    _ title: String, field: WritableKeyPath<KeyboardSkinLayout, Double?>,
+    fallback: Double, range: ClosedRange<Double>, id: String
+  ) -> some View {
+    let setting = Binding(get: { design.iosLayout?[keyPath: field] ?? fallback }, set: { value in
+      var layout = design.iosLayout ?? KeyboardSkinLayout()
+      layout[keyPath: field] = value
+      update(\.iosLayout, layout)
+    })
+    return VStack(alignment: .leading) {
+      HStack {
+        Text(title)
+        Spacer()
+        Text(setting.wrappedValue, format: .number.precision(.fractionLength(0...1)))
+          .foregroundStyle(.secondary)
+      }
+      Slider(value: setting, in: range, step: 1, onEditingChanged: trackSlider)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(id)
+    }
+  }
+
   private var backgroundGallery: some View {
     let nativeBackground = design.iosNativeBackground == true
     return Section {
@@ -297,6 +338,7 @@ Section("文字与提示") {
 }
 }
 if section == "按键" {
+keyboardSpacingSection
 Section("按键配色") {
   ColorPicker("键帽颜色", selection: color(\.keyBackground), supportsOpacity: false)
   ColorPicker("功能键颜色", selection: color(\.actionBackground), supportsOpacity: false)

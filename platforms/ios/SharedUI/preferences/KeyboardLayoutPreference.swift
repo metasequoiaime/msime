@@ -1086,8 +1086,8 @@ enum BottomKeySwipePreference {
 }
 
 struct KeyboardGeometry: Equatable {
-  let keySpacing: Double
-  let rowSpacing: Double
+  var keySpacing: Double
+  var rowSpacing: Double
   var sidebarRatio: Double { 0.14 }
   /// 手机的中间字母行在两侧各缩进按键区的这一比例，约半个键宽，让九个键像设计稿那样居中排在上一行十个键的下方。
   var letterInsetRatio: Double { 0.05 }
