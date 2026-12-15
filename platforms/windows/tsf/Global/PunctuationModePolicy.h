@@ -29,4 +29,18 @@ inline bool PunctuationOpenForImeMode(int lock, bool imeOpen, bool savedChineseP
 {
     return PunctuationOpenForRequest(lock, imeOpen && savedChinesePunctuation);
 }
+
+// 大写锁定时使用英文标点（共享偏好 `caps_lock_ascii_punctuation`，#11789）：
+// 与 `crates/client-core/src/punctuation.rs` 的 `route` 同序：
+// 仅在空闲（非组字）、宿主上下文可用（中文模式、非专用英文、方案支持宿主智能标点）
+// 且标点未锁定为「始终中文标点」时生效；开关与大写锁定同开时，空闲标点按英文标点输出。
+inline bool CapsLockAsciiPunctuationActive(bool capsLockAsciiEnabled, bool capsLockOn, int punctuationLock,
+                                           bool hostContextAvailable, bool hasComposition)
+{
+    if (!capsLockAsciiEnabled || !capsLockOn || hasComposition || !hostContextAvailable)
+    {
+        return false;
+    }
+    return punctuationLock != PunctuationLock::AlwaysChinese;
+}
 } // namespace Global

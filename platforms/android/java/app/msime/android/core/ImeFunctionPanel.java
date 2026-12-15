@@ -492,6 +492,7 @@ final class ImeFunctionPanel {
             s.localInputToolsOpen = false;
             s.aiAssistChooserOpen = false;
             s.deviceInfoOpen = false;
+            if (s.localInputShortcutButton != null) ViewPolicy.setSelected(s.localInputShortcutButton, false);
             renderMoreTools();
         }));
         header.addView(back, LayoutPolicy.linearParamsPx(s.pixels(44), s.pixels(44)));

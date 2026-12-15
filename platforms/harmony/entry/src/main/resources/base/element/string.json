@@ -57,6 +57,162 @@
       "value": "设置同步"
     },
     {
+      "name": "settings_webdav_connection",
+      "value": "WebDAV 连接"
+    },
+    {
+      "name": "settings_webdav_server",
+      "value": "服务器地址"
+    },
+    {
+      "name": "settings_webdav_username",
+      "value": "账号"
+    },
+    {
+      "name": "settings_webdav_password",
+      "value": "应用密码"
+    },
+    {
+      "name": "settings_webdav_password_saved",
+      "value": "已保存应用密码"
+    },
+    {
+      "name": "settings_webdav_save",
+      "value": "保存连接"
+    },
+    {
+      "name": "settings_webdav_reload",
+      "value": "重新载入"
+    },
+    {
+      "name": "settings_webdav_stop",
+      "value": "停止同步"
+    },
+    {
+      "name": "settings_webdav_stop_title",
+      "value": "停止设置同步？"
+    },
+    {
+      "name": "settings_webdav_stop_message",
+      "value": "本机连接将被清除。网盘中已经同步的设置会保留。"
+    },
+    {
+      "name": "settings_webdav_stopped",
+      "value": "已停止同步"
+    },
+    {
+      "name": "settings_webdav_connection_saved",
+      "value": "已保存连接"
+    },
+    {
+      "name": "settings_webdav_devices",
+      "value": "同步设备"
+    },
+    {
+      "name": "settings_webdav_device",
+      "value": "设备"
+    },
+    {
+      "name": "settings_webdav_verification_code",
+      "value": "本机核对码 %1$s"
+    },
+    {
+      "name": "settings_webdav_enroll",
+      "value": "登记此设备"
+    },
+    {
+      "name": "settings_webdav_refresh_devices",
+      "value": "刷新设备"
+    },
+    {
+      "name": "settings_webdav_sync_now",
+      "value": "立即同步"
+    },
+    {
+      "name": "settings_webdav_waiting_approval",
+      "value": "等待设备批准"
+    },
+    {
+      "name": "settings_webdav_device_current",
+      "value": "本机 · %1$s"
+    },
+    {
+      "name": "settings_webdav_device_approved",
+      "value": "已批准 · %1$s"
+    },
+    {
+      "name": "settings_webdav_device_pending",
+      "value": "待批准 · %1$s"
+    },
+    {
+      "name": "settings_webdav_approve",
+      "value": "批准"
+    },
+    {
+      "name": "settings_webdav_reject",
+      "value": "拒绝"
+    },
+    {
+      "name": "settings_webdav_approve_title",
+      "value": "批准此设备？"
+    },
+    {
+      "name": "settings_webdav_approve_message",
+      "value": "请核对另一台设备显示的核对码 %1$s。"
+    },
+    {
+      "name": "settings_webdav_busy",
+      "value": "正在处理…"
+    },
+    {
+      "name": "settings_webdav_synced",
+      "value": "设置已同步"
+    },
+    {
+      "name": "settings_webdav_offline",
+      "value": "本轮未联网，请稍后重试"
+    },
+    {
+      "name": "settings_webdav_conflict",
+      "value": "本机和网盘修改了同一设置，已保留两份设置"
+    },
+    {
+      "name": "settings_webdav_consent_required",
+      "value": "同意隐私政策后才能联网同步"
+    },
+    {
+      "name": "settings_webdav_error_revision",
+      "value": "设置已变化，请重新载入后再保存"
+    },
+    {
+      "name": "settings_webdav_error_connection",
+      "value": "请检查 WebDAV 地址、账号和应用密码"
+    },
+    {
+      "name": "settings_webdav_error_not_configured",
+      "value": "请先保存 WebDAV 连接"
+    },
+    {
+      "name": "settings_webdav_error_not_enrolled",
+      "value": "请先登记此设备"
+    },
+    {
+      "name": "settings_webdav_error_not_approved",
+      "value": "请在已批准的设备上核对并批准此设备"
+    },
+    {
+      "name": "settings_webdav_error_recovery_conflict",
+      "value": "本机和网盘均有未完成的设置变更，请保留两份设置"
+    },
+    {
+      "name": "settings_webdav_error_log_full",
+      "value": "网盘的设置同步日志已满"
+    },
+    {
+      "name": "settings_webdav_error_generic",
+      "value": "设置同步操作失败，请检查连接后重试"
+    },
+    {
       "name": "settings_dictionary_groups",
       "value": "词库分组"
     },
@@ -83,6 +239,18 @@
     {
       "name": "settings_save_or_conflict",
       "value": "保存失败或设置已变化，请重试"
+    },
+    {
+      "name": "settings_double_space_period",
+      "value": "双击空格输入句号"
+    },
+    {
+      "name": "settings_double_space_period_accessibility_help",
+      "value": "双击空格输入句号的说明：没有组字时，快速点两次空格输入句号。中文输入「。」，英文输入句点和空格。开启后，点按空格会收起上屏后的联想。"
+    },
+    {
+      "name": "settings_double_space_period_help",
+      "value": "没有组字时，快速点两次空格输入句号。中文输入「。」，英文输入句点和空格。开启后，点按空格会收起上屏后的联想。"
     },
     {
       "name": "settings_letter_widths",

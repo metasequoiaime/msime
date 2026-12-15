@@ -30,6 +30,12 @@ Status: implemented
 - **云同步**：`platform.ios.global_theme` 是 `native` 时两条上传路径（原生 `IOSCloudSettings` 和 Tauri 的 `local_account_preferences`）都不上传这个键，云端保留原值。理由与「触感强度跟随系统」先不上传相同：旧版 iOS 的 `IOSPreferencePlan` 和 Rust 的 `from_cloud` 都按主题 id 白名单校验，收到不认识的 id 会拒收整份设置文档。新版下载时认识 `native`，但 `custom_theme_base` 不接受它：原生 `IOSPreferencePlan` 在校验阶段就拒掉 `native` 底，和 Tauri 的 `from_cloud`（按 `is_base()`）一致。以前它只排除 `custom`，`native` 底能通过校验，等 apply 写到共享文档时才被 Rust 的 `CustomTheme::validate` 拒绝，而这时学习开关已经写进去了，设置只应用了一半。Android、鸿蒙用各自命名空间的键（`platform.android.global_theme` 经 `GlobalTheme::from_id`，`platform.harmony.global_theme` 经 `GLOBAL_THEMES`），iOS 不写这两个键。服务端字段表不在本仓库，有没有枚举约束这里查不到；上面的客户端校验是本仓库内唯一的约束。
 - **旧的皮肤文件夹名**：`native` 现在是保留 id，新导入的皮肤包不能叫这个名字，叫这个名字的已有文件夹也不再被扫描。`is_selectable_id` 仍接受它，与 msime-windows 内置外观名的处理一样：偏好里存着 `custom_theme.candidate_skin = "native"` 的旧文档仍能读，只是找不到这个包，自定义主题照常画它的底。
 
+iOS 自定义设计的背景页可单独选择「原生底板」。可选字段 `iosNativeBackground` 随设计存入共享文档和命名皮肤库。键帽继续按当前设计绘制，背景沿用原生皮肤的透明铺底，保留触摸视图所需的 1% 填充。选中原生底板期间保留原有渐变、壁纸与纹理，切回后恢复绘制。没有系统键盘底板的应用预览用 iOS 系统底色展示按键。面板文字与强调色按系统底色检查对比度，需要时使用系统颜色，按键文字仍使用设计配色。
+
+### 键盘间距随设计保存
+
+自定义皮肤的可选 `iosLayout` 只保存用户改过的键距、行距、左右边距和上下边距。未覆盖的键距、行距沿用设备全局设置，未覆盖的页面边距沿用设备形态。当前布局已调好时，导入旧设计或切换回系统主题仍保留原有全局值；编辑器的「恢复全局间距」只清掉这套设计的覆盖。共享 Rust 格式校验区间并省略空覆盖，原生预览与键盘扩展都从同一份设计解析；边距计入键盘总高，行距与键距同步进入触摸分配。
+
 ## Alternatives considered
 
 - **把 iOS 的「跟随系统」改回 Rust 契约原本的含义（纯系统 token，不跟季节）**：不用加 id，跨平台契约不动，`theme.rs` 的文档注释也重新成立。但它推翻 #6029 刚定下的「键盘与应用同色」，而且只在 iOS 上翻转，同一个 `system` 在 Android、鸿蒙和 iOS 上会是两种意思。用户已拍板保留季节色。
@@ -37,6 +43,8 @@ Status: implemented
 - **目录在所有平台都列 `native`，由各原生宿主自己过滤**：C 接口不用知道平台。但 Android（Java）、鸿蒙（ArkTS）、macOS（Objective-C++）的选择器都要各改一处，漏改一个就在那个平台上多出一个画不出来的选项。按编译目标在 Rust 里过滤，只改一处。
 - **上传 `native`**：同一账号的 iPhone 和 iPad 之间能同步这个选择。但同账号下还没升级的 iOS 设备会因此拒收整份设置（方案、简繁、按键音一起同步失败）。等旧版本淘汰后再放开。
 - **沿用系统蓝**：接近系统操作按钮的颜色。增强对比度蓝曾用于回车、候选和标志，但用户反馈整套原生皮肤因此过于突兀；常规蓝又会降低候选文字对比度。按用户选定的柔和水杉绿调整，保留回车强调色。纯灰阶虽最克制，但用户明确拒绝失去彩色强调。
+
+- **允许 `native` 作为自定义主题的底**：可以借已有主题 id 传播背景选择，也会把只在 iOS 有效的值放进每个宿主都要读取的底主题。背景选项记录在设计中，其他宿主可以继续绘制设计内配置好的颜色。
 
 ## Consequences
 

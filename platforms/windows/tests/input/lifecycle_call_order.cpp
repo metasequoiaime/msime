@@ -121,8 +121,9 @@ std::vector<std::string> trace() {
       result.push_back("set_field_traits:" + std::to_string(masked));
       continue;
     }
-    for (const char *kept : {"create", "set_lifecycle", "key", "set_active", "focus", "character", "command", "select",
-                             "select_edge", "destroy", "key_sound", "commit_sound", "music_set_active", "typing_effect"})
+    for (const char *kept : {"create", "set_lifecycle", "set_caps_lock", "key", "set_active", "focus", "character",
+                             "command", "select", "select_edge", "destroy", "key_sound", "commit_sound",
+                             "music_set_active", "typing_effect"})
       if (call.name == kept)
         result.push_back(call.name + ":" + std::to_string(call.value));
   }
@@ -318,6 +319,10 @@ char *msime_client_update_preferences(uint64_t, const uint8_t *, size_t) {
   return answer({{"handled", true}, {"commit", nullptr}, {"diagnostic", nullptr}, {"view", view()}});
 }
 char *msime_client_set_chinese_punctuation(uint64_t, bool) { return answer(nullptr); }
+char *msime_client_set_caps_lock(uint64_t, bool enabled) {
+  record("set_caps_lock", enabled);
+  return answer(enabled);
+}
 char *msime_client_set_character_width(uint64_t, bool) { return answer(nullptr); }
 char *msime_client_set_multilingual_output(uint64_t, bool) { return answer(nullptr); }
 char *msime_client_set_english_mode(uint64_t, bool) { return answer(view()); }
@@ -329,6 +334,7 @@ char *msime_client_remove_candidate(uint64_t, uint64_t, size_t) { return transit
 char *msime_client_fix_candidate_position(uint64_t, uint64_t, size_t, uint8_t) { return transition(nullptr); }
 char *msime_client_clear_candidate_position(uint64_t, uint64_t, size_t) { return transition(nullptr); }
 char *msime_client_simplified_to_traditional(const uint8_t *, size_t) { return nullptr; }
+char *msime_client_convert_to_traditional(const uint8_t *, size_t, uint32_t) { return nullptr; }
 char *msime_client_typing_statistics(const uint8_t *, size_t) { return answer(nullptr); }
 int32_t msime_client_typing_statistics_enabled(const uint8_t *, size_t) { return 0; }
 }
@@ -548,8 +554,34 @@ int main() {
       REQUIRE(state.resume_dictionaries() == 1);
       EXPECT_TRACE({"create:0", "set_lifecycle:" + std::to_string(lifecycle_flags()),
                     "set_field_traits:" + std::to_string(MSIME_TRAIT_SECURE | MSIME_TRAIT_KNOWN)});
+      // 大写锁定状态去重同步到现有会话，也会在新连接和词库维护重建时自动恢复。
+      REQUIRE(state.set_caps_lock(true));
+      EXPECT_TRACE({"set_caps_lock:1"});
+      REQUIRE(state.set_caps_lock(true));
+      EXPECT_TRACE({});
+      const PipeTicket second{client + 1, {4, 5, 6}};
+      REQUIRE(state.connected(second).accepted);
+      EXPECT_TRACE({"create:0", "set_lifecycle:" + std::to_string(lifecycle_flags()),
+                    "set_caps_lock:1"});
+      REQUIRE(state.quiesce_dictionaries() == 2);
+      EXPECT_TRACE({"destroy:0", "destroy:0"});
+      REQUIRE(state.resume_dictionaries() == 2);
+      // 两个客户端重建后都会拿到大写锁定状态（unordered_map 遍历顺序不固定，按调用计数核对）。
+      {
+        size_t creates = 0, lifecycles = 0, traits_calls = 0, caps_calls = 0;
+        for (const auto &call : calls) {
+          if (call.name == "create") ++creates;
+          else if (call.name == "set_lifecycle") ++lifecycles;
+          else if (call.name == "set_field_traits") ++traits_calls;
+          else if (call.name == "set_caps_lock" && call.value == 1) ++caps_calls;
+        }
+        REQUIRE(creates == 2 && lifecycles == 2 && traits_calls == 1 && caps_calls == 2);
+        calls.clear();
+      }
+      REQUIRE(state.set_caps_lock(false));
+      EXPECT_TRACE({"set_caps_lock:0", "set_caps_lock:0"});
     }
-    EXPECT_TRACE({"destroy:0"});
+    EXPECT_TRACE({"destroy:0", "destroy:0"});
     // 队列无人提交任务时也会重建会话。通过假宿主通知观察后台重建本身，
     // 不再提交一个探测任务，以免测试误走有任务的恢复路径。
     {

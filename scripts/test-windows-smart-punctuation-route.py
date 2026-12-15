@@ -13,17 +13,29 @@ HARNESS = r'''
 #include <cstdio>
 #include <string>
 #include <optional>
+#define MSIME_EDITION_FULL 1
 #include "HostPunctuationResult.h"
+#include "Global/PunctuationModePolicy.h"
+#include "../common/InputSchemeTraits.h"
 using WCHAR = wchar_t;
 using BOOL = bool;
 using UINT = unsigned;
 using TfEditCookie = int;
 struct ITfContext {};
 constexpr int S_OK = 0, CP_UTF8 = 0, MB_ERR_INVALID_CHARS = 0, VK_DECIMAL = 110;
+unsigned long long GetTickCount64() { return 1000; }
 namespace Global {
 std::atomic<bool> SmartPunctuationEnabled{true};
 std::atomic<bool> SmartPunctuationDirectDigitEnabled{true};
 std::atomic<bool> SmartPunctuationDirectLetterEnabled{true};
+std::atomic<bool> CapsLockAsciiPunctuationEnabled{false};
+std::atomic<bool> CapsLockEnabled{false};
+std::atomic<int> PunctuationLockMode{PunctuationLock::Follow};
+std::atomic<int> InputModeScheme{msime::windows::scheme::Quanpin};
+struct DedicatedEnglishStub {
+    bool on = false;
+    bool active(unsigned long long) const { return on; }
+} DedicatedEnglish;
 }
 struct Host {
     int calls = 0;
@@ -137,7 +149,26 @@ int main() {
     compositionStatus = -1;
     assert(entry(&engine, L'/') == -1);
     assert(modeRefreshes == 2 && "refresh failure must not fall back to literal punctuation");
-    std::puts("Windows TSF 标点入口：智能标点、光标提交和无提交模式转换的回归通过");
+    // 大写锁定时使用英文标点：空闲态跳过宿主中文标点派发；组字中与固定中文标点仍保留宿主路由。
+    composing = false;
+    _candidateMode = CANDIDATE_NONE;
+    engine.host.returnsResult = false;
+    const int callsBeforeCaps = engine.host.calls;
+    Global::CapsLockAsciiPunctuationEnabled = true;
+    Global::CapsLockEnabled = true;
+    entry(&engine, L'_');
+    assert(engine.host.calls == callsBeforeCaps && "idle Caps Lock ASCII punctuation must bypass host Chinese punctuation");
+    Global::PunctuationLockMode = Global::PunctuationLock::AlwaysChinese;
+    entry(&engine, L'_');
+    assert(engine.host.calls == callsBeforeCaps + 1 && "AlwaysChinese lock keeps host punctuation under Caps Lock");
+    Global::PunctuationLockMode = Global::PunctuationLock::Follow;
+    composing = true;
+    entry(&engine, L'_');
+    assert(engine.host.calls == callsBeforeCaps + 2 && "composing punctuation keeps host route under Caps Lock");
+    composing = false;
+    Global::CapsLockEnabled = false;
+    Global::CapsLockAsciiPunctuationEnabled = false;
+    std::puts("Windows TSF 标点入口：智能标点、大写锁定英文标点、光标提交和无提交模式转换的回归通过");
 }
 '''
 

@@ -8,7 +8,7 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.function.Predicate;
 
-/** 14/18 键字母键的横滑：从键的中心注入真实坐标事件，不用无障碍点击代替（#8930、#11040）。 */
+/** 14/18 键字母键的滑动：从键的中心注入真实坐标事件，不用无障碍点击代替。 */
 final class GridSwipeTouch {
     private GridSwipeTouch() {}
 
@@ -16,6 +16,15 @@ final class GridSwipeTouch {
      * 按下读屏描述为 `description` 的键，依次横移到 `offsetsDp`（相对键中心，dp），再松手；`cancel` 时以系统取消结束。不给位移就是一次点按。
      */
     static void swipe(DeviceSmoke t, String description, boolean cancel, float... offsetsDp) throws Exception {
+        swipe(t, description, cancel, false, offsetsDp);
+    }
+
+    static void swipeVertically(DeviceSmoke t, String description, float offsetDp) throws Exception {
+        swipe(t, description, false, true, offsetDp);
+    }
+
+    private static void swipe(DeviceSmoke t, String description, boolean cancel, boolean vertical,
+            float... offsetsDp) throws Exception {
         t.automation.waitForIdle(500, 5000);
         AccessibilityNodeInfo key = t.awaitStableBounds(t.described(description));
         Rect bounds = new Rect();
@@ -28,7 +37,8 @@ final class GridSwipeTouch {
         try {
             for (float offset : offsetsDp) {
                 SystemClock.sleep(16);
-                x = bounds.centerX() + offset * density;
+                if (vertical) y = bounds.centerY() + offset * density;
+                else x = bounds.centerX() + offset * density;
                 inject(t, down, MotionEvent.ACTION_MOVE, x, y);
             }
             inject(t, down, cancel ? MotionEvent.ACTION_CANCEL : MotionEvent.ACTION_UP, x, y);

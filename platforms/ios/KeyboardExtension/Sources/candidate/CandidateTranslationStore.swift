@@ -2,6 +2,18 @@ import Foundation
 
 protocol CandidateTranslationService: Sendable {
   func translate(words: [String], target: String) async throws -> [String]
+  func translatePage(words: [String], target: String, deliver: @escaping CandidateGlossBatch) async throws
+}
+
+typealias CandidateGlossBatch = @MainActor @Sendable (_ words: [String], _ glosses: [String]) -> Void
+
+extension CandidateTranslationService {
+  func translatePage(words: [String], target: String, deliver: @escaping CandidateGlossBatch) async throws {
+    let glosses = try await translate(words: words, target: target)
+    try Task.checkCancellation()
+    guard glosses.count == words.count else { throw AccountGloss.Failure(code: "account_unavailable") }
+    await deliver(words, glosses)
+  }
 }
 
 /// 账号释义：登录账号优先，没有登录时用本机匿名账号（没有可用的匿名会话时先注册它）。请求怎么拼、回答怎么读在 Rust（`AccountGloss`，`msime_client_account_gloss`），HTTP 和令牌在 Swift 的会话里：键盘扩展不注册 Rust 的会话存储（负责人决定：未测，扩展保留 Swift），与 App 里的 Rust 共用 App Group 的刷新锁。服务端以 401 拒绝令牌时刷新一次、在同一个账号里重试。
@@ -55,6 +67,11 @@ struct ProviderCandidateTranslationService: CandidateTranslationService {
   var client = TranslationProviderClient()
   func translate(words: [String], target: String) async throws -> [String] {
     await client.translate(words: words, target: target, route: route).map { $0 ?? "" }
+  }
+  func translatePage(words: [String], target: String, deliver: @escaping CandidateGlossBatch) async throws {
+    _ = await client.translate(words: words, target: target, route: route) { indices, glosses in
+      await deliver(indices.map { words[$0] }, glosses.map { $0 ?? "" })
+    }
   }
 }
 
@@ -162,7 +179,7 @@ final class CandidateTranslationStore {
       for code in missing {
         guard let glosses = try? await service.translate(words: [word], target: code) else { continue }
         guard !Task.isCancelled, let self, self.scope == scope else { return }
-        _ = self.absorb(code: code, words: [word], glosses: glosses)
+        self.absorb(code: code, words: [word], glosses: glosses)
       }
     }
     return true
@@ -196,21 +213,21 @@ final class CandidateTranslationStore {
       let id = UUID()
       let task = Task { [weak self] in
         defer { self?.tasks[id] = nil }
-        guard let glosses = try? await service.translate(words: missing, target: code) else {
+        do {
+          try await service.translatePage(words: missing, target: code) { [weak self] words, glosses in
+            guard !Task.isCancelled, let self, self.scope == scope, self.tasks[id] != nil else { return }
+            self.absorb(code: code, words: words, glosses: glosses)
+          }
+        } catch {
           // 请求失败时释放当前签名，让同一候选页在下一次刷新时可以重试；较新的请求已经换代时不能误清它的签名。
-          if self?.signature == stamp { self?.signature = nil }
-          return
-        }
-        guard !Task.isCancelled, let self, self.scope == scope else { return }
-        if !self.absorb(code: code, words: missing, glosses: glosses), self.signature == stamp {
-          self.signature = nil
+          if !Task.isCancelled, self?.signature == stamp { self?.signature = nil }
         }
       }
       tasks[id] = task
     }
   }
-  private func absorb(code: String, words: [String], glosses: [String]) -> Bool {
-    guard words.count == glosses.count else { return false }
+  private func absorb(code: String, words: [String], glosses: [String]) {
+    guard words.count == glosses.count else { return }
     var arrived = false
     for (word, gloss) in zip(words, glosses) {
       let text = gloss.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -218,7 +235,6 @@ final class CandidateTranslationStore {
       cache["\(code)|\(word)"] = text; arrived = true
     }
     if arrived { onArrival?() }
-    return true
   }
 }
 

@@ -30,6 +30,12 @@ Status: implemented
 
 代次里的内容都能从资源和用户日志重新准备出来，删掉一份用不上的代次不丢用户数据。
 
+### Android 换下的工作词库
+
+[#11168](https://github.com/metasequoiaime/msime/issues/11168) 的拼音版在 API 35 断网覆盖升级时复现了旧代次残留。0.6.0 → 0.9.0 切到新词库，第一轮键盘会话结束时，旧工作代次还占 118,384 KiB。0.9.0 离线全新安装开始用键盘后只有一份工作代次，总占用约 342 MB（十进制，包括 APK）。报告的 680 MB 还可能包括在线词库或按需资源包。
+
+Android 的 `Bootstrap` 持有 `bootstrap.lock` 调用宿主刷新。新工作代次已经就绪、配置成功写回后，用同一套租约和保留规则在本地回收。配置已是最新时也走这一步，让前次占用的目录有机会在下次冷启动释放。词库验证或配置发布失败时保留原先可用的工作代次。原来的在线检查入口继续负责在线下载代次的回收。
+
 ### Linux 换下的词库目录（msime-linux-setup）
 
 `update_dictionaries` 在刷新确实切换了（`switched` 非空）且新目录不是原目录时，仍在 `hosts_held_off` 里（两个宿主的会话被请走、IBus 等过重读配置的 6 秒之后）调用 `remove_replaced_resources` 删掉换下的目录。只删当前用户自己下载的那份（复用 `updatable`）；随包词库的位置 `<前缀>/share/msime-client/resources` 一律不删，哪怕装在 `~/.local` 下、`updatable` 认它是用户自己的；符号链接、不再是目录的、与新目录是同一个的不碰；在线词库更新的下载代次（状态目录下 `dictionary-updates/` 里的，取 `runtime-options.json` 所在目录和它记的 `preferences_directory` 两处）不碰：它归当前用户、可写，`updatable` 认它，但它有清单、代次锁和校验标记，脚本 `rmtree` 会让 `installed.json` 和 `<代次>.json` 指着不存在的目录，`retained_generations` 又因为清单还在一直留着对应的工作词库，统一交给宿主的检查任务按 `remove_old_versions` 回收，输出提示它由词库更新回收、不要手动删；默认状态目录的 `runtime-options.json` 不是这次更新的那份、却还指着它（用 `--state` 另建过状态）或读不出来时也留下，提示用户确认后自己删。与锁一致的文件在新目录里是硬链接，删旧目录只去掉旧名字。删不掉不影响已经完成的切换。README 里「旧目录保留，确认后由用户自行删除」一句随之改写。
@@ -51,7 +57,7 @@ Status: implemented
 
 - **收益**：`user/dictionaries/` 稳定在本安装包的代次、下载版本当前和上一个（以及输入法还没换上新版时在用的那个）对应的几份；0.15.0 起已经堆下的旧工作词库在下一次检查判定「已是最新」或装好新版本时一并收掉。Linux 上「立即更新」不再每次升级多留一个 `resources-*`。
 - **代价与已知上限**：
-  - 回收只跟着在线词库检查发生，关掉自动更新又不手动检查的用户，工作词库照旧不回收；只靠包管理器升级、从不检查的 Linux 用户同样。
+  - Android 在本地刷新并确认当前工作代次就绪后也回收。其余平台的工作词库回收依赖在线词库检查，关掉自动更新后须手动检查。
   - Linux `dictionary_outdated`（自己下载的词库在升级换锁后没更新）这种状态下，宿主配置记着的旧锁代次一直留着，直到「立即更新」切换成功、配置换到新代次后的下一次检查才回收。保护只看发来请求的那份配置：用 `--state` 另建过状态、或设置应用读的配置文件与输入宿主读的不是同一份（`MSIME_CLIENT_STATE_DIR` 这类部署）时，另一份配置记着的代次只受会话锁保护，没有会话的空档里可能被删，删后那份配置要「立即更新」或重新准备才能再用。
   - 宿主配置之外、没有会话、此刻也不在维护的进程不受保护：macOS、Windows 上升级后还没重启的旧版宿主若此刻一个会话都没有，而它的旧随包代次也不是设置应用读到的那一代，可能被删，下一次建会话时 `DictionaryAccess::try_session` 找不到目录而失败，要等它重启后重新准备。Windows 安装程序升级时先停掉输入法进程、装完再启动新的，这个窗口只在安装过程中；macOS 上旧输入法进程在换到新程序之前同样有这个窗口，没有核实它有多长，以后若出现这类报告，应让输入宿主自己的配置也参与保留。Linux 两个宿主都按 `runtime-options.json` 建会话，由上一条覆盖。
   - 下载版本的工作词库沿用上一篇的保留范围：同一进程里没有会话却还拿着旧 `dictionaries` 路径的宿主（例如设置宿主的配置停在已被挤出保留范围的版本），下次用它时要重新准备。上一篇对下载代次本身已经接受了同一个前提。
@@ -61,6 +67,7 @@ Status: implemented
 
 ## Verification
 
+- Android API 35 ARM64 断网升级官方拼音 APK（0.6.0 → 0.9.0），安装后启动并启用键盘，`du` 显示旧工作代次 118,384 KiB、新代次 100,020 KiB。改后包用同一组资源在旧代次共享租约存续时升级，两代并存。释放租约后再次断网冷启动只剩新代次，总分配量由约 463.1 MB 降至 341.9 MB（十进制），再次冷启动仍正常。Rust 回归也覆盖当前配置代次未就绪、配置代次是符号链接、旧代次有共享租约，以及下一次回收成功。
 - `cargo test -p msime-client-providers --lib dictionary_updates`：`retained_generations_follow_the_versions_left_on_disk` 装四个版本，断言有会话占用、最近载入、上一个、当前都在保留集合里；会话放开、再检查一次之后，被删的版本不再算；清单已删但 `loaded.json` 还记着的仍算；`installed.json` 读不出来时为 `None`。
 - `cargo test -p msime-host-api --lib dictionary_updates`：`the_generation_the_host_configuration_records_is_kept_without_a_session` 按旧锁真实准备出宿主配置，再换一份锁，没有任何会话：带着配置记着的代次调用时这一代留下，不带时被删，证明保住它的正是这条规则。`unused_working_generations_are_removed_unless_bundled_retained_or_in_use` 用真实准备出的随包代次，加上合成的几份代次：有清单的、`loaded.json` 记着的、有会话持着 `DictionaryAccess` 的、本安装包代次都留下，下载版本早已删掉的和上一个词库锁的被删；暂存目录、别的名字、指向外部目录的符号链接都不动；不留 `.removing`。会话放开、清单删掉之后下一次把它们收走；下载记录读不出来时一个都不删。
 - `cargo test -p msime-host-api --lib emptying_reclaim_removes_the_generation_and_leftover_shells`：直接走 Windows 的回收：就绪的旧代次（带子目录）被清空删掉；只剩锁文件、没有 `.ready` 的空壳即使名字是本安装包的代次也被收掉，空目录的空壳也被收掉；就绪的宿主配置代次原样留下。Windows CI 的 `Build and test Windows 7 handwriting host` 一步跑这一条和其余三条回收用例，在 NTFS 上验证锁文件句柄与目录删除的真实行为；此前那一步只跑 `windows_handwriting::`，回收用例从没在 Windows 上执行过。

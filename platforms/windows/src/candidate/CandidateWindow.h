@@ -199,7 +199,7 @@ private:
   void finish_skin_animation();
   void hide_now();
   void hide_immediately();
-  // 读空时仅沿用仍属当前焦点的可见帧；明确隐藏的快照不被旧帧覆盖，正常退场交给 hide_for 和 paint 延续。
+  // 读空时仅沿用仍属当前焦点的可见帧；明确隐藏的快照不被旧帧覆盖，正常退场交给 hide_for 和 paint 延续。同时按当前纠错标注显示选项过滤可见帧，保证定位测量与绘制拿到同一份结果。
   std::optional<CandidatePresentation> read_presentation() const;
   // 组字正常结束时可以退场，其余明确隐藏立即收起；读空只延续租约已确认的现有退场。
   void hide_for(const std::optional<CandidatePresentation> &value);
@@ -341,6 +341,7 @@ private:
   unsigned reserved_gloss_lines_ = 0;
   // 共享偏好 `show_candidate_page_number`，经 set_layout 即时生效；关掉时首行不画页码和翻页箭头。
   bool show_page_number_ = true;
+  CandidateCorrectionDisplay correction_display_ = CandidateCorrectionDisplay::Full;
   // Configured supplementary faces, in order, for the per-glyph fallback chain.
   // Minimum card width asked for by the active skin package, in DIPs.
   double skin_min_width_ = 0.0;

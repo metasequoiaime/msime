@@ -36,6 +36,10 @@ int main() {
     const std::string invalid("\xff\xfe invalid", 11);
     require(simplified_to_traditional(invalid, true) == invalid);
 
+    // 台湾变体复用共享词组和字形表：`s2tw` 保留「吃」并将「里面」转为「裡面」，`s2twp` 进一步转换台湾用词。
+    require(simplified_to_traditional("吃里面", true, 1) == "吃裡面");
+    require(simplified_to_traditional("软件", true, 2) == "軟體");
+
     // Phrase-level: 发 is 髮 in 头发 and 發 in 发展, which no character table can decide.
     require(simplified_to_traditional("头发", true) == "頭髮");
     require(simplified_to_traditional("发展", true) == "發展");

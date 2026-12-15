@@ -9,6 +9,20 @@
 // 「账号与同步」页的展示规则：错误文案、确认文字、验证码输入和倒计时、账号 ID 短写、头像首字、加入日期，以及设置同步卡片的说明。昵称规范化、校验和默认显示名经 `msime_client_account_name` 调共享 Rust；账号操作经 `msime_client_account`。不依赖 Windows 和 WinRT 头文件，方便单独测试。
 namespace msime::settings::account {
 
+inline constexpr wchar_t dictionary_confirmation[] =
+    L"将本机和当前账号各自缺少的用户词条、快捷短语补到另一端。单端删除的词可能重新出现。"
+    L"不上传学习记录。中断时保留已经补入的词条。";
+
+inline std::wstring dictionary_result(long long added, long long sent, long long skipped, bool more) {
+  std::wstring result = L"本机新增 " + std::to_wstring(added) + L" 条，云端新增 " +
+                        std::to_wstring(sent) + L" 条";
+  if (skipped > 0)
+    result += L"，跳过 " + std::to_wstring(skipped) + L" 条不支持的词条";
+  if (more)
+    result += L"。再次合并可继续处理剩余词条";
+  return result + L"。";
+}
+
 // 登录目标的首尾去掉空白；昵称规范化由共享 Rust 处理。
 inline std::wstring trim_login_target(std::wstring_view value) {
   return text::trim(value);
@@ -56,6 +70,12 @@ inline std::wstring error_message(std::wstring_view code) {
     return L"审核服务暂时不可用，请稍后重试";
   if (code == L"community_account_banned" || code == L"account_banned")
     return L"该账号已被封禁，暂时无法使用账号相关功能";
+  if (code == L"dictionary_account_changed")
+    return L"登录账号已更换，请重新打开账号页。";
+  if (code == L"dictionary_busy")
+    return L"词库正在使用中，请结束输入后重试。";
+  if (code == L"dictionary_storage" || code == L"dictionary_invalid")
+    return L"无法读取词库，请检查词库后重试。";
   if (code == L"account_invalid")
     return L"填写的内容无效，请检查后重试。";
   if (code == L"account_unsupported_email_domain")
