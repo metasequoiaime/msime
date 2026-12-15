@@ -16,6 +16,7 @@ enum SettingsKey {
   static let addSelectedWord = "keybindings.add_selected_word"
   /// 「打开云剪贴板」快捷键（#11677）：只有 macOS 宿主读，缺省不绑定，清除时删掉这个键。
   static let openCloudClipboard = "keybindings.open_cloud_clipboard"
+  static let openLocalClipboard = "keybindings.open_local_clipboard"
   static let quanpinAutocorrectNeighbor = "quanpin.autocorrect_neighbor"
   static let quanpinAutocorrectTransposition = "quanpin.autocorrect_transposition"
   static let quanpinAutocorrectMissing = "quanpin.autocorrect_missing"

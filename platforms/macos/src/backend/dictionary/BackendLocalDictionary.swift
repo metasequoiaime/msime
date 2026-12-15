@@ -14,10 +14,15 @@ enum MacLocalDictionary {
   }
 
   /// 在 `body` 进行期间每 250 毫秒叫醒一次本进程里握着词库的输入会话（`InputController.mm` 的 `dictionaryMaintenanceWillBegin:`，它只在词库维护租约有效时放手）。Rust 处理队列时写租约、不发通知，而输入法没有获得焦点的输入框时每秒检查租约的计时器不跑，会话就一直握着词库，请求只能留在队列里。
-  static func wakingInputSessions<T>(_ body: () async throws -> T) async throws -> T {
+  static func wakingInputSessions<T>(acrossProcesses: Bool = false, _ body: () async throws -> T) async throws -> T {
     let ticker = Task { @MainActor in
+      let name = BackendEdition.notificationName("MSIMEDictionaryMaintenanceWillBeginNotification")
       while !Task.isCancelled {
-        NotificationCenter.default.post(name: BackendEdition.notificationName("MSIMEDictionaryMaintenanceWillBeginNotification"), object: nil)
+        if acrossProcesses {
+          DistributedNotificationCenter.default().postNotificationName(name, object: nil, userInfo: nil, deliverImmediately: true)
+        } else {
+          NotificationCenter.default.post(name: name, object: nil)
+        }
         try? await Task.sleep(nanoseconds: 250_000_000)
       }
     }

@@ -21,6 +21,8 @@ pub const UPDATE_AUTO_DOWNLOAD: &str = "update_auto_download";
 pub const ADD_SELECTED_WORD: &str = "keybindings.add_selected_word";
 /// 「打开云剪贴板」快捷键（#11677）。
 pub const OPEN_CLOUD_CLIPBOARD: &str = "keybindings.open_cloud_clipboard";
+/// 「打开本地剪贴板」快捷键（#11390）。
+pub const OPEN_LOCAL_CLIPBOARD: &str = "keybindings.open_local_clipboard";
 /// 四类全拼纠错，顺序和原生输入页一致。
 pub const QUANPIN_AUTOCORRECT_NEIGHBOR: &str = "quanpin.autocorrect_neighbor";
 pub const QUANPIN_AUTOCORRECT_TRANSPOSITION: &str = "quanpin.autocorrect_transposition";
@@ -60,7 +62,7 @@ pub struct PreservableKey {
 /// 原生设置页要的全部规则结果。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ControlsView {
-    /// 固定顺序：#11804、#11846、#11859、#11863、#11890、#11681、#11949、#11677、#12346 四类全拼纠错。
+    /// 固定顺序：#11804、#11846、#11859、#11863、#11890、#11681、#11949、#11677、#11390、#12346 四类全拼纠错。
     pub controls: Vec<ControlState>,
     /// 标点契约 `preserveEnglish` 段的全部键，按契约顺序，见 [`crate::punctuation::preservable_english_catalog`]。
     pub preserve_english_keys: Vec<PreservableKey>,
@@ -130,6 +132,7 @@ pub fn settings_controls(preferences: &Preferences, host: &SettingsHost<'_>) -> 
             row(ADD_SELECTED_WORD, host.platform.is_desktop(), true),
             // 原生设置页里只有 macOS 有云剪贴板面板；Windows 的录键在它自己的原生设置里，iOS 没有这个面板。
             row(OPEN_CLOUD_CLIPBOARD, macos, true),
+            row(OPEN_LOCAL_CLIPBOARD, macos, true),
             autocorrect_row(
                 QUANPIN_AUTOCORRECT_NEIGHBOR,
                 preferences.quanpin.autocorrect_neighbor,
@@ -234,6 +237,7 @@ mod tests {
                 UPDATE_AUTO_DOWNLOAD,
                 ADD_SELECTED_WORD,
                 OPEN_CLOUD_CLIPBOARD,
+                OPEN_LOCAL_CLIPBOARD,
                 QUANPIN_AUTOCORRECT_NEIGHBOR,
                 QUANPIN_AUTOCORRECT_TRANSPOSITION,
                 QUANPIN_AUTOCORRECT_MISSING,
@@ -312,6 +316,7 @@ mod tests {
                     SYMBOL_PANEL_LEFT_OPTION_HOLD,
                     UPDATE_AUTO_DOWNLOAD,
                     OPEN_CLOUD_CLIPBOARD,
+                    OPEN_LOCAL_CLIPBOARD,
                 ] {
                     let control = controls.control(key).unwrap();
                     assert_eq!(control.offered, macos, "{id} {platform:?} {key}");

@@ -1,6 +1,10 @@
 package app.msime.android;
 
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -9,9 +13,14 @@ import android.view.ViewGroup;
 public final class CandidateWrapLayout extends ViewGroup {
     private final int spacing;
     private final int minimumColumn;
+    private final int dividerHeight;
+    private final Paint rowDivider = new Paint();
+    private final Rect drawBounds = new Rect();
     /** 上一次测量算出的各子视图左上角，onLayout 照此摆放；GONE 的子视图不占位置。 */
     private int[] lefts = new int[0];
     private int[] tops = new int[0];
+    private int[] dividerTops = new int[0];
+    private int dividerCount;
     private float touchOffsetX;
     private float touchOffsetY;
 
@@ -20,6 +29,14 @@ public final class CandidateWrapLayout extends ViewGroup {
         if (spacing < 0 || minimumColumn <= 0) throw new IllegalArgumentException("Invalid candidate spacing");
         this.spacing = spacing;
         this.minimumColumn = minimumColumn;
+        dividerHeight = Math.min(spacing, DimensionPolicy.atLeastOnePixel(context, 1));
+        rowDivider.setColor(Color.TRANSPARENT);
+    }
+
+    void setRowDividerColor(int color) {
+        if (rowDivider.getColor() == color) return;
+        rowDivider.setColor(color);
+        invalidate();
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
@@ -96,9 +113,12 @@ public final class CandidateWrapLayout extends ViewGroup {
         int[][] cells = CandidateGridPolicy.place(columns, spans);
         lefts = new int[count];
         tops = new int[count];
+        dividerTops = new int[visibleCount];
+        dividerCount = 0;
         int y = getPaddingTop();
         int rowStart = 0;
         while (rowStart < visibleCount) {
+            if (rowStart > 0) dividerTops[dividerCount++] = y - (spacing + dividerHeight) / 2;
             int rowEnd = rowStart;
             while (rowEnd < visibleCount && cells[rowEnd][0] == cells[rowStart][0]) rowEnd++;
             int rowHeight = 0;
@@ -144,6 +164,20 @@ public final class CandidateWrapLayout extends ViewGroup {
             child.layout(lefts[index], tops[index], lefts[index] + child.getMeasuredWidth(),
                 tops[index] + child.getMeasuredHeight());
         }
+    }
+
+    @Override protected void dispatchDraw(Canvas canvas) {
+        // 分隔线沿网格滚动，画在现有行间隙里，不占候选位置。
+        if (dividerHeight > 0 && canvas.getClipBounds(drawBounds)) {
+            for (int index = 0; index < dividerCount; index++) {
+                int top = dividerTops[index];
+                if (top >= drawBounds.bottom) break;
+                if (top + dividerHeight <= drawBounds.top) continue;
+                canvas.drawRect(getPaddingLeft(), top, getWidth() - getPaddingRight(),
+                    top + dividerHeight, rowDivider);
+            }
+        }
+        super.dispatchDraw(canvas);
     }
 
     @Override protected LayoutParams generateDefaultLayoutParams() {

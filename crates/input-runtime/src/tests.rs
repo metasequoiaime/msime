@@ -11022,6 +11022,7 @@ mod date_time_menu_order;
 mod deferred_scorer;
 mod grid_helpcode;
 mod sentence_pool;
+mod sentence_readings;
 mod sentence_start;
 
 mod settled_async;

@@ -1971,7 +1971,7 @@ fn normalize_personal_word(word: PersonalWord) -> Result<PersonalWord, String> {
     })
 }
 
-fn personal_engine_entry(word: &PersonalWord) -> msime_engine::host::DictionaryEntry {
+pub(crate) fn personal_engine_entry(word: &PersonalWord) -> msime_engine::host::DictionaryEntry {
     msime_engine::host::DictionaryEntry {
         kind: match word.kind {
             PersonalWordKind::Pinyin => DictionaryKind::Pinyin,
