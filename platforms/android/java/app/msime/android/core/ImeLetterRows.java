@@ -1291,7 +1291,7 @@ final class ImeLetterRows {
     }
 
     /**
-     * 14 键、18 键字母键的手势（#11063，判定见 {@link GridKeyGesturePolicy}），规则跟 26 键的 {@link #bindLetterGestures} 走：沿「滑动输入符号」的方向滑出角标符号，反方向滑动或空闲长按打开这一键的字母和符号选项（{@link ImeLayoutRows#showGridLetterOptions}），可继续拖选；14/18 键全拼和双拼的两字母键横滑限定字母（{@link EighteenKeySwipePolicy#exactLetters}，#11040），五笔 14 键只点按。
+     * 14 键、18 键字母键的手势（#11063，判定见 {@link GridKeyGesturePolicy}），规则跟 26 键的 {@link #bindLetterGestures} 走：沿「滑动输入符号」的方向滑出角标符号，反方向滑动（18 键可单独关闭）或空闲长按打开这一键的字母和符号选项（{@link ImeLayoutRows#showGridLetterOptions}），可继续拖选；14/18 键全拼和双拼的两字母键横滑限定字母（{@link EighteenKeySwipePolicy#exactLetters}，#11040），五笔 14 键只点按。
      *
      * <p>「组字中」按 Engine 的 `editing_text` 判断（{@link MSIMEInputService#hasEngineComposition}），不看候选栏：上屏后联想也显示候选栏，但那时滑动和长按照常出符号和选项。组字中纵滑和长按都是一次普通点按，长按不再先结束组字。点按始终交给按钮（{@link MSIMEInputService#gridKey}）；组字中位移让按钮自己取消了点击时，这里补一次。长按经按钮的长按回调触发，读屏的长按动作也走这一条；主线程卡住、抬起先于长按回调送达时，松手按事件时间补判（{@link GridKeyGesturePolicy.Gesture#holdAtRelease}）。
      */
@@ -1318,7 +1318,11 @@ final class ImeLetterRows {
                     // 全拼和双拼的两字母键横滑限定字母，五笔 14 键只点按。每次按下按当前方案重建。
                     String exactLetters = EighteenKeySwipePolicy.exactLetters(gridKey.letters(),
                         InputViewValuePolicy.scheme(s.view, -1));
-                    current = new GridKeyGesturePolicy.Gesture(exactLetters, hint != null);
+                    org.json.JSONObject preferences = s.preferencesSnapshot == null ? null
+                        : s.preferencesSnapshot.optJSONObject("preferences");
+                    current = new GridKeyGesturePolicy.Gesture(exactLetters, hint != null,
+                        GridKeyGesturePolicy.oppositeOptions(eighteen, preferences == null ? null
+                            : preferences.opt(GridKeyGesturePolicy.EIGHTEEN_SWIPE_OPTIONS)));
                     gesture[0] = current;
                     String direction = touchPreference(AndroidLocalSettings.SWIPE_DOWN_SYMBOLS)
                         ? s.localSettings.choice(AndroidLocalSettings.SWIPE_SYMBOLS_DIRECTION) : null;
