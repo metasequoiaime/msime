@@ -5,6 +5,11 @@ import { SettingsPage, settingsLanguage, type SettingsClient, type Snapshot } fr
 import { useHarmonySettingsLanguage } from "../../../harmony/src/settings-language";
 import { testHost } from "../support/host";
 import { settingsFormReady } from "../support/settings-form";
+import {
+  defaultNavigation,
+  NavigationSection,
+} from "../../../../packages/ui/src/settings/navigation-section";
+import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 
 const initial: Snapshot = {
   format_version: 1,
@@ -160,6 +165,111 @@ test("鸿蒙二合一的侧栏提供英语入口，其他宿主沿用原页面�
   render(<SettingsPage client={clientFor("linux", false)} initialPage="input" language="en" />);
   await settingsFormReady();
   expect(screen.getByRole("navigation", { name: "设置分类" })).toBeTruthy();
+});
+
+test("英语二合一的中英模式与候选翻页保存原字段并保留互斥规则", async () => {
+  const client = clientFor("harmony", false);
+  client.host = testHost({
+    platform: "harmony",
+    mobile_settings: false,
+    panel_windows: true,
+    ime_mode_scope: true,
+    input_mode_hud: true,
+    tab_page_paging_switches: false,
+  });
+  vi.mocked(client.load).mockResolvedValue({
+    ...initial,
+    preferences: {
+      ...initial.preferences,
+      navigation: { ...defaultNavigation, minus_equal: true, brackets: false },
+      word_character: { enabled: false, keys: "brackets" },
+    },
+  });
+  vi.mocked(client.save).mockImplementation(async (revision, preferences) => ({
+    format_version: 1,
+    revision: revision + 1,
+    preferences,
+  }));
+  const view = (language: "en" | "zh-CN") => (
+    <SettingsPage client={client} initialPage="input" language={language} />
+  );
+  const { rerender } = render(view("en"));
+  await settingsFormReady();
+  expect(
+    screen.getByText("Choose input schemes and customize candidate selection and output."),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Chinese & English" }));
+  const mode = within(screen.getByRole("tabpanel", { name: "Chinese & English" }));
+  const defaultMode = mode.getByRole("combobox", { name: "Default input mode" });
+  expect(defaultMode).toHaveProperty("value", "chinese");
+  expect(mode.getByRole("combobox", { name: "Remember input mode" })).toHaveProperty(
+    "value",
+    "app",
+  );
+  fireEvent.change(defaultMode, { target: { value: "english" } });
+  fireEvent.change(mode.getByRole("combobox", { name: "Remember input mode" }), {
+    target: { value: "global" },
+  });
+  fireEvent.click(mode.getByRole("switch", { name: "Show input mode when switching" }));
+  await waitFor(() =>
+    expect(vi.mocked(client.save).mock.lastCall?.[1]).toMatchObject({
+      default_ime_mode: "english",
+      ime_mode_scope: "global",
+      input_mode_hud: false,
+    }),
+  );
+  const saved = vi.mocked(client.save).mock.calls.length;
+  rerender(view("zh-CN"));
+  expect(screen.getByRole("combobox", { name: "默认中英文" })).toHaveProperty("value", "english");
+  expect(screen.getByRole("combobox", { name: "中英文状态" })).toHaveProperty("value", "global");
+  expect(client.save).toHaveBeenCalledTimes(saved);
+
+  rerender(view("en"));
+  fireEvent.click(screen.getByRole("tab", { name: "Candidate Selection & Paging" }));
+  const selection = within(screen.getByRole("tabpanel", { name: "Candidate Selection & Paging" }));
+  const commit = within(
+    selection.getByRole("radiogroup", { name: "Commit first or last character" }),
+  );
+  expect(commit.getByRole("radio", { name: "- / =" })).toHaveProperty("disabled", true);
+  fireEvent.click(commit.getByRole("radio", { name: "[ / ]" }));
+  await waitFor(() =>
+    expect(vi.mocked(client.save).mock.lastCall?.[1]).toMatchObject({
+      word_character: { enabled: true, keys: "brackets" },
+    }),
+  );
+  const paging = within(selection.getByRole("group", { name: "Paging keys" }));
+  fireEvent.click(paging.getByRole("checkbox", { name: "[ / ]" }));
+  await waitFor(() =>
+    expect(vi.mocked(client.save).mock.lastCall?.[1]).toMatchObject({
+      navigation: { brackets: true },
+      word_character: { enabled: false, keys: "brackets" },
+    }),
+  );
+  expect(paging.queryByRole("checkbox", { name: "Shift+Tab / Tab" })).toBeNull();
+});
+
+test("英语鸿蒙手机外接键盘翻页组件保留原按键与固定选项", () => {
+  render(
+    <SettingsLanguageContext.Provider value="en">
+      <NavigationSection
+        navigation={defaultNavigation}
+        wordCharacter={{ enabled: false, keys: "brackets" }}
+        linux={false}
+        harmonyPhone
+        tabPageSwitches={false}
+        onChange={vi.fn()}
+      />
+    </SettingsLanguageContext.Provider>,
+  );
+  const paging = within(screen.getByRole("group", { name: "Hardware keyboard paging keys" }));
+  expect(paging.getByRole("checkbox", { name: "，/ 。" })).toBeTruthy();
+  expect(paging.queryByRole("checkbox", { name: "Shift+Tab / Tab" })).toBeNull();
+  expect(paging.queryByRole("checkbox", { name: /Mouse wheel/ })).toBeNull();
+  expect(
+    screen.getByText(
+      "Shift+Tab / Tab and PageUp / PageDown always page through visible candidates.",
+    ),
+  ).toBeTruthy();
 });
 
 test("鸿蒙标点选择面板与帮助跟随语言，并保存同一个引号样式字段", async () => {

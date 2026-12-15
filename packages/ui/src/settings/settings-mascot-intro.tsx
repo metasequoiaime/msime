@@ -11,7 +11,11 @@ interface SettingsMascotIntro {
 }
 
 const introductions: Partial<Record<SettingsPageId, SettingsMascotIntro>> = {
-  input: { scene: "input", description: "选择输入方案，调整选词与输出习惯。" },
+  input: {
+    scene: "input",
+    description: "选择输入方案，调整选词与输出习惯。",
+    englishDescription: "Choose input schemes and customize candidate selection and output.",
+  },
   dictionary: {
     scene: "downloading",
     description: "管理词库、词条与常用表达。",

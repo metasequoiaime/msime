@@ -1,5 +1,6 @@
 import { SegmentedRow } from "./segmented-row";
 import { SwitchRow } from "./switch-row";
+import { useSettingsText } from "./settings-language";
 import { wordCharacterKeyOptions } from "./candidate-paging-options";
 import {
   wordCharacterChoice,
@@ -30,12 +31,17 @@ export function WordCharacterSection({
   ios,
   onChange,
 }: WordCharacterSectionProps) {
+  const text = useSettingsText();
+  const title = text("以词定字", "Commit first or last character");
   // An iOS keyboard extension never receives hardware keys; its candidates offer the first and last character on a long press instead.
   if (ios)
     return (
       <SwitchRow
-        title="以词定字"
-        description="开启后，长按两个字以上的候选，可以只上屏它的首字或末字"
+        title={title}
+        description={text(
+          "开启后，长按两个字以上的候选，可以只上屏它的首字或末字",
+          "Long-press candidates with two or more characters to commit the first or last character.",
+        )}
         checked={preferences.enabled}
         onChange={(enabled) =>
           onChange(wordCharacterEnabledChange(preferences, navigation, enabled))
@@ -45,7 +51,7 @@ export function WordCharacterSection({
   // 已被翻页占用的键组不能选（选中的那组除外，否则当前值会显示成没有选中），与原生回退窗口的互斥一致；选「关闭」时保留记着的键组。
   const current = wordCharacterChoice(preferences);
   const options = [
-    { value: "off" as const, label: "关闭" },
+    { value: "off" as const, label: text("关闭", "Off") },
     ...wordCharacterKeyOptions(navigation).map((option) => ({
       ...option,
       disabled: option.disabled && option.value !== current,
@@ -53,8 +59,11 @@ export function WordCharacterSection({
   ];
   return (
     <SegmentedRow<WordCharacterChoice>
-      title="以词定字"
-      description="按所选键组的左键上屏高亮候选的首个汉字，右键上屏末个汉字；已用于翻页的键组不能选"
+      title={title}
+      description={text(
+        "按所选键组的左键上屏高亮候选的首个汉字，右键上屏末个汉字；已用于翻页的键组不能选",
+        "The first key commits the highlighted candidate’s first character. The second key commits its last character. Keys assigned to paging are unavailable.",
+      )}
       options={options}
       value={current}
       onChange={(choice) => onChange(wordCharacterChoiceChange(preferences, navigation, choice))}
