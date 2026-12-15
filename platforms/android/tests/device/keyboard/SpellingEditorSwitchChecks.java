@@ -57,6 +57,8 @@ final class SpellingEditorSwitchChecks {
             screenshot(s, "above-setting");
             editor(s);
             s.stage = "外置拼写在键区上方";
+            Rect idleAfter = bounds(s.awaitStableBounds(s.key("q")));
+            Rect idleWindow = keyboard(s);
             tapKeyByPosition(s, "n");
             tapKeyByPosition(s, "i");
             AccessibilityNodeInfo strip = s.await(s.described("键盘外拼写")
@@ -66,6 +68,9 @@ final class SpellingEditorSwitchChecks {
             Rect after = bounds(s.await(s.key("q")));
             if (above.bottom > after.top || above.height() == 0 || before.top > after.top)
                 throw new AssertionError("拼写条覆盖键区或把键区推高");
+            if (idleAfter.top != after.top || !idleWindow.equals(keyboard(s)))
+                throw new AssertionError("开启键盘外拼写后空闲到组字高度跳动：idleKey=" + idleAfter
+                    + ", composingKey=" + after + ", idleWindow=" + idleWindow + ", composingWindow=" + keyboard(s));
             screenshot(s, "above-after");
 
             s.stage = "触摸外置拼写后在词首插入";
@@ -78,6 +83,10 @@ final class SpellingEditorSwitchChecks {
             tapKeyByPosition(s, "空格");
             s.await(s.field("msime-test-plain").and(node -> DeviceSmoke.equalsText("你", node.getText())));
             if (visible(s, "键盘外拼写")) throw new AssertionError("上屏后拼写条残留");
+            Rect committedAfter = bounds(s.awaitStableBounds(s.key("q")));
+            if (committedAfter.top != idleAfter.top || !idleWindow.equals(keyboard(s)))
+                throw new AssertionError("开启键盘外拼写后上屏回到空闲高度跳动：idleKey=" + idleAfter
+                    + ", committedKey=" + committedAfter + ", idleWindow=" + idleWindow + ", committedWindow=" + keyboard(s));
 
             s.stage = "进入密码框后撤销键盘外拼写";
             tapKeyByPosition(s, "n");

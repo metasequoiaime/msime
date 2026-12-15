@@ -12931,6 +12931,10 @@ public final class MSIMEInputService extends InputMethodService {
         // 整行空闲：另要求没有英文当前词，收起「最近复制」、自动填充建议和读音标题按它决定。
         boolean idle = candidateIdle && !hasEnglishWord;
         boolean spellingAboveKeyboard = false;
+        boolean aboveKeyboardMode = spellingEditorEnabled && spellingEditorAboveKeyboard && !overlayDrawn()
+            && !EditorPolicy.password(editorInputType) && !hardwareKeysCollapsed()
+            && !keyboardAdjustActive && !anyToolbarPanelOpen()
+            && !InputDiagnosticPolicy.visible(diagnosticMessage);
         if (preedit != null) {
             // 读音的字号由 ImeStyler.applySkin 在 render 末尾统一设置，这里不再另设一份。
             String editingText = view == null ? "" : InputViewValuePolicy.editingText(view);
@@ -12995,10 +12999,7 @@ public final class MSIMEInputService extends InputMethodService {
                 caretMark = CompositionCaretPolicy.markIndex(editingText, editingText, caretKeypad, caret, caretKeyGrid);
             }
             spellingAboveKeyboard = imeCompositionEditor.render(caretSpelling, editingText, caretKeypad, caret,
-                caretKeyGrid, caretEditable && spellingEditorAboveKeyboard && !overlayDrawn()
-                    && !EditorPolicy.password(editorInputType)
-                    && !hardwareKeysCollapsed() && !keyboardAdjustActive && !anyToolbarPanelOpen()
-                    && !InputDiagnosticPolicy.visible(diagnosticMessage));
+                caretKeyGrid, caretEditable && aboveKeyboardMode);
             if (spellingAboveKeyboard && candidatePage != null) candidatePage.setText("");
             String displayText = idleTitle
                 ? (dedicatedEnglish ? "英文输入" : productName)
@@ -13058,17 +13059,23 @@ public final class MSIMEInputService extends InputMethodService {
         if (candidateHeader != null) {
             boolean modeLabel = !message.isEmpty();
             // 英文键盘的单词写在输入框里，读音行只留给常驻的模式标签（SpellingEditorPolicy.reserveEnglishHeader）。
+            // 键盘外拼写条开启且当前键面可编辑时，空闲态不再为键盘内读音行预留高度，避免起打与上屏时整副键盘上下跳动。
+            boolean aboveKeyboardSuppressesRow = aboveKeyboardMode
+                && !(toolbarScheme() == InputSchemeTraits.WUBI && drawsKeyGrid(displayedTouchLayout(view)));
             spellingHeaderReserved = dedicatedEnglish ? SpellingEditorPolicy.reserveEnglishHeader(message)
                 : SpellingEditorPolicy.reserveHeader(spellingEditorEnabled, toolbarScheme(),
-                    !spellingAboveKeyboard && (CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(effectiveSpellingPosition())
+                    !aboveKeyboardSuppressesRow && (CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(effectiveSpellingPosition())
                         || SpellingEditorPolicy.keyboardReadingRow(displayedTouchLayout(view))), idle,
                     preedit == null ? "" : preedit.getText(),
                     status == null || idle && !modeLabel ? "" : status.getText(),
                     ViewPolicy.isVisible(exitLocalModeButton) || ViewPolicy.isVisible(hanjaButton));
             // 中文键面只在中文时记进 touchLayoutHint，英文时它就是进入英文键盘的那副键盘。
+            boolean aboveKeyboardSuppressesEnglishEntry = aboveKeyboardMode
+                && !(toolbarScheme() == InputSchemeTraits.WUBI && drawsKeyGrid(touchLayoutHint()));
             englishEntryReadingRow = dedicatedEnglish && SpellingEditorPolicy.reserveHeader(spellingEditorEnabled,
-                toolbarScheme(), CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(spellingPosition)
-                    || SpellingEditorPolicy.keyboardReadingRow(touchLayoutHint()), true, "", "", false);
+                toolbarScheme(), !aboveKeyboardSuppressesEnglishEntry
+                    && (CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(spellingPosition)
+                        || SpellingEditorPolicy.keyboardReadingRow(touchLayoutHint())), true, "", "", false);
             // 空闲时这一行只给常驻的模式标签（直接输入、准备中）：简繁切换、设置保存、同步重试、Shift 这类一闪而过的提示若也占这一行，每次出现和消失都把整副键盘顶上去又落回来。临时提示只在失败时以 Toast 说出来。
             ViewPolicy.setVisible(candidateHeader, !hasDiagnostic && spellingHeaderReserved && (!idle || modeLabel));
             if (idle && !modeLabel) announceIdleNotice(preferencesNotice);
