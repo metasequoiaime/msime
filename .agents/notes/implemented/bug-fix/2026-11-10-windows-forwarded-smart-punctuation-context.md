@@ -25,6 +25,12 @@ Windows TSF 的智能标点影子只记录确认的 ASCII 字母和数字，并�
 
 版本边界依据：[微软 ToUnicode 文档](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-tounicode)。相关的内核版本策略见 [Win7 Server 边界](2026-10-24-windows7-server-startup.md)。
 
+### 延迟队列中的英文直通标点（#12292）
+
+普通英文直通可能没有字符值，但延迟分类会先用 `ConvertVKey` 填好字符。旧代码一见 `,.:` 就保留前文，等输入法决议后更新。直通给应用的标点没有这个决议，切换中文后读到的仍是更早的字母。例如英文输入 `a.` 后切中文输入冒号，如果句点直通时有字符值，过去得到 `a.:`。
+
+现在只为输入法认领的智能标点保留前文。转交应用的标点照其他符号一样使前文失效。紧跟字母切中文时仍尊重「字母后直出」选择，不改变默认值。`scripts/test-windows-smart-punctuation-revert.py` 在可读和不可读文档中分别重放三种直通标点，并验证没有间隔字符时开关两种状态的输出。
+
 ## Alternatives considered
 
 - **继续依赖 TSF 文档前文**：不采用。浏览器、终端和代理文本存储并不保证提供 surrounding text，设置在这些宿主里会永久失效。

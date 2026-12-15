@@ -57,7 +57,8 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                     ? NineKeyFlickPolicy.Layout.STANDARD
                     : NineKeyFlickPolicy.Layout.from(preferences.optString(NineKeyFlickPolicy.LAYOUT_PREFERENCE));
                 // 记录第一次越过阈值时的方向与路由，松手时使用同一次判定。
-                tap = !pinyin && service.hasEngineComposition();
+                tap = NineKeyFlickPolicy.asTap(!pinyin && service.hasEngineComposition(),
+                    service.localSettings.bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS), letters);
                 letter = tap ? NineKeyFlickPolicy.Letter.NONE
                     : NineKeyFlickPolicy.letter(downX, downY, x, y, letters, service.nineKeyFlickThreshold, layout);
                 cancelButton(event);

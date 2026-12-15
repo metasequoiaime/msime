@@ -25,7 +25,8 @@ fn clone_cost(
     segmentation: &str,
     types: u32,
 ) -> (usize, usize) {
-    let (segments, segment_copies) = count(|| dictionary.resolve_segments(raw, segmentation));
+    let (segments, segment_copies) =
+        count(|| dictionary.resolve_segments(raw, segmentation, types));
     let (resolution, copies) = count(|| dictionary.resolution(raw, segmentation, &segments, types));
     assert!(!resolution.segmentation.is_empty());
     (copies, segment_copies)
@@ -288,7 +289,7 @@ impl QuanpinDictionary {
                 self.personal_scored_keys.clear();
             }
         }
-        let segments = self.resolve_segments(raw, segmentation);
+        let segments = self.resolve_segments(raw, segmentation, types);
         let resolution = self.resolution(raw, segmentation, &segments, types);
         self.pinyin_segmentation = resolution.segmentation.clone();
         self.alternative_segmentations = resolution

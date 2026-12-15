@@ -20,13 +20,29 @@ import { androidPrivacyUrl, downloadMirrorPrefix, privacyUrl } from "../app-reso
 import { describeUpdateVersion, mirrorDownloadUrl, updateChannelOf } from "../update-manifest";
 import { SelectRow } from "../select-row";
 import { SystemInfoSection } from "../system-info-section";
-import { schemeTitle } from "../label-helpers";
+import { harmonyOsName, schemeTitle } from "../label-helpers";
 import { aboutTabs } from "../about-tabs";
 import { useSettingsTabs } from "../use-settings-tabs";
 import { formatAppVersion } from "../use-app-release-date";
 
 /** 当前运行的版本已是最新时 `useUpdateCheck` 报告的内容。 */
 const latestStatus = "已是最新版本";
+
+/**
+ * 「关于」页页首的平台标签：系统名（宿主报的 `os_name`，缺省 HarmonyOS）后接桌面级真实形态
+ * （`pc`→PC、`2in1`），不再一律印 2in1。非华为的 OpenHarmony 设备因此显示成「OpenHarmony PC」。
+ */
+function aboutPlatformLabel(
+  host: { os_name?: string; device_type?: string } | undefined,
+  settingsPlatform: string,
+): string {
+  const osName = harmonyOsName(host);
+  const type = (host?.device_type ?? "").toLowerCase();
+  // 只按真实形态区分桌面级设备：`pc`（KaihongOS 的 PC）与 `2in1`；手机和平板保持原来的系统名，不加后缀。
+  if (type === "pc") return `${osName} PC`;
+  if (type === "2in1") return `${osName} 2in1`;
+  return settingsPlatform === "hm2" ? `${osName} 2in1` : osName;
+}
 
 /** 桌面关于页按功能分成顶部标签，手机保留直列；鸿蒙沿用自己的品牌头部与法律信息布局。 */
 export function AboutSettingsPage() {
@@ -138,7 +154,7 @@ export function AboutSettingsPage() {
               <HarmonyAboutHero
                 version={currentAppVersion}
                 releaseDate={appReleaseDate}
-                platformLabel={settingsPlatform === "hm2" ? "HarmonyOS 2in1" : "HarmonyOS"}
+                platformLabel={aboutPlatformLabel(host, settingsPlatform)}
                 update={updateBusy ? "checking" : latest ? "latest" : "idle"}
                 updateStatus={updateBusy || latest ? undefined : updateStatus}
                 onCheckForUpdate={updateCheckSupported ? onCheckForUpdate : undefined}

@@ -3,6 +3,13 @@ import app.msime.android.NineKeyFlickPolicy;
 /** 九键四向 flick 的方向、阈值和字母不足规则。 */
 public final class NineKeyFlickPolicySmoke {
     public static void main(String[] args) {
+        check(!NineKeyFlickPolicy.asTap(false, true, "abc"), "开启时空闲键保留方向输入");
+        check(NineKeyFlickPolicy.asTap(false, false, "abc"), "关闭后空闲滑动按点按");
+        check(!NineKeyFlickPolicy.asTap(false, false, ""), "空闲标点键不因开关改变");
+        for (boolean enabled : new boolean[] {false, true}) {
+            check(NineKeyFlickPolicy.asTap(true, enabled, "abc"), "组字中始终点按");
+            check(NineKeyFlickPolicy.asTap(true, enabled, ""), "组字中分词键仍点按");
+        }
         check(NineKeyFlickPolicy.letter(0, 0, 0, -25, "abc", 24) == NineKeyFlickPolicy.Letter.FIRST, "上滑输入首字母");
         check(NineKeyFlickPolicy.letter(0, 0, -25, 0, "abc", 24) == NineKeyFlickPolicy.Letter.SECOND, "左滑输入第二字母");
         check(NineKeyFlickPolicy.letter(0, 0, 25, 0, "abc", 24) == NineKeyFlickPolicy.Letter.THIRD, "右滑输入第三字母");

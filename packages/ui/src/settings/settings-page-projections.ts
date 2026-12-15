@@ -5,10 +5,12 @@ import {
   settingsNavGroups,
   type SettingsPageId,
 } from "./settings-page-registry";
+import { englishSettingsPageTitle, type SettingsLanguage } from "./settings-language";
 import { mobileGroupTitle } from "./mobile-tab-helpers";
 
 export interface SettingsPageProjectionOptions {
   mobilePlatform: boolean;
+  language?: SettingsLanguage;
   hasHomePage: boolean;
   hasTypingStatistics: boolean;
   hasVocabularyReview: boolean;
@@ -84,6 +86,7 @@ export function settingsPageProjections({
   hasCommunityBlocks = false,
   mobileHiddenPageIds,
   mobilePageTitle,
+  language,
 }: SettingsPageProjectionOptions): SettingsPageProjections {
   const handwritingOnScreenKeyboardPage = combineHandwriting && hasHandwriting && !mobilePlatform;
   const availablePages = pages
@@ -110,13 +113,16 @@ export function settingsPageProjections({
     )
     .map((item) => ({
       ...item,
-      title: mobilePlatform
-        ? mobilePageTitle(item.id, item.title)
-        : item.id === "ai"
-          ? "AI"
-          : handwritingOnScreenKeyboardPage && item.id === "screen-keyboard"
-            ? screenKeyboardAndHandwritingTitle
-            : item.title,
+      title:
+        language === "en"
+          ? englishSettingsPageTitle(item.id, mobilePlatform, handwritingOnScreenKeyboardPage)
+          : mobilePlatform
+            ? mobilePageTitle(item.id, item.title)
+            : item.id === "ai"
+              ? "AI"
+              : handwritingOnScreenKeyboardPage && item.id === "screen-keyboard"
+                ? screenKeyboardAndHandwritingTitle
+                : item.title,
     }));
 
   // 触屏的「首页」列表（和 iPad 侧栏）不列底部标签页自己的根页：社区、统计、我的已经各占一格。桌面和 2in1 的侧栏不经过这条过滤。

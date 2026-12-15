@@ -181,7 +181,7 @@ macOS 原生 IMK bundle 的构建、隔离状态目录与安装见 [macOS 宿主
 
 Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
 
-Windows 正式版目前由 [msime-windows](https://github.com/metasequoiaime/msime-windows) 构建、签名和发布，签名适用那边的 [Code signing policy](https://github.com/metasequoiaime/msime-windows/blob/develop/docs/code-signing-policy.md)。本仓库的 Windows 安装包由 `release-windows.yml` 构建，SignPath 签名尚未启用（要等 SignPath Foundation 把本仓库加进同一个项目），启用前发布的是未签名安装包；启用后的签名范围、角色和流程见本仓库的 [Code signing policy](docs/code-signing-policy.md)。其余平台按各自平台的机制签名，不经过 SignPath。隐私说明见 [PRIVACY.md](PRIVACY.md)。
+官网[下载页](https://msime.app/download/)的 Windows 10/11「正式版」来自 [msime-windows](https://github.com/metasequoiaime/msime-windows)，「新版预览」来自本仓库的 Rust 客户端。两者可并存，各自使用独立的设置和数据目录。正式版适用发布仓库的[签名政策](https://github.com/metasequoiaime/msime-windows/blob/develop/docs/code-signing-policy.md)。本仓库的新版预览由 `release-windows.yml` 构建，[Windows 0.7.0](https://github.com/metasequoiaime/msime/releases/tag/windows-v0.7.0) 的安装包经 SimplySign 使用 Certum 证书签名。签名流程见本仓库的[签名政策](docs/code-signing-policy.md)。隐私说明见[隐私政策](PRIVACY.md)。
 
 ## 许可证
 

@@ -1239,7 +1239,7 @@ impl Session {
             || self.input.local_mode != LocalInputMode::None
             || !matches!(
                 self.input.scheme(),
-                SchemeType::Quanpin | SchemeType::Shuangpin
+                SchemeType::Quanpin | SchemeType::Shuangpin | SchemeType::Wubi
             )
         {
             return;
@@ -1263,7 +1263,7 @@ impl Session {
     fn show_prediction(&mut self, word: &str, pinyin: &str, committed: &str, previous: &str) {
         let personal = self
             .input
-            .personal_context_applies()
+            .personal_prediction_applies()
             .then_some(self.input.personal_context.as_ref());
         self.prediction
             .show(word, pinyin, committed, previous, personal);

@@ -61,6 +61,11 @@ public final class NineKeyFlickPolicy {
         return DEFAULT_THRESHOLD_DP;
     }
 
+    /** 组字中沿用点按，关闭字母滑动时空闲字母键也退回点按；标点键的空闲动作不变。 */
+    public static boolean asTap(boolean composing, boolean enabled, String letters) {
+        return composing || (!enabled && letters != null && !letters.isEmpty());
+    }
+
     /** 按默认方向返回对应字母。 */
     public static Letter letter(float downX, float downY, float currentX, float currentY,
             String letters, float thresholdDp) {

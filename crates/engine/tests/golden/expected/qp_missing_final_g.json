@@ -35,6 +35,7 @@
     "shuangpin_profile": "xiaohe",
     "segment_boundaries": [
      0,
+     4,
      7
     ],
     "candidate_count": 1,
@@ -103,6 +104,7 @@
     "shuangpin_profile": "xiaohe",
     "segment_boundaries": [
      0,
+     5,
      8
     ],
     "candidate_count": 1,
@@ -237,6 +239,7 @@
     "shuangpin_profile": "xiaohe",
     "segment_boundaries": [
      0,
+     3,
      6
     ],
     "candidate_count": 1,
