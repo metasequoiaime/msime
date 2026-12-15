@@ -48,7 +48,11 @@ const introductions: Partial<Record<SettingsPageId, SettingsMascotIntro>> = {
     description: "查看输入统计与使用习惯。",
     englishDescription: "View typing activity and habits.",
   },
-  plugins: { scene: "settings", description: "管理插件与功能扩展。" },
+  plugins: {
+    scene: "settings",
+    description: "管理插件与功能扩展。",
+    englishDescription: "Manage plugins and extensions.",
+  },
   ai: { scene: "notes", description: "配置候选辅助与文本处理服务。" },
   account: {
     scene: "sync",

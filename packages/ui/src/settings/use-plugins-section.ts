@@ -32,6 +32,7 @@ import { runningScriptIds } from "./plugin-script-model";
 import { mentionListIssue } from "./plugin-mentions-view";
 import { useAsyncGeneration } from "./use-async-generation";
 import { usePluginNavigation } from "./use-plugin-navigation";
+import { useSettingsText } from "./settings-language";
 
 interface PluginsSectionOptions {
   client?: PluginClient;
@@ -79,6 +80,7 @@ export function usePluginsSection({
   confirm,
 }: PluginsSectionOptions) {
   const [catalog, setCatalog] = useState<PluginCatalogResult>({ packages: [], issues: [] });
+  const text = useSettingsText();
   // 首次读取完成前，空目录不能说明插件缺失。
   const [catalogState, setCatalogState] = useState<"loading" | "loaded" | "failed">("loading");
   const [notice, setNotice] = useState("");
@@ -99,10 +101,10 @@ export function usePluginsSection({
   // 方案不支持 K、/ 和 @ 时，列表优先说明方案限制。
   const schemeOpens = scheme ? schemeOpensTableModes(scheme) : true;
   const mentionModeGap = !schemeOpens
-    ? "；当前方案打不开 @ 模式"
+    ? text("；当前方案打不开 @ 模式", " · The input scheme does not support @ mode")
     : mentionMode
       ? ""
-      : "；@ 模式未开";
+      : text("；@ 模式未开", " · @ mode is off");
   const clientGeneration = useAsyncGeneration(active, client, mentionsEditable, scriptsShown);
   const { busy: working, run: runAsyncPluginAction } = useAsyncActionRunner(
     onError,
@@ -362,9 +364,9 @@ export function usePluginsSection({
   };
 
   const soundEffectParts = [
-    keySound ? "按键音效" : null,
-    typingEffects ? "打字效果" : null,
-    music ? "背景音乐" : null,
+    keySound ? text("按键音效", "key sounds") : null,
+    typingEffects ? text("打字效果", "typing effects") : null,
+    music ? text("背景音乐", "background music") : null,
   ].filter(Boolean);
   const soundEffects = soundEffectParts.length > 0;
 
@@ -383,8 +385,11 @@ export function usePluginsSection({
     mentionsDirty,
     mentionIssue,
     mentionsDescription: mentionsDirty
-      ? "有未保存的修改"
-      : `${savedMentions.length} 条，只保存在本机${mentionModeGap}`,
+      ? text("有未保存的修改", "Unsaved changes")
+      : text(
+          `${savedMentions.length} 条，只保存在本机${mentionModeGap}`,
+          `${savedMentions.length} ${savedMentions.length === 1 ? "entry" : "entries"}, stored on this device${mentionModeGap}`,
+        ),
     working,
     authoring,
     justSaved,
@@ -400,7 +405,10 @@ export function usePluginsSection({
     actedKinds,
     missing,
     soundEffects,
-    soundEffectsDescription: `${soundEffectParts.join("、")}的开关与音量`,
+    soundEffectsDescription: text(
+      `${soundEffectParts.join("、")}的开关与音量`,
+      `Controls and volume for ${soundEffectParts.join(", ")}`,
+    ),
     importPack,
     removePack,
     grantScript,

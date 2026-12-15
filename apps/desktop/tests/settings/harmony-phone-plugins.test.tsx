@@ -10,6 +10,7 @@ import {
   type PluginPackage,
   type Snapshot,
 } from "@msime/ui";
+import type { SettingsLanguage } from "../../../../packages/ui/src/settings/settings-language";
 
 afterEach(() => {
   cleanup();
@@ -100,12 +101,14 @@ function renderSettings({
   mobile = true,
   capability = mobile,
   sound = true,
+  language,
   preferences,
 }: {
   mobile?: boolean;
   /** 宿主报告 `touch_plugin_packs`；鸿蒙的设置桥只在手机和平板上报告。 */
   capability?: boolean;
   sound?: boolean;
+  language?: SettingsLanguage;
   preferences?: Record<string, unknown>;
 } = {}) {
   const save = vi.fn().mockImplementation(async (_revision: number, next: unknown) => ({
@@ -127,6 +130,7 @@ function renderSettings({
   render(
     <SettingsPage
       initialPage="plugins"
+      language={language}
       client={{
         load: vi.fn().mockResolvedValue(snapshot(preferences)),
         save,
@@ -222,6 +226,33 @@ test("a phone without touch_plugin_packs keeps the plugin page hidden", async ()
   await settingsFormReady();
   // 页面仍挂载在表单里，只是隐藏：按角色找不到它。
   expect(screen.queryByRole("group", { name: "插件" })).toBeNull();
+});
+
+test("English plugin lists keep plugin names and the phone ZIP import contract", async () => {
+  const { importPack } = renderSettings({ language: "en", sound: false });
+  await settingsFormReady();
+  const list = await screen.findByLabelText("Installed plugins");
+  expect(await within(list).findByText("合成按键")).toBeTruthy();
+  expect(within(list).getByText("Selected · Key sounds are off")).toBeTruthy();
+  expect(within(list).getByRole("region", { name: "Sound packs" })).toBeTruthy();
+  expect(within(list).queryByText("合成音乐")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Import folder" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Import ZIP" }));
+  await waitFor(() => expect(importPack).toHaveBeenCalledExactlyOnceWith("archive"));
+});
+
+test("English two-in-one plugin labels enable the original command table id", async () => {
+  const { save, importPack } = renderSettings({ language: "en", mobile: false });
+  await settingsFormReady();
+  const list = await screen.findByLabelText("Installed plugins");
+  expect(await within(list).findByText("合成音乐")).toBeTruthy();
+  expect(screen.getByText("Sound & effects")).toBeTruthy();
+  expect(screen.getByText("Mention list")).toBeTruthy();
+  fireEvent.click(within(list).getByRole("switch", { name: "Enable 合成指令" }));
+  expect((await savedPreferences(save)).plugins.command_tables).toEqual(["work"]);
+  expect(within(list).getByText("Enabled · / commands are off")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Import folder" }));
+  await waitFor(() => expect(importPack).toHaveBeenCalledExactlyOnceWith("folder"));
 });
 
 test("the 2-in-1 keeps the desktop plugin page with every kind and folder import", async () => {

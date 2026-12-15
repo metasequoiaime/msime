@@ -5,6 +5,7 @@ import { pluginPreferences } from "../plugin-preferences";
 import { defaultLocalModes } from "../local-mode-preferences";
 import { createSettingsDraftActions } from "../settings-draft-actions";
 import { SettingsPageFieldset } from "../settings-page-fieldset";
+import { useSettingsText } from "../settings-language";
 import type { PluginOpenRequest } from "../use-settings-shell-state";
 
 /** The 插件 page of the settings form (route id `plugins`): the installed packs, each opening its own detail, with 声音与效果 and the @ name list as entries above them. `hidden` is set while the page shows the community gallery in its place. */
@@ -16,6 +17,7 @@ export function PluginsSettingsPage({
   /** 社区装好脚本插件后要打开的包，见 `PluginOpenRequest`。 */
   openRequest?: PluginOpenRequest | null;
 }) {
+  const text = useSettingsText();
   const {
     client,
     draft,
@@ -59,7 +61,11 @@ export function PluginsSettingsPage({
           .load()
           .then((status) => vocabulary.setSettings({ ...status.settings, wordbook: book }))
           .then(() => selectPage("vocabulary"))
-          .catch(() => setError("没能打开背单词，请重试。"))
+          .catch(() =>
+            setError(
+              text("没能打开背单词，请重试。", "Could not open vocabulary practice. Try again."),
+            ),
+          )
     : undefined;
   // 「成就音效」按打字统计计数：每次进入本页读一次统计开关，关着时那一行不能打开。宿主没有打字统计或读取失败时不知道，按打开处理。
   const statistics = showKeySound ? client.typingStatistics : undefined;
@@ -80,7 +86,11 @@ export function PluginsSettingsPage({
   const { onPreferencesChange } = createSettingsDraftActions({ setDraft });
   const localModes = draft.local_modes ?? defaultLocalModes;
   return (
-    <SettingsPageFieldset disabled={busy} hidden={page !== "plugins" || hidden} ariaLabel="插件">
+    <SettingsPageFieldset
+      disabled={busy}
+      hidden={page !== "plugins" || hidden}
+      ariaLabel={text("插件", "Plugins")}
+    >
       <PluginsSection
         client={client.plugins}
         preferences={pluginPreferences(draft)}

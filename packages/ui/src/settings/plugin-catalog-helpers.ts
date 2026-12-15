@@ -3,6 +3,9 @@ import type { InputScheme } from "../core/input-scheme";
 import { schemeTitle } from "./label-helpers";
 import type { EffectStyle, PluginPreferences } from "./plugin-preferences";
 import type { PluginKind, PluginPackage, TouchPluginRules } from "./plugin-types";
+import type { SettingsText } from "./settings-language";
+
+const chineseText: SettingsText = (chinese) => chinese;
 
 /** 各类插件统一的显示名。设置页、社区页和管理后台、官网都用这一套；旋律音效包另写作 `melodyKindLabel`。 */
 export const kindLabels: Record<PluginKind, string> = {
@@ -17,14 +20,33 @@ export const kindLabels: Record<PluginKind, string> = {
   script: "脚本插件",
 };
 
+const englishKindLabels: Record<PluginKind, string> = {
+  sound: "Sound packs",
+  music: "Music packs",
+  command_table: "Command tables",
+  effect: "Effect packs",
+  phrase_table: "Phrase tables",
+  helpcode: "Auxiliary code tables",
+  wordbook: "Vocabulary books",
+  symbol_set: "Symbol sets",
+  script: "Script plugins",
+};
+
+export function pluginKindTitle(kind: PluginKind, text: SettingsText): string {
+  return text(kindLabels[kind] ?? "插件", englishKindLabels[kind] ?? "Plugins");
+}
+
 /** 按键旋律（`mode = "sequence"` 的音效包）的类型显示名。 */
 export const melodyKindLabel = "音效包·旋律";
 
 /** 一个包的类型显示名：旋律音效包显示为「音效包·旋律」，其余用 `kindLabels`。`PluginKind` 之外的类型（开发构建的设置页能导入、但页面不列出的脚本插件）显示为「插件」。 */
-export function packKindLabel(pack: Pick<PluginPackage, "kind" | "mode">): string {
+export function packKindLabel(
+  pack: Pick<PluginPackage, "kind" | "mode">,
+  text = chineseText,
+): string {
   return pack.kind === "sound" && pack.mode === "sequence"
-    ? melodyKindLabel
-    : (kindLabels[pack.kind] ?? "插件");
+    ? text(melodyKindLabel, "Typing melodies")
+    : pluginKindTitle(pack.kind, text);
 }
 
 /** 我的插件列表给已安装插件分组的顺序。脚本插件不在其中：它们有自己的「脚本插件（实验）」分组，只在宿主运行脚本插件时显示。 */
@@ -213,7 +235,7 @@ export function touchLocalModeEntry(title: string): string {
   return `在键盘功能面板的「本地输入」里选「${title}」，`;
 }
 
-/** What the preferences currently do with a pack, as the list marks it: 使用中 for the selected sound, effect or music pack, 当前旋律 for the selected melody, 已启用 with its priority for an enabled command or phrase table; null when the pack is not in use or the host does not act on its kind (`kinds`, the same set the missing selections are limited to). A pack that is selected while the switch that plays it is off is marked 已选 or 已启用 with that switch named instead, and an enabled table whose mode the current scheme cannot open says so before any switch, so the list never says a pack is in use when the input method ignores it. */
+/** 插件列表按照实际使用状态标记已选音效、旋律和已启用的表。如果开关关闭或当前方案打不开该模式，标记说明原因；宿主不用的插件类型不带标记。 */
 export function packMarker(
   pack: PluginPackage,
   preferences: PluginPreferences,
@@ -221,41 +243,62 @@ export function packMarker(
   modes: PluginTableModes,
   /** 触屏插件页：按键音效包按触屏键盘的「按键音」开关标记，旋律不标。 */
   touch?: TouchPluginRules,
+  text = chineseText,
 ): string | null {
   if (!kinds.has(pack.kind)) return null;
+  const inUse = text("使用中", "In use");
+  const keySoundsOff = text("已选 · 按键音未开", "Selected · Key sounds are off");
   switch (pack.kind) {
     case "sound":
       if (touch) {
         if (soundPackUse(pack) === "sequence" || preferences.key_sound.pack !== pack.id)
           return null;
-        return touch.keySoundEnabled === false ? "已选 · 按键音未开" : "使用中";
+        return touch.keySoundEnabled === false ? keySoundsOff : inUse;
       }
       if (soundPackUse(pack) === "sequence") {
         if (preferences.melody.pack !== pack.id) return null;
-        return melodyPlays(preferences) ? "当前旋律" : "已选 · 按键旋律未开";
+        return melodyPlays(preferences)
+          ? text("当前旋律", "Current melody")
+          : text("已选 · 按键旋律未开", "Selected · Typing melody is off");
       }
       if (preferences.key_sound.pack !== pack.id) return null;
-      if (keySoundPackPlays(preferences)) return "使用中";
-      return preferences.key_sound.enabled ? "已选 · 发声方式是按键旋律" : "已选 · 按键音未开";
+      if (keySoundPackPlays(preferences)) return inUse;
+      return preferences.key_sound.enabled
+        ? text("已选 · 发声方式是按键旋律", "Selected · Using a typing melody")
+        : keySoundsOff;
     case "effect":
-      return preferences.effect_pack === pack.id ? "使用中" : null;
+      return preferences.effect_pack === pack.id ? inUse : null;
     case "music":
       if (preferences.music.pack !== pack.id) return null;
-      return preferences.music.enabled ? "使用中" : "已选 · 背景音乐未开";
+      return preferences.music.enabled
+        ? inUse
+        : text("已选 · 背景音乐未开", "Selected · Background music is off");
     case "command_table": {
       const position = preferences.command_tables.indexOf(pack.id);
       if (position < 0) return null;
-      if (!modes.schemeOpens) return "已启用 · 当前方案打不开 / 指令";
-      return modes.command ? `已启用 · 第 ${position + 1} 位` : "已启用 · / 指令未开";
+      if (!modes.schemeOpens)
+        return text(
+          "已启用 · 当前方案打不开 / 指令",
+          "Enabled · Input scheme does not support / commands",
+        );
+      return modes.command
+        ? text(`已启用 · 第 ${position + 1} 位`, `Enabled · Priority ${position + 1}`)
+        : text("已启用 · / 指令未开", "Enabled · / commands are off");
     }
     case "phrase_table": {
       const position = preferences.phrase_tables.indexOf(pack.id);
       if (position < 0) return null;
-      if (!modes.schemeOpens) return "已启用 · 当前方案打不开 K 模式";
-      return modes.quickPhrase ? `已启用 · 第 ${position + 1} 位` : "已启用 · K 模式未开";
+      if (!modes.schemeOpens)
+        return text(
+          "已启用 · 当前方案打不开 K 模式",
+          "Enabled · Input scheme does not support K mode",
+        );
+      return modes.quickPhrase
+        ? text(`已启用 · 第 ${position + 1} 位`, `Enabled · Priority ${position + 1}`)
+        : text("已启用 · K 模式未开", "Enabled · K mode is off");
     }
     case "helpcode":
-      return helpcodePackUses(preferences, pack.id);
+      return helpcodePackUses(preferences, pack.id, text);
     // 单词本没有偏好：选中哪本书在背单词里；符号集装上就显示。
     case "wordbook":
     case "symbol_set":
@@ -278,12 +321,16 @@ export const WORDBOOK_PREVIEW_WORDS = 5;
 export const SYMBOL_PREVIEW_ITEMS = 16;
 
 /** 辅助码表包用在哪个方案上：「用于全拼」「用于双拼」「用于全拼和双拼」，都没用时为 null。 */
-export function helpcodePackUses(preferences: PluginPreferences, id: string): string | null {
-  const schemes = [
-    preferences.helpcode_pack_quanpin === id ? "全拼" : null,
-    preferences.helpcode_pack_shuangpin === id ? "双拼" : null,
-  ].filter(Boolean);
-  return schemes.length > 0 ? `用于${schemes.join("和")}` : null;
+export function helpcodePackUses(
+  preferences: PluginPreferences,
+  id: string,
+  text = chineseText,
+): string | null {
+  const quanpin = preferences.helpcode_pack_quanpin === id;
+  const shuangpin = preferences.helpcode_pack_shuangpin === id;
+  if (quanpin && shuangpin) return text("用于全拼和双拼", "Used by Full Pinyin and Double Pinyin");
+  if (quanpin) return text("用于全拼", "Used by Full Pinyin");
+  return shuangpin ? text("用于双拼", "Used by Double Pinyin") : null;
 }
 
 /** A selection naming a pack the catalog does not have, and what it is selected as. `mismatched` is set when a sound pack by that id is installed but in the other mode (a melody named as the key-sound pack, or the reverse), so it cannot be played the way it is selected. */
@@ -323,14 +370,31 @@ export function missingSelections(
 }
 
 /** The name a missing selection is listed and headed under: 未找到 for a pack that is gone, 不可用 for a sound pack that is installed in the other mode. */
-export function missingTitle(entry: MissingSelection): string {
-  return `${entry.id}${entry.mismatched ? "（不可用）" : "（未找到）"}`;
+export function missingTitle(entry: MissingSelection, text = chineseText): string {
+  return entry.mismatched
+    ? text(`${entry.id}（不可用）`, `${entry.id} (unavailable)`)
+    : text(`${entry.id}（未找到）`, `${entry.id} (not found)`);
 }
 
 /** Why a missing selection cannot be used, after what it is selected as. */
-export function missingReason(entry: MissingSelection): string {
-  if (!entry.mismatched) return "已不在本机";
+export function missingReason(entry: MissingSelection, text = chineseText): string {
+  if (!entry.mismatched) return text("已不在本机", "no longer on this device");
   return entry.uses.includes("当前音效包")
-    ? "但它是按键旋律，不能用作按键音效"
-    : "但它不是按键旋律";
+    ? text("但它是按键旋律，不能用作按键音效", "a typing melody cannot be used for key sounds")
+    : text("但它不是按键旋律", "this pack is not a typing melody");
+}
+
+const englishMissingUses: Record<string, string> = {
+  当前音效包: "Current sound pack",
+  当前旋律: "Current melody",
+  当前特效包: "Current effect pack",
+  当前音乐包: "Current music pack",
+  已启用的指令表: "Enabled command table",
+  已启用的短语表: "Enabled phrase table",
+  全拼辅助码: "Full Pinyin auxiliary codes",
+  双拼辅助码: "Double Pinyin auxiliary codes",
+};
+
+export function missingSelectionUses(entry: MissingSelection, text: SettingsText): string {
+  return entry.uses.map((use) => text(use, englishMissingUses[use] ?? use)).join(text("、", ", "));
 }
