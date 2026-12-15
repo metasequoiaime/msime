@@ -70,7 +70,7 @@ export function createTranslationProviderSettings({
   grouped = false,
   client,
   candidateTranslations,
-  text,
+  text = (chinese) => chinese,
   linux,
   windows,
   macos,
@@ -104,14 +104,14 @@ export function createTranslationProviderSettings({
     provider: translationProvider,
     ai: {
       summary: aiAssistant
-        ? `${aiProviderOption(aiAssistant.provider)?.title ?? aiAssistant.provider} · ${aiAssistant.model || "未配置"}`
+        ? `${aiProviderOption(aiAssistant.provider)?.title ?? aiAssistant.provider} · ${aiAssistant.model || text("未配置", "Not configured")}`
         : "",
       ready: aiReady,
       credentialTest:
         translationProvider === "ai" &&
         credentialTestControl(
           "translation.ai",
-          "测试 AI 辅助配置",
+          text("测试 AI 辅助配置", "Test AI translation settings"),
           aiAssistant ? aiServiceCredentialTestConfig(aiAssistant, aiToken) : {},
           !candidateTranslations || !aiReady,
         ),
@@ -124,7 +124,7 @@ export function createTranslationProviderSettings({
       onApiKeyChange: (apikey) => onPreferencesChange({ niutrans: { ...niutrans, apikey } }),
       credentialTest: credentialTestControl(
         "translation.niutrans",
-        "测试 NiuTrans 配置",
+        text("测试 NiuTrans 配置", "Test NiuTrans settings"),
         niutransCredentialTestConfig(niutrans),
         niutransCredentialTestDisabled(candidateTranslations, niutrans),
       ),
@@ -194,7 +194,7 @@ export function createTranslationProviderSettings({
       onPreferencesChange,
       credentialTest: credentialTestControl(
         "translation.custom",
-        "测试自定义翻译配置",
+        text("测试自定义翻译配置", "Test custom translation settings"),
         customTranslationCredentialTestConfig(customTranslation),
         customTranslationCredentialTestDisabled(
           candidateTranslations,

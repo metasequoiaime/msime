@@ -28,19 +28,33 @@ export function tencentCredentialIssue(
   return "";
 }
 
-export function translationEndpointIssue(endpoint: string): string {
-  if (!endpoint) return "请填写完整的接口地址。";
-  if (utf8ByteLength(endpoint) > 2048) return "接口地址过长。";
+export function translationEndpointIssue(
+  endpoint: string,
+  text: SettingsText = (chinese) => chinese,
+): string {
+  if (!endpoint) return text("请填写完整的接口地址。", "Enter the full endpoint URL.");
+  if (utf8ByteLength(endpoint) > 2048)
+    return text("接口地址过长。", "The endpoint URL is too long.");
   // eslint-disable-next-line no-control-regex
-  if (/[\u0000-\u001f\u007f]/.test(endpoint)) return "接口地址不能包含控制字符。";
+  if (/[\u0000-\u001f\u007f]/.test(endpoint))
+    return text(
+      "接口地址不能包含控制字符。",
+      "The endpoint URL cannot contain control characters.",
+    );
   let parsed: URL;
   try {
     parsed = new URL(endpoint);
   } catch {
-    return "请填写以 http:// 或 https:// 开头的完整接口地址。";
+    return text(
+      "请填写以 http:// 或 https:// 开头的完整接口地址。",
+      "Enter a full endpoint URL beginning with http:// or https://.",
+    );
   }
   if (parsed.username || parsed.password || parsed.hash || !parsed.hostname) {
-    return "接口地址不能包含凭据或片段。";
+    return text(
+      "接口地址不能包含凭据或片段。",
+      "The endpoint URL cannot contain credentials or a fragment.",
+    );
   }
   if (parsed.protocol === "https:") return "";
   if (
@@ -50,9 +64,15 @@ export function translationEndpointIssue(endpoint: string): string {
     return "";
   }
   if (parsed.protocol !== "http:") {
-    return "请填写以 http:// 或 https:// 开头的完整接口地址。";
+    return text(
+      "请填写以 http:// 或 https:// 开头的完整接口地址。",
+      "Enter a full endpoint URL beginning with http:// or https://.",
+    );
   }
-  return "远程翻译服务必须使用 HTTPS；HTTP 仅支持本机回环地址。";
+  return text(
+    "远程翻译服务必须使用 HTTPS；HTTP 仅支持本机回环地址。",
+    "Use HTTPS for remote translation services. HTTP is available for loopback addresses only.",
+  );
 }
 
 /** DeepL 官方 API 的两个主机，与 crates/client-core/src/translation.rs 的 `is_deepl_api_endpoint` 一致，两边都按 shared/contracts/custom-translation/cases.json 的用例核对。 */
@@ -72,9 +92,16 @@ export function isDeepLApiEndpoint(endpoint: string): boolean {
 }
 
 /** 自定义翻译的 API Key 问题：DeepL 官方地址没有密钥时共享层不构造请求，键盘不会发出翻译，所以要在设置页说出来，而不是保存后静默没有释义。 */
-export function customTranslationKeyIssue(endpoint: string, apiKey: string): string {
+export function customTranslationKeyIssue(
+  endpoint: string,
+  apiKey: string,
+  text: SettingsText = (chinese) => chinese,
+): string {
   if (isDeepLApiEndpoint(endpoint) && !apiKey.trim()) {
-    return "DeepL 官方 API 需要填写 Auth Key；留空时不会发出翻译请求。";
+    return text(
+      "DeepL 官方 API 需要填写 Auth Key；留空时不会发出翻译请求。",
+      "Enter a DeepL Auth Key to send translation requests to the official API.",
+    );
   }
   return "";
 }

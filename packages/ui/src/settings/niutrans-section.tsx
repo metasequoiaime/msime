@@ -4,6 +4,7 @@ import { SecretSettingRow } from "./secret-setting-row";
 import { TextInputRow } from "./text-input-row";
 import { SettingsGroupBlock } from "./settings-group-block";
 import { SettingsRowStack } from "./settings-row-stack";
+import { useSettingsText } from "./settings-language";
 
 export interface NiuTransSectionProps {
   available: boolean;
@@ -23,9 +24,15 @@ export function NiuTransSection({
   onApiKeyChange,
   children,
 }: NiuTransSectionProps) {
+  const text = useSettingsText();
   return (
-    <SettingsRowStack role="group" aria-label="小牛翻译（NiuTrans）">
-      <SettingsGroupNote>使用 App ID 和 API Key 为候选词提供逐条翻译。</SettingsGroupNote>
+    <SettingsRowStack role="group" aria-label={text("小牛翻译（NiuTrans）", "NiuTrans")}>
+      <SettingsGroupNote>
+        {text(
+          "使用 App ID 和 API Key 为候选词提供逐条翻译。",
+          "Enter your App ID and API Key to translate candidates.",
+        )}
+      </SettingsGroupNote>
       <TextInputRow
         title="App ID"
         label="NiuTrans App ID"

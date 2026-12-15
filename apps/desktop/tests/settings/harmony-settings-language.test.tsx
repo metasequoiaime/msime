@@ -434,6 +434,95 @@ test("鸿蒙二合一在翻译服务页用英语配置腾讯云并保存原有�
   expect(client.save).toHaveBeenCalledTimes(saves);
 });
 
+test("鸿蒙二合一的自定义翻译与 NiuTrans 使用英文校验和原服务请求", async () => {
+  const testApiCredential = vi.fn<NonNullable<SettingsClient["testApiCredential"]>>(async () => ({
+    ok: true,
+    message: "Synthetic credential accepted",
+  }));
+  const client = { ...clientFor("harmony", false), testApiCredential };
+  client.host = testHost({
+    platform: "harmony",
+    mobile_settings: false,
+    panel_windows: true,
+    ai_generation: true,
+  });
+  vi.mocked(client.save).mockImplementation(async (revision, preferences) => ({
+    ...initial,
+    revision: revision + 1,
+    preferences,
+  }));
+  const view = (language: "en" | "zh-CN") => (
+    <SettingsPage client={client} initialPage="expression" language={language} />
+  );
+  const { rerender } = render(view("en"));
+  await settingsFormReady();
+  fireEvent.click(screen.getByRole("tab", { name: "Translation services" }));
+  const services = within(screen.getByRole("tabpanel", { name: "Translation services" }));
+  const select = services.getByRole("combobox", { name: "Candidate translation service" });
+  fireEvent.change(select, { target: { value: "custom" } });
+  const custom = within(services.getByRole("group", { name: "Custom translation service" }));
+  const endpoint = custom.getByRole("textbox", { name: "Custom translation endpoint" });
+  const testCustom = custom.getByRole("button", { name: "Test custom translation settings" });
+  expect(testCustom).toHaveProperty("disabled", true);
+  fireEvent.change(endpoint, { target: { value: "http://translation.example.test/v2" } });
+  expect(custom.getByText(/Use HTTPS for remote translation services\./)).toBeTruthy();
+  const deepL = "https://api-free.deepl.com/v2/translate";
+  fireEvent.change(endpoint, { target: { value: deepL } });
+  expect(custom.getByText(/Enter a DeepL Auth Key/)).toBeTruthy();
+  expect(testCustom).toHaveProperty("disabled", true);
+  rerender(view("zh-CN"));
+  expect(screen.getByRole("textbox", { name: "自定义翻译 Endpoint" })).toBe(endpoint);
+  expect(screen.getByText(/DeepL 官方 API 需要填写 Auth Key/)).toBeTruthy();
+  expect(endpoint).toHaveProperty("value", deepL);
+  expect(testApiCredential).not.toHaveBeenCalled();
+  rerender(view("en"));
+  const customKey = custom.getByLabelText("Custom translation API key");
+  expect(customKey).toHaveProperty("type", "password");
+  fireEvent.change(customKey, { target: { value: "synthetic-auth-key" } });
+  fireEvent.click(testCustom);
+  await waitFor(() =>
+    expect(testApiCredential).toHaveBeenCalledExactlyOnceWith("translation.custom", {
+      endpoint: deepL,
+      api_key: "synthetic-auth-key",
+    }),
+  );
+  expect(await custom.findByText("Synthetic credential accepted")).toBeTruthy();
+
+  fireEvent.change(select, { target: { value: "niutrans" } });
+  const niutrans = within(services.getByRole("group", { name: "NiuTrans" }));
+  const testNiuTrans = niutrans.getByRole("button", { name: "Test NiuTrans settings" });
+  expect(testNiuTrans).toHaveProperty("disabled", true);
+  fireEvent.change(niutrans.getByRole("textbox", { name: "NiuTrans App ID" }), {
+    target: { value: "synthetic-app-id" },
+  });
+  const niuKey = niutrans.getByLabelText("NiuTrans API Key");
+  expect(niuKey).toHaveProperty("type", "password");
+  fireEvent.change(niuKey, { target: { value: "synthetic-niu-key" } });
+  fireEvent.click(testNiuTrans);
+  await waitFor(() =>
+    expect(testApiCredential).toHaveBeenLastCalledWith("translation.niutrans", {
+      app_id: "synthetic-app-id",
+      apikey: "synthetic-niu-key",
+    }),
+  );
+  await waitFor(() =>
+    expect(vi.mocked(client.save).mock.lastCall?.[1]).toMatchObject({
+      niutrans: { enabled: true, app_id: "synthetic-app-id", apikey: "synthetic-niu-key" },
+      custom_translation: { enabled: false, endpoint: deepL, api_key: "synthetic-auth-key" },
+    }),
+  );
+  fireEvent.change(select, { target: { value: "ai" } });
+  expect(services.getByRole("option", { name: /Not configured$/ })).toBeTruthy();
+  expect(
+    services.getByText("Enter an endpoint, token, and model in AI settings first."),
+  ).toBeTruthy();
+  expect(services.getByRole("button", { name: "Test AI translation settings" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  await waitFor(() => expect(vi.mocked(client.save).mock.lastCall?.[1].translation_ai).toBe(true));
+});
+
 test("鸿蒙标点选择面板与帮助跟随语言，并保存同一个引号样式字段", async () => {
   const client = clientFor("harmony", true);
   client.host = testHost({ platform: "harmony", mobile_settings: true, english_suggestions: true });
