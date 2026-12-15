@@ -21,7 +21,11 @@ const introductions: Partial<Record<SettingsPageId, SettingsMascotIntro>> = {
     description: "管理词库、词条与常用表达。",
     englishDescription: "Manage dictionaries, personal entries, and quick phrases.",
   },
-  shortcuts: { scene: "input", description: "查看按键速查，设置常用快捷键。" },
+  shortcuts: {
+    scene: "input",
+    description: "查看按键速查，设置常用快捷键。",
+    englishDescription: "Look up key combinations and change commonly used shortcuts.",
+  },
   expression: {
     scene: "input",
     description: "设置标点、候选释义与翻译服务。",
