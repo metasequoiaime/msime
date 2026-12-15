@@ -171,11 +171,17 @@ export function pluginErrorMessage(error: unknown, fallback: string, text = chin
         "Could not read or write plugin data. Check permissions for the data folder.",
       );
     case "mention_invalid":
-      return `名单有误${reason}。`;
+      return text(`名单有误${reason}。`, `The mention list is invalid${englishReason}`);
     case "mention_format":
-      return "名单文件无法读取；保存会用新的名单替换它。";
+      return text(
+        "名单文件无法读取；保存会用新的名单替换它。",
+        "Could not read the mention list file. Saving will replace it with the new list.",
+      );
     case "mention_storage":
-      return "名单文件不可用，请检查数据目录的权限。";
+      return text(
+        "名单文件不可用，请检查数据目录的权限。",
+        "The mention list file is unavailable. Check permissions for the data folder.",
+      );
     default:
       return fallback;
   }

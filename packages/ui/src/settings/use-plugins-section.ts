@@ -166,7 +166,13 @@ export function usePluginsSection({
         })
         .catch((error: unknown) => {
           if (generation === clientGeneration.current)
-            onError(pluginErrorMessage(error, "无法读取 @ 名单，请重试。"));
+            onError(
+              pluginErrorMessage(
+                error,
+                text("无法读取 @ 名单，请重试。", "Could not read the mention list. Try again."),
+                text,
+              ),
+            );
         });
     }
     // 只在重访或宿主能力变化时读取，普通重渲染及 `onError` 身份变化不触发重读。
@@ -376,18 +382,21 @@ export function usePluginsSection({
     onChange({ ...preferences, plugin_order: next });
   };
 
-  const mentionIssue = mentionListIssue(mentions);
+  const mentionIssue = mentionListIssue(mentions, text);
   const mentionsDirty = JSON.stringify(mentions) !== JSON.stringify(savedMentions);
   mentionsDirtyRef.current = mentionsDirty;
   const saveMentions = async () => {
     if (mentionIssue) return;
-    await runPluginAction(async (isCurrent) => {
-      const trimmed = mentions.map((entry) => ({ ...entry, text: entry.text.trim() }));
-      await client!.saveMentions(trimmed);
-      if (!isCurrent()) return;
-      setMentions(trimmed);
-      setSavedMentions(trimmed);
-    }, "名单未能保存，请重试。");
+    await runPluginAction(
+      async (isCurrent) => {
+        const trimmed = mentions.map((entry) => ({ ...entry, text: entry.text.trim() }));
+        await client!.saveMentions(trimmed);
+        if (!isCurrent()) return;
+        setMentions(trimmed);
+        setSavedMentions(trimmed);
+      },
+      text("名单未能保存，请重试。", "Could not save the mention list. Try again."),
+    );
   };
 
   const soundEffectParts = [

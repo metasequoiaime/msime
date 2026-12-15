@@ -11,6 +11,7 @@ import {
   type Snapshot,
 } from "@msime/ui";
 import type { SettingsLanguage } from "../../../../packages/ui/src/settings/settings-language";
+import type { MentionEntry } from "../../../../packages/ui/src/settings/plugin-types";
 
 afterEach(() => {
   cleanup();
@@ -102,6 +103,7 @@ function renderSettings({
   capability = mobile,
   sound = true,
   language,
+  mentions = [],
   preferences,
 }: {
   mobile?: boolean;
@@ -109,6 +111,7 @@ function renderSettings({
   capability?: boolean;
   sound?: boolean;
   language?: SettingsLanguage;
+  mentions?: MentionEntry[];
   preferences?: Record<string, unknown>;
 } = {}) {
   const save = vi.fn().mockImplementation(async (_revision: number, next: unknown) => ({
@@ -119,6 +122,7 @@ function renderSettings({
   const saveFeedback = vi.fn(async (next: MobileKeyboardFeedback) => next);
   const importPack = vi.fn().mockResolvedValue(null);
   const remove = vi.fn().mockResolvedValue(undefined);
+  const saveMentions = vi.fn().mockResolvedValue(undefined);
   const list = vi.fn().mockResolvedValue({
     plugins: [
       communityPlugin("c-music", "music", "社区音乐"),
@@ -159,8 +163,8 @@ function renderSettings({
           catalog: vi.fn().mockResolvedValue({ packages: catalogPackages, issues: [] }),
           importPack,
           remove,
-          loadMentions: vi.fn().mockResolvedValue([]),
-          saveMentions: vi.fn(),
+          loadMentions: vi.fn().mockResolvedValue(mentions),
+          saveMentions,
           loadAuthoredPack: vi.fn(),
           saveAuthoredPack: vi.fn(),
         },
@@ -176,7 +180,7 @@ function renderSettings({
       }}
     />,
   );
-  return { save, saveFeedback, importPack, list, remove };
+  return { save, saveFeedback, importPack, list, remove, saveMentions };
 }
 
 async function installedList() {
@@ -286,6 +290,35 @@ test("English two-in-one sound settings save the original sound mode and music p
   const next = await savedPreferences(save);
   expect(next.plugins.key_sound).toMatchObject({ enabled: true, mode: "melody" });
   expect(next.plugins.music).toMatchObject({ enabled: true, pack: "lofi" });
+});
+
+test("English mention validation keeps the existing phone field when saving an edited entry", async () => {
+  const { saveMentions } = renderSettings({
+    language: "en",
+    mobile: false,
+    mentions: [{ text: "Example person", key: "example", phone: "0000000000" }],
+  });
+  await settingsFormReady();
+  fireEvent.click(await screen.findByRole("button", { name: "Mention list" }));
+  const names = within(screen.getByRole("region", { name: "Names and places" }));
+  fireEvent.change(names.getByRole("textbox", { name: "Name or place" }), {
+    target: { value: " Example place " },
+  });
+  fireEvent.change(names.getByRole("textbox", { name: "Pinyin" }), {
+    target: { value: "Invalid" },
+  });
+  expect(names.getByRole("alert").textContent).toContain("Row 1 needs lowercase Pinyin");
+  const saveList = names.getByRole("button", { name: "Save list" });
+  expect(saveList).toHaveProperty("disabled", true);
+  fireEvent.change(names.getByRole("textbox", { name: "Pinyin" }), {
+    target: { value: "example'place" },
+  });
+  fireEvent.click(saveList);
+  await waitFor(() =>
+    expect(saveMentions).toHaveBeenCalledExactlyOnceWith([
+      { text: "Example place", key: "example'place", phone: "0000000000" },
+    ]),
+  );
 });
 
 test("the 2-in-1 keeps the desktop plugin page with every kind and folder import", async () => {
