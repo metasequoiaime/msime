@@ -1,4 +1,5 @@
 import { isComposingKeyEvent } from "../core/ime-key-event";
+import { useSettingsText } from "../settings/settings-language";
 import { CloseGlyph } from "../core/close-glyph";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { AccountVerificationForm } from "./account-verification-form";
@@ -31,6 +32,7 @@ export function BottomSheet({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const text = useSettingsText();
   const dialog = useRef<HTMLDivElement>(null);
   const focusedControl = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -139,7 +141,7 @@ export function BottomSheet({
           <button
             type="button"
             className={account.sheetClose}
-            aria-label="关闭"
+            aria-label={text("关闭", "Close")}
             disabled={closeDisabled}
             onClick={close}
           >
@@ -176,6 +178,7 @@ export function LoginSheet({
   onClose: () => void;
   onOpenUrl?: (url: string) => void;
 }) {
+  const text = useSettingsText();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const { busy, mounted, clientGeneration, perform } = useAccountAction(
@@ -249,8 +252,11 @@ export function LoginSheet({
 
   return (
     <BottomSheet
-      title="登录水杉"
-      subtitle="在手机、平板和电脑之间同步词库、皮肤和云剪贴板"
+      title={text("登录水杉", "Sign in to Metasequoia")}
+      subtitle={text(
+        "在手机、平板和电脑之间同步词库、皮肤和云剪贴板",
+        "Sync dictionaries, skins, and cloud clipboard across your devices.",
+      )}
       // 等浏览器时可以关面板，关掉就等于取消；其他操作进行中仍不能关。
       closeDisabled={busy && !googleWaiting}
       onClose={() => {
@@ -278,12 +284,17 @@ export function LoginSheet({
             disabled={busy}
             onClick={signInWithGoogle}
           >
-            {googleWaiting ? "正在等待浏览器完成 Google 登录…" : "使用 Google 登录"}
+            {googleWaiting
+              ? text(
+                  "正在等待浏览器完成 Google 登录…",
+                  "Waiting for Google sign-in in your browser…",
+                )
+              : text("使用 Google 登录", "Continue with Google")}
           </button>
         )}
         {googleWaiting && client.googleCancel && (
           <button type="button" className={account.link} onClick={cancelGoogle}>
-            取消 Google 登录
+            {text("取消 Google 登录", "Cancel Google sign-in")}
           </button>
         )}
         {providers.email && (
@@ -296,7 +307,7 @@ export function LoginSheet({
           >
             <span className={account.choiceLabel}>
               <FluentIcon name="mail" size={24} />
-              使用邮箱登录
+              {text("使用邮箱登录", "Continue with email")}
             </span>
           </button>
         )}
@@ -310,12 +321,17 @@ export function LoginSheet({
           >
             <span className={account.choiceLabel}>
               <FluentIcon name="phone" size={24} />
-              使用手机号登录
+              {text("使用手机号登录", "Continue with phone number")}
             </span>
           </button>
         )}
         {!providers.email && !providers.phone && !huaweiAvailable && !googleAvailable && (
-          <p className={`${account.sheetHint} text-center`}>当前没有可用的登录方式，请稍后重试。</p>
+          <p className={`${account.sheetHint} text-center`}>
+            {text(
+              "当前没有可用的登录方式，请稍后重试。",
+              "No sign-in methods are available. Try again later.",
+            )}
+          </p>
         )}
         {channel && (
           <AccountVerificationForm
@@ -330,10 +346,10 @@ export function LoginSheet({
       <LoginConsent consent={consent} onOpenUrl={onOpenUrl} />
       <div className={account.sheetQuiet}>
         <button type="button" className={account.link} disabled={busy} onClick={refreshProviders}>
-          刷新登录方式
+          {text("刷新登录方式", "Refresh sign-in methods")}
         </button>
         <button type="button" className={account.link} disabled={busy} onClick={clearExpired}>
-          清除失效登录状态
+          {text("清除失效登录状态", "Clear expired sign-in")}
         </button>
       </div>
     </BottomSheet>

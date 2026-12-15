@@ -488,7 +488,9 @@ function AccountDetailsPage({
   if (loading)
     return (
       <div className={account.page}>
-        <StatusMessage role="status">正在读取账号状态…</StatusMessage>
+        <StatusMessage role="status">
+          {text("正在读取账号状态…", "Loading account status…")}
+        </StatusMessage>
       </div>
     );
 
@@ -601,7 +603,7 @@ function AccountDetailsPage({
       setUser(nextUser);
       setName(nextUser.displayName);
       setLoginOpen(false);
-      showToast("已登录");
+      showToast(text("已登录", "Signed in"));
       void perform(() => loadProfile(generation));
       onLoginComplete?.();
     };
@@ -617,7 +619,11 @@ function AccountDetailsPage({
           type="button"
           className={account.meCard}
           disabled={busy}
-          aria-label={user ? "编辑个人资料" : "未登录，点按登录"}
+          aria-label={
+            user
+              ? text("编辑个人资料", "Edit profile")
+              : text("未登录，点按登录", "Signed out. Sign in")
+          }
           onClick={() => (user ? openSubpage("profile") : setLoginOpen(true))}
         >
           {user ? (
@@ -628,21 +634,32 @@ function AccountDetailsPage({
             </span>
           )}
           <span className={account.meCardText}>
-            <span className={account.meCardName}>{user ? user.preferredName : "未登录"}</span>
+            <span className={account.meCardName}>
+              {user ? user.preferredName : text("未登录", "Signed out")}
+            </span>
             <span className={account.meCardSubtitle}>
-              {user ? (user.email ?? "水杉账号已登录") : "登录后同步词库、皮肤和设置"}
+              {user
+                ? (user.email ?? text("水杉账号已登录", "Signed in to Metasequoia"))
+                : text("登录后同步词库、皮肤和设置", "Sync dictionaries, skins & settings")}
             </span>
           </span>
           <FluentIcon name="chevron_right" size={20} className={account.meCardChevron} />
         </button>
         {appIcon && <AppIconSettingsCard client={appIcon} />}
         {client.qqLinks && (
-          <AccountMeGroup title="同步">
+          <AccountMeGroup title={text("同步", "Sync")}>
             <NavRow
               variant="me"
               icon={icon("link")}
-              title="绑定 QQ 群助手"
-              description={user ? "在群里发 /stats 查看打字数据" : "登录后可用"}
+              title={text("绑定 QQ 群助手", "Link QQ group assistant")}
+              description={
+                user
+                  ? text(
+                      "在群里发 /stats 查看打字数据",
+                      "Send /stats in the group to see typing statistics",
+                    )
+                  : text("登录后可用", "Available after signing in")
+              }
               disabled={busy || !user}
               onClick={() => openSubpage("qq-links")}
             />
@@ -673,7 +690,7 @@ function AccountDetailsPage({
               <NavRow
                 variant="me"
                 icon={icon("person_feedback")}
-                title="帮助与反馈"
+                title={text("帮助与反馈", "Help & feedback")}
                 disabled={busy}
                 onClick={onOpenFeedback}
               />
@@ -682,7 +699,7 @@ function AccountDetailsPage({
               <NavRow
                 variant="me"
                 icon={icon("info")}
-                title="关于"
+                title={text("关于", "About")}
                 value={appVersion}
                 disabled={busy}
                 onClick={onOpenAbout}
@@ -692,7 +709,7 @@ function AccountDetailsPage({
               <NavRow
                 variant="me"
                 icon={icon("keyboard")}
-                title="新手引导"
+                title={text("新手引导", "Getting started")}
                 disabled={busy}
                 onClick={onReplayOnboarding}
               />
@@ -709,7 +726,7 @@ function AccountDetailsPage({
               setUser(null);
               setProfile(null);
               setName("");
-              showToast("已清除失效登录状态");
+              showToast(text("已清除失效登录状态", "Cleared the expired sign-in"));
             }}
             onClose={closeLogin}
             onOpenUrl={onOpenUrl}

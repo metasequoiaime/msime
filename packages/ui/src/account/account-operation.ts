@@ -1,6 +1,8 @@
 import { accountMessage, isAccountCancellation } from "./account-errors";
 import { runAsyncAction, type AsyncActionState } from "../core/async-action";
 import { type MutableRefObject } from "react";
+import { useLatestRef } from "../core/use-latest-ref";
+import { useSettingsText } from "../settings/settings-language";
 import { useAsyncActionRunner } from "../core/use-async-action";
 
 export type AccountOperationState = Omit<AsyncActionState, "setNotice"> & {
@@ -35,6 +37,7 @@ export function useAccountAction(
   setNotice: (message: string) => void,
   ...owners: readonly unknown[]
 ): AccountActionState {
+  const text = useLatestRef(useSettingsText());
   const {
     busy,
     mounted,
@@ -44,7 +47,7 @@ export function useAccountAction(
   const perform: AccountActionState["perform"] = (operation, options = {}) => {
     if (busy && !options.allowBusy) return undefined;
     return run(() => operation(), {
-      formatError: accountMessage,
+      formatError: (error) => accountMessage(error, text.current),
       ignoreError: isAccountCancellation,
     });
   };
