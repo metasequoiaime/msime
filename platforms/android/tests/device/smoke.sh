@@ -330,6 +330,9 @@ check "自定义双拼保存与输入验收失败" MSIME_DEVICE_SMOKE_PASSED run
 check "社区皮肤完整照片传输验收失败" MSIME_SKIN_DOWNLOAD_STREAM_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.AccountStorageDeviceSmoke -e skin-download true
 if [[ "$spelling_editor" == true ]]; then
   check "Spelling editor switch acceptance failed" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.CompositionRestartDeviceSmoke -e spelling-editor-switch true
+  if (( api_level >= 30 )); then
+    check "外置拼写条验收失败" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.CompositionRestartDeviceSmoke -e above-keyboard-spelling true
+  fi
   finish "Dedicated Android AVD: spelling editor switch acceptance passed"
 fi
 if [[ "$space_copy" == true ]]; then

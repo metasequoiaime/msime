@@ -19,6 +19,89 @@ import org.json.JSONObject;
 /** 用真实设置和合成编辑器验证开关、持久化、关闭已开的面板与空行释放。 */
 final class SpellingEditorSwitchChecks {
     private static final String KEY = "touch_spelling_editor";
+    private static final String ABOVE_KEY = "touch_spelling_editor_above_keyboard";
+
+    static void runAboveKeyboard(DeviceSmoke s) throws Exception {
+        File preferences = s.sharedPreferencesFile();
+        byte[] original = preferences.exists() ? Files.readAllBytes(preferences.toPath()) : null;
+        long revision = original == null ? 0
+            : new JSONObject(new String(original, StandardCharsets.UTF_8)).getLong("revision");
+        File runtime = new File(s.getTargetContext().getFilesDir(), "runtime-options.json");
+        JSONObject options = new JSONObject(new String(Files.readAllBytes(runtime.toPath()), StandardCharsets.UTF_8));
+        JSONObject base = new JSONObject(options.getJSONObject("preferences").toString())
+            .put(KEY, true).put(ABOVE_KEY, false).put("touch_spelling_position", "candidate_bar")
+            .put("show_candidate_page_number", true)
+            .put("scheme", "quanpin").put("touch_keyboard_layout", "twenty_six_key")
+            .put("default_ime_mode", "chinese").put("ime_mode_scope", "global")
+            .put("learning", false).put("cloud_candidates", false)
+            .put("touch_keyboard_schemes", new JSONObject()
+                .put("enabled", new JSONArray().put("quanpin")).put("selected", "quanpin"));
+        try {
+            publish(s, preferences, base, ++revision);
+            s.restartIme();
+            editor(s);
+            s.stage = "原有键盘内拼写";
+            tapKeyByPosition(s, "n");
+            tapKeyByPosition(s, "i");
+            s.await(s.imeTextContains("ni"));
+            String pageLabel = s.await(s.imeTextContains("1/")).getText().toString();
+            if (visible(s, "键盘外拼写")) throw new AssertionError("默认出现在键盘外");
+            Rect before = bounds(s.await(s.key("q")));
+            screenshot(s, "above-before");
+
+            s.stage = "从原生设置打开键盘外拼写";
+            setting(s, false, "键盘外拼写条");
+            s.tap(node -> toggle(s, node, "键盘外拼写条"));
+            awaitSaved(preferences, true, ABOVE_KEY, false);
+            s.await(node -> toggle(s, node, "键盘外拼写条") && node.isChecked());
+            screenshot(s, "above-setting");
+            editor(s);
+            s.stage = "外置拼写在键区上方";
+            tapKeyByPosition(s, "n");
+            tapKeyByPosition(s, "i");
+            AccessibilityNodeInfo strip = s.await(s.described("键盘外拼写")
+                .and(node -> DeviceSmoke.equalsText("ni", node.getText())));
+            s.await(s.imeTextContains(pageLabel));
+            Rect above = bounds(strip);
+            Rect after = bounds(s.await(s.key("q")));
+            if (above.bottom > after.top || above.height() == 0 || before.top > after.top)
+                throw new AssertionError("拼写条覆盖键区或把键区推高");
+            screenshot(s, "above-after");
+
+            s.stage = "触摸外置拼写后在词首插入";
+            s.shellDiscard("input tap " + (above.left + (int) (5 * density(s))) + " " + above.centerY());
+            tapKeyByPosition(s, "a");
+            s.await(s.described("键盘外拼写").and(node -> node.getText() != null
+                && node.getText().toString().replace("'", "").replace(" ", "").equals("ani")));
+            tapKeyByPosition(s, "⌫");
+            s.await(s.described("键盘外拼写").and(node -> DeviceSmoke.equalsText("ni", node.getText())));
+            tapKeyByPosition(s, "空格");
+            s.await(s.field("msime-test-plain").and(node -> DeviceSmoke.equalsText("你", node.getText())));
+            if (visible(s, "键盘外拼写")) throw new AssertionError("上屏后拼写条残留");
+
+            s.stage = "进入密码框后撤销键盘外拼写";
+            tapKeyByPosition(s, "n");
+            s.await(s.described("键盘外拼写"));
+            s.tap(s.field("msime-test-password"));
+            s.await(s.field("msime-test-password").and(AccessibilityNodeInfo::isFocused));
+            if (visible(s, "键盘外拼写")) throw new AssertionError("外置拼写进入密码框");
+        } finally {
+            s.shellDiscard("am start -W -n app.msime.android/app.msime.android.home.HomeActivity");
+            if (original == null) Files.deleteIfExists(preferences.toPath());
+            else s.publish(preferences, original);
+        }
+    }
+
+    private static Rect bounds(AccessibilityNodeInfo node) {
+        Rect rect = new Rect();
+        node.getBoundsInScreen(rect);
+        return rect;
+    }
+
+    private static void tapKeyByPosition(DeviceSmoke s, String key) throws Exception {
+        Rect button = bounds(s.awaitStableBounds(s.key(key)));
+        s.shellDiscard("input tap " + button.centerX() + " " + button.centerY());
+    }
 
     static void run(DeviceSmoke s) throws Exception {
         File preferences = s.sharedPreferencesFile();
@@ -148,25 +231,37 @@ final class SpellingEditorSwitchChecks {
     }
 
     private static void setting(DeviceSmoke s, boolean checked) throws Exception {
+        setting(s, checked, "拼写编辑");
+    }
+
+    private static void setting(DeviceSmoke s, boolean checked, String row) throws Exception {
         Bundle args = new Bundle();
-        args.putString("row", "拼写编辑");
+        args.putString("row", row);
         Intent intent = new Intent().setClassName("app.msime.android", "app.msime.android.home.HomeActivity")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("msime_open_page", "KEYBOARD_OPTIONS").putExtra("msime_page_args", args);
         s.getTargetContext().startActivity(intent);
-        s.await(node -> toggle(s, node) && node.isChecked() == checked);
+        s.await(node -> toggle(s, node, row) && node.isChecked() == checked);
     }
 
     private static boolean toggle(DeviceSmoke s, AccessibilityNodeInfo node) {
+        return toggle(s, node, "拼写编辑");
+    }
+
+    private static boolean toggle(DeviceSmoke s, AccessibilityNodeInfo node, String row) {
         return node.isCheckable() && DeviceSmoke.equalsText("app.msime.android", node.getPackageName())
-            && s.find(node, child -> DeviceSmoke.equalsText("拼写编辑", child.getText())) != null;
+            && s.find(node, child -> DeviceSmoke.equalsText(row, child.getText())) != null;
     }
 
     private static void awaitSaved(File file, boolean enabled) throws Exception {
+        awaitSaved(file, enabled, KEY, true);
+    }
+
+    private static void awaitSaved(File file, boolean enabled, String key, boolean defaultValue) throws Exception {
         long deadline = SystemClock.uptimeMillis() + 10000;
         do {
             JSONObject value = new JSONObject(new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)).getJSONObject("preferences");
-            if (value.optBoolean(KEY, true) == enabled) return;
+            if (value.optBoolean(key, defaultValue) == enabled) return;
             SystemClock.sleep(100);
         } while (SystemClock.uptimeMillis() < deadline);
         throw new AssertionError("原生开关没有持久化选择 " + enabled);
