@@ -258,8 +258,7 @@ final class JapaneseNineKeyView: UIStackView {
     scriptKeyOneRow?.isActive = full
   }
 
-  func applyLayout() {
-    let layout = KeyboardLayoutPreference.geometry
+  func applyLayout(_ layout: KeyboardGeometry = KeyboardLayoutPreference.geometry) {
     spacing = layout.keySpacing
     for row in rows { row.spacing = row.axis == .vertical ? layout.rowSpacing : layout.keySpacing }
     (arrangedSubviews.first as? UIStackView)?.spacing = layout.rowSpacing

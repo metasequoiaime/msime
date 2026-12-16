@@ -43,13 +43,15 @@ import org.json.JSONObject;
  * <p>页面先读本机的状态（偏好、同步开关、是否登录）立即画出来，再读要联网的部分（资料、设备数、云剪贴板条数），后者读不到时对应的行只是不显示数字。
  */
 public final class AccountFragment extends HomeTabFragment {
-    /** 本机状态：偏好、是否登录、同步开关、是否绑定了真实账号、Rust 写好的同步状态行（读不到时为空串）。 */
-    private record Local(@Nullable JSONObject preferences, boolean signedIn, boolean syncEnabled, boolean realAccount,
-            String syncStatus) {}
+    /** 账号编号为空串时未登录，为 null 时本机会话读不到。 */
+    private record Local(@Nullable JSONObject preferences, @Nullable String userId, boolean syncEnabled,
+            boolean realAccount, String syncStatus) {
+        boolean signedIn() { return userId != null && !userId.isEmpty(); }
+    }
 
-    /** 联网读到的：资料（读不到为 null）、头像、设备数与云剪贴板条数（读不到为 -1）、是否绑定了真实账号、读的是哪个账号，以及读完时登录的是否仍是它（在工作线程上核对，主线程不调 Rust）。 */
+    /** 联网读到的资料及数量，以及联网操作结束后重新读取的本机账号。 */
     private record Remote(@Nullable DeviceDataApi.Profile profile, @Nullable Bitmap avatar, int devices,
-            int clipboard, boolean realAccount, String sessionId, boolean current) {}
+            int clipboard, boolean realAccount, @Nullable String userId) {}
 
     @Nullable private Local local;
     @Nullable private Remote remote;
@@ -81,26 +83,27 @@ public final class AccountFragment extends HomeTabFragment {
         long request = ++generation;
         HostTask.run(this, context -> {
             RustCloudSync.Status sync = CloudSync.status(context);
-            return new Local(KeyboardSheets.preferences(context), new BackendAccount(context).signedIn(),
+            return new Local(KeyboardSheets.preferences(context), readUserId(context),
                 sync.enabled(), SyncSwitch.validLoginKind(SyncSwitch.loginKind(context)), sync.line());
         }, state -> {
-                if (state == null || request != generation || getView() == null) return;
-                local = state;
-                remote = null;
-                render();
-                if (state.signedIn()) reloadRemote(request);
-            });
+            if (state == null || request != generation || getView() == null) return;
+            local = state;
+            remote = null;
+            render();
+            if (state.signedIn()) reloadRemote(request, state.userId());
+        });
     }
 
-    private void reloadRemote(long request) {
+    @Nullable private static String readUserId(Context context) {
+        try {
+            return DeviceDataApi.currentUserId(context);
+        } catch (AccountStore.Failure unavailable) {
+            return null;
+        }
+    }
+
+    private void reloadRemote(long request, String sessionId) {
         HostTask.runNetwork(this, context -> {
-            String sessionId;
-            try {
-                sessionId = DeviceDataApi.currentUserId(context);
-            } catch (AccountStore.Failure unavailable) {
-                return new Remote(null, null, -1, -1, false, "", false);
-            }
-            if (sessionId.isEmpty()) return new Remote(null, null, -1, -1, false, "", false);
             DeviceDataApi api = new DeviceDataApi(context, sessionId);
             DeviceDataApi.Profile profile;
             try {
@@ -108,11 +111,11 @@ public final class AccountFragment extends HomeTabFragment {
                 // 登录时没读到用户 id 的话，这里补上同步要用的账号绑定。
                 ProfilePage.bindIfNeeded(context, profile, sessionId);
             } catch (AccountStore.Failure failure) {
-                profile = null;
+                return new Remote(null, null, -1, -1, false, readUserId(context));
             }
             int devices;
             try {
-                devices = profile == null ? -1 : api.sessions().size();
+                devices = api.sessions().size();
             } catch (AccountStore.Failure failure) {
                 devices = -1;
             }
@@ -130,23 +133,20 @@ public final class AccountFragment extends HomeTabFragment {
             } catch (Exception unavailable) {
                 clipboard = -1;
             }
-            Bitmap avatar = profile == null ? null : ProfilePage.avatar(api, profile);
-            boolean current;
-            try {
-                current = sessionId.equals(DeviceDataApi.currentUserId(context));
-            } catch (AccountStore.Failure unavailable) {
-                current = false;
-            }
-            return new Remote(profile, avatar, devices, clipboard,
-                SyncSwitch.validLoginKind(SyncSwitch.loginKind(context)), sessionId, current);
+            return new Remote(profile, ProfilePage.avatar(api, profile), devices, clipboard,
+                SyncSwitch.validLoginKind(SyncSwitch.loginKind(context)), readUserId(context));
         }, state -> {
             if (state == null || request != generation || getView() == null) return;
-            if (state.sessionId().isEmpty() || state.profile() == null || !state.current()
-                    || !state.profile().id().equals(SyncSwitch.accountId(requireContext()))) return;
+            if (state.userId() == null) return;
+            if (!sessionId.equals(state.userId())) {
+                reload();
+                return;
+            }
+            if (state.profile() == null || !state.profile().id().equals(SyncSwitch.accountId(requireContext()))) return;
             remote = state;
             Local current = local;
             if (current != null && state.realAccount() != current.realAccount()) {
-                local = new Local(current.preferences(), current.signedIn(), current.syncEnabled(),
+                local = new Local(current.preferences(), current.userId(), current.syncEnabled(),
                     state.realAccount(), current.syncStatus());
             }
             render();
@@ -172,17 +172,19 @@ public final class AccountFragment extends HomeTabFragment {
         Local state = local;
         Remote online = remote;
         boolean signedIn = state != null && state.signedIn();
+        boolean unavailable = state != null && state.userId() == null;
         DeviceDataApi.Profile profile = online == null ? null : online.profile();
-        String name = !signedIn ? "未登录" : profile == null ? "已登录" : profile.displayName();
+        String name = state == null ? "正在读取…" : unavailable ? "账号状态暂不可用"
+            : !signedIn ? "未登录" : profile == null ? "已登录" : profile.displayName();
         ((TextView) view.findViewById(R.id.account_title)).setText(name);
         ((TextView) view.findViewById(R.id.account_subtitle)).setText(state == null ? ""
-            : !signedIn ? "登录后同步词库、皮肤和设置" : syncLine(state));
+            : unavailable ? "点按登录" : !signedIn ? "登录后同步词库、皮肤和设置" : syncLine(state));
         ViewGroup avatar = view.findViewById(R.id.account_avatar);
         avatar.removeAllViews();
         avatar.addView(ProfilePage.avatarView(context, 56, signedIn ? name : "",
             online == null ? null : online.avatar()));
-        view.findViewById(R.id.account_card).setContentDescription(
-            signedIn ? name + "，个人资料" : "未登录，点按登录");
+        view.findViewById(R.id.account_card).setContentDescription(state == null ? name
+            : unavailable ? name + "，点按登录" : signedIn ? name + "，个人资料" : "未登录，点按登录");
     }
 
     /** 资料卡下面那一行。登录了真实账号时用 Rust 写好的同步状态行：失败原因、云端被清空等提示优先于「已同步 · 最近 …」，关闭时是「云同步已关闭」（在「云端被清空」里选了关闭同步时另有一句）；读不到状态时只按开关说。 */
@@ -194,7 +196,8 @@ public final class AccountFragment extends HomeTabFragment {
 
     private void openProfile() {
         Local state = local;
-        if (state != null && state.signedIn()) {
+        if (state == null) return;
+        if (state.signedIn()) {
             SettingsNavigator.open(requireContext(), PageId.PROFILE, null);
             return;
         }
@@ -228,6 +231,8 @@ public final class AccountFragment extends HomeTabFragment {
             () -> SettingsNavigator.open(context, PageId.PHRASES, null));
         KeyboardSheets.help(row(group, R.drawable.ic_ms_download, "备份与恢复", null, null,
             () -> SettingsNavigator.open(context, PageId.BACKUP, null)), "备份与恢复", "导出到本机文件，换手机时恢复");
+        row(group, R.drawable.ic_ms_sync, PageId.SETTINGS_WEBDAV.title(), null, null,
+            () -> SettingsNavigator.open(context, PageId.SETTINGS_WEBDAV, null));
         row(group, R.drawable.ic_ms_content_paste, "云剪贴板", null,
             online == null || online.clipboard() < 0 ? null : online.clipboard() + " 条",
             () -> SettingsNavigator.open(context, PageId.CLOUD_CLIPBOARD, null));
@@ -269,10 +274,11 @@ public final class AccountFragment extends HomeTabFragment {
         Remote online = remote;
         boolean signedIn = state != null && state.signedIn();
         boolean real = signedIn && state.realAccount();
+        String loginRequired = state != null && state.userId() != null && !signedIn ? "登录后可用" : null;
         GroupCard group = GroupCard.add(groups, "同步").withDividers(56);
         // 「登录后可用」是这一行点不了的原因，留在副标题；功能说明收进「?」。
         LinearLayout sync = KeyboardSheets.help(row(group, R.drawable.ic_ms_sync, "云同步",
-            real ? null : "登录后可用", null, null), "云同步", "词库、自造词和设置在设备间同步");
+            real ? null : loginRequired, null, null), "云同步", "词库、自造词和设置在设备间同步");
         MsSwitch toggle = new MsSwitch(context);
         toggle.setChecked(real && state.syncEnabled());
         ViewPolicy.setInteractive(toggle, false);
@@ -300,7 +306,7 @@ public final class AccountFragment extends HomeTabFragment {
             signedIn ? () -> SettingsNavigator.open(context, PageId.DEVICES, null) : null);
         // 绑定后在 QQ 群里发 /stats 看打字数据；只有真实账号能绑定。
         LinearLayout qq = KeyboardSheets.help(row(group, R.drawable.ic_ms_link, "绑定 QQ 群助手",
-            real ? null : "登录后可用", null,
+            real ? null : loginRequired, null,
             real ? () -> SettingsNavigator.open(context, PageId.QQ_LINKS, null) : null), "绑定 QQ 群助手", "在群里发 /stats 查看打字数据");
         if (!real) ViewPolicy.setEnabledWithAlpha(qq, false, 0.38f);
     }

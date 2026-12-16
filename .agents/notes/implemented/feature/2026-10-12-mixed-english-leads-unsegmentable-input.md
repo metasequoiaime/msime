@@ -31,6 +31,8 @@ Status: implemented
 
 短完整词的展示由[短英文完整匹配](../bug-fix/2026-10-20-short-exact-mixed-english.md)补充：26 键在低于 `minimum_prefix` 时仍可列出至少两个字母的完整词，有中文时保持非首选；本篇的领先门槛、音节判定和达到门槛后的补全规则继续适用。
 
+[26 键混输学习用户选择的短英文](../bug-fix/2026-12-14-learned-short-mixed-english.md)为拆不成完整音节的短词加入个人权重例外，沿用这里的音节判定、去重和固定位置规则。
+
 ### 下游配套
 
 - **在线座位**：`msime-input-runtime` 的 `normalize_online_slots` 已经把「本地候选还在、首位却是英文」当作领先的英文（`promoted_english`），云候选、AI 候选到达后它仍占首位。这一层不需要另加规则，由 `promoted_english_candidate_keeps_the_first_seat_with_cloud_and_ai` 覆盖。

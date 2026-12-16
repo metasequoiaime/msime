@@ -23,6 +23,8 @@ Status: implemented
 
 ## Consequences
 
+[Windows 候选窗按文字使用汉字字体](../bug-fix/2026-12-14-windows-candidate-han-font.md) 使用保存的主字体为汉字指定 DirectWrite 字体范围。
+
 [Windows 界面参考 macOS 改版](2026-10-15-windows-ui-macos-layout.md)接管页面位置与预览：四行字体设置归入「候选窗口 › 字体大小」，实时预览使用保存的字体。下列原始取舍中的「暂留主题页」与「预览不按字体绘制」由该改版取代；字体目录、校验和回退列表的契约仍由本篇记录。
 
 - 原生窗口不再为候选字体拉起共享应用。

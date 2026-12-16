@@ -68,7 +68,7 @@ public:
     return key_typing_source_.source(scheme, dedicated, chinese);
   }
   bool character(uint8_t, bool, std::string *, std::string *);
-  bool panel_character(uint8_t, bool, bool, std::string *, std::string *);
+  bool panel_character(uint8_t, bool, bool, std::string *, std::string *, uint32_t keycode = 0);
   bool command(uint32_t, std::string *, std::string *);
   bool select(uint64_t, std::size_t, std::string *, std::string *);
   bool select_edge(uint64_t, std::size_t, uint8_t, std::string *, std::string *);
@@ -86,6 +86,7 @@ public:
   bool punctuation(uint8_t, std::string *, std::string *);
   bool focus(bool, std::string *, std::string *);
   bool chinese_punctuation(bool, std::string *, std::string *);
+  bool caps_lock(bool, std::string *, std::string *);
   bool character_width(bool, std::string *, std::string *);
   bool english_mode(bool, std::string *, std::string *);
   bool dedicated_english(bool, std::string *, std::string *);
@@ -99,6 +100,7 @@ private:
   bool response(char *, std::string *, std::string *) const;
   mutable KeyTypingSource key_typing_source_;
   uint64_t session_ = 0;
+  bool caps_lock_ = false;
   std::unique_ptr<msime::windows::HostOnlineCandidateSync> online_;
 };
 }

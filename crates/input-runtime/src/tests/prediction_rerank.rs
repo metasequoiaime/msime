@@ -153,6 +153,45 @@ fn texts(runtime: &Runtime) -> Vec<String> {
 }
 
 #[test]
+fn next_word_prediction_once_applies_to_live_taps_digits_and_space() {
+    let directory = tempfile::tempdir().unwrap();
+    let options = real_engine_options(directory.path());
+    let database = std::path::Path::new(&options.dictionaries).join("msime-pinyin.db");
+    rusqlite::Connection::open(database)
+        .unwrap()
+        .execute_batch(&format!(
+            "{POOL_DICTIONARY} INSERT INTO tbl_3_c VALUES('chi''fan''cai','cfc','吃饭菜',30);"
+        ))
+        .unwrap();
+    let mut runtime = Runtime::new(engine(directory.path()), 9).unwrap();
+    runtime.focus(true).unwrap();
+    for pick in 0..3 {
+        commit_chi(&mut runtime);
+        let id = runtime.view().candidates[0].id;
+        runtime.set_prediction_once(true);
+        let action = match pick {
+            0 => Action::Select(id),
+            1 => Action::Character {
+                value: b'1',
+                shift: false,
+            },
+            _ => Action::SelectHighlighted,
+        };
+        let result = runtime.dispatch(action).unwrap();
+        assert_eq!(result.commit.as_deref(), Some("饭"));
+        assert!(!result.view.prediction && result.view.candidates.is_empty());
+        assert!(matches!(
+            runtime.dispatch(Action::Select(id)),
+            Err(RuntimeError::StaleCandidate)
+        ));
+    }
+    commit_chi(&mut runtime);
+    runtime.set_prediction_once(false);
+    select_text(&mut runtime, "饭");
+    assert!(texts(&runtime).iter().any(|text| text == "菜"));
+}
+
+#[test]
 fn without_a_scorer_prediction_keeps_the_dictionary_order() {
     let (_directory, mut runtime) = runtime(None);
     commit_chi(&mut runtime);

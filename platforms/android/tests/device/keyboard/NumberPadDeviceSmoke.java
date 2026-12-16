@@ -15,20 +15,27 @@ import org.json.JSONObject;
 public final class NumberPadDeviceSmoke extends DeviceSmoke {
     private boolean passwordNumberPad;
     private boolean randomDigits;
+    private boolean splitNineKey;
 
     @Override public void onCreate(android.os.Bundle arguments) {
+        splitNineKey = arguments != null && "true".equals(arguments.getString("split-nine-key"));
         randomDigits = arguments != null && "true".equals(arguments.getString("random-digits"));
         passwordNumberPad = arguments != null && "true".equals(arguments.getString("password-number-pad"));
         super.onCreate(arguments);
     }
 
     @Override protected String successDescription() {
+        if (splitNineKey) return "大屏九键分离、数字与中文点选、窄外屏恢复";
         if (randomDigits) return "随机数字入口默认关闭、真实开关、逐次按键面上屏（U 模式进组字）与重排、离页保持及英文隔离";
         if (passwordNumberPad) return "文字密码框可在字母与数字九宫格间往返，数字密码直接显示九宫格";
         return "Number-pad geometry, continuous arithmetic input, symbols, return and key statistics in every scheme";
     }
 
     @Override protected void runChecks() throws Exception {
+        if (splitNineKey) {
+            new NineKeySplitDeviceChecks(this).run();
+            return;
+        }
         if (randomDigits) {
             new RandomDigitsDeviceChecks(this).run();
             return;

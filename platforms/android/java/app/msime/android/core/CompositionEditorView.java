@@ -61,6 +61,8 @@ final class CompositionEditorView extends View {
         setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
     }
 
+    int lineHeight() { return lineHeight; }
+
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         setMeasuredDimension(getDefaultSize(getSuggestedMinimumWidth(), widthMeasureSpec),
             resolveSize(lineHeight, heightMeasureSpec));
