@@ -760,6 +760,7 @@ void CMetasequoiaIME::_UninitBareShiftKeyboardHook()
     _bareShiftOverlapped = false;
     _tsfShiftDownMask = 0;
     _tsfShiftOverlapped = false;
+    _bareShiftChordCancelled = false;
     _bareShiftArmed = false;
     _bareShiftFocusGeneration = 0;
     _bareShiftExpireTick = 0;
@@ -787,6 +788,7 @@ LRESULT CALLBACK CMetasequoiaIME::_BareShiftKeyboardHookProc(int code, WPARAM wP
                     if (owner->_bareShiftDownMask == 0)
                     {
                         owner->_bareShiftOverlapped = false;
+                        owner->_bareShiftChordCancelled = false;
                         owner->_staleModifierMaskAfterFocusLoss &=
                             ~msime::windows::kModifierHotkeyShift;
                         owner->_bareShiftArmed = !IsOtherKeyboardKeyDown(
@@ -824,6 +826,10 @@ LRESULT CALLBACK CMetasequoiaIME::_BareShiftKeyboardHookProc(int code, WPARAM wP
         else if (!isKeyUp)
         {
             owner->_bareShiftArmed = false;
+            if (owner->_bareShiftDownMask != 0)
+            {
+                owner->_bareShiftChordCancelled = true;
+            }
             // 普通按下即使没有交给 TSF，也必须同时取消两路轻点判定。
             owner->_shiftHotkeyArmed = false;
         }
@@ -944,6 +950,7 @@ void CMetasequoiaIME::_TrackModifierHotkeyArming(WPARAM wParam, LPARAM lParam, b
         }
         _tsfShiftOverlapped = false;
         _shiftHotkeyArmed = !IsOtherKeyboardKeyDown(_staleModifierMaskAfterFocusLoss) &&
+            !_bareShiftChordCancelled &&
             (_bareShiftHook == nullptr || _bareShiftDownMask == 0 || _bareShiftArmed);
         _ctrlHotkeyArmed = false;
         _modifierHotkeyExpire = now + kModifierHotkeyToggleLimit;
@@ -1758,6 +1765,7 @@ STDAPI CMetasequoiaIME::OnSetFocus(BOOL fForeground)
     _bareShiftOverlapped = false;
     _tsfShiftDownMask = 0;
     _tsfShiftOverlapped = false;
+    _bareShiftChordCancelled = false;
     _backspaceHoldArmed = false;
 
     return S_OK;

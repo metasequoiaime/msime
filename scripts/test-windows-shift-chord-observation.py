@@ -53,7 +53,7 @@ struct CMetasequoiaIME {
  static CMetasequoiaIME* _bareShiftHookOwner;
  void* _bareShiftHook=nullptr; void* _msgWndHandle=this;
  BYTE _bareShiftDownMask=0; bool _bareShiftArmed=false, _bareShiftOverlapped=false;
- BYTE _tsfShiftDownMask=0; bool _tsfShiftOverlapped=false;
+ BYTE _tsfShiftDownMask=0; bool _tsfShiftOverlapped=false; bool _bareShiftChordCancelled=false;
  UINT _bareShiftSequence=0; std::uint64_t _bareShiftFocusGeneration=0,
  _deferredKeyFocusGeneration=1; ULONGLONG _bareShiftExpireTick=0;
  bool _shiftHotkeyArmed=false, _ctrlHotkeyArmed=false;

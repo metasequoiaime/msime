@@ -62,6 +62,7 @@ struct CMetasequoiaIME {
   BYTE _bareShiftDownMask = 0;
   BYTE _tsfShiftDownMask = 0;
   bool _tsfShiftOverlapped = false;
+  bool _bareShiftChordCancelled = false;
   bool _bareShiftArmed = false, _shiftHotkeyArmed = false, _ctrlHotkeyArmed = false;
   bool _bareShiftOverlapped = false;
   std::uint32_t _staleModifierMaskAfterFocusLoss = 0;
@@ -186,6 +187,23 @@ int main() {
 
   reset(ime); ime._bareShiftHook = nullptr; press(ime);
   require(release(ime) && posted == 0, "a bare tap must work when no hook is installed");
+
+  // 钩子取消的组合键即使 TSF 延迟收到按键消息，也不能重新布防（#9445/#9862）。
+  reset(ime);
+  hook(VK_SHIFT, false);
+  hook('A', false);
+  hook(VK_SHIFT, true);
+  ime._TrackModifierHotkeyArming(VK_SHIFT, edge(false), false);
+  require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, edge(true), &action) && posted == 0,
+          "a delayed TSF Shift after a hook-cancelled chord must not toggle");
+  reset(ime);
+  hook(VK_SHIFT, false);
+  hook('A', false);
+  hook(VK_SHIFT, true);
+  hook(VK_SHIFT, false);
+  ime._TrackModifierHotkeyArming(VK_SHIFT, edge(false), false);
+  require(ime._MatchModifierReleaseHotkey(VK_SHIFT, edge(true), &action),
+          "a new bare Shift press after a cancelled chord must arm again");
 
   // 两侧 Shift 消息一起延迟交付时，第一侧松开还不能切换。
   reset(ime); ime._bareShiftHook = nullptr;

@@ -949,6 +949,7 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     bool _ctrlHotkeyArmed;
     BYTE _tsfShiftDownMask = 0;
     bool _tsfShiftOverlapped = false;
+    bool _bareShiftChordCancelled = false;
     // RDP 切换后可能残留远程会话释放的修饰键位，直到本地再次观察到该键。
     std::uint32_t _staleModifierMaskAfterFocusLoss;
     std::chrono::steady_clock::time_point _modifierHotkeyExpire;
