@@ -4831,7 +4831,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   }
 
   /// 从键盘出现时读下的表里取底行按键的配置；没存过的方向按出厂默认（只有空格上滑是「译文」）。
-  private func bottomKeySwipeBinding(for key: BottomKeySwipeKey,
+  func bottomKeySwipeBinding(for key: BottomKeySwipeKey,
                                      direction: KeyboardLayoutPreference.SwipeDirection) -> LetterSwipeBinding {
     BottomKeySwipePreference.binding(in: bottomKeySwipeBindings, key: key, direction: direction)
   }
