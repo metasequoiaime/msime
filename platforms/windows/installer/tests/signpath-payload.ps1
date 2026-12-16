@@ -23,7 +23,7 @@ function Assert-Throws {
 try {
     $package = Join-Path $root 'installer'
     # 本项目的 EXE 都带 PDB；RestartAgent 是 Windows App SDK 自带的，没有 PDB。
-    foreach ($exe in @('MetasequoiaImeServer', 'MetasequoiaImeWatchdog', 'msime-mcp', 'msime-client-settings', 'msime-client-prepare', 'MSIME', 'msime-client-panels')) {
+    foreach ($exe in @('MetasequoiaImeServer', 'MetasequoiaImeWatchdog', 'msime-mcp', 'msime-client-settings', 'msime-client-prepare', 'msime-client-panels')) {
         New-File (Join-Path $package "server_exe/$exe.exe")
         New-File (Join-Path $package "server_exe/$exe.pdb")
     }
@@ -42,7 +42,7 @@ try {
     $actual = @(Get-ChildItem -LiteralPath (Join-Path $staged 'wubi') -Recurse -File | ForEach-Object { $_.FullName.Substring((Join-Path $staged 'wubi').Length + 1) -replace '\\', '/' } | Sort-Object)
     $expected = @(
         'server_exe/MetasequoiaImeServer.exe', 'server_exe/MetasequoiaImeWatchdog.exe', 'server_exe/msime-mcp.exe',
-        'server_exe/msime-client-settings.exe', 'server_exe/msime-client-prepare.exe', 'server_exe/MSIME.exe',
+        'server_exe/msime-client-settings.exe', 'server_exe/msime-client-prepare.exe',
         'server_exe/msime-client-panels.exe',
         'tsf_dll/32/MetasequoiaImeTsf.dll', 'tsf_dll/32/msime_host_api_wubi.dll',
         'tsf_dll/32/msime_host_api_wubi_tip.dll',
@@ -86,7 +86,7 @@ try {
     Assert-Throws '没有本版本的 Restore' { & $script -Mode Restore -Edition pinyin -Directory $staged -PackageRoot $package -RepoRoot $repoRoot } '没有 pinyin'
 
     # 带原生 ARM64 的 Server 一侧时，server_exe_arm64 里有 PDB 的 EXE 和它的普通宿主 DLL 也是本项目的，上游的 Windows App SDK、vcpkg 和语音运行时照样不提交。
-    foreach ($exe in @('MetasequoiaImeServer', 'MetasequoiaImeWatchdog', 'msime-mcp', 'msime-client-settings', 'msime-client-prepare', 'MSIME', 'msime-client-panels')) {
+    foreach ($exe in @('MetasequoiaImeServer', 'MetasequoiaImeWatchdog', 'msime-mcp', 'msime-client-settings', 'msime-client-prepare', 'msime-client-panels')) {
         New-File (Join-Path $package "server_exe_arm64/$exe.exe")
         New-File (Join-Path $package "server_exe_arm64/$exe.pdb")
     }
@@ -98,7 +98,7 @@ try {
     $arm64Actual = @(Get-ChildItem -LiteralPath (Join-Path $arm64Staged 'wubi') -Recurse -File | ForEach-Object { $_.FullName.Substring((Join-Path $arm64Staged 'wubi').Length + 1) -replace '\\', '/' } | Sort-Object)
     $arm64Expected = @($expected + @(
         'server_exe_arm64/MetasequoiaImeServer.exe', 'server_exe_arm64/MetasequoiaImeWatchdog.exe', 'server_exe_arm64/msime-mcp.exe',
-        'server_exe_arm64/msime-client-settings.exe', 'server_exe_arm64/msime-client-prepare.exe', 'server_exe_arm64/MSIME.exe',
+        'server_exe_arm64/msime-client-settings.exe', 'server_exe_arm64/msime-client-prepare.exe',
         'server_exe_arm64/msime-client-panels.exe', 'server_exe_arm64/msime_host_api_wubi.dll')) | Sort-Object
     if (($arm64Actual -join ',') -cne ($arm64Expected -join ',')) {
         throw "带 ARM64 Server 时 Stage 提交的文件不对：`n实际 $($arm64Actual -join ', ')`n预期 $($arm64Expected -join ', ')"

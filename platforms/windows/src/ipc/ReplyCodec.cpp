@@ -365,10 +365,11 @@ voice_composition_bytes(uint32_t message, std::wstring_view text,
   }
   return encoded;
 }
-EncodedReply partial_selection(uint64_t request, std::string_view raw,
-                               std::string_view prefix,
-                               std::string_view display) {
-  if (raw.empty() || prefix.empty() || contains_delimiter(raw) ||
+namespace {
+EncodedReply encode_partial_selection(uint64_t request, std::string_view raw,
+                                      std::string_view prefix,
+                                      std::string_view display) {
+  if (raw.empty() || contains_delimiter(raw) ||
       contains_delimiter(prefix) || contains_delimiter(display) ||
       std::any_of(raw.begin(), raw.end(),
                   [](unsigned char c) { return c < 0x20 || c > 0x7E; }))
@@ -382,6 +383,13 @@ EncodedReply partial_selection(uint64_t request, std::string_view raw,
   return text_reply(request, FanyImeReplyType::NeedToCreateWord,
                     std::string(raw) + '\t' + std::string(prefix) + '\t' +
                         std::string(display));
+}
+} // namespace
+EncodedReply partial_selection(uint64_t request, std::string_view raw,
+                               std::string_view prefix, std::string_view display) {
+  if (prefix.empty())
+    return failed(ReplyError::InvalidFields);
+  return encode_partial_selection(request, raw, prefix, display);
 }
 namespace {
 std::vector<uint8_t> worker_from_text(uint32_t type, const EncodedReply &text) {
@@ -441,7 +449,7 @@ std::optional<UiSelectionFrames> ui_complete_selection(std::string_view text, st
 std::optional<UiSelectionFrames>
 ui_partial_selection(std::string_view raw, std::string_view prefix,
                      std::string_view display) {
-  const auto encoded = partial_selection(1, raw, prefix, display);
+  const auto encoded = encode_partial_selection(1, raw, prefix, display);
   if (!encoded)
     return std::nullopt;
   return triggered_selection(encoded);

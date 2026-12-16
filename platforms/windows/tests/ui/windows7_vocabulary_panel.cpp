@@ -1,7 +1,9 @@
 #include "../../panels/win7/VocabularyWindow.h"
 #include "../../settings/win7/VocabularyForm.h"
+#include "../../settings/win7/VocabularyData.h"
 #include "../../settings/win7/PreferencesStore.h"
 #include "../../settings/win7/ControlText.h"
+#include <atomic>
 #include <cassert>
 #include <cstdio>
 #include <filesystem>
@@ -52,7 +54,7 @@ void write(const std::filesystem::path& path, const std::string& value) {
 }
 }
 
-int main() {
+void verify_management() {
   TemporaryState temporary;
   Environment state(L"MSIME_CLIENT_STATE_DIR", temporary.path);
   const auto options_path = temporary.path / L"runtime-options.json";
@@ -65,12 +67,12 @@ int main() {
   const auto before = preferences.load(); assert(before.snapshot);
   bool allow = false, cancel_picker = false;
   unsigned picks = 0, confirms = 0;
-  VocabularyWindow window([&](HWND, bool save) -> std::optional<std::filesystem::path> {
+  VocabularyWindow window(VocabularyWindow::Surface::Management, [&](HWND, bool save) -> std::optional<std::filesystem::path> {
     assert(!save); ++picks; return cancel_picker ? std::nullopt : std::make_optional(import_path);
   }, [&](HWND, const wchar_t* title, const wchar_t* message) {
     assert(std::wstring_view(title) == L"背单词" && message && *message); ++confirms; return allow;
   });
-  assert(window.create(GetModuleHandleW(nullptr)));
+  assert(window.create(GetModuleHandleW(nullptr)) == VocabularyWindow::OpenResult::Created);
   const auto host = window.handle(), body = GetDlgItem(host, vocabulary_panel_body);
   const auto wait = [&] { pump([&] { return IsWindowEnabled(GetDlgItem(body, VocabularyForm::refresh_button)) != FALSE; }); }; wait();
   SendMessageW(body, WM_VSCROLL, SB_BOTTOM, 0); const auto bottom = GetScrollPos(body, SB_VERT); assert(bottom > 0);
@@ -125,4 +127,84 @@ int main() {
   assert(preferences.load().snapshot->revision() == before.snapshot->revision());
   DestroyWindow(host);
   std::puts("Windows 7 vocabulary panel: real imports, schedule, HWND reveal/answers, confirmations and damaged-file preservation passed");
+}
+
+void verify_review() {
+  TemporaryState temporary;
+  Environment state(L"MSIME_CLIENT_STATE_DIR", temporary.path);
+  const auto resources = temporary.path / L"resources";
+  std::filesystem::create_directories(resources);
+  const Json host_options{{"resources", resources.u8string()}};
+  const auto options_path = temporary.path / L"runtime-options.json";
+  Environment options(L"MSIME_CLIENT_HOST_OPTIONS", options_path);
+  write(options_path, host_options.dump());
+  for (const auto* word : {"alpha", "beta"}) {
+    const auto added = theme_data::call(msime_client_personal_wordbook_add,
+        {{"directory", temporary.path.u8string()}, {"candidate", "合成词"}, {"gloss", word}});
+    assert(added["ok"] == true && added["value"]["outcome"] == "added");
+  }
+  const auto setup = vocabulary_data::call(temporary.path, host_options,
+      {{"operation", "set_settings"}, {"wordbook", "personal"}, {"new_per_day", 2}, {"session_limit", 2}});
+  assert(setup["ok"] == true);
+
+  std::atomic<int> utterances{0};
+  std::atomic<bool> release_alpha{false};
+  const auto ui_thread = GetCurrentThreadId();
+  using Open = VocabularyWindow::OpenResult;
+  using Surface = VocabularyWindow::Surface;
+  const auto instance = GetModuleHandleW(nullptr);
+  VocabularyWindow window(Surface::Review, {}, {}, [&](const std::string& word) -> std::optional<std::wstring> {
+    assert(GetCurrentThreadId() != ui_thread);
+    const auto attempt = ++utterances;
+    if (attempt == 1) {
+      assert(word == "alpha");
+      while (!release_alpha) Sleep(5);
+      return L"旧卡片的朗读错误";
+    }
+    assert(attempt == 2 && word == "beta");
+    return L"没有可用的合成语音";
+  });
+  assert(window.create(instance) == Open::Created);
+  const auto host = window.handle();
+  ShowWindow(host, SW_SHOW);
+  const auto body = GetDlgItem(host, vocabulary_panel_body);
+  const auto control = [&](int id) { return GetDlgItem(body, id); };
+  const auto text = [&](int id) { return control_text::read(control(id)).value(); };
+  const auto click = [&](int id) { SendMessageW(control(id), BM_CLICK, 0, 0); };
+  pump([&] { return IsWindowEnabled(control(VocabularyForm::speak)) != FALSE; });
+  assert(!control(VocabularyForm::import_book) && !control(VocabularyForm::start_review));
+  assert(text(VocabularyForm::card).find("alpha") != std::string::npos);
+  ShowWindow(host, SW_MINIMIZE);
+  {
+    VocabularyWindow another(Surface::Review);
+    assert(another.create(instance) == Open::Reused && !another.handle());
+    pump([&] { return !IsIconic(host); });
+  }
+  click(VocabularyForm::speak);
+  pump([&] { return utterances == 1; });
+  assert(!IsWindowEnabled(control(VocabularyForm::speak)));
+  click(VocabularyForm::speak);
+  assert(IsWindowEnabled(control(VocabularyForm::known)));
+  click(VocabularyForm::known);
+  pump([&] { return text(VocabularyForm::card).find("beta") != std::string::npos; });
+  release_alpha = true;
+  pump([&] { return IsWindowEnabled(control(VocabularyForm::speak)) != FALSE; });
+  assert(utterances == 1 && text(VocabularyForm::notice).empty());
+
+  click(VocabularyForm::speak);
+  pump([&] { return text(VocabularyForm::notice) == "没有可用的合成语音"; });
+  assert(utterances == 2);
+  assert(IsWindowVisible(control(VocabularyForm::remove_word)));
+  click(VocabularyForm::remove_word);
+  pump([&] { return !IsWindowVisible(control(VocabularyForm::remove_word)); });
+  assert(!IsWindowVisible(control(VocabularyForm::speak)));
+  const auto progress = vocabulary_data::call(temporary.path, host_options, {{"operation", "load"}});
+  assert(progress["ok"] == true && progress["value"]["wordbooks"][0]["total"] == 1);
+  DestroyWindow(host);
+  std::puts("Windows vocabulary review: immediate cards, background speech, card-scoped errors, personal word removal and window reuse passed");
+}
+
+int main() {
+  verify_management();
+  verify_review();
 }

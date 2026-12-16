@@ -122,7 +122,15 @@ int main()
                     FanyImeProtocol::GroupedPanelKeys | FanyImeProtocol::OrderedPreferences |
                     FanyImeProtocol::QuickPhraseCursor | FanyImeProtocol::TrilingualCycle)) == 0);
     static_assert(FanyImePipeEventType::OpenCloudClipboard == 18);
+    static_assert((FanyImeProtocol::CheckedUiLessSelection & FanyImeProtocol::ShiftCandidateSelection) == 0);
     const auto shiftSelection = FanyImeProtocol::Capabilities | FanyImeProtocol::ShiftCandidateSelection;
+    const auto checkedSelection = FanyImeProtocol::Capabilities | FanyImeProtocol::CheckedUiLessSelection;
+    const auto checkedHello = FanyImeProtocol::Hello(7, 25, checkedSelection);
+    const auto shiftOnlyServer = FanyImeProtocol::Negotiate(checkedHello, shiftSelection);
+    CHECK(shiftOnlyServer.accepted && shiftOnlyServer.capabilities == FanyImeProtocol::Capabilities);
+    const auto checkedServer = FanyImeProtocol::Negotiate(checkedHello, checkedSelection | shiftSelection);
+    CHECK(checkedServer.accepted && checkedServer.capabilities == checkedSelection);
+    CHECK(FanyImeProtocol::ReplyCapabilities(FanyImeProtocol::Reply(checkedHello, checkedServer)) == checkedSelection);
     const auto shiftHello = FanyImeProtocol::Hello(7, 24, shiftSelection);
     const auto shiftNewServer = FanyImeProtocol::Negotiate(shiftHello, shiftSelection);
     CHECK(shiftNewServer.accepted && shiftNewServer.capabilities == shiftSelection);

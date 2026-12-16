@@ -9,11 +9,12 @@ class CloudDictionaryWindow final {
 public:
   using FilePicker = msime::settings::win7::SettingsWindow::FilePicker;
   using Confirmation = msime::settings::win7::SettingsWindow::Confirmation;
+  enum class OpenResult { Failed, Created, Reused };
   explicit CloudDictionaryWindow(FilePicker file_picker = {}, Confirmation confirmation = {}, msime::settings::win7::CloudDictionaryServices services = {});
   ~CloudDictionaryWindow();
   CloudDictionaryWindow(const CloudDictionaryWindow&) = delete;
   CloudDictionaryWindow& operator=(const CloudDictionaryWindow&) = delete;
-  bool create(HINSTANCE instance);
+  OpenResult create(HINSTANCE instance);
   int run(int show);
   HWND handle() const;
 private:

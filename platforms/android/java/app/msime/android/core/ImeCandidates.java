@@ -285,7 +285,7 @@ final class ImeCandidates {
                 JSONObject drawn = s.resolveDrawnCandidate(candidate);
                 JSONObject drawnId = drawn == null ? null : drawn.optJSONObject("id");
                 if (drawnId == null) { s.noticeCandidateStale(); return; }
-                s.selectPanelCandidate(drawnId);
+                s.selectPanelCandidate(drawn);
             });
             // 占位行不挂长按：没有可管理的词，读屏也不该提示长按（#6888）。
             if (AiPendingCandidatePolicy.offersMenu(source)) button.setOnLongClickListener(ignored -> {

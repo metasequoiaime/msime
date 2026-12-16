@@ -13,8 +13,6 @@ param(
     [string]$ServerReleaseDirectory = '',
     # Native WinUI 3 settings binary; relative overrides are resolved against RepoRoot.
     [string]$DesktopExecutable = 'target/windows-full/x64/bin/msime-client-settings.exe',
-    # Optional shared Tauri panel shell. The normal consolidated build stages it beside the Server.
-    [string]$DesktopPreviewExecutable = '',
     # Exact files from resources/desktop-dictionary.lock.json; full packages only.
     [string]$DesktopResourcesDirectory = 'target/desktop-resources',
     [string]$Tsf32ReleaseDirectory = '',
@@ -54,7 +52,6 @@ if ($Windows7Architecture -ne '') {
     $win7Build = "target/windows7-$Edition"
     $ServerReleaseDirectory = "$win7Build/$Windows7Architecture/runtime"
     $DesktopExecutable = "$ServerReleaseDirectory/msime-client-settings-win7.exe"
-    $DesktopPreviewExecutable = "$ServerReleaseDirectory/msime-client-panels-win7.exe"
     $Tsf32ReleaseDirectory = "$win7Build/x86/runtime"
     $Tsf64ReleaseDirectory = "$win7Build/x64/runtime"
 }
@@ -109,10 +106,12 @@ function Assert-PathExists {
 }
 
 function Copy-DirectoryContents {
-    param([Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Destination)
+    param([Parameter(Mandatory)][string]$Source, [Parameter(Mandatory)][string]$Destination,
+        [string[]]$Exclude = @())
     Assert-PathExists -LiteralPath $Source -Description '源目录'
     New-Item -ItemType Directory -Path $Destination -Force | Out-Null
-    Get-ChildItem -LiteralPath $Source -Force | Copy-Item -Destination $Destination -Recurse -Force
+    Get-ChildItem -LiteralPath $Source -Force | Where-Object { $_.Name -notin $Exclude } |
+        Copy-Item -Destination $Destination -Recurse -Force
 }
 
 function Reset-Directory {
@@ -137,17 +136,6 @@ $desktopSource = if (-not $PSBoundParameters.ContainsKey('DesktopExecutable') -a
     $DesktopExecutable
 } else {
     Join-Path $RepoRoot $DesktopExecutable
-}
-$previewSource = $null
-if ($DesktopPreviewExecutable) {
-    $previewSource = if ([IO.Path]::IsPathRooted($DesktopPreviewExecutable)) {
-        $DesktopPreviewExecutable
-    } else {
-        Join-Path $RepoRoot $DesktopPreviewExecutable
-    }
-} else {
-    $stagedPreview = Join-Path $serverRelease 'MSIME.exe'
-    if (Test-Path -LiteralPath $stagedPreview -PathType Leaf) { $previewSource = $stagedPreview }
 }
 $mcpRelease = Join-Path $serverRelease 'msime-mcp.exe'
 if (-not $Tsf32ReleaseDirectory -and (Test-Path -LiteralPath (Join-Path $RepoRoot "$editionBuild/x86/bin") -PathType Container)) {
@@ -221,15 +209,13 @@ Assert-PathExists -LiteralPath $RepoRoot -Description '源码仓库根目录'
 if (-not (Test-Path -LiteralPath $desktopSource -PathType Leaf)) {
     throw "缺少 WinUI 3 设置窗口，请先构建或通过 -DesktopExecutable 指定：$desktopSource"
 }
-if ($DesktopPreviewExecutable -and -not (Test-Path -LiteralPath $previewSource -PathType Leaf)) {
-    throw "缺少 Tauri 面板外壳，请先构建或通过 -DesktopPreviewExecutable 指定：$previewSource"
-}
 Assert-PathExists -LiteralPath $serverRelease -Description 'Server Release 输出目录'
 Assert-PathExists -LiteralPath (Join-Path $serverRelease 'MetasequoiaImeWatchdog.exe') -Description 'Watchdog Release EXE'
 Assert-PathExists -LiteralPath $mcpRelease -Description 'MCP 服务程序 Release EXE'
-# 现代包的原生面板宿主（Build-Client.ps1 用 panels/win7 的源码编出的 msime-client-panels.exe）随 Server 输出整体复制。缺了它，MSIME_WINDOWS_PANEL_HOST=native 的机器上托盘和设置里的面板入口全都不可用，所以在替换旧暂存之前就拒绝。Win7 包用自己的 msime-client-panels-win7.exe。
-if ($Windows7Architecture -eq '') {
-    Assert-PathExists -LiteralPath (Join-Path $serverRelease 'msime-client-panels.exe') -Description '原生面板宿主 msime-client-panels.exe'
+$panelFileName = if ($Windows7Architecture -ne '') { 'msime-client-panels-win7.exe' } else { 'msime-client-panels.exe' }
+$panelSource = Join-Path $serverRelease $panelFileName
+if (-not (Test-Path -LiteralPath $panelSource -PathType Leaf)) {
+    throw "缺少原生面板宿主 $panelFileName：$panelSource"
 }
 Assert-PathExists -LiteralPath $tsf32Release -Description '32 位 TSF Release DLL'
 Assert-PathExists -LiteralPath $tsf32WerHelper -Description '32 位 TSF 的 WER helper'
@@ -294,10 +280,12 @@ foreach ($shared in @($(if ($Windows7Architecture -eq 'x86') { $tsf32Host } else
 }
 # The self-contained Windows App SDK copies its own runtime executables beside the WinUI settings app, and Microsoft ships them without symbols; they are packaged, but no PDB is expected for them.
 $windowsAppSdkExecutables = @('RestartAgent')
+# 重用旧构建目录时，曾经的共享宿主与加载器可能仍留在 Server 输出顶层。
+$retiredPanelFiles = @('MSIME.exe', 'MSIME.pdb', 'WebView2Loader.dll')
 $serverExecutables = @(
     Get-ChildItem -LiteralPath $serverRelease -Recurse -File -Filter '*.exe' |
         Where-Object {
-            -not (Test-PackageTestArtifact -BaseName $_.BaseName) -and
+            $_.Name -notin $retiredPanelFiles -and -not (Test-PackageTestArtifact -BaseName $_.BaseName) -and
                 $windowsAppSdkExecutables -notcontains $_.BaseName
         }
 )
@@ -315,12 +303,12 @@ if ($Windows7Architecture -eq '' -and $missingServerPdb.Count -gt 0) {
 $voiceRuntimeLibraries = @('sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'onnxruntime_providers_shared.dll')
 if ($null -ne $serverArm64Release) {
     foreach ($name in @('MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe', 'msime-client-prepare.exe', 'msime-mcp.exe',
-            'msime-client-settings.exe', 'MSIME.exe', 'msime-client-panels.exe', $hostDllName) + $voiceRuntimeLibraries) {
+            'msime-client-settings.exe', 'msime-client-panels.exe', $hostDllName) + $voiceRuntimeLibraries) {
         Assert-PathExists -LiteralPath (Join-Path $serverArm64Release $name) -Description "ARM64 Server 输出里的 $name"
     }
     $missingArm64Pdb = @(
         Get-ChildItem -LiteralPath $serverArm64Release -Recurse -File -Filter '*.exe' |
-            Where-Object { -not (Test-PackageTestArtifact -BaseName $_.BaseName) -and $windowsAppSdkExecutables -notcontains $_.BaseName } |
+            Where-Object { $_.Name -notin $retiredPanelFiles -and -not (Test-PackageTestArtifact -BaseName $_.BaseName) -and $windowsAppSdkExecutables -notcontains $_.BaseName } |
             Where-Object { -not (Test-Path -LiteralPath (Join-Path $_.DirectoryName "$($_.BaseName).pdb")) } |
             ForEach-Object { Join-Path $_.DirectoryName "$($_.BaseName).pdb" }
     )
@@ -431,10 +419,9 @@ Copy-DirectoryContents -Source (Join-Path $RepoRoot 'resources/sound-packs') -De
 
 # Server Release 输出整体复制，但测试程序及其 PDB 绝不能进入安装包。其他 PDB 照常暂存在对应 EXE 旁边，供发布流程打成单独的符号包；msime_setup.iss 不把 PDB 和 .ilk 装到用户机器上。
 Reset-Directory -LiteralPath $targetServer
-Copy-DirectoryContents -Source $serverRelease -Destination $targetServer
+Copy-DirectoryContents -Source $serverRelease -Destination $targetServer -Exclude $retiredPanelFiles
 # 使用与 ShellSurfaces.h 一致的产品入口名，不依赖 Cargo 或 Tauri 的产物名。
 $desktopFileName = if ($Windows7Architecture -ne '') { 'msime-client-settings-win7.exe' } else { 'msime-client-settings.exe' }
-$panelFileName = if ($Windows7Architecture -ne '') { 'msime-client-panels-win7.exe' } else { 'MSIME.exe' }
 Copy-Item -LiteralPath $desktopSource -Destination (Join-Path $targetServer $desktopFileName) -Force
 # An explicit shell override must not inherit a PDB from the native shell that
 # was copied with Server output. Only stage symbols beside the chosen source.
@@ -443,13 +430,6 @@ if (Test-Path -LiteralPath $targetDesktopPdb) { Remove-Item -LiteralPath $target
 $desktopPdbSource = [IO.Path]::ChangeExtension($desktopSource, '.pdb')
 if (Test-Path -LiteralPath $desktopPdbSource -PathType Leaf) {
     Copy-Item -LiteralPath $desktopPdbSource -Destination $targetDesktopPdb
-}
-if ($previewSource) {
-    Copy-Item -LiteralPath $previewSource -Destination (Join-Path $targetServer $panelFileName) -Force
-    $previewPdbSource = [IO.Path]::ChangeExtension($previewSource, '.pdb')
-    if (Test-Path -LiteralPath $previewPdbSource -PathType Leaf) {
-        Copy-Item -LiteralPath $previewPdbSource -Destination (Join-Path $targetServer ([IO.Path]::ChangeExtension($panelFileName,'.pdb'))) -Force
-    }
 }
 # 随桌面安装包分发的官方插件包（scripts/build-official-plugins.sh 构建到 target/plugin-packs/<kind>/<id>/）。放进 server_exe\plugin-packs，由 Inno 随 Server 装到 Program Files：那里只有管理员能写，Server 和设置应用都从自己所在的目录找它（src/system/PluginPackRoot.h）。不放 app_data：DataDir 普通用户可写，放在那里的「内置」包谁都能换。没有构建它时照旧打包、只是不带官方包；发版设 MSIME_REQUIRE_OFFICIAL_PLUGINS=1，那时缺了就失败。
 $pluginPacksSource = Join-Path $RepoRoot 'target/plugin-packs'
@@ -531,7 +511,7 @@ foreach ($table in @(
         Write-Host "No $($table.Database) with $($table.Notice) in $tableSource; $($table.Name) not packaged"
     }
 }
-# 背单词的内置词书（scripts/fetch_wordbooks.py 从 ECDICT 生成到 target/wordbooks），装在 resources 旁边的 wordbooks：设置应用 msime-client-settings.exe 和共享面板 MSIME.exe 都把自己所在的 Server 目录当作资源根，在那里找 wordbooks。只随许可声明 wordbooks-NOTICE.txt 一起装；没有时背单词只列用户导入的词表。词书不分版本，背英文单词和有没有中文方案无关。设置 MSIME_REQUIRE_WORDBOOKS=1 时，resources/wordbook.lock.json 列出的每一本都必须装入。
+# 背单词的内置词书（scripts/fetch_wordbooks.py 从 ECDICT 生成到 target/wordbooks），装在 resources 旁边的 wordbooks：设置应用 msime-client-settings.exe 和原生面板 msime-client-panels.exe 都把自己所在的 Server 目录当作资源根，在那里找 wordbooks。只随许可声明 wordbooks-NOTICE.txt 一起装；没有时背单词只列用户导入的词表。词书不分版本，背英文单词和有没有中文方案无关。设置 MSIME_REQUIRE_WORDBOOKS=1 时，resources/wordbook.lock.json 列出的每一本都必须装入。
 $wordbooksSource = Join-Path $RepoRoot 'target/wordbooks'
 $wordbooksTarget = Join-Path $targetServer 'wordbooks'
 if (Test-Path -LiteralPath $wordbooksTarget) {
@@ -679,7 +659,7 @@ foreach ($name in @('MetasequoiaImeTsf.dll', 'MetasequoiaImeTsf.pdb', $werHelper
     if (Test-Path -LiteralPath $staged -PathType Leaf) { Remove-Item -LiteralPath $staged -Force }
 }
 
-# 版本声明（Edition::PACKAGE_MARKER_FILE）：MSIME.exe 和 msime-mcp.exe 从自己所在的 Server 目录读它，决定连哪个版本的 Server、用哪个状态目录。只有管理员能写 Program Files，普通进程改不了它。每个版本（包括 full）都写：full 在 Windows 上也有自己的一组名字（版本表 platforms.windows），不再是引入版本之前的那组。必须不带 BOM：JSON 不允许 BOM，serde_json 读到开头的 U+FEFF 就报错，MSIME.exe 启动检查不过直接退出，托盘的「云剪贴板…」「云词库…」点了没反应（#10816）。
+# MCP 从 Server 目录读取版本声明并匹配当前数据目录。文件须不带 BOM，serde_json 不能解析带 BOM 的 JSON。
 $editionMarker = Join-Path $targetServer 'edition.json'
 [IO.File]::WriteAllText($editionMarker, "{`"edition`": `"$Edition`"}`n", [Text.UTF8Encoding]::new($false))
 
@@ -687,7 +667,7 @@ $editionMarker = Join-Path $targetServer 'edition.json'
 $targetServerArm64 = Join-Path $PackageDirectory 'server_exe_arm64'
 if (Test-Path -LiteralPath $targetServerArm64) { Remove-Item -LiteralPath $targetServerArm64 -Recurse -Force }
 if ($null -ne $serverArm64Release) {
-    Copy-DirectoryContents -Source $serverArm64Release -Destination $targetServerArm64
+    Copy-DirectoryContents -Source $serverArm64Release -Destination $targetServerArm64 -Exclude $retiredPanelFiles
     Get-ChildItem -LiteralPath $targetServerArm64 -Recurse -File |
         Where-Object {
             ($_.Extension -in @('.exe', '.pdb') -and (Test-PackageTestArtifact -BaseName $_.BaseName)) -or
@@ -752,7 +732,7 @@ $updatedIss = [regex]::Replace(
 $updatedIss = $updatedIss.TrimEnd("`r", "`n") + "`r`n"
 # 带 BOM 写回，和仓库里存的那一份一致：Inno Setup 6.3 之前读没有 BOM 的脚本会按系统
 # ANSI 代码页解释，而这个脚本里有中文的用户可见文字——开始菜单的「卸载 …」项，以及
-# [Code] 里缺 WebView2 时的提示。同一件事在 editions.iss 上已经发生过：生成器
+# [Code] 的平台限制提示。同一件事在 editions.iss 上已经发生过：生成器
 # 当时不写 BOM，用 Inno Setup 6.2.2 编出来的 Windows 7 安装包里中文显示名就是乱码
 # （#10638 改成了 utf-8-sig）。改写版本号是编译前的最后一次落盘，不该顺带改掉一个被跟踪
 # 文件的编码：Windows 7 那条流水线编译时用的正是 6.2.2，而本机 ACP 是 65001 的机器丢了

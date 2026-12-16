@@ -1325,29 +1325,32 @@ int wmain(int argc, wchar_t **argv) {
     WindowsServerOptions options;
     options.pipes.names = production ? production_pipe_names()
                                      : config.pipe_names();
-    // Server 自己管悬浮工具栏，其余各行都在另一个进程里打开界面：设置窗口或面板宿主不在本 Server 旁边时，这些行显示但不可用，不接受一次什么都不做的点击。面板宿主由 MSIME_WINDOWS_PANEL_HOST 选定，启动时读一次，可用性判断和实际启动用同一个选择。放在宣告管道能力之前：打开云剪贴板的快捷键只在有面板宿主时宣告。
+    // 启动时检查设置和各面板的宿主。云剪贴板按自己的路由检查，管道协议只在该宿主可用时宣告快捷键。
     const auto shell_directory = executable_directory();
     const auto configured_shell = configured_shell_command();
-    const auto panel_host = configured_panel_host();
     const auto settings_request = shell_surface_request(TrayMenuCommand::OpenSettings);
-    const auto preview_request = shell_surface_request(TrayMenuCommand::OpenEmojiPanel);
+    const auto handwriting_request = shell_surface_request(TrayMenuCommand::OpenHandwritingPanel);
+    const auto cloud_clipboard_request = shell_surface_request(TrayMenuCommand::OpenCloudClipboard);
+    const auto cloud_dictionary_request = shell_surface_request(TrayMenuCommand::OpenCloudDictionary);
+    const auto vocabulary_request = shell_surface_request(TrayMenuCommand::OpenVocabulary);
     const auto settings_shell = settings_request
                                     ? shell_executable(shell_directory, configured_shell,
-                                                       *settings_request, panel_host)
+                                                       *settings_request)
                                     : std::nullopt;
-    const auto preview_shell = preview_request
-                                   ? shell_executable(shell_directory, {}, *preview_request,
-                                                      panel_host)
-                                   : std::nullopt;
+    const bool handwriting_available = MSIME_EDITION_HANDWRITING != 0 && handwriting_request &&
+        shell_executable(shell_directory, {}, *handwriting_request).has_value();
+    const bool cloud_clipboard_available = cloud_clipboard_request &&
+        shell_executable(shell_directory, {}, *cloud_clipboard_request).has_value();
     // GameHostCandidate 在开发版和预览版里也宣告，否则它们永远走不到游戏会话的兜底定位和独占抑制。FieldTraits 同理：没有它，密码框里的音乐和提权窗口的属性在开发版里无从验证。
-    // 没有面板宿主（preview_shell）时托盘里没有云剪贴板这一行，快捷键也不宣告：TIP 没协商到就把组合键交给应用，不会吃掉它却什么都不做。
+    // 未协商到云剪贴板能力时，TIP 将组合键交给应用。
     const uint32_t cloud_clipboard_shortcut =
-        preview_shell ? FanyImeProtocol::CloudClipboardShortcut : 0u;
+        cloud_clipboard_available ? FanyImeProtocol::CloudClipboardShortcut : 0u;
     options.pipes.capabilities =
         production ? (FanyImeProtocol::Capabilities |
                       FanyImeProtocol::CharacterSetShortcut |
                       FanyImeProtocol::CandidateContinuation |
                       FanyImeProtocol::UiLessCandidates |
+                      FanyImeProtocol::CheckedUiLessSelection |
                       FanyImeProtocol::HostOnlineCandidates |
                       FanyImeProtocol::GroupedPanelKeys |
                       FanyImeProtocol::ShiftCandidateSelection |
@@ -1360,6 +1363,7 @@ int wmain(int argc, wchar_t **argv) {
                    : (FanyImeProtocol::RequiredCapabilities |
                       FanyImeProtocol::CandidateContinuation |
                       FanyImeProtocol::UiLessCandidates |
+                      FanyImeProtocol::CheckedUiLessSelection |
                       FanyImeProtocol::HostOnlineCandidates |
                       FanyImeProtocol::GroupedPanelKeys |
                       FanyImeProtocol::ShiftCandidateSelection |
@@ -1712,7 +1716,7 @@ int wmain(int argc, wchar_t **argv) {
         if (server.request_selection(click.lease, click.session,
                                      click.generation, click.index,
                                      click.translation_page,
-                                     click.expanded_text) ==
+                                     click.selection) ==
             SelectionRequestResult::Failed)
           throw std::runtime_error("Candidate selection failed");
         return;
@@ -2017,7 +2021,7 @@ int wmain(int argc, wchar_t **argv) {
         server_shell_context(config.state_root, config_path, production);
     const auto launch_shell = [&](const ShellSurfaceRequest &request) {
       const auto executable =
-          shell_executable(shell_directory, configured_shell, request, panel_host);
+          shell_executable(shell_directory, configured_shell, request);
       return executable && launch_shell_surface(*executable, request, shell_context);
     };
     // 首次准备运行配置后立即打开设置首页。安装器只负责安装文件和启动 Server，
@@ -2026,7 +2030,7 @@ int wmain(int argc, wchar_t **argv) {
     // Server 启动（包括 TSF 按需拉起）不重复打扰用户。
     if (prepared_now && settings_request)
       (void)launch_shell(*settings_request);
-    // 表情和屏幕键盘先找共享应用；它不在或起不来时打开系统自带的表情面板（Win+.）和屏幕键盘（osk.exe），与 macOS 退回系统字符面板和原生屏幕键盘一致，所以这两处入口总是可用。
+    // 表情和屏幕键盘先打开原生面板宿主。宿主文件缺失或进程创建失败时，打开系统表情面板（Win+.）或屏幕键盘（osk.exe）。
     const auto open_emoji = [&] {
       const auto request = shell_surface_request(TrayMenuCommand::OpenEmojiPanel);
       return (request && launch_shell(*request)) || open_system_emoji_panel();
@@ -2038,7 +2042,7 @@ int wmain(int argc, wchar_t **argv) {
     toolbar.set_character_set_action([&] {
       (void)character_set_clicks.submit(CharacterSetClick{{}, reinterpret_cast<uintptr_t>(GetForegroundWindow())});
     });
-    toolbar.set_shell_available(settings_shell.has_value(), preview_shell.has_value());
+    toolbar.set_shell_available(settings_shell.has_value(), handwriting_available);
     toolbar.set_settings_action([&] {
       const auto request = shell_surface_request(TrayMenuCommand::OpenSettings);
       if (request) (void)launch_shell(*request);
@@ -2046,21 +2050,22 @@ int wmain(int argc, wchar_t **argv) {
     toolbar.set_emoji_action([&] { (void)open_emoji(); });
     toolbar.set_keyboard_action([&] { (void)open_screen_keyboard(); });
     toolbar.set_handwriting_action([&] {
-      const auto request = shell_surface_request(TrayMenuCommand::OpenHandwritingPanel);
-      if (request) (void)launch_shell(*request);
+      if (handwriting_available) (void)launch_shell(*handwriting_request);
     });
     // 与托盘的语音一行和语音快捷键的切换走同一个会话：没在录就开始，在录就结束。
     toolbar.set_voice_action([&] { (void)voice->toggle(); });
     TrayMenuCapabilities menu_capabilities;
     menu_capabilities.emoji_panel = true;
     // 手写模型只认汉字，不提供手写的版本（日文、越南文和藏文版）托盘菜单里没有手写，安装包里也没有手写模型。
-    menu_capabilities.handwriting_panel = preview_shell.has_value() && MSIME_EDITION_HANDWRITING != 0;
+    menu_capabilities.handwriting_panel = handwriting_available;
     menu_capabilities.keyboard_panel = true;
     menu_capabilities.voice_input = true;
     menu_capabilities.settings = settings_shell.has_value();
-    menu_capabilities.cloud_clipboard = preview_shell.has_value();
-    menu_capabilities.cloud_dictionary = preview_shell.has_value();
-    menu_capabilities.vocabulary_panel = preview_shell.has_value();
+    menu_capabilities.cloud_clipboard = cloud_clipboard_available;
+    menu_capabilities.cloud_dictionary = cloud_dictionary_request &&
+        shell_executable(shell_directory, {}, *cloud_dictionary_request).has_value();
+    menu_capabilities.vocabulary_panel = vocabulary_request &&
+        shell_executable(shell_directory, {}, *vocabulary_request).has_value();
     menu_capabilities.cantonese = language_dictionaries.cantonese;
     menu_capabilities.zhuyin = language_dictionaries.zhuyin;
     menu_capabilities.stroke = language_dictionaries.stroke;
@@ -2593,7 +2598,7 @@ int wmain(int argc, wchar_t **argv) {
       }
       if (stopping.load())
         break;
-      // 没有共享面板（preview_shell）时托盘里也没有云剪贴板这一行，快捷键同样什么都不做。
+      // 快捷键与托盘使用同一个云剪贴板入口。
       if (cloud_clipboard_requested->exchange(false, std::memory_order_acq_rel) &&
           menu_capabilities.cloud_clipboard)
         (void)tray_command(TrayMenuCommand::OpenCloudClipboard);

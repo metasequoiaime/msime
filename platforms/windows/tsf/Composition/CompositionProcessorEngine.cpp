@@ -614,9 +614,8 @@ void CCompositionProcessorEngine::GetCandidateList(_Inout_ CMetasequoiaImeArray<
                 {
                     item->_ItemString.Set(text.c_str(), text.size());
                     item->_FindKeyCode.Set(L"", 0);
-                    item->_EngineSession = result.view.session;
-                    item->_EngineGeneration = result.view.generation;
-                    item->_EngineIndex = candidate.index;
+                    item->_EngineIdentity = {result.view.session, result.view.generation,
+                                            candidate.index, candidate.text, candidate.source};
                     item->_EngineHighlighted = candidate.highlighted;
                 }
             }

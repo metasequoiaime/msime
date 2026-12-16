@@ -2,6 +2,7 @@
 
 #include "../../settings/win7/ControlText.h"
 #include "../../settings/win7/ThemeData.h"
+#include <initializer_list>
 #include <vector>
 #include <optional>
 #include <map>
@@ -12,6 +13,7 @@ struct Key {
   WORD code = 0;
   double weight = 1;
   bool modifier = false;
+  char grouped_letter = 0;
 };
 using Rows = std::vector<std::vector<Key>>;
 struct Modifiers { bool shift = false, caps = false, ctrl = false, alt = false, win = false; };
@@ -93,6 +95,27 @@ inline Rows full_rows() {
   rows[6] = {key(L"Ctrl",VK_CONTROL,L"",1.25,true),key(L"Win",VK_LWIN,L"",1.25,true),key(L"Alt",VK_MENU,L"",1.25,true),key(L"Space",VK_SPACE,L" ",6.7),
     key(L"Alt",VK_MENU,L"",1.25,true),key(L"Win",VK_LWIN,L"",1.25,true),key(L"Menu",VK_APPS,L"",1.25),key(L"Del",VK_DELETE,L"",1.25),
     key(L"←",VK_LEFT,L"",1.25),key(L"↑",VK_UP,L"",1.25),key(L"↓",VK_DOWN,L"",1.25),key(L"→",VK_RIGHT,L"",1.25),key(L"Ctrl",VK_CONTROL,L"",1.25,true)};
+  return rows;
+}
+inline Rows eighteen_rows() {
+  Rows rows(1);
+  for (WORD code = '1'; code <= '9'; ++code) {
+    const auto label = static_cast<wchar_t>(code);
+    rows.front().push_back({std::wstring(1, label), L"", L"", code, 1, false});
+  }
+  const auto append = [&](std::initializer_list<std::wstring_view> labels) {
+    auto& row = rows.emplace_back();
+    for (const auto label : labels) {
+      const auto code = static_cast<WORD>(label.front());
+      row.push_back({std::wstring(label), L"", L"", code, 1, false,
+                     static_cast<char>(code - 'A' + 'a')});
+    }
+  };
+  append({L"Q", L"WE", L"RT", L"Y", L"U", L"IO", L"P"});
+  append({L"A", L"SD", L"FG", L"H", L"JK", L"L"});
+  append({L"Z", L"XC", L"V", L"BN", L"M"});
+  rows.push_back({key(L"分词", VK_OEM_7), key(L"Backspace", VK_BACK),
+                  key(L"Space", VK_SPACE), key(L"Enter", VK_RETURN)});
   return rows;
 }
 inline Rows nine_rows(const std::map<WORD,std::wstring>& hints = {}) {

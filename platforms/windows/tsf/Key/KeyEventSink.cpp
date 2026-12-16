@@ -2974,7 +2974,12 @@ bool CMetasequoiaIME::_QueueDeferredKeyDown(_In_ ITfContext *pContext, WPARAM wP
     key.capsLockOn = (GetKeyState(VK_CAPITAL) & 1) != 0;
     key.windowsKeyDown = (GetAsyncKeyState(VK_LWIN) & 0x8000) != 0 || (GetAsyncKeyState(VK_RWIN) & 0x8000) != 0;
     key.foregroundWindow = GetForegroundWindow();
-    if (key.needsClassification) _deferredKeyClassificationPending = true;
+    if (_pCandidateListUIPresenter && (keyState.Function == FUNCTION_SELECT_BY_NUMBER || key.needsClassification))
+    {
+        const UINT code = VKeyFromVKPacketAndWchar(static_cast<UINT>(wParam), translatedWch);
+        key.uiLessDigit = _pCandidateListUIPresenter->_CaptureUiLessDigitSelection(code);
+    }
+    if (key.needsClassification || key.uiLessDigit) _deferredKeyClassificationPending = true;
     _deferredKeyDowns.push_back(key);
     if (key.kind == DeferredKeyDown::Kind::KeyDown && !key.needsClassification)
     {
@@ -3535,6 +3540,20 @@ void CMetasequoiaIME::_DrainOneDeferredKeyDown()
     {
         _ClearDeferredKeyDowns();
         MarkNamedpipeSessionDirtyForOwner(this);
+        return;
+    }
+    if (key.uiLessDigit && key.keyState.Function == FUNCTION_SELECT_BY_NUMBER)
+    {
+        const auto &selection = *key.uiLessDigit;
+        if (_serverUnavailableFallbackActive || !selection.current(focusToken, _CaptureCompositionEpoch()))
+        {
+            _CompleteDeferredKeyReplay(replayToken);
+            return;
+        }
+        _InvokeKeyHandler(key.context, static_cast<UINT>(key.wParam), key.translatedWch,
+                          static_cast<DWORD>(key.lParam), key.keyState, FANY_IME_NO_REQUEST_ID, {}, 0,
+                          selection.compositionEpoch, selection.focusToken, replayToken, std::nullopt,
+                          selection.candidate);
         return;
     }
     if (_serverUnavailableFallbackActive)

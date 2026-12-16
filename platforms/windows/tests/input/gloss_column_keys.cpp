@@ -202,7 +202,8 @@ int main() {
     const auto &first = view.at("candidates").at(0).at("id");
     const auto clicked = composer.select_candidate(session, first.at("session").get<uint64_t>(),
                                                    first.at("generation").get<uint64_t>(),
-                                                   first.at("index").get<size_t>(), 0);
+                                                   first.at("index").get<size_t>(), 0,
+                                                   candidate_selection(view.at("candidates").at(0)));
     require(clicked.has_value(), "the click was not taken");
     require(composer.armed_gloss_column() == 0, "a click left the column armed");
     composer.confirm_ui_delivery(42, epoch,
@@ -287,9 +288,16 @@ int main() {
           "the late AI answer did not advance the Engine generation");
   {
     const auto &id = page_view.at("candidates").at(1).at("id");
-    const auto clicked = composer.select_candidate(
-        session, id.at("session").get<uint64_t>(), id.at("generation").get<uint64_t>(),
-        id.at("index").get<size_t>(), page_view.at("translation_page").get<uint64_t>());
+    const auto select_heading = [&](const CandidateSelection &expected) {
+      return composer.select_candidate(session, id.at("session").get<uint64_t>(),
+          id.at("generation").get<uint64_t>(), id.at("index").get<size_t>(),
+          page_view.at("translation_page").get<uint64_t>(), expected);
+    };
+    auto selection = candidate_selection(page_view.at("candidates").at(1));
+    auto stale = selection;
+    stale.text = "synthetic-wrong-gloss";
+    require(!select_heading(stale), "a stale gloss text must not commit");
+    const auto clicked = select_heading(selection);
     require(clicked.has_value() && clicked->committed_text == std::optional<std::string>("hi"),
             "a click on the painted sense page was refused after the Engine moved on");
   }

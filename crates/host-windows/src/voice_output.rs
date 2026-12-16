@@ -4,7 +4,7 @@ use super::{InputTarget, MAX_TEXT_BYTES};
 mod paste_policy;
 use windows_sys::Win32::Foundation::GlobalFree;
 use windows_sys::Win32::System::DataExchange::{
-    CloseClipboard, EmptyClipboard, GetClipboardSequenceNumber, OpenClipboard,
+    CloseClipboard, EmptyClipboard, GetClipboardOwner, GetClipboardSequenceNumber, OpenClipboard,
     RegisterClipboardFormatW, SetClipboardData,
 };
 use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
@@ -13,18 +13,23 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, GetForegroundWindow, GetWindowThreadProcessId, HWND_MESSAGE,
 };
 
-/// Restore an external editor, never a window owned by this panel process.
-pub fn focus_external(target: InputTarget) -> bool {
+fn is_external(target: InputTarget) -> bool {
     let mut process = 0;
     // SAFETY: the API validates the HWND and writes to a live local variable.
     unsafe {
         GetWindowThreadProcessId(target.0 as _, &mut process);
-        if process == 0 || process == GetCurrentProcessId() {
-            return false;
-        }
+        process != 0 && process != GetCurrentProcessId()
     }
-    // SAFETY: reading the foreground handle has no preconditions.
-    super::focus(target) && unsafe { GetForegroundWindow() == target.0 as _ }
+}
+
+fn is_foreground(target: InputTarget) -> bool {
+    // 安全性：读取前台窗口没有调用前置条件。
+    unsafe { GetForegroundWindow() == target.0 as _ }
+}
+
+/// Restore an external editor, never a window owned by this panel process.
+pub fn focus_external(target: InputTarget) -> bool {
+    is_external(target) && super::focus(target) && is_foreground(target)
 }
 
 /// Copy bounded text and paste it into the remembered external editor.
@@ -36,6 +41,18 @@ pub fn paste_text(target: InputTarget, text: &str) -> bool {
         text,
         msime_client_core::clipboard::MAX_TEXT_BYTES,
         ClipboardPrivacy::Ordinary,
+        focus_external,
+    )
+}
+
+/// 原生剪贴板面板已恢复编辑器。收到焦点变更时拒绝向新窗口投递。
+pub fn paste_foreground_text(editor: isize, text: &str) -> bool {
+    paste_text_with_limit(
+        InputTarget(editor),
+        text,
+        msime_client_core::clipboard::MAX_TEXT_BYTES,
+        ClipboardPrivacy::Ordinary,
+        |target| is_external(target) && is_foreground(target),
     )
 }
 
@@ -44,21 +61,20 @@ fn paste_text_with_limit(
     text: &str,
     max_bytes: usize,
     privacy: ClipboardPrivacy,
+    accept_target: impl Fn(InputTarget) -> bool,
 ) -> bool {
     if !paste_policy::valid_paste_text(text, max_bytes) {
         return false;
     }
-    if !focus_external(target) {
+    if !accept_target(target) {
         return false;
     }
-    // A zero sequence cannot be compared afterwards, so it counts as failure here.
-    let Some(sequence) = write_clipboard(text, privacy).filter(|sequence| *sequence != 0) else {
+    let Some(transfer) = write_clipboard(text, privacy) else {
         return false;
     };
     std::thread::sleep(std::time::Duration::from_millis(30));
-    // SAFETY: the sequence query has no preconditions. If another writer won,
-    // keep the transcript in the UI instead of pasting its unrelated contents.
-    if !focus_external(target) || unsafe { GetClipboardSequenceNumber() } != sequence {
+    // 其他窗口覆盖剪贴板后，保留面板中的原文，只核对不重发。
+    if !accept_target(target) || !transfer.is_current() {
         return false;
     }
     super::send_key(
@@ -74,7 +90,13 @@ fn paste_text_with_limit(
 /// Keep the voice limit independent of the larger clipboard-history budget.
 /// 识别文本不能留在任何剪贴板历史里（包括水杉自己的），所以和 Server 原生 ctrl_v 一样带上隐私标记；标记放不上就不粘贴，文字留在面板里。
 pub fn paste_voice_text(target: InputTarget, text: &str) -> bool {
-    paste_text_with_limit(target, text, MAX_TEXT_BYTES, ClipboardPrivacy::Voice)
+    paste_text_with_limit(
+        target,
+        text,
+        MAX_TEXT_BYTES,
+        ClipboardPrivacy::Voice,
+        focus_external,
+    )
 }
 
 /// 写剪贴板时要不要带上不进历史、不上云的标记。
@@ -90,7 +112,7 @@ enum ClipboardPrivacy {
 /// (which Windows may report as 0) once the data has been handed over.
 /// The caller validates `text`; this only owns the Win32 transfer.
 pub(crate) fn write_unicode_clipboard(text: &str) -> Option<u32> {
-    write_clipboard(text, ClipboardPrivacy::Ordinary)
+    write_clipboard(text, ClipboardPrivacy::Ordinary).map(|transfer| transfer.sequence)
 }
 
 /// 在已打开、已清空的剪贴板上放一个值为 0 的 DWORD 注册格式。失败时在这里释放分配的内存，返回 false。
@@ -125,7 +147,29 @@ unsafe fn set_zero_dword_format(name: &str) -> bool {
     }
 }
 
-fn write_clipboard(text: &str, privacy: ClipboardPrivacy) -> Option<u32> {
+struct ClipboardWrite {
+    owner: windows_sys::Win32::Foundation::HWND,
+    sequence: u32,
+}
+
+impl ClipboardWrite {
+    fn is_current(&self) -> bool {
+        // 安全性：查询剪贴板所有者和序号没有调用前置条件。
+        self.sequence != 0
+            && unsafe {
+                GetClipboardOwner() == self.owner && GetClipboardSequenceNumber() == self.sequence
+            }
+    }
+}
+
+impl Drop for ClipboardWrite {
+    fn drop(&mut self) {
+        // 安全性：这个窗口由本次操作在当前线程创建。
+        unsafe { DestroyWindow(self.owner) };
+    }
+}
+
+fn write_clipboard(text: &str, privacy: ClipboardPrivacy) -> Option<ClipboardWrite> {
     let units: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
     // SAFETY: STATIC is a system-provided window class. This non-visible owner
     // is created and destroyed on the current thread. A NULL clipboard owner
@@ -149,15 +193,14 @@ fn write_clipboard(text: &str, privacy: ClipboardPrivacy) -> Option<u32> {
         if owner.is_null() {
             return None;
         }
+        let mut transfer = ClipboardWrite { owner, sequence: 0 };
         let memory = GlobalAlloc(GMEM_MOVEABLE, units.len() * size_of::<u16>());
         if memory.is_null() {
-            DestroyWindow(owner);
             return None;
         }
         let destination = GlobalLock(memory).cast::<u16>();
         if destination.is_null() {
             GlobalFree(memory);
-            DestroyWindow(owner);
             return None;
         }
         std::ptr::copy_nonoverlapping(units.as_ptr(), destination, units.len());
@@ -184,15 +227,17 @@ fn write_clipboard(text: &str, privacy: ClipboardPrivacy) -> Option<u32> {
             // 不留下只有标记、没有正文的半份写入。
             EmptyClipboard();
         }
-        let sequence = GetClipboardSequenceNumber();
-        if opened {
-            CloseClipboard();
-        }
+        let closed = opened && CloseClipboard() != 0;
         if !transferred {
             GlobalFree(memory);
+            return None;
         }
-        DestroyWindow(owner);
-        transferred.then_some(sequence)
+        if !closed {
+            return None;
+        }
+        // 关闭之后才观察最终序号。保持所有者存活，便可识别关闭后其他窗口的写入。
+        transfer.sequence = GetClipboardSequenceNumber();
+        (GetClipboardOwner() == owner).then_some(transfer)
     }
 }
 

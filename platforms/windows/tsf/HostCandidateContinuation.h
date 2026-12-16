@@ -2,6 +2,7 @@
 #include "EngineSessionAdapter.h"
 #include "../common/CandidateContinuation.h"
 #include "../../../shared/contracts/candidate_continuation_pipe.h"
+#include <string_view>
 
 namespace msime::tsf {
 // 在 TIP 的编辑会话里执行；候选必须在本地当前列表中唯一匹配，不能套用 Server 的身份。
@@ -14,6 +15,13 @@ bool ContinueHostCandidate(Host &host, const std::string &payload) {
         if (request.at("version") != 1) return false;
         const auto target = request.at("candidate").get<std::string>();
         if (target.empty() || target.find('\0') != std::string::npos) return false;
+        const auto source = request.find("source");
+        if (source != request.end() && (!source->is_number_unsigned() || source->get<uint64_t>() > UINT8_MAX))
+            return false;
+        // 旧 Server 的续接载荷没有来源，继续要求原文在本地唯一。
+        const auto matches = [&](std::string_view text, unsigned candidate_source) {
+            return text == target && (source == request.end() || candidate_source == *source);
+        };
         std::string raw, error;
         if (!host.view(&raw, &error)) return false;
         const auto current = nlohmann::json::parse(raw).at("value");
@@ -22,20 +30,21 @@ bool ContinueHostCandidate(Host &host, const std::string &payload) {
         if (!EngineSessionAdapter::parse_result(raw, &parsed, &error)) return false;
         const EngineCandidate *found = nullptr;
         for (const auto &candidate : parsed.view.candidates) {
-            if (candidate.text != target) continue;
+            if (!matches(candidate.text, candidate.source)) continue;
             if (found) return false;
             found = &candidate;
         }
         if (found) {
             if (!host.select(parsed.view.generation, found->index, &raw, &error)) return false;
         } else {
-            // 当前页上没有：Server 卷轴展开网格里的候选（网址补全这类续接候选也会排到网格里）。到本会话这一代的完整候选列表里按文字找唯一的一个，按全局下标选；取完整列表可能让引擎放出扣着的尾部、代次前进，所以用列表自己的代次。
+            // 当前页没有时到完整候选列表里找。完整列表可能放出暂扣候选并推进代次，选词使用列表自己的代次。
             if (!host.all_candidates(&raw, &error)) return false;
             const auto all = nlohmann::json::parse(raw).at("value");
             bool matched = false;
             std::size_t index = 0;
             for (const auto &candidate : all.at("candidates")) {
-                if (candidate.at("text").get<std::string>() != target) continue;
+                if (!matches(candidate.at("text").get_ref<const std::string &>(),
+                             candidate.value("source", 0u))) continue;
                 if (matched) return false;
                 matched = true;
                 index = candidate.at("id").at("index").get<std::size_t>();

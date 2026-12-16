@@ -26,7 +26,7 @@ inline std::wstring settings_import_error_message(std::string_view code) {
   return L"设置没有导入：无法写入设置，请稍后重试。原有设置保持不变。";
 }
 
-// 安装器把 THIRD_PARTY_NOTICES.txt 装在安装目录（{commonpf64}\<安装目录>）下，设置窗口和 MSIME.exe 都在它的 server 子目录里，所以从 server 目录里任何一个可执行文件往上一级就是。不是绝对路径时返回空。
+// 安装器把 THIRD_PARTY_NOTICES.txt 装在安装目录（{commonpf64}\<安装目录>）下，设置程序在它的 server 子目录里，从设置程序所在目录往上一级即可找到。路径须为绝对路径。
 inline std::filesystem::path third_party_notices_path(std::filesystem::path const &executable) {
   if (!executable.is_absolute())
     return {};
