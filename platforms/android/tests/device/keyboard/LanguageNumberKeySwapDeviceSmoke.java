@@ -14,8 +14,12 @@ public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
     private static final String SETTING = "platform.android.swap_language_number_keys";
     private String cycleGeometry;
     private boolean cycleScreenshots;
+    private String cycleSide;
+    private String cycleLayer;
 
     @Override public void onCreate(android.os.Bundle arguments) {
+        cycleLayer = arguments == null ? null : arguments.getString("cycle-layer");
+        cycleSide = arguments == null ? null : arguments.getString("cycle-side");
         cycleGeometry = arguments == null ? null : arguments.getString("cycle-geometry");
         cycleScreenshots = arguments != null && "true".equals(arguments.getString("cycle-screenshots"));
         super.onCreate(arguments);
@@ -27,7 +31,7 @@ public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
 
     @Override protected void runChecks() throws Exception {
         if (cycleGeometry != null) {
-            new LanguageCycleGeometryDeviceChecks(this).run(cycleGeometry, cycleScreenshots);
+            new LanguageCycleGeometryDeviceChecks(this).run(cycleGeometry, cycleScreenshots, cycleSide, cycleLayer);
             return;
         }
         File root = getTargetContext().getFilesDir();
@@ -167,8 +171,13 @@ public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
             if (originalLocal == null) Files.deleteIfExists(local.toPath()); else publish(local, originalLocal);
             restartIme();
         }
-        if (android.os.Build.VERSION.SDK_INT >= 35)
-            new LanguageCycleGeometryDeviceChecks(this).run("split", false);
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            LanguageCycleGeometryDeviceChecks geometry = new LanguageCycleGeometryDeviceChecks(this);
+            geometry.run("split", false, null, null);
+            geometry.run("portrait", false, null, "handwriting");
+            geometry.run("portrait", false, null, "borrowed-number");
+            geometry.run("split", false, null, "borrowed-number");
+        }
     }
 
     // API 28 没有 clearCache；布局重建后刷新每个节点，避免沿用已拆掉的键面和子树。

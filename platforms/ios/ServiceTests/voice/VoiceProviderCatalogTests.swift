@@ -85,7 +85,7 @@ final class VoiceProviderCatalogTests: XCTestCase {
     defer { defaults.removePersistentDomain(forName: suite) }
     let providers: [(VoiceProviderPreset, String)] = [
       (.everyAPI, "everyapi"), (.openAI, "openai"), (.siliconFlow, "siliconflow"),
-      (.groq, "groq"), (.mistral, "mistral"), (.bailian, "bailian"),
+      (.groq, "groq"), (.mistral, "mistral"), (.bailian, "bailian"), (.gemini, "gemini"),
     ]
     for (preset, id) in providers {
       let shared = try XCTUnwrap(catalog.asrProvider(id: id))

@@ -5,7 +5,7 @@ use msime_client_core::preferences::PreferencesStore;
 use msime_client_services::settings_webdav::{SettingsSyncTrigger, SettingsWebDav};
 use serde::Deserialize;
 use serde_json::Value;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub(crate) mod background;
 mod configuration;
@@ -70,6 +70,8 @@ impl From<ScheduleTrigger> for SettingsSyncTrigger {
 struct Request {
     preferences_directory: String,
     #[serde(default)]
+    sync_state_root: Option<String>,
+    #[serde(default)]
     config: Option<Config>,
     #[serde(default)]
     device_name: String,
@@ -79,17 +81,39 @@ struct Request {
     action: Action,
 }
 
+#[derive(Clone, PartialEq, Eq)]
+struct SyncDirectories {
+    preferences: PathBuf,
+    state: PathBuf,
+}
+
+impl SyncDirectories {
+    fn new(preferences: &str, sync_state_root: Option<&str>) -> Result<Self, String> {
+        let preferences_path = Path::new(preferences);
+        let root = sync_state_root.unwrap_or(preferences);
+        let root_path = Path::new(root);
+        for (raw, path) in [(preferences, preferences_path), (root, root_path)] {
+            if !path.is_absolute() || raw.len() > 16_384 || raw.contains('\0') {
+                return Err(INVALID.into());
+            }
+        }
+        Ok(Self {
+            preferences: preferences_path.to_owned(),
+            state: root_path.join("settings-sync"),
+        })
+    }
+}
+
 pub fn request_json(bytes: &[u8]) -> Result<Value, String> {
     if bytes.len() > MAX_REQUEST_BYTES {
         return Err(INVALID.into());
     }
     let request: Request = serde_json::from_slice(bytes).map_err(|_| INVALID.to_owned())?;
-    let path = Path::new(&request.preferences_directory);
-    if !path.is_absolute()
-        || request.preferences_directory.len() > 16384
-        || request.preferences_directory.contains('\0')
-        || request.device_name.len() > 256
-    {
+    let directories = SyncDirectories::new(
+        &request.preferences_directory,
+        request.sync_state_root.as_deref(),
+    )?;
+    if request.device_name.len() > 256 {
         return Err(INVALID.into());
     }
     if let Action::Approve { device_id } | Action::Reject { device_id } = &request.action {
@@ -101,7 +125,7 @@ pub fn request_json(bytes: &[u8]) -> Result<Value, String> {
             return Err(INVALID.into());
         }
     }
-    let store = PreferencesStore::new(path);
+    let store = PreferencesStore::new(&directories.preferences);
     if matches!(
         request.action,
         Action::Configuration {} | Action::Configure { .. }
@@ -128,7 +152,7 @@ pub fn request_json(bytes: &[u8]) -> Result<Value, String> {
         &config.url,
         &config.username,
         &config.password,
-        path.join("settings-sync"),
+        directories.state,
         &request.device_name,
     )
     .map_err(|error| error.code().to_owned())?;
@@ -150,13 +174,13 @@ pub fn request_json(bytes: &[u8]) -> Result<Value, String> {
         .map_err(|_| "settings_sync_protocol".into()),
         Action::Run {} => serde_json::to_value(
             service
-                .run(&PreferencesStore::new(path))
+                .run(&store)
                 .map_err(|error| error.code().to_owned())?,
         )
         .map_err(|_| "settings_sync_protocol".into()),
         Action::Scheduled { trigger } => serde_json::to_value(
             service
-                .run_scheduled(&PreferencesStore::new(path), trigger.into())
+                .run_scheduled(&store, trigger.into())
                 .map_err(|error| error.code().to_owned())?,
         )
         .map_err(|_| "settings_sync_protocol".into()),
@@ -185,6 +209,20 @@ mod tests {
     use serde_json::json;
     fn request(directory: &Path, action: Value) -> Vec<u8> {
         serde_json::to_vec(&json!({"preferences_directory": directory, "config": {"url":"https://dav.example.test/dav", "username":"synthetic-user", "password":"synthetic-secret"}, "action": action})).unwrap()
+    }
+
+    #[test]
+    fn private_sync_root_preserves_the_preferences_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let preferences = root.path().join("preferences");
+        let private_root = root.path().join("no-backup");
+        let directories =
+            SyncDirectories::new(preferences.to_str().unwrap(), private_root.to_str()).unwrap();
+        assert_eq!(directories.preferences, preferences);
+        assert_eq!(directories.state, private_root.join("settings-sync"));
+        let default = SyncDirectories::new(preferences.to_str().unwrap(), None).unwrap();
+        assert_eq!(default.state, preferences.join("settings-sync"));
+        assert!(SyncDirectories::new(preferences.to_str().unwrap(), Some("relative")).is_err());
     }
 
     #[test]

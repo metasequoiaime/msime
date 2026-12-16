@@ -1210,6 +1210,7 @@ add_test(NAME cloud-clipboard-hotkey COMMAND shortcut-test --cloud-clipboard-hot
 add_test(NAME local-clipboard-hotkey COMMAND shortcut-test --local-clipboard-hotkey)
 add_test(NAME caps-lock COMMAND shortcut-test --caps-lock)
 add_test(NAME shortcut-expanded-scroll COMMAND shortcut-test --expanded-scroll)
+add_test(NAME shortcut-correction-display COMMAND shortcut-test --correction-display)
 add_test(NAME shortcut-vim-mode COMMAND shortcut-test --vim-mode)
 add_test(NAME shortcut-nested-commit COMMAND shortcut-test --nested-commit)
 add_test(NAME shortcut-english-punctuation COMMAND shortcut-test --english-punctuation)

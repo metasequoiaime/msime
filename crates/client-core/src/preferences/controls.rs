@@ -30,6 +30,8 @@ pub const QUANPIN_AUTOCORRECT_NEIGHBOR: &str = "quanpin.autocorrect_neighbor";
 pub const QUANPIN_AUTOCORRECT_TRANSPOSITION: &str = "quanpin.autocorrect_transposition";
 pub const QUANPIN_AUTOCORRECT_MISSING: &str = "quanpin.autocorrect_missing";
 pub const QUANPIN_AUTOCORRECT_EXTRA: &str = "quanpin.autocorrect_extra";
+/// 「候选纠错标注」（#12068）。
+pub const CANDIDATE_CORRECTION_DISPLAY: &str = "candidate_correction_display";
 
 /// 算规则要用到的宿主状态。
 #[derive(Debug, Clone, Copy)]
@@ -64,7 +66,7 @@ pub struct PreservableKey {
 /// 原生设置页要的全部规则结果。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ControlsView {
-    /// 固定顺序为 #11804、#11846、#11859、#11863、#11890、#11681、#11949、#11677、#11390、#12401、#12346 四类全拼纠错。
+    /// 固定顺序为 #11804、#11846、#11859、#11863、#11890、#11681、#11949、#11677、#11390、#12401、#12346 四类全拼纠错、#12068。
     pub controls: Vec<ControlState>,
     /// 标点契约 `preserveEnglish` 段的全部键，按契约顺序，见 [`crate::punctuation::preservable_english_catalog`]。
     pub preserve_english_keys: Vec<PreservableKey>,
@@ -152,6 +154,13 @@ pub fn settings_controls(preferences: &Preferences, host: &SettingsHost<'_>) -> 
             autocorrect_row(
                 QUANPIN_AUTOCORRECT_EXTRA,
                 preferences.quanpin.autocorrect_extra_enabled(),
+            ),
+            row(
+                CANDIDATE_CORRECTION_DISPLAY,
+                macos
+                    && (host.edition.offers(InputScheme::Quanpin)
+                        || host.edition.offers(InputScheme::Shuangpin)),
+                true,
             ),
         ],
         preserve_english_keys: crate::punctuation::preservable_english_catalog()
@@ -247,6 +256,7 @@ mod tests {
                 QUANPIN_AUTOCORRECT_TRANSPOSITION,
                 QUANPIN_AUTOCORRECT_MISSING,
                 QUANPIN_AUTOCORRECT_EXTRA,
+                CANDIDATE_CORRECTION_DISPLAY,
             ]
         );
     }
@@ -274,6 +284,20 @@ mod tests {
                     assert_eq!(state.enabled, offered, "{id} {platform:?} {key}");
                     assert_eq!(state.effective_value, offered.then_some(enabled));
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn correction_display_is_offered_for_mac_pinyin_editions() {
+        for (id, offered) in [("full", true), ("pinyin", true), ("japanese", false)] {
+            let edition = Edition::by_id(id).unwrap();
+            for platform in PLATFORMS {
+                let control = view(&Preferences::for_edition(edition), platform, edition, &[])
+                    .control(CANDIDATE_CORRECTION_DISPLAY)
+                    .unwrap();
+                assert_eq!(control.offered, offered && platform == HostPlatform::Macos);
+                assert_eq!(control.enabled, control.offered);
             }
         }
     }

@@ -72,6 +72,7 @@ private final class FakeDocument: @unchecked Sendable {
           ["key": "quanpin_helpcode.component_filter_backtick", "offered": backtickOffered, "enabled": backtickOffered],
           ["key": SettingsKey.quanpinAutocorrectNeighbor, "offered": autocorrectOffered,
            "enabled": autocorrectOffered, "effective_value": true],
+          ["key": "candidate_correction_display", "offered": true, "enabled": true],
           ["key": "keybindings.shift_tap_uppercase_english", "offered": true,
            "enabled": (preferences["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool ?? true],
           ["key": "keybindings.shift_tap_select_candidates", "offered": true, "enabled": true],
@@ -137,6 +138,7 @@ private final class FakeDocument: @unchecked Sendable {
     try await testLeftOptionHold()
     try await testComponentFilterBacktick()
     await testQuanpinAutocorrectIntentSurvivesConflict()
+    await testCandidateCorrectionDisplay()
     try await testUpdateAutoDownload()
     try await testAddSelectedWordHotkey()
     testHotkeyChordNames()
@@ -414,6 +416,24 @@ private final class FakeDocument: @unchecked Sendable {
     await settings.refreshIfChanged()
     check(page.autoDownload.wrappedValue, "another process turning it on shows on the switch")
     check(UpdatesPage.autoDownloadInfo.contains("设置窗口开着时生效"), "the note says it only works while the settings window is open")
+  }
+
+  @MainActor static func testCandidateCorrectionDisplay() async {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    let key = SettingsKey.candidateCorrectionDisplay
+    guard let controls = settings.controls else { return check(false, "the input controls were loaded") }
+    check(NativeSettingsPage.input.keys.contains(key) && controls.offers(key), "the row belongs to input settings")
+    let selection = InputPage(store: settings, controls: controls).correctionDisplay
+    check(selection.wrappedValue == "full", "a missing key displays complete annotation")
+    selection.wrappedValue = "marker"
+    selection.wrappedValue = "hidden"
+    _ = await settings.write("smart_punctuation", true).value
+    check(selection.wrappedValue == "hidden" && document.current.preferences[key] as? String == "hidden", "the latest selection is saved")
+    selection.wrappedValue = "full"
+    _ = await settings.write("smart_punctuation", true).value
+    check(selection.wrappedValue == "full" && document.current.preferences[key] == nil, "the default clears only the display preference")
   }
 
   /// #11949：录到的组合键先经 Rust 试写，通过才写进 `keybindings.add_selected_word`，补丁只带这一个键；冲突和不合法的组合键给出与 Windows 相同的提示、文档不变；Esc 什么也不做；Delete 清除时删掉这个键，别的切换键保留；试写带上当前文档的切换键和 Ctrl+F9 语音键开关。

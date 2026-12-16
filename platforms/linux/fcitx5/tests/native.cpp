@@ -1581,7 +1581,8 @@ int main(int argc, char **argv) {
                                        std::string(argv[2]) == "--local-modes" ||
                                        std::string(argv[2]) == "--smart-abc" ||
                                        std::string(argv[2]) == "--punctuation-context" ||
-                                       std::string(argv[2]) == "--prediction")),
+                                       std::string(argv[2]) == "--prediction" ||
+                                       std::string(argv[2]) == "--shift-candidates")),
             "usage: fcitx5-native-test <verified-resources> [--voice-hotkey|--cloud-clipboard-hotkey|--voice-close|--ai|--ctrl-space|--modifier-focus|--mode-field-hints|--caps-lock|--app-rules|--japanese-toggle|--local-modes|--smart-abc|--punctuation-context|--prediction|--helpcode-trigger]");
     const bool ai = argc == 3 && std::string(argv[2]) == "--ai";
     const std::string suggestion = ai ? "合成候选" : "在线";
@@ -1681,6 +1682,11 @@ int main(int argc, char **argv) {
           reinterpret_cast<const uint8_t *>(document.data()), document.size()));
       std::ofstream(path) << options.dump();
     };
+    if (argc == 3 && std::string(argv[2]) == "--shift-candidates") {
+      options["preferences"]["cloud_candidates"] = false;
+      options["preferences"]["keybindings"]["switch_language_shift"] = false;
+      options["preferences"]["keybindings"]["shift_tap_select_candidates"] = true;
+    }
     const auto fixturePreferences = options.at("preferences");
     settingsPageSaves([&](Json &preferences) { preferences = fixturePreferences; });
     // Online and cloud clipboard requests arrive after earlier native checks; voice starts its listener immediately before its own key test below.
@@ -1912,6 +1918,65 @@ int main(int argc, char **argv) {
     require(state->voice_hotkey_hold_space_lock_,
             "a stored false no longer turns off the hold-to-lock space lock");
     require(state->view_.contains("candidates"), "focus must unpack transition view");
+    if (argc == 3 && std::string(argv[2]) == "--shift-candidates") {
+      const auto shiftHeld = fcitx::KeyStates(fcitx::KeyState::Shift);
+      const auto modifier = [&](fcitx::KeySym sym, bool release) {
+        fcitx::KeyEvent event(&ic, fcitx::Key(sym, release ? shiftHeld : fcitx::KeyStates()), release);
+        engine.keyEvent(entry, event);
+        return event.accepted();
+      };
+      const auto key = [&](fcitx::KeySym sym) {
+        fcitx::KeyEvent event(&ic, fcitx::Key(sym));
+        engine.keyEvent(entry, event);
+        return event.accepted();
+      };
+      require(state->shift_tap_select_candidates_ && !state->mode_shift_enabled_,
+              "Fcitx5 loads the independent Shift candidate binding");
+      const auto capsLockShift = [&] {
+        fcitx::KeyEvent event(&ic, fcitx::Key(FcitxKey_Caps_Lock, shiftHeld, 50), true);
+        engine.keyEvent(entry, event);
+        return event.accepted();
+      };
+      const auto compose = [&] {
+        require(key(FcitxKey_n) && key(FcitxKey_i), "compose a syllable for Shift selection");
+        return ic.inputPanel().candidateList();
+      };
+      auto page = compose();
+      require(page && page->size() == 2, "two visible rows before the short-page tap");
+      const auto before = ic.committed;
+      require(!modifier(FcitxKey_Shift_R, false) && !modifier(FcitxKey_Shift_R, true) &&
+                  ic.committed == before && state->input_enabled_,
+              "missing third slot leaves the composition and mode intact");
+      require(key(FcitxKey_Escape), "clear the short page");
+      engine.candidate_page_size3_.activate(&ic);
+      page = compose();
+      require(page && page->size() == 3, "three visible rows for Shift selection");
+      require(!capsLockShift() && ic.committed == before && state->input_enabled_,
+              "release-only Shift cannot select a candidate");
+      const auto rendered_generation = state->view_.at("generation");
+      state->view_["generation"] = rendered_generation.get<uint64_t>() + 1;
+      require(!modifier(FcitxKey_Shift_L, false) && !modifier(FcitxKey_Shift_L, true) &&
+                  ic.committed == before && state->input_enabled_,
+              "an old visible page cannot select from a newer candidate generation");
+      state->view_["generation"] = rendered_generation;
+      require(!modifier(FcitxKey_Shift_L, false) && !modifier(FcitxKey_Shift_R, false) &&
+                  !modifier(FcitxKey_Shift_R, true) && !modifier(FcitxKey_Shift_L, true) &&
+                  ic.committed == before,
+              "overlapping Shift keys cannot select a candidate");
+      for (const auto sym : {FcitxKey_Shift_L, FcitxKey_Shift_R}) {
+        require(page && page->size() == 3, "each Shift tap starts with three rows");
+        const auto &item = static_cast<const FcitxCandidate &>(page->candidate(sym == FcitxKey_Shift_L ? 1 : 2));
+        const auto expected = ic.committed + item.text();
+        require(!modifier(sym, false) && !modifier(sym, true) &&
+                    ic.committed == expected && state->input_enabled_,
+                "Shift tap commits the corresponding visible slot");
+        if (sym == FcitxKey_Shift_L) page = compose();
+      }
+      state->close();
+      removeFixtureTree(directory);
+      std::cout << "Fcitx5 左右 Shift 选词通过\n";
+      return 0;
+    }
     if (argc == 3 && std::string(argv[2]) == "--voice-close") {
       const auto lease = std::filesystem::path(options.at("user_data").get<std::string>()) /
                          std::string(msime::linux_host::kDictionaryQuiesceLeaseName);

@@ -15,6 +15,8 @@ final class ImeCandidateDisplayPreferences {
             InputViewValuePolicy.textOr(preferences, "touch_spelling_position", null));
         service.spellingEditorEnabled = preferences == null
             || preferences.optBoolean("touch_spelling_editor", true);
+        service.spellingEditorAboveKeyboard = preferences != null
+            && preferences.optBoolean("touch_spelling_editor_above_keyboard", false);
         service.candidateCloudBadge = preferences == null
             || preferences.optBoolean(CandidateSourceMark.CLOUD_PREFERENCE, true);
         service.candidateAiBadgeStyle = CandidateSourceMark.aiStyle(preferences == null ? null
@@ -30,6 +32,8 @@ final class ImeCandidateDisplayPreferences {
                 InputViewValuePolicy.textOr(hint, "touch_spelling_position", null));
         if (hint.has("touch_spelling_editor"))
             service.spellingEditorEnabled = hint.optBoolean("touch_spelling_editor", true);
+        if (hint.has("touch_spelling_editor_above_keyboard"))
+            service.spellingEditorAboveKeyboard = hint.optBoolean("touch_spelling_editor_above_keyboard", false);
         if (hint.has(CandidateSourceMark.CLOUD_PREFERENCE))
             service.candidateCloudBadge = hint.optBoolean(CandidateSourceMark.CLOUD_PREFERENCE, true);
         if (hint.has(CandidateSourceMark.AI_STYLE_PREFERENCE))

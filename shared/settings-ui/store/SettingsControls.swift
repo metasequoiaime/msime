@@ -4,6 +4,7 @@ import Foundation
 enum SettingsKey {
   /// 「反引号后按部件拼音筛选」（#11804）：只在 `quanpin_helpcode` 里读，与辅助码开关和码表无关。
   static let componentFilterBacktick = "quanpin_helpcode.component_filter_backtick"
+  static let candidateCorrectionDisplay = "candidate_correction_display"
   /// 「单按 Shift 切到英文后输出大写」（#11846）：只有 macOS 宿主读，单按 Shift 切换中英文关掉时不可用。
   static let shiftTapUppercaseEnglish = "keybindings.shift_tap_uppercase_english"
   static let shiftTapSelectCandidates = "keybindings.shift_tap_select_candidates"

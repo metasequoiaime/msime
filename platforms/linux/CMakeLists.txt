@@ -377,6 +377,9 @@ if(BUILD_TESTING)
     add_test(NAME ibus-native-context
       COMMAND ibus-engine-smoke "${MSIME_ENGINE_RESOURCES}")
     set_tests_properties(ibus-native-context PROPERTIES TIMEOUT 300)
+    add_test(NAME ibus-shift-candidates
+      COMMAND ibus-engine-smoke "${MSIME_ENGINE_RESOURCES}" --shift-candidates)
+    set_tests_properties(ibus-shift-candidates PROPERTIES TIMEOUT 60)
     add_test(NAME ibus-custom-voice-hotkey
       COMMAND ibus-engine-smoke "${MSIME_ENGINE_RESOURCES}" --voice-hotkey)
     set_tests_properties(ibus-custom-voice-hotkey PROPERTIES TIMEOUT 60)

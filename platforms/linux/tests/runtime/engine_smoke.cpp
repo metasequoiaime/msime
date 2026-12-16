@@ -408,7 +408,8 @@ int main(int argc, char **argv) {
                                   std::string(argv[2]) == "--chaizi" ||
                                   std::string(argv[2]) == "--online-socket-switch" ||
                                   std::string(argv[2]) == "--stale-candidate-click" ||
-                                  std::string(argv[2]) == "--prediction")))
+                                  std::string(argv[2]) == "--prediction" ||
+                                  std::string(argv[2]) == "--shift-candidates")))
     return 2;
   try {
     const bool gnome_cantonese = argc == 3 && std::string(argv[2]) == "--gnome-cantonese-reading";
@@ -636,6 +637,56 @@ int main(int argc, char **argv) {
       g_test_dbus_down(bus);
       g_object_unref(bus);
     };
+    if (argc == 3 && std::string(argv[2]) == "--shift-candidates") {
+      auto enabled = options;
+      enabled.erase("preferences_directory");
+      enabled["preferences"]["candidate_page_size"] = 3;
+      enabled["preferences"]["cloud_candidates"] = false;
+      enabled["preferences"]["keybindings"]["switch_language_shift"] = false;
+      enabled["preferences"]["keybindings"]["shift_tap_select_candidates"] = true;
+      msime_ibus_configure(enabled.dump());
+      invoke("FocusIn");
+      const auto release_shift = [&](guint sym) { return key(sym, IBUS_RELEASE_MASK | IBUS_SHIFT_MASK); };
+      const auto compose = [&] {
+        require(key('n') && key('i') && seen.lookup_visible && seen.candidates.size() == 3,
+                "Shift candidate fixture needs three visible rows");
+      };
+      const auto commit_digit = [&](guint digit) {
+        compose();
+        require(key(digit) && !seen.committed.empty(), "The numeric baseline must commit a row");
+        auto committed = std::move(seen.committed);
+        seen.committed.clear();
+        return committed;
+      };
+      const auto second = commit_digit('2');
+      const auto third = commit_digit('3');
+      require(second != third, "The second and third numeric baselines must be distinct");
+      compose();
+      require(!release_shift(IBUS_Shift_L) && seen.committed.empty(),
+              "Unmatched Shift release selected a row");
+      require(!key(IBUS_Shift_L) && !key(IBUS_Shift_R, IBUS_SHIFT_MASK) &&
+                  !release_shift(IBUS_Shift_L) && !release_shift(IBUS_Shift_R) &&
+                  seen.committed.empty() && seen.input_enabled,
+              "Overlapping Shift keys selected a row or switched mode");
+      require(!key(IBUS_Shift_L) && !key(IBUS_Alt_L, IBUS_SHIFT_MASK) &&
+                  !release_shift(IBUS_Shift_L) && seen.committed.empty() && seen.input_enabled,
+              "Shift chord selected a row or switched mode");
+      for (guint sym : {IBUS_Shift_L, IBUS_Shift_R}) {
+        const auto &expected = sym == IBUS_Shift_L ? second : third;
+        require(!key(sym) && !key(sym, IBUS_SHIFT_MASK) && !release_shift(sym),
+                "Shift candidate tap intercepted the modifier stroke");
+        require(seen.committed == expected && seen.input_enabled,
+                "Shift candidate tap did not commit its visible slot");
+        seen.committed.clear();
+        if (sym == IBUS_Shift_L) compose();
+      }
+      invoke("Reset");
+      require(!key(IBUS_Shift_L) && !release_shift(IBUS_Shift_L) && seen.input_enabled,
+              "Shift candidate binding enabled language toggle");
+      finish();
+      std::cout << "IBus 左右 Shift 选词通过\n";
+      return 0;
+    }
     if (cantonese_reading) {
       const auto dictionaries = root / "language-dictionaries";
       std::filesystem::create_directory(dictionaries);

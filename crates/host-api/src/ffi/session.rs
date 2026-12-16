@@ -123,6 +123,10 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
         crate::quanpin_autocorrect_types(&applied),
     )
     .map_err(|e| e.to_string())?;
+    engine.set_prediction_once(crate::prediction_once(
+        crate::ffi::host::compiled_platform(),
+        &applied,
+    ));
     // 设置宿主据此判断下载的词库代次是否已经生效。写不进状态目录（例如 iOS 键盘没有完全访问）时设置页退回原来的判断，不影响输入，所以不让会话因此失败；只读宿主干脆不写。
     if let Some(state) = state_root
         .as_deref()
@@ -171,6 +175,10 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
     runtime.set_backspace_reverts_selection(applied.backspace_reverts_selection);
     runtime.set_escape_keeps_selected_word(applied.escape_keeps_selected_word);
     runtime.set_left_right_navigation(applied.navigation.left_right);
+    runtime.set_prediction_space_selects(crate::prediction_space_selects(
+        crate::ffi::host::compiled_platform(),
+        &applied,
+    ));
     runtime.set_vertical_candidates(crate::host_vertical_candidates(applied.candidate_layout));
     runtime.set_wubi_auto_commit_unique(applied.wubi_auto_commit_unique);
     runtime.set_wubi_fifth_code_top_commit(applied.wubi_fifth_code_top_commit);

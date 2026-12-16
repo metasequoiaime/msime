@@ -6,8 +6,9 @@ mod ranking;
 
 use super::input::InputSession;
 use crate::pinyin::glide::{
-    decode_glide, rank_by_dictionary, GlideKeyboard, GlideMatcher, GlidePoint,
+    decode_glide, decode_two_key_glide, rank_by_dictionary, GlideKeyboard, GlideMatcher, GlidePoint,
 };
+use crate::shuangpin::utils::is_accepted_syllable_code;
 use crate::types::{CandidateSource, KeyResult, LocalInputMode, SchemeType, WordItem};
 
 /// 几何交给词典排序的候选串数；共线的键（`zhong` 与 `zong`）要求第二、第三名也留下。
@@ -141,10 +142,13 @@ impl InputSession {
 
     pub(super) fn glide(&mut self, keyboard: &GlideKeyboard, points: &[GlidePoint]) -> KeyResult {
         self.exit_date_time_menu();
-        if self.dedicated_english
-            || self.local_mode != LocalInputMode::None
-            || self.scheme() != SchemeType::Quanpin
-        {
+        if self.dedicated_english || self.local_mode != LocalInputMode::None {
+            return KeyResult::unhandled();
+        }
+        if self.scheme() == SchemeType::Shuangpin {
+            return self.shuangpin_glide(keyboard, None, points);
+        }
+        if self.scheme() != SchemeType::Quanpin {
             return KeyResult::unhandled();
         }
         // 一笔滑行写进组字，与键入字母一样先退出整句改字。
@@ -158,7 +162,66 @@ impl InputSession {
         self.insert_glide_letters(&best.letters)
     }
 
-    /// 把 `letters`（小写、非空）写到光标处。新组字的第一个字母按打字的方式输入，所以它的开始和打字时一样；滑进已有组字时，凡是挨着其他字母的一侧都加 `'` 隔开，两次滑行不会被读成一个音节（先 `xi` 再 `an` 仍是 `xi'an`）。
+    pub(super) fn glide_with_final_key(
+        &mut self,
+        keyboard: &GlideKeyboard,
+        semicolon: (f32, f32),
+        points: &[GlidePoint],
+    ) -> KeyResult {
+        if self.dedicated_english || self.local_mode != LocalInputMode::None {
+            return KeyResult::unhandled();
+        }
+        if self.scheme() == SchemeType::Shuangpin {
+            if !self.shuangpin_profile().uses_semicolon_key() {
+                return KeyResult::unhandled();
+            }
+            self.exit_date_time_menu();
+            return self.shuangpin_glide(keyboard, Some(semicolon), points);
+        }
+        if self.scheme() != SchemeType::Cantonese {
+            return KeyResult::unhandled();
+        }
+        let Some(codes) = self.engine.cantonese_glide_codes() else {
+            return KeyResult::unhandled();
+        };
+        let hypotheses = decode_two_key_glide(keyboard, Some(semicolon), points, 1, codes);
+        let Some(best) = hypotheses.first() else {
+            return KeyResult::unhandled();
+        };
+        self.leave_conversion();
+        self.insert_glide_letters(&best.letters)
+    }
+
+    fn shuangpin_glide(
+        &mut self,
+        keyboard: &GlideKeyboard,
+        semicolon: Option<(f32, f32)>,
+        points: &[GlidePoint],
+    ) -> KeyResult {
+        let profile = self.shuangpin_profile();
+        let finals = if semicolon.is_some() {
+            &b"abcdefghijklmnopqrstuvwxyz;"[..]
+        } else {
+            &b"abcdefghijklmnopqrstuvwxyz"[..]
+        };
+        let codes = (b'a'..=b'z').flat_map(|initial| {
+            finals.iter().filter_map(move |&final_key| {
+                let code = [initial, final_key];
+                std::str::from_utf8(&code)
+                    .ok()
+                    .filter(|text| is_accepted_syllable_code(text, profile))
+                    .map(|_| code)
+            })
+        });
+        let hypotheses = decode_two_key_glide(keyboard, semicolon, points, 1, codes);
+        let Some(best) = hypotheses.first() else {
+            return KeyResult::unhandled();
+        };
+        self.leave_conversion();
+        self.insert_glide_letters(&best.letters)
+    }
+
+    /// 把首键为小写字母的组码写到光标处。新组字的第一个字母按打字的方式输入。滑进已有组字时，挨着其他字母的一侧加 `'`，两次滑行各自成段（先 `xi` 再 `an` 仍是 `xi'an`）。
     fn insert_glide_letters(&mut self, letters: &str) -> KeyResult {
         let Some((&first, rest)) = letters.as_bytes().split_first() else {
             return KeyResult::unhandled();

@@ -60,7 +60,7 @@ function fixture() {
     initial.ready && initial.threshold === 24 && f.writes() === 0,
     "首次打开只回读默认值，不把缺字段写成默认值",
   );
-  for (let value = 14; value <= 48; value += 2) {
+  for (let value = 14; value <= 64; value += 2) {
     const result = f.store.write(value);
     check(
       result.ready && result.threshold === value && result.error === "",
@@ -118,7 +118,7 @@ for (const kind of ["disk", "conflict"]) {
     check(f.current().preferences["synthetic_concurrent"] === true, "保留并发写入的字段");
 }
 
-for (const value of [-1, 0, 12, 13, 15, 25, 49, 50, 14.5, Number.NaN, Infinity]) {
+for (const value of [-1, 0, 12, 13, 15, 25, 65, 66, 14.5, Number.NaN, Infinity]) {
   const f = fixture();
   const result = f.store.write(value);
   check(

@@ -1410,6 +1410,7 @@ function Save-Window($element, [string]$file) {
     }
 }
 . (Join-Path $PSScriptRoot 'settings_quick_phrase.ps1')
+. (Join-Path $PSScriptRoot 'settings_webdav_ui.ps1')
 try {
     New-Item -ItemType Directory -Force $state | Out-Null
     $env:MSIME_CLIENT_STATE_DIR = $state
@@ -1485,6 +1486,9 @@ try {
                 if ($page -eq 'account' -and $introName -ne '管理账号与跨设备设置同步。') { throw "Account page intro does not follow macOS: '$introName'" }
                 # 再等一轮呈现，避免 UIA 树已经更新而屏幕仍是上一页的画面。
                 Start-Sleep -Milliseconds 500
+                if ($page -eq 'account' -and $theme -eq 'light' -and $width -eq 1000) {
+                    Assert-SettingsWebDav $window
+                }
                 if ($page -eq 'clip') {
                     # 照 macOS 分「设置」「历史记录」两个标签，打开时是「设置」：这里有开关和云剪贴板，没有历史条目。
                     Select-PageTab $window 'clip-tab-clipboard' '历史记录上限'

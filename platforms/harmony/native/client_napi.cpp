@@ -1701,6 +1701,18 @@ static napi_value Glide(napi_env env, napi_callback_info info) {
         handle, reinterpret_cast<const uint8_t *>(request.data()), request.size()));
 }
 
+static napi_value DoubleSpacePeriod(napi_env env, napi_callback_info info) {
+    std::vector<napi_value> argv;
+    uint32_t elapsed = 0;
+    uint32_t preceding = 0;
+    bool english = false;
+    if (!arguments(env, info, 3, argv) || !argumentUint32(env, argv[0], elapsed)
+            || !argumentUint32(env, argv[1], preceding) || !argumentFlag(env, argv[2], english)) {
+        return invalid(env, "Invalid double-space context");
+    }
+    return response(env, msime_client_double_space_period(elapsed, preceding, english));
+}
+
 static napi_value PunctuationWithContext(napi_env env, napi_callback_info info) {
     std::vector<napi_value> argv;
     uint64_t handle = 0;
@@ -2189,6 +2201,7 @@ static napi_value Init(napi_env env, napi_value exports) {
         ENTRY("touchCharacter", TouchCharacter),
         ENTRY("gridKey", GridKey),
         ENTRY("glide", Glide),
+        ENTRY("doubleSpacePeriod", DoubleSpacePeriod),
         ENTRY("punctuationWithContext", PunctuationWithContext),
         ENTRY("balancePairedPunctuationAfterAutoClose", BalancePairedPunctuationAfterAutoClose),
         ENTRY("command", Command),

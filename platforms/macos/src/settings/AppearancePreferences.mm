@@ -1179,6 +1179,7 @@ static NSArray<NSString *> *PinyinSpellings(NSString *text) {
     NSNumber *_sharedShowsCandidateStatus;
     NSNumber *_sharedShowsAppLogo;
     NSNumber *_sharedShowsCandidatePageNumber;
+    NSString *_sharedCandidateCorrectionDisplay;
     NSNumber *_sharedExpandCandidates;
     NSNumber *_sharedShowsCandidateExpandButton;
     NSNumber *_sharedFontSize;
@@ -1975,6 +1976,9 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
 - (BOOL)showsCandidatePageNumber {
     if (_sharedShowsCandidatePageNumber) return _sharedShowsCandidatePageNumber.boolValue;
     return [_defaults objectForKey:CandidatePageNumberKey] == nil ? YES : [_defaults boolForKey:CandidatePageNumberKey];
+}
+- (NSString *)candidateCorrectionDisplay {
+    return _sharedCandidateCorrectionDisplay ?: @"full";
 }
 - (void)setShowsCandidatePageNumber:(BOOL)value {
     _sharedShowsCandidatePageNumber = nil;
@@ -3426,6 +3430,9 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
     if (LocalModeBoolean(candidateStatus)) _sharedShowsCandidateStatus = candidateStatus;
     id pageNumber = preferences[@"show_candidate_page_number"];
     if (LocalModeBoolean(pageNumber)) _sharedShowsCandidatePageNumber = pageNumber;
+    id correctionDisplay = preferences[@"candidate_correction_display"];
+    _sharedCandidateCorrectionDisplay = [correctionDisplay isEqual:@"marker"] ? @"marker" :
+        [correctionDisplay isEqual:@"hidden"] ? @"hidden" : nil;
     id expandCandidates = preferences[@"expand_candidates"];
     if (LocalModeBoolean(expandCandidates)) _sharedExpandCandidates = expandCandidates;
     id expandButton = preferences[@"show_candidate_expand_button"];
