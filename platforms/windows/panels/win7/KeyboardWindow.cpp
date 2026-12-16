@@ -1,4 +1,5 @@
 #include "KeyboardWindow.h"
+#include "../../settings/SettingsDocumentFile.h"
 #include "PanelContext.h"
 #include "../../settings/win7/KeyboardSkin.h"
 #include "../../settings/win7/SurfaceLauncher.h"
@@ -15,6 +16,8 @@ namespace msime::windows::win7 {
 namespace {
 namespace shared = msime::settings::win7;
 constexpr UINT completed_message = WM_APP + 80;
+constexpr UINT reopened_message = WM_APP + 81;
+constexpr UINT_PTR preferences_timer = 1;
 constexpr wchar_t window_class[] = L"MSIME.Windows7Keyboard" MSIME_EDITION_NAME_SUFFIX;
 struct Configuration {
   Json preferences, theme;
@@ -67,16 +70,54 @@ struct KeyboardWindow::State {
   HWND host = nullptr; HINSTANCE instance = nullptr; HFONT font = nullptr; UINT dpi = USER_DEFAULT_SCREEN_DPI;
   bool quit = false, ready = false, initially_loaded = false;
   Foreground foreground; SendKeys send; OpenSurface open; std::unique_ptr<Worker> worker;
+  const Surface surface;
+  SendGrouped grouped;
+  std::filesystem::path preferences_file, layout_file;
+  std::filesystem::file_time_type preferences_written{};
   keyboard::Rows rows; keyboard::Modifiers modifiers; Configuration configuration;
   std::string active_layout = "twenty_six_key";
   std::map<int,HWND> controls; std::map<int,keyboard::Key> keys;
   COLORREF background = RGB(228,230,234), key_color = RGB(255,255,255), function_color = RGB(200,204,211), text_color = RGB(26,26,26), accent = RGB(0,100,70);
   HBRUSH background_brush = nullptr;
-  State(Foreground probe, SendKeys sink, OpenSurface opener) : foreground(std::move(probe)), send(std::move(sink)), open(std::move(opener)) {}
+  State(Foreground probe, SendKeys sink, OpenSurface opener, Surface mode, SendGrouped grouped_sink)
+      : foreground(std::move(probe)), send(std::move(sink)), open(std::move(opener)),
+        surface(mode), grouped(std::move(grouped_sink)) {}
   ~State() { worker.reset(); if (host && IsWindow(host)) DestroyWindow(host); if (font) DeleteObject(font); if (background_brush) DeleteObject(background_brush); }
   int px(int value) const { return MulDiv(value,static_cast<int>(dpi),USER_DEFAULT_SCREEN_DPI); }
   HWND get(int id) const { const auto found = controls.find(id); return found == controls.end() ? nullptr : found->second; }
   void notice(const wchar_t* title) { SetWindowTextW(get(keyboard_panel_status),title); }
+  bool modern() const { return surface == Surface::Modern; }
+  void track_preferences() {
+    if (preferences_file.empty()) return;
+    std::error_code error;
+    const auto written = std::filesystem::last_write_time(preferences_file, error);
+    if (written == preferences_written) return;
+    preferences_written = written;
+    worker->submit();
+  }
+  std::string preferred_layout(const Json& preferences) const {
+    if (!preferences.is_object()) return {};
+    const auto layout = preferences.value("touch_keyboard_layout", std::string("twenty_six_key"));
+    if (!modern() || layout == "nine_key" || layout == "nine_key_shuangpin") return layout;
+    return "twenty_six_key";
+  }
+  std::string initial_layout(const std::string& preferred) const {
+    if (!modern() || layout_file.empty()) return preferred;
+    const auto bytes = msime::settings::read_settings_document(layout_file, 256);
+    if (!bytes) return preferred;
+    const auto document = Json::parse(*bytes, nullptr, false);
+    if (!document.is_object() || document.value("saved_preference", Json()) != preferred) return preferred;
+    const auto layout = document.value("layout", Json());
+    if (layout == "twenty_six_key" || layout == "eighteen_key" ||
+        layout == "nine_key" || layout == "nine_key_shuangpin") return layout.get<std::string>();
+    return preferred;
+  }
+  void save_layout(const std::string& preferred) {
+    if (!modern()) return;
+    const auto document = Json{{"saved_preference", preferred}, {"layout", active_layout}}.dump();
+    if (!msime::settings::write_settings_document(layout_file, document))
+      notice(L"本次键面已切换，未能保存下次使用的键面。");
+  }
   HWND target() const {
     const auto current = foreground ? foreground() : GetForegroundWindow();
     if (!current || !IsWindow(current) || GetAncestor(current,GA_ROOT) == host) return nullptr;
@@ -93,11 +134,25 @@ struct KeyboardWindow::State {
     if (!ready) return;
     if (key.modifier) { keyboard::toggle(key.code,modifiers); faces(); return; }
     const auto destination = target(); DWORD process = 0; const auto thread = destination ? GetWindowThreadProcessId(destination,&process) : 0;
-    const auto inputs = keyboard::sequence(key,modifiers); modifiers.shift = false; faces();
+    const auto key_modifiers = modifiers;
+    modifiers.shift = false; faces();
     DWORD current_process = 0;
     if (!destination || target() != destination || GetWindowThreadProcessId(destination,&current_process) != thread || current_process != process) {
       notice(L"未发送：请先点选要输入的编辑器，再点击键盘。"); return;
     }
+    if (key.grouped_letter) {
+      if (key_modifiers.ctrl || key_modifiers.alt || key_modifiers.win) {
+        notice(L"十八键组码不使用组合修饰键。");
+        return;
+      }
+      const auto result = grouped ? grouped(key.grouped_letter) :
+          msime_client_windows_grouped_panel_key(static_cast<uint8_t>(key.grouped_letter));
+      if (result == 1) notice((L"已发送：" + key.label).c_str());
+      else if (result == -1) notice(L"未确认十八键组码是否送达，请先查看当前组字。");
+      else notice(L"当前编辑器未接通十八键全拼。");
+      return;
+    }
+    const auto inputs = keyboard::sequence(key, key_modifiers);
     // 一次提交，失败不重放；系统返回部分发送时只释放尚未释放的按键，避免修饰键卡住。
     const UINT sent = send ? send(destination,inputs) : SendInput(static_cast<UINT>(inputs.size()),const_cast<INPUT*>(inputs.data()),sizeof(INPUT));
     if (sent != inputs.size()) {
@@ -147,10 +202,15 @@ struct KeyboardWindow::State {
     for (const auto& entry : keys) { DestroyWindow(get(entry.first)); controls.erase(entry.first); }
     keys.clear(); modifiers = {};
     if (active_layout == "twenty_six_key") rows = keyboard::full_rows();
+    else if (active_layout == "eighteen_key") rows = keyboard::eighteen_rows();
     else rows = keyboard::nine_rows(active_layout == "nine_key_shuangpin" && configuration.hints ? *configuration.hints : std::map<WORD,std::wstring>{});
     int id = keyboard_panel_first_key;
     for (const auto& row : rows) for (const auto& key : row) { keys.emplace(id,key); button(id,L""); ++id; }
-    SetWindowTextW(get(keyboard_panel_layout),active_layout == "twenty_six_key" ? L"切换九键" : L"切换全键盘"); faces(); layout(); enable();
+    const wchar_t* next = active_layout == "twenty_six_key" ? L"切换九键" : L"切换全键盘";
+    if (modern() && active_layout == "twenty_six_key") next = L"切换十八键";
+    if (active_layout == "eighteen_key") next = L"切换九键";
+    SetWindowTextW(get(keyboard_panel_layout), next);
+    faces(); layout(); enable();
   }
   void enable() {
     for (const auto& entry : keys) EnableWindow(get(entry.first),ready && (active_layout != "nine_key_shuangpin" || configuration.hints.has_value()));
@@ -161,8 +221,10 @@ struct KeyboardWindow::State {
   void refresh() { ready = false; enable(); notice(L"正在读取已应用的键盘设置…"); worker->submit(); }
   void complete() {
     auto result = worker->take(); if (!result) return;
-    const auto previous_layout = configuration.preferences.is_object() ? configuration.preferences.value("touch_keyboard_layout",std::string{}) : std::string{};
+    const auto previous_layout = preferred_layout(configuration.preferences);
     const auto previous_height = configuration.preferences.is_object() ? configuration.preferences.value("touch_keyboard_height_adjustment",0) : 0;
+    const auto previous_active = active_layout;
+    const auto previous_hints = configuration.hints;
     configuration = std::move(*result);
     if (!configuration.preferences.is_object() || !configuration.theme.is_object()) {
       // 失败撤销旧键面，不用旧配置继续输入；刷新入口保持可用。
@@ -170,8 +232,9 @@ struct KeyboardWindow::State {
       notice(L"键盘设置无法读取，按键已停用；请刷新重试。"); return;
     }
     ready = true;
-    const auto preferred = configuration.preferences.value("touch_keyboard_layout",std::string("twenty_six_key"));
-    if (!initially_loaded || preferred != previous_layout) active_layout = preferred;
+    const auto preferred = preferred_layout(configuration.preferences);
+    if (!initially_loaded) active_layout = initial_layout(preferred);
+    else if (preferred != previous_layout) active_layout = preferred;
     const auto palette = configuration.theme.value("keyboard",Json::object());
     background = color(palette,"background",RGB(228,230,234)); key_color = color(palette,"key",RGB(255,255,255));
     function_color = color(palette,"function_key",RGB(200,204,211)); text_color = color(palette,"text",RGB(26,26,26));
@@ -189,7 +252,10 @@ struct KeyboardWindow::State {
     if (font) DeleteObject(font);
     font = CreateFontW(-px(12),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH,configuration.look.mono() ? L"Consolas" : L"Segoe UI");
     for (const auto& control : controls) SendMessageW(control.second,WM_SETFONT,reinterpret_cast<WPARAM>(font),TRUE);
-    initially_loaded = true; rebuild(); InvalidateRect(host,nullptr,TRUE);
+    if (!modern() || !initially_loaded || previous_active != active_layout ||
+        (active_layout == "nine_key_shuangpin" && previous_hints != configuration.hints)) rebuild();
+    else { layout(); enable(); }
+    initially_loaded = true; InvalidateRect(host,nullptr,TRUE);
     notice(active_layout == "nine_key_shuangpin" && !configuration.hints ? L"九键双拼键面无法读取，按键已停用；请刷新重试。" : L"先点选编辑器，再点击按键；拖动标题栏可移动键盘。");
   }
   void command(int id, int notification, HWND source) {
@@ -202,9 +268,16 @@ struct KeyboardWindow::State {
     if (id == keyboard_panel_refresh) { refresh(); return; }
     if (!ready) return;
     if (id == keyboard_panel_layout) {
-      const auto preferred = configuration.preferences.value("touch_keyboard_layout",std::string("twenty_six_key"));
-      active_layout = active_layout == "twenty_six_key" ? preferred == "nine_key_shuangpin" ? preferred : "nine_key" : "twenty_six_key";
-      rebuild(); notice(active_layout == "nine_key_shuangpin" && !configuration.hints ? L"九键双拼键面无法读取，按键已停用。" : L"已切换键面，输入方案保持原设置。"); return;
+      const auto preferred = preferred_layout(configuration.preferences);
+      if (modern() && active_layout == "twenty_six_key") active_layout = "eighteen_key";
+      else if (active_layout == "twenty_six_key" || active_layout == "eighteen_key")
+        active_layout = preferred == "nine_key_shuangpin" ? preferred : "nine_key";
+      else active_layout = "twenty_six_key";
+      rebuild();
+      notice(active_layout == "nine_key_shuangpin" && !configuration.hints ?
+          L"九键双拼键面无法读取，按键已停用。" : L"已切换键面，输入方案保持原设置。");
+      save_layout(preferred);
+      return;
     }
     const auto found = keys.find(id); if (found != keys.end()) press(found->second);
   }
@@ -270,6 +343,13 @@ struct KeyboardWindow::State {
     case WM_ERASEBKGND: { RECT area{}; GetClientRect(window,&area); if (shared::keyboard_skin::start()) { Gdiplus::Graphics graphics(reinterpret_cast<HDC>(wparam)); shared::keyboard_skin::background(graphics,Gdiplus::RectF(0,0,static_cast<float>(area.right),static_cast<float>(area.bottom)),state->configuration.look,state->dpi / 96.0f); } return TRUE; }
     case WM_CTLCOLORSTATIC: SetTextColor(reinterpret_cast<HDC>(wparam),state->text_color); SetBkColor(reinterpret_cast<HDC>(wparam),state->background); return reinterpret_cast<LRESULT>(state->background_brush ? state->background_brush : GetSysColorBrush(COLOR_BTNFACE));
     case completed_message: state->complete(); return 0;
+    case WM_TIMER: if (wparam == preferences_timer) state->track_preferences(); return 0;
+    case reopened_message:
+      if (state->modern()) {
+        if (IsIconic(window)) ShowWindow(window, SW_SHOWNOACTIVATE);
+        SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+      }
+      return 0;
     case WM_CLOSE: DestroyWindow(window); return 0;
     case WM_DESTROY: state->worker.reset(); if (state->quit) PostQuitMessage(0); return 0;
     case WM_NCDESTROY: state->host = nullptr; SetWindowLongPtrW(window,GWLP_USERDATA,0); break;
@@ -277,9 +357,22 @@ struct KeyboardWindow::State {
     return DefWindowProcW(window,message,wparam,lparam);
   }
 };
-KeyboardWindow::KeyboardWindow(Foreground foreground, SendKeys send, OpenSurface open) : state_(std::make_unique<State>(std::move(foreground),std::move(send),std::move(open))) {}
+KeyboardWindow::KeyboardWindow(Foreground foreground, SendKeys send, OpenSurface open, Surface surface, SendGrouped grouped)
+    : state_(std::make_unique<State>(std::move(foreground), std::move(send), std::move(open), surface, std::move(grouped))) {}
 KeyboardWindow::~KeyboardWindow() = default;
 HWND KeyboardWindow::handle() const { return state_->host; }
+int KeyboardWindow::run_modern(HINSTANCE instance, int show) {
+  const std::unique_ptr<void, decltype(&CloseHandle)> singleton(
+      CreateMutexW(nullptr, FALSE, L"Local\\MSIME.WindowsKeyboard" MSIME_EDITION_NAME_SUFFIX), CloseHandle);
+  if (!singleton) return 1;
+  if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    if (const auto existing = FindWindowW(window_class, nullptr)) PostMessageW(existing, reopened_message, 0, 0);
+    return 0;
+  }
+  KeyboardWindow window({}, {}, {}, Surface::Modern);
+  if (!window.create(instance)) return 1;
+  return window.run(show);
+}
 bool KeyboardWindow::create(HINSTANCE instance) {
   auto& state = *state_; state.instance = instance; state.dpi = compat::system_dpi();
   INITCOMMONCONTROLSEX common{sizeof(common),ICC_STANDARD_CLASSES}; if (!InitCommonControlsEx(&common)) return false;
@@ -296,6 +389,16 @@ bool KeyboardWindow::create(HINSTANCE instance) {
     state.controls[keyboard_panel_status] = CreateWindowExW(0,L"STATIC",L"",WS_CHILD | WS_VISIBLE,0,0,1,1,state.host,reinterpret_cast<HMENU>(keyboard_panel_status),instance,nullptr);
     SendMessageW(state.get(keyboard_panel_status),WM_SETFONT,reinterpret_cast<WPARAM>(state.font),FALSE);
     state.rebuild(); state.worker = std::make_unique<Worker>(state.host); state.refresh();
+    if (state.modern()) {
+      const auto directory = panel_context().directory;
+      if (directory.is_absolute()) {
+        state.preferences_file = directory / L"preferences.json";
+        state.layout_file = directory / L"screen-keyboard-panel-layout.json";
+        std::error_code error;
+        state.preferences_written = std::filesystem::last_write_time(state.preferences_file, error);
+        SetTimer(state.host, preferences_timer, 500, nullptr);
+      }
+    }
   } catch (const std::exception&) { return false; }
   return true;
 }

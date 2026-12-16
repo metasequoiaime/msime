@@ -753,9 +753,8 @@ if sed -n '/private EmojiCatalogModel.Page decodeEmojiPage/,/^    }$/p' \
   echo "Android emoji catalog responses must require a typed boolean ok field" >&2
   exit 1
 fi
-# Transition acknowledgements are native protocol values too. Do not let org.json accept strings
-# for deferred/handled flags or for the emoji page cursor's completion marker.
-if sed -n '/private void reloadPreferences/,/^    }$/p;/boolean apply(String response)/,/^    }$/p;/private EmojiCatalogModel.Page decodeEmojiPage/,/^    }$/p' \
+# 偏好刷新与表情游标不应把字符串转成布尔。组字转换的 `handled` 由设备冒烟检查。
+if sed -n '/private void reloadPreferences/,/^    }$/p;/private EmojiCatalogModel.Page decodeEmojiPage/,/^    }$/p' \
     "$repo_root/platforms/android/java/app/msime/android/core/MSIMEInputService.java" \
     | rg -n 'getBoolean\("(deferred|handled|complete)"\)|optBoolean\("(deferred|handled|complete)"'; then
   echo "Android transition and emoji cursor flags must require typed booleans" >&2
@@ -1277,11 +1276,10 @@ if [[ $(rg -c 's\.backspaceKey\(' "$layout_rows") != $(rg -c 's\.imeLetterRows\.
   echo "Every Android layout delete key must be bound through ImeLetterRows.bindBackspaceRepeat" >&2
   exit 1
 fi
-# 拼音九键的 1 键（@#）空闲时把常用标点放进候选条（ImeNineKeyQuickPunctuation），符号面板改从九键外框底行最左边的 符 打开（KeyboardActionRow.designEntries，KeyboardActionRowSmoke 覆盖排布）；这些标点只留到下一次 Engine 转换。候选条的接线在 InputMethodService 里，JVM 冒烟碰不到，这里钉住三处：1 键不再直接打开面板、apply() 收起标点、底行的 SYMBOL_PANEL 是 符 键。
+# `NineKeyEnglishDeviceSmoke` 验证常用标点在下一次引擎转换后收起。这里核对 1 键和底行符号键的入口。
 symbol_key_body=$(sed -n '/private void symbolKey(NineKeyLayout\.Key key) {$/,/^    }$/p' "$layout_rows")
 if ! rg -q 's\.imeNineKeyQuickPunctuation\.show\(\)' <<< "$symbol_key_body" \
   || rg -q 'showSymbolPanel' <<< "$symbol_key_body" \
-  || ! sed -n '/boolean apply(String response) throws JSONException {$/,/^    }$/p' "$account_service" | rg_q_stdin 'imeNineKeyQuickPunctuation\.clear\(\)' \
   || ! rg -q 'case SYMBOL_PANEL -> s\.symbolPanelButton;' "$repo_root/platforms/android/java/app/msime/android/core/ImeBottomRow.java"; then
   echo "The Android nine-key 1 key must lay quick punctuation into the candidate strip until the next Engine transition, and 符 must open the symbol panel from the bottom row" >&2
   exit 1

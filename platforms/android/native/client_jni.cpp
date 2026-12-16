@@ -790,6 +790,22 @@ JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_selectAnyCandid
     }
     return response(env, msime_client_select_any_candidate(static_cast<uint64_t>(handle), static_cast<uint64_t>(generation), static_cast<size_t>(index)));
 }
+JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_selectCheckedRaw(
+    JNIEnv *env, jclass, jlong handle, jlong generation, jlong index, jbyteArray text,
+    jint source, jboolean current_page_only) {
+    if (index < 0 || static_cast<uint64_t>(index) > std::numeric_limits<size_t>::max()
+        || source < 0 || source > std::numeric_limits<uint8_t>::max()) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), "Invalid candidate identity");
+        return nullptr;
+    }
+    const auto select = current_page_only ? msime_client_select_checked : msime_client_select_any_candidate_checked;
+    // 文本已经来自宿主候选快照，长度与当前候选的比对由共享入口负责。
+    return bounded_request(env, text, std::numeric_limits<jsize>::max(),
+        [&](const uint8_t *bytes, size_t length) {
+            return select(static_cast<uint64_t>(handle), static_cast<uint64_t>(generation),
+                static_cast<size_t>(index), bytes, length, static_cast<uint8_t>(source));
+        });
+}
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_pinCandidateRaw(JNIEnv *env, jclass, jlong handle, jlong generation, jlong index) {
     if (index < 0 || static_cast<uint64_t>(index) > std::numeric_limits<size_t>::max()) {
         env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), "Invalid candidate index");

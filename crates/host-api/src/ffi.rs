@@ -1367,7 +1367,11 @@ pub mod translation;
 pub mod user_words;
 pub mod voice;
 #[cfg(windows)]
+pub mod windows_grouped_key;
+#[cfg(windows)]
 pub mod windows_handwriting;
+#[cfg(windows)]
+pub mod windows_panel_paste;
 #[cfg(windows)]
 pub mod windows_voice;
 
@@ -1401,7 +1405,11 @@ pub use translation::*;
 pub use user_words::*;
 pub use voice::*;
 #[cfg(windows)]
+pub use windows_grouped_key::*;
+#[cfg(windows)]
 pub use windows_handwriting::*;
+#[cfg(windows)]
+pub use windows_panel_paste::*;
 #[cfg(windows)]
 pub use windows_voice::*;
 

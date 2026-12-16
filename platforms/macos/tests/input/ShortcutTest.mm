@@ -95,6 +95,7 @@ static void CheckMenu(NSMenu *menu, id controller) {
 @property(nonatomic) NSUInteger selectCalls;
 @property(nonatomic) uint64_t selectedGeneration;
 @property(nonatomic) NSUInteger selectedIndex;
+@property(nonatomic, copy) NSDictionary *displayedCandidate;
 @property(nonatomic) NSUInteger maintenanceCalls;
 @property(nonatomic) NSInteger maintenanceAction;
 @property(nonatomic) NSUInteger resetCacheCalls;
@@ -259,6 +260,16 @@ static void CheckMenu(NSMenu *menu, id controller) {
     self.finishCallsAtSelect = self.finishPauseRerankCalls;
     [self recordCall:@"select"];
     return nil;
+}
+- (NSDictionary *)selectAnyCandidateGeneration:(uint64_t)generation index:(NSUInteger)index error:(NSError **)error {
+    return [self selectGeneration:generation index:index error:error];
+}
+- (NSDictionary *)selectDisplayedCandidate:(NSDictionary *)candidate currentPageOnly:(BOOL)currentPageOnly error:(NSError **)error {
+    self.displayedCandidate = candidate;
+    NSDictionary *identifier = candidate[@"id"];
+    return currentPageOnly
+        ? [self selectGeneration:[identifier[@"generation"] unsignedLongLongValue] index:[identifier[@"index"] unsignedIntegerValue] error:error]
+        : [self selectAnyCandidateGeneration:[identifier[@"generation"] unsignedLongLongValue] index:[identifier[@"index"] unsignedIntegerValue] error:error];
 }
 - (NSDictionary *)selectEdgeGeneration:(uint64_t)generation index:(NSUInteger)index edge:(uint8_t)edge error:(NSError **)error {
     (void)error; ++self.edgeCalls; self.lastEdge = edge; self.edgeGeneration = generation; self.edgeIndex = index;
@@ -7986,6 +7997,7 @@ static void TestShiftTapCandidateSelection() {
         MSIMECandidateButton *button = [MSIMECandidateButton new];
         button.tag = (NSInteger)slot;
         button.candidateID = @{@"session": @1, @"generation": @(generation), @"index": @(slot + 10)};
+        button.candidateSelection = @{@"id": button.candidateID, @"text": @"合成候选", @"source": @0};
         [panel.contentView addSubview:button];
         [buttons addObject:button];
     }
@@ -8010,6 +8022,7 @@ static void TestShiftTapCandidateSelection() {
     };
     assert(tapShift(56));
     assert(session.selectCalls == 1 && session.selectedGeneration == generation && session.selectedIndex == 11);
+    assert([session.displayedCandidate isEqual:buttons[1].candidateSelection]);
     assert(tapShift(60));
     assert(session.selectCalls == 2 && session.selectedIndex == 12 && !prefs.englishMode);
 
@@ -9303,6 +9316,18 @@ static void TestRealSessionComposition() {
     // The editor shows the composition while it is being typed, not only once it ends.
     assert([client.marked isEqual:@"U4e2d"]);
     assert(client.insertions.count == 0);
+
+    NSDictionary *resolvedView = [session viewWithError:&error];
+    assert(resolvedView && !error);
+    NSDictionary *visibleRow = [resolvedView[@"candidates"] firstObject];
+    assert([visibleRow[@"text"] isEqual:@"中"]);
+    for (NSDictionary *change in @[@{@"text": @"合成替代词"}, @{@"source": @([visibleRow[@"source"] unsignedCharValue] ^ 1)}]) {
+        NSMutableDictionary *mismatched = [visibleRow mutableCopy];
+        [mismatched addEntriesFromDictionary:change];
+        NSError *selectionError = nil;
+        assert(![session selectDisplayedCandidate:mismatched currentPageOnly:YES error:&selectionError]);
+        assert(selectionError && [[session viewWithError:nil] isEqual:resolvedView]);
+    }
 
     // Space commits what the engine resolved the code point to, and the marked text goes with it.
     assert([controller handleEvent:ModeKey(49, 0, NO) client:client]);
@@ -17381,7 +17406,7 @@ int main(int argc, char **argv) {
         [controller renderCandidates];
         assert(PageButton(layoutPanel.contentView, -1) == nil);
         assert(PageButton(layoutPanel.contentView, -2) == nil);
-        pageView[@"candidates"] = @[@{@"text": @"测试", @"highlighted": @YES, @"id": @{@"session": @1, @"generation": @2, @"index": @0}}, @{@"text": @"布局", @"highlighted": @NO, @"id": @{@"session": @1, @"generation": @2, @"index": @1}}];
+        pageView[@"candidates"] = @[@{@"text": @"测试", @"source": @0, @"highlighted": @YES, @"id": @{@"session": @1, @"generation": @2, @"index": @0}}, @{@"text": @"布局", @"highlighted": @NO, @"id": @{@"session": @1, @"generation": @2, @"index": @1}}];
         [controller setValue:pageView forKey:@"view"];
         [controller renderCandidates];
         CGFloat verticalHeight = layoutPanel.frame.size.height;
@@ -17401,6 +17426,7 @@ int main(int argc, char **argv) {
         const NSUInteger finishesBeforeKeyboard = session.finishPauseRerankCalls;
         assert([controller handleEvent:candidateKey(18, @"1") client:client]);
         assert(session.selectCalls == selectedCallsBeforeKeyboard + 1 && session.selectedGeneration == 2 && session.selectedIndex == 0);
+        assert([session.displayedCandidate[@"text"] isEqual:@"测试"] && [session.displayedCandidate[@"source"] isEqual:@0]);
         assert(session.finishCallsAtSelect == finishesBeforeKeyboard);
         // Slot 3 has no button in the painted panel. The key is consumed rather than selecting anything or
         // falling through to Engine numeric input, which would type a literal 3 into the composition.
