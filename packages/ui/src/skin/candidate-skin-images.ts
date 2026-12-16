@@ -1,9 +1,33 @@
 import { bytesToBase64 } from "../core/base64";
+import type { SettingsText } from "../settings/settings-language";
 import { canvasToBytes } from "../core/canvas-to-bytes";
 import { limits, type DraftImage } from "./candidate-skin-draft";
 
-/** 一张图片读不进草稿的原因，已经是给用户看的话。 */
-export class DraftImageError extends Error {}
+const imageErrors = {
+  decode: ["这张图片无法解码，可能已损坏。", "This image could not be decoded. It may be damaged."],
+  type: ["只支持 PNG、JPEG、GIF 和 WebP 图片。", "Choose a PNG, JPEG, GIF, or WebP image."],
+  animation: [
+    "动图超过 1 MB 或边长超过 2048 像素，请先压缩后再选。",
+    "Compress the animation to 1 MB or less and at most 2048 pixels per side, then choose it again.",
+  ],
+  compression: ["无法压缩这张图片。", "Could not compress this image."],
+  size: [
+    "这张图片太大，缩小后仍超过 1 MB，请换一张。",
+    "This image is still larger than 1 MB after resizing. Choose a smaller one.",
+  ],
+} as const;
+
+/** 保留图片失败原因，界面显示时再使用当前应用语言。 */
+export class DraftImageError extends Error {
+  constructor(readonly issue: keyof typeof imageErrors) {
+    super(imageErrors[issue][0]);
+  }
+
+  localizedMessage(text: SettingsText): string {
+    const [chinese, english] = imageErrors[this.issue];
+    return text(chinese, english);
+  }
+}
 
 const signatures: [DraftImage["contentType"], (bytes: Uint8Array) => boolean][] = [
   ["image/png", (bytes) => startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
@@ -70,10 +94,9 @@ async function decode(url: string): Promise<HTMLImageElement> {
   try {
     await image.decode();
   } catch {
-    throw new DraftImageError("这张图片无法解码，可能已损坏。");
+    throw new DraftImageError("decode");
   }
-  if (!image.naturalWidth || !image.naturalHeight)
-    throw new DraftImageError("这张图片无法解码，可能已损坏。");
+  if (!image.naturalWidth || !image.naturalHeight) throw new DraftImageError("decode");
   return image;
 }
 
@@ -85,7 +108,7 @@ async function decode(url: string): Promise<HTMLImageElement> {
 export async function readDraftImage(file: Blob & { name?: string }): Promise<DraftImage> {
   const source = new Uint8Array(await file.arrayBuffer());
   const type = sniffImageType(source);
-  if (!type) throw new DraftImageError("只支持 PNG、JPEG、GIF 和 WebP 图片。");
+  if (!type) throw new DraftImageError("type");
   const fileName = file.name || "image";
   const animated = isAnimatedImage(source, type);
   const data = bytesToBase64(source);
@@ -104,7 +127,7 @@ export async function readDraftImage(file: Blob & { name?: string }): Promise<Dr
       height: image.naturalHeight,
       animated,
     };
-  if (animated) throw new DraftImageError("动图超过 1 MB 或边长超过 2048 像素，请先压缩后再选。");
+  if (animated) throw new DraftImageError("animation");
   const output = type === "image/png" ? "image/png" : "image/jpeg";
   let scale = Math.min(1, limits.imageSide / Math.max(image.naturalWidth, image.naturalHeight));
   for (let attempt = 0; attempt < 12; attempt++) {
@@ -112,12 +135,12 @@ export async function readDraftImage(file: Blob & { name?: string }): Promise<Dr
     canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext("2d");
-    if (!context) throw new DraftImageError("无法压缩这张图片。");
+    if (!context) throw new DraftImageError("compression");
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     const bytes = await canvasToBytes(canvas, {
       type: output,
       quality: output === "image/jpeg" ? 0.88 : undefined,
-      createError: () => new DraftImageError("无法压缩这张图片。"),
+      createError: () => new DraftImageError("compression"),
     });
     if (bytes.length <= limits.imageBytes)
       return {
@@ -131,5 +154,5 @@ export async function readDraftImage(file: Blob & { name?: string }): Promise<Dr
       };
     scale *= 0.8;
   }
-  throw new DraftImageError("这张图片太大，缩小后仍超过 1 MB，请换一张。");
+  throw new DraftImageError("size");
 }

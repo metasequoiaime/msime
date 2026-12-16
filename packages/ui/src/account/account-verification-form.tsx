@@ -1,4 +1,5 @@
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "../settings/settings-language";
 import { isComposingKeyEvent } from "../core/ime-key-event";
 import { AccountInputField } from "./account-input-field";
 import { AccountVerificationCodeField } from "./account-verification-code-field";
@@ -31,26 +32,30 @@ export function AccountVerificationForm({
   onRequestCode: () => void;
   onSignIn: () => void;
 }) {
+  const text = useSettingsText();
   const { channel, target, updateTarget, code, setCode, challenge, resendSeconds, expired } =
     verification;
   if (!channel) return null;
 
   const sheet = variant === "sheet";
-  const targetLabel = channel === "email" ? "邮箱地址" : "手机号（含国家区号）";
+  const targetLabel =
+    channel === "email"
+      ? text("邮箱地址", "Email address")
+      : text("手机号（含国家区号）", "Phone number with country code");
   const requestLabel =
     resendSeconds > 0
-      ? `${resendSeconds} 秒后可重新发送`
+      ? text(`${resendSeconds} 秒后可重新发送`, `Resend in ${resendSeconds}s`)
       : sheet
         ? challenge
-          ? "重新发送验证码"
-          : "发送验证码"
-        : "获取验证码";
+          ? text("重新发送验证码", "Resend code")
+          : text("发送验证码", "Send code")
+        : text("获取验证码", "Get code");
   const codeControls = (
     <>
       <AccountVerificationCodeField
         className={sheet ? account.sheetInput : undefined}
         visuallyHiddenLabel={sheet}
-        placeholder={sheet ? "6 位验证码" : undefined}
+        placeholder={sheet ? text("6 位验证码", "6-digit code") : undefined}
         value={code}
         disabled={busy}
         onKeyDown={(event) => {
@@ -65,7 +70,13 @@ export function AccountVerificationForm({
         action={onSignIn}
         className={sheet ? account.sheetPrimary : account.submit}
         disabled={busy || expired || !/^\d{6}$/.test(code)}
-        label={expired ? "验证码已过期，请重新获取" : busy ? "正在登录…" : "登录"}
+        label={
+          expired
+            ? text("验证码已过期，请重新获取", "Code expired. Request a new one")
+            : busy
+              ? text("正在登录…", "Signing in…")
+              : text("登录", "Sign in")
+        }
       />
     </>
   );
@@ -95,7 +106,10 @@ export function AccountVerificationForm({
       <p
         className={sheet ? `${account.sheetHint} text-center` : `${account.muted} m-0 text-center`}
       >
-        验证码只用于本次登录，请勿向他人透露。
+        {text(
+          "验证码只用于本次登录，请勿向他人透露。",
+          "Use this code only to sign in. Keep it private.",
+        )}
       </p>
     </>
   );

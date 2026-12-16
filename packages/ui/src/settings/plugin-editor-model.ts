@@ -5,31 +5,48 @@ import type {
   PluginKind,
   PluginPhrase,
 } from "./plugin-types";
+import type { SettingsText } from "./settings-language";
+
+const chineseText: SettingsText = (chinese) => chinese;
 
 /** 编辑器能写的类型，按「新建插件」里列出的顺序，每种带一句给不读文档的人看的说明。 */
-export const AUTHORED_KINDS: readonly { kind: AuthoredKind; title: string; description: string }[] =
-  [
-    {
-      kind: "phrase_table",
-      title: "短语表",
-      description: "在 K 模式里输入编码，打出一段常用文字，例如输入 dz 打出家庭地址。",
-    },
-    {
-      kind: "command_table",
-      title: "指令表",
-      description: "按 / 再输入指令字母，插入签名、当天日期这类模板文字。",
-    },
-    {
-      kind: "symbol_set",
-      title: "符号集",
-      description: "给符号面板加几组自己常用的符号或颜文字。",
-    },
-    {
-      kind: "wordbook",
-      title: "单词本",
-      description: "做一本自己的词书，在背单词里复习。",
-    },
-  ];
+export const AUTHORED_KINDS: readonly {
+  kind: AuthoredKind;
+  title: string;
+  englishTitle: string;
+  description: string;
+  englishDescription: string;
+}[] = [
+  {
+    kind: "phrase_table",
+    title: "短语表",
+    englishTitle: "Phrase table",
+    description: "在 K 模式里输入编码，打出一段常用文字，例如输入 dz 打出家庭地址。",
+    englishDescription: "Type a code in K mode to insert a phrase you use often.",
+  },
+  {
+    kind: "command_table",
+    title: "指令表",
+    englishTitle: "Command table",
+    description: "按 / 再输入指令字母，插入签名、当天日期这类模板文字。",
+    englishDescription:
+      "Type / and a command to insert a template such as a signature or today's date.",
+  },
+  {
+    kind: "symbol_set",
+    title: "符号集",
+    englishTitle: "Symbol set",
+    description: "给符号面板加几组自己常用的符号或颜文字。",
+    englishDescription: "Add your own groups of symbols or kaomoji to the symbol panel.",
+  },
+  {
+    kind: "wordbook",
+    title: "单词本",
+    englishTitle: "Vocabulary book",
+    description: "做一本自己的词书，在背单词里复习。",
+    englishDescription: "Create a list of words to review in Vocabulary Practice.",
+  },
+];
 
 /** 「新建插件」旁边的一句说明。 */
 export const CREATE_DESCRIPTION =
@@ -61,6 +78,8 @@ export const MAX_TEXT_UTF16 = 199;
 /** 短语文字里光标标记的说明，与 Android、iOS、Windows 的短语表编辑器同一句；展开由共享层 `expand_quick_phrase` 做。 */
 export const QUICK_PHRASE_CURSOR_NOTE =
   '在文字中用 ${cursor} 指定上屏后的光标位置，例如 title:"${cursor}" 会输入 title:""，光标停在引号内。只定位第一个标记；要输入标记本身，请写 $${cursor}。编辑器不支持定位时光标留在末尾。';
+export const ENGLISH_QUICK_PHRASE_CURSOR_NOTE =
+  'Use ${cursor} to place the cursor after insertion. For example, title:"${cursor}" inserts title:"" with the cursor inside the quotes. The first marker sets the cursor position. Type $${cursor} to insert the marker itself. In editors that cannot place the cursor, it stays at the end.';
 /** 词库页编辑用户快捷短语时的说明：同一套标记，另外提醒以前存过字面 ${cursor} 的短语要改写。 */
 export const QUICK_PHRASE_DICTIONARY_CURSOR_NOTE = `${QUICK_PHRASE_CURSOR_NOTE}以前存过、要照原样输入 \${cursor} 的短语，请改写成 $\${cursor}。`;
 const MAX_COMMAND_TITLE_BYTES = 48;
@@ -253,142 +272,217 @@ function templatePlaceholdersKnown(template: string): boolean {
 }
 
 /** 草稿现在不能保存的第一个原因，用页面上的说法；能保存时为 null。规则与宿主的清单校验一致，行号按表单里的行数（整行都空着的行不算问题）。 */
-export function draftIssue(draft: AuthoringDraft): string | null {
+export function draftIssue(draft: AuthoringDraft, translate = chineseText): string | null {
   const name = draft.name.trim();
-  if (!name) return "请给插件起个名字。";
-  if (bytes(name) > MAX_NAME_BYTES || CONTROL.test(name)) return "名字太长了。";
+  if (!name) return translate("请给插件起个名字。", "Enter a name for the plugin.");
+  if (bytes(name) > MAX_NAME_BYTES || CONTROL.test(name))
+    return translate("名字太长了。", "The name is too long.");
   if (draft.kind === "wordbook" && characters(name) > MAX_WORDBOOK_NAME_CHARS)
-    return `单词本的名字不能超过 ${MAX_WORDBOOK_NAME_CHARS} 个字。`;
+    return translate(
+      `单词本的名字不能超过 ${MAX_WORDBOOK_NAME_CHARS} 个字。`,
+      `The vocabulary book name can contain up to ${MAX_WORDBOOK_NAME_CHARS} characters.`,
+    );
   const version = draft.version.trim();
-  if (!version) return "请填写版本，例如 1.0.0。";
-  if (bytes(version) > MAX_VERSION_BYTES || CONTROL.test(version)) return "版本太长了。";
+  if (!version) return translate("请填写版本，例如 1.0.0。", "Enter a version such as 1.0.0.");
+  if (bytes(version) > MAX_VERSION_BYTES || CONTROL.test(version))
+    return translate("版本太长了。", "The version is too long.");
   const license = draft.license.trim();
-  if (!license) return `请填写许可证，不确定时写 ${DEFAULT_LICENSE}。`;
+  if (!license)
+    return translate(
+      `请填写许可证，不确定时写 ${DEFAULT_LICENSE}。`,
+      `Enter a license. If unsure, use ${DEFAULT_LICENSE}.`,
+    );
   if (bytes(license) > MAX_LICENSE_BYTES || !LICENSE.test(license))
-    return "许可证只能写 SPDX 许可证代码，例如 CC0-1.0、CC-BY-4.0。";
+    return translate(
+      "许可证只能写 SPDX 许可证代码，例如 CC0-1.0、CC-BY-4.0。",
+      "Use an SPDX license identifier such as CC0-1.0 or CC-BY-4.0.",
+    );
   if (bytes(draft.author.trim()) > MAX_AUTHOR_BYTES || CONTROL.test(draft.author))
-    return "作者太长了。";
+    return translate("作者太长了。", "The author name is too long.");
   if (bytes(draft.description.trim()) > MAX_DESCRIPTION_BYTES || CONTROL.test(draft.description))
-    return "介绍太长了。";
+    return translate("介绍太长了。", "The description is too long.");
   switch (draft.kind) {
     case "phrase_table":
-      return phrasesIssue(draft.phrases);
+      return phrasesIssue(draft.phrases, translate);
     case "command_table":
-      return commandsIssue(draft.commands);
+      return commandsIssue(draft.commands, translate);
     case "symbol_set":
-      return groupsIssue(draft.groups);
+      return groupsIssue(draft.groups, translate);
     case "wordbook":
-      return wordsIssue(draft.words);
+      return wordsIssue(draft.words, translate);
   }
 }
 
-function phrasesIssue(rows: readonly PluginPhrase[]): string | null {
+function phrasesIssue(rows: readonly PluginPhrase[], translate: SettingsText): string | null {
   const seen = new Set<string>();
   let count = 0;
   for (const [index, row] of rows.entries()) {
     if (isBlankPhrase(row)) continue;
     count++;
-    const at = `第 ${index + 1} 条短语`;
+    const at = translate(`第 ${index + 1} 条短语`, `Phrase ${index + 1}`);
     const key = row.key.trim();
     const text = row.text.trim();
-    if (!key) return `${at}还没有填写编码。`;
+    if (!key) return translate(`${at}还没有填写编码。`, `${at} needs a code.`);
     if (key.length > MAX_KEY_LETTERS || !KEY.test(key))
-      return `${at}的编码只能是 1 到 ${MAX_KEY_LETTERS} 个小写字母。`;
-    if (!text) return `${at}还没有填写文字。`;
-    if (text.length > MAX_TEXT_UTF16) return `${at}的文字太长了。`;
-    if (CONTROL.test(text)) return `${at}的文字里不能有换行或制表符。`;
+      return translate(
+        `${at}的编码只能是 1 到 ${MAX_KEY_LETTERS} 个小写字母。`,
+        `${at} needs a code of 1–${MAX_KEY_LETTERS} lowercase letters.`,
+      );
+    if (!text) return translate(`${at}还没有填写文字。`, `${at} needs text to insert.`);
+    if (text.length > MAX_TEXT_UTF16) return translate(`${at}的文字太长了。`, `${at} is too long.`);
+    if (CONTROL.test(text))
+      return translate(
+        `${at}的文字里不能有换行或制表符。`,
+        `${at} cannot contain line breaks or tabs.`,
+      );
     const pair = `${key}\n${text}`;
-    if (seen.has(pair)) return `${at}和前面的一条重复了。`;
+    if (seen.has(pair))
+      return translate(`${at}和前面的一条重复了。`, `${at} duplicates an earlier phrase.`);
     seen.add(pair);
   }
-  if (count === 0) return "至少要有一条短语。";
-  if (count > MAX_PHRASES) return `一个短语表最多 ${MAX_PHRASES} 条。`;
+  if (count === 0) return translate("至少要有一条短语。", "Add at least one phrase.");
+  if (count > MAX_PHRASES)
+    return translate(
+      `一个短语表最多 ${MAX_PHRASES} 条。`,
+      `A phrase table can contain up to ${MAX_PHRASES} phrases.`,
+    );
   return null;
 }
 
-function commandsIssue(rows: readonly PluginCommand[]): string | null {
+function commandsIssue(rows: readonly PluginCommand[], translate: SettingsText): string | null {
   const triggers = new Set<string>();
   let count = 0;
   for (const [index, row] of rows.entries()) {
     if (isBlankCommand(row)) continue;
     count++;
-    const at = `第 ${index + 1} 条指令`;
+    const at = translate(`第 ${index + 1} 条指令`, `Command ${index + 1}`);
     const trigger = row.trigger.trim();
     const title = row.title.trim();
     const template = row.template.trim();
-    if (!trigger) return `${at}还没有填写指令字母。`;
+    if (!trigger) return translate(`${at}还没有填写指令字母。`, `${at} needs a trigger.`);
     if (trigger.length > MAX_KEY_LETTERS || !KEY.test(trigger))
-      return `${at}的指令只能是 1 到 ${MAX_KEY_LETTERS} 个小写字母。`;
-    if (triggers.has(trigger)) return `指令 /${trigger} 重复了。`;
+      return translate(
+        `${at}的指令只能是 1 到 ${MAX_KEY_LETTERS} 个小写字母。`,
+        `${at} needs a trigger of 1–${MAX_KEY_LETTERS} lowercase letters.`,
+      );
+    if (triggers.has(trigger))
+      return translate(
+        `指令 /${trigger} 重复了。`,
+        `The trigger /${trigger} appears more than once.`,
+      );
     triggers.add(trigger);
-    if (!title) return `${at}还没有填写标题。`;
-    if (bytes(title) > MAX_COMMAND_TITLE_BYTES || CONTROL.test(title)) return `${at}的标题太长了。`;
-    if (!template) return `${at}还没有填写要插入的文字。`;
-    if (template.length > MAX_TEXT_UTF16) return `${at}要插入的文字太长了。`;
-    if (CONTROL.test(template)) return `${at}要插入的文字里不能有换行或制表符。`;
+    if (!title) return translate(`${at}还没有填写标题。`, `${at} needs a title.`);
+    if (bytes(title) > MAX_COMMAND_TITLE_BYTES || CONTROL.test(title))
+      return translate(`${at}的标题太长了。`, `${at} has a title that is too long.`);
+    if (!template) return translate(`${at}还没有填写要插入的文字。`, `${at} needs text to insert.`);
+    if (template.length > MAX_TEXT_UTF16)
+      return translate(`${at}要插入的文字太长了。`, `${at} has text that is too long.`);
+    if (CONTROL.test(template))
+      return translate(
+        `${at}要插入的文字里不能有换行或制表符。`,
+        `${at} cannot insert line breaks or tabs.`,
+      );
     if (!templatePlaceholdersKnown(template))
-      return `${at}的花括号里只能写 {date}、{time} 或 {weekday}。`;
+      return translate(
+        `${at}的花括号里只能写 {date}、{time} 或 {weekday}。`,
+        `${at} can only use {date}, {time}, or {weekday} in braces.`,
+      );
   }
-  if (count === 0) return "至少要有一条指令。";
-  if (count > MAX_COMMANDS) return `一个指令表最多 ${MAX_COMMANDS} 条。`;
+  if (count === 0) return translate("至少要有一条指令。", "Add at least one command.");
+  if (count > MAX_COMMANDS)
+    return translate(
+      `一个指令表最多 ${MAX_COMMANDS} 条。`,
+      `A command table can contain up to ${MAX_COMMANDS} commands.`,
+    );
   return null;
 }
 
-function groupsIssue(groups: readonly DraftGroup[]): string | null {
+function groupsIssue(groups: readonly DraftGroup[], translate: SettingsText): string | null {
   const titles = new Set<string>();
   let count = 0;
   let total = 0;
   for (const [index, group] of groups.entries()) {
     if (isBlankGroup(group)) continue;
     count++;
-    const at = `第 ${index + 1} 组`;
+    const at = translate(`第 ${index + 1} 组`, `Group ${index + 1}`);
     const title = group.title.trim();
-    if (!title) return `${at}还没有填写标题。`;
-    if (bytes(title) > MAX_GROUP_TITLE_BYTES || CONTROL.test(title)) return `${at}的标题太长了。`;
+    if (!title) return translate(`${at}还没有填写标题。`, `${at} needs a title.`);
+    if (bytes(title) > MAX_GROUP_TITLE_BYTES || CONTROL.test(title))
+      return translate(`${at}的标题太长了。`, `${at} has a title that is too long.`);
     const titleKey = `${group.tab}\n${title}`;
-    if (titles.has(titleKey)) return `${at}的标题和同一页的另一组重复了。`;
+    if (titles.has(titleKey))
+      return translate(
+        `${at}的标题和同一页的另一组重复了。`,
+        `${at} shares a title with another group on the same tab.`,
+      );
     titles.add(titleKey);
     if (bytes(group.keywords.trim()) > MAX_KEYWORDS_BYTES || CONTROL.test(group.keywords))
-      return `${at}的搜索关键词太长了。`;
+      return translate(`${at}的搜索关键词太长了。`, `${at} has search keywords that are too long.`);
     const items = groupItems(group.items);
-    if (items.length === 0) return `${at}还没有符号。`;
-    if (items.length > MAX_GROUP_ITEMS) return `${at}最多 ${MAX_GROUP_ITEMS} 项。`;
+    if (items.length === 0)
+      return translate(`${at}还没有符号。`, `${at} needs at least one symbol.`);
+    if (items.length > MAX_GROUP_ITEMS)
+      return translate(
+        `${at}最多 ${MAX_GROUP_ITEMS} 项。`,
+        `${at} can contain up to ${MAX_GROUP_ITEMS} symbols.`,
+      );
     total += items.length;
     const seen = new Set<string>();
     for (const item of items) {
-      if (item.length > MAX_ITEM_UTF16 || CONTROL.test(item)) return `${at}的「${item}」太长了。`;
-      if (seen.has(item)) return `${at}里「${item}」重复了。`;
+      if (item.length > MAX_ITEM_UTF16 || CONTROL.test(item))
+        return translate(
+          `${at}的「${item}」太长了。`,
+          `${at} contains an overlong symbol “${item}”.`,
+        );
+      if (seen.has(item))
+        return translate(`${at}里「${item}」重复了。`, `${at} contains “${item}” more than once.`);
       seen.add(item);
     }
   }
-  if (count === 0) return "至少要有一组符号。";
-  if (count > MAX_GROUPS) return `一个符号集最多 ${MAX_GROUPS} 组。`;
-  if (total > MAX_SYMBOL_ITEMS) return `一个符号集合计最多 ${MAX_SYMBOL_ITEMS} 项。`;
+  if (count === 0) return translate("至少要有一组符号。", "Add at least one symbol group.");
+  if (count > MAX_GROUPS)
+    return translate(
+      `一个符号集最多 ${MAX_GROUPS} 组。`,
+      `A symbol set can contain up to ${MAX_GROUPS} groups.`,
+    );
+  if (total > MAX_SYMBOL_ITEMS)
+    return translate(
+      `一个符号集合计最多 ${MAX_SYMBOL_ITEMS} 项。`,
+      `A symbol set can contain up to ${MAX_SYMBOL_ITEMS} symbols in total.`,
+    );
   return null;
 }
 
-function wordsIssue(rows: readonly DraftWord[]): string | null {
+function wordsIssue(rows: readonly DraftWord[], translate: SettingsText): string | null {
   const seen = new Set<string>();
   let count = 0;
   for (const [index, row] of rows.entries()) {
     if (isBlankWord(row)) continue;
     count++;
-    const at = `第 ${index + 1} 个单词`;
+    const at = translate(`第 ${index + 1} 个单词`, `Word ${index + 1}`);
     const word = row.word.trim();
     const phonetic = row.phonetic.trim();
     const gloss = row.gloss.trim();
-    if (!word) return `${at}还没有填写单词。`;
-    if (characters(word) > MAX_WORD_CHARS || CONTROL.test(word)) return `${at}太长了。`;
-    if (word.startsWith("#")) return `${at}不能以 # 开头。`;
+    if (!word) return translate(`${at}还没有填写单词。`, `Enter a word in row ${index + 1}.`);
+    if (characters(word) > MAX_WORD_CHARS || CONTROL.test(word))
+      return translate(`${at}太长了。`, `${at} is too long.`);
+    if (word.startsWith("#"))
+      return translate(`${at}不能以 # 开头。`, `${at} cannot start with #.`);
     if (characters(phonetic) > MAX_PHONETIC_CHARS || CONTROL.test(phonetic))
-      return `${at}的音标太长了。`;
-    if (!gloss) return `${at}还没有填写释义。`;
-    if (characters(gloss) > MAX_GLOSS_CHARS || CONTROL.test(gloss)) return `${at}的释义太长了。`;
-    if (seen.has(word)) return `「${word}」出现了不止一次。`;
+      return translate(`${at}的音标太长了。`, `${at} has a pronunciation guide that is too long.`);
+    if (!gloss) return translate(`${at}还没有填写释义。`, `${at} needs a definition.`);
+    if (characters(gloss) > MAX_GLOSS_CHARS || CONTROL.test(gloss))
+      return translate(`${at}的释义太长了。`, `${at} has a definition that is too long.`);
+    if (seen.has(word))
+      return translate(`「${word}」出现了不止一次。`, `“${word}” appears more than once.`);
     seen.add(word);
   }
-  if (count === 0) return "至少要有一个单词。";
-  if (count > MAX_WORDS) return `一本单词本最多 ${MAX_WORDS} 个单词。`;
+  if (count === 0) return translate("至少要有一个单词。", "Add at least one word.");
+  if (count > MAX_WORDS)
+    return translate(
+      `一本单词本最多 ${MAX_WORDS} 个单词。`,
+      `A vocabulary book can contain up to ${MAX_WORDS} words.`,
+    );
   return null;
 }
 
@@ -396,19 +490,26 @@ function wordsIssue(rows: readonly DraftWord[]): string | null {
 export type BulkRows<T> = { rows: T[]; issue: string | null };
 
 /** 批量添加短语：每行「编码 文字」，编码和文字之间用空格或 Tab 隔开，文字里可以再有空格；空行跳过。 */
-export function parsePhraseLines(text: string): BulkRows<PluginPhrase> {
+export function parsePhraseLines(text: string, translate = chineseText): BulkRows<PluginPhrase> {
   const rows: PluginPhrase[] = [];
   for (const [index, line] of text.split(/\r?\n/).entries()) {
     if (blank(line)) continue;
     const match = /^\s*(\S+)\s+(.+?)\s*$/.exec(line);
-    if (!match) return { rows, issue: `第 ${index + 1} 行要写成「编码 文字」，中间用空格隔开。` };
+    if (!match)
+      return {
+        rows,
+        issue: translate(
+          `第 ${index + 1} 行要写成「编码 文字」，中间用空格隔开。`,
+          `On line ${index + 1}, enter a code, a space, and the phrase text.`,
+        ),
+      };
     rows.push({ key: match[1], text: match[2] });
   }
   return { rows, issue: null };
 }
 
 /** 批量添加单词：每行「单词 Tab 释义」或「单词 Tab 音标 Tab 释义」，从表格复制过来就是这样；空行和 # 开头的行跳过，与单词本的词表文件同一种写法。 */
-export function parseWordLines(text: string): BulkRows<DraftWord> {
+export function parseWordLines(text: string, translate = chineseText): BulkRows<DraftWord> {
   const rows: DraftWord[] = [];
   for (const [index, line] of text.split(/\r?\n/).entries()) {
     if (blank(line) || line.startsWith("#")) continue;
@@ -419,7 +520,10 @@ export function parseWordLines(text: string): BulkRows<DraftWord> {
     else
       return {
         rows,
-        issue: `第 ${index + 1} 行要写成「单词、释义」两列或「单词、音标、释义」三列，列之间用 Tab 隔开。`,
+        issue: translate(
+          `第 ${index + 1} 行要写成「单词、释义」两列或「单词、音标、释义」三列，列之间用 Tab 隔开。`,
+          `On line ${index + 1}, enter the word, optional pronunciation, and definition in tab-separated columns.`,
+        ),
       };
   }
   return { rows, issue: null };
@@ -441,29 +545,58 @@ export const blankRow = {
 };
 
 /** 刚保存的包详情页顶上的一句话：短语表和指令表还要打开「启用」，K 模式或 / 指令关着时也要打开，别的类型装上就能用。`enabled` 是这个表已经启用，`modeOn` 是对应的快捷模式开着。 */
-export function authoredSaveNote(kind: PluginKind, enabled: boolean, modeOn: boolean): string {
+export function authoredSaveNote(
+  kind: PluginKind,
+  enabled: boolean,
+  modeOn: boolean,
+  text = chineseText,
+): string {
   switch (kind) {
     case "phrase_table":
       if (enabled)
         return modeOn
-          ? "已保存，修改已经生效。"
-          : "已保存。快捷短语（K 模式）现在关着，在「输入 → 快捷模式」打开后才会出候选。";
+          ? text("已保存，修改已经生效。", "Changes saved and applied.")
+          : text(
+              "已保存。快捷短语（K 模式）现在关着，在「输入 → 快捷模式」打开后才会出候选。",
+              "Saved. Turn on Quick Phrases (K mode) under Input → Quick Modes to show these phrases as candidates.",
+            );
       return modeOn
-        ? "已保存。打开下面的「启用」后，按 Shift+K 再输入编码就能用到这些短语。"
-        : "已保存。打开下面的「启用」，再在「输入 → 快捷模式」打开快捷短语（K 模式），这些短语才会出候选。";
+        ? text(
+            "已保存。打开下面的「启用」后，按 Shift+K 再输入编码就能用到这些短语。",
+            "Saved. Enable this table below, then press Shift+K and type a code to use these phrases.",
+          )
+        : text(
+            "已保存。打开下面的「启用」，再在「输入 → 快捷模式」打开快捷短语（K 模式），这些短语才会出候选。",
+            "Saved. Enable this table below, then turn on Quick Phrases (K mode) under Input → Quick Modes.",
+          );
     case "command_table":
       if (enabled)
         return modeOn
-          ? "已保存，修改已经生效。"
-          : "已保存。/ 指令现在关着，在「输入 → 快捷模式」打开后才能用。";
+          ? text("已保存，修改已经生效。", "Changes saved and applied.")
+          : text(
+              "已保存。/ 指令现在关着，在「输入 → 快捷模式」打开后才能用。",
+              "Saved. Turn on / Commands under Input → Quick Modes to use these commands.",
+            );
       return modeOn
-        ? "已保存。打开下面的「启用」后，按 / 再输入指令字母就能用。"
-        : "已保存。打开下面的「启用」，再在「输入 → 快捷模式」打开 / 指令，这些指令才能用。";
+        ? text(
+            "已保存。打开下面的「启用」后，按 / 再输入指令字母就能用。",
+            "Saved. Enable this table below, then type / and a trigger to use these commands.",
+          )
+        : text(
+            "已保存。打开下面的「启用」，再在「输入 → 快捷模式」打开 / 指令，这些指令才能用。",
+            "Saved. Enable this table below, then turn on / Commands under Input → Quick Modes.",
+          );
     case "symbol_set":
-      return "已保存，符号面板里会显示这些符号。";
+      return text(
+        "已保存，符号面板里会显示这些符号。",
+        "Saved. These symbols are in the symbol panel.",
+      );
     case "wordbook":
-      return "已保存，这本书出现在背单词的词书里。";
+      return text(
+        "已保存，这本书出现在背单词的词书里。",
+        "Saved. This book is available in Vocabulary Practice.",
+      );
     default:
-      return "已保存。";
+      return text("已保存。", "Saved.");
   }
 }

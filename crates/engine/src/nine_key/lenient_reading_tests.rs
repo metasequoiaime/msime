@@ -252,7 +252,8 @@ fn fallback_letters_come_from_the_pressed_key() {
     // 没有频度时按键面上的字母顺序。
     assert_eq!(table.fallback_letter(b'7', None), Some("p"));
     assert_eq!(table.fallback_letter(b'1', Some(&prior)), None);
-    assert_eq!(table.fallback_letter(b'N', Some(&prior)), None);
+    // 滑动传入的精确字母单独成段时，按它本身显示。
+    assert_eq!(table.fallback_letter(b'N', Some(&prior)), Some("n"));
 }
 
 /// 表外片段的频度查出来是 0.0，比任何真实音节的负分都高：单键段不计分，先比单键段的个数，所以 `426` 是一个音节而不是三个单键段，哪怕这个音节极少用。

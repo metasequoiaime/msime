@@ -2,6 +2,7 @@
 //!
 //! The digits stay the composition: a chosen spelling only rewrites its span of digits and is remembered in `locked`, and every candidate's `pinyin` is the run of digits it consumes, so selection advances the same way whichever reading produced the row.
 
+mod grid_direct;
 mod grid_exact;
 mod grid_helpcode;
 mod lenient_reading;
@@ -206,7 +207,7 @@ impl KeyGrid {
         }
     }
 
-    /// 字母所在键的组码；14／18 键的全拼和双拼另收大写字母，标记精确输入（见 `takes_exact_letters`）。字母双拼网格的分号归入 L，九键双拼不按字母归组。
+    /// 字母所在键的组码；全拼九键、14／18 键的全拼和双拼另收大写字母，标记精确输入（见 `takes_exact_letters`）。字母双拼网格的分号归入 L，九键双拼不按字母归组。
     pub fn code_of(self, letter: u8) -> Option<u8> {
         if self.takes_exact_letters() && letter.is_ascii_uppercase() {
             return Some(letter);
@@ -231,7 +232,8 @@ impl KeyGrid {
     pub(crate) fn takes_exact_letters(self) -> bool {
         matches!(
             self,
-            Self::FourteenKey
+            Self::NineKey
+                | Self::FourteenKey
                 | Self::EighteenKey
                 | Self::FourteenKeyShuangpin(_)
                 | Self::EighteenKeyShuangpin(_)
@@ -412,6 +414,7 @@ pub struct NineKeySession {
     completions_discounted: bool,
     /// 十四／十八键组码后的网格辅助码（`grid_helpcode`）；`None` 是没有放下分隔符。
     helpcode: Option<GridHelpcode>,
+    direct: Option<grid_direct::GridDirect>,
     digits: String,
     locked: Vec<String>,
     /// 用户用 `'` 切开音节的数字位置，升序，都在已锁定的部分之后。和锁定的拼写不同，切分只定下一个音节在哪里结束，两边数字的各种读法都还保留：`94'26` 可以是 xi'an，也可以是 yi'an，但不会是 xian。
@@ -538,6 +541,7 @@ impl NineKeySession {
             remember_recent: true,
             completions_discounted: false,
             helpcode: None,
+            direct: None,
             digits: String::new(),
             locked: Vec::new(),
             splits: Vec::new(),
@@ -1120,6 +1124,9 @@ impl NineKeySession {
         let mut index = first_index;
         while self.active() {
             if self.candidates.is_empty() {
+                if self.has_direct_marker() {
+                    break;
+                }
                 if self.grid.takes_exact_letters() {
                     self.digits.make_ascii_lowercase();
                 }
@@ -1156,12 +1163,17 @@ impl NineKeySession {
         match command {
             Command::CommitCandidate => return self.select(0),
             Command::CommitRaw => {
+                if self.candidates.is_empty() && self.has_direct_marker() {
+                    self.clear_composition();
+                    self.refresh();
+                    return KeyResult::handled();
+                }
                 // 14 键的组码只是每组的首字母（按「你好」的键是 `bugao`），不是用户想写的字母：原样上屏改为结束组字、逐段取首选，与 `finish(0)` 相同。没有候选时只剩组码可上屏。
                 if !self.grid.offers_raw_key() && !self.candidates.is_empty() {
                     return self.finish(0);
                 }
                 let mut raw = std::mem::take(&mut self.digits);
-                // 精确字母的大写只是字母双拼网格的内部标记，兜底上屏仍是小写字母。
+                // 精确字母的大写只是网格的内部标记，兜底上屏仍是小写字母。
                 if self.grid.takes_exact_letters() {
                     raw.make_ascii_lowercase();
                 }
@@ -1514,6 +1526,7 @@ impl NineKeySession {
         self.lock_undo.resize_with(self.locked.len(), || None);
         let grid = self.grid;
         let precise = self.precise();
+        let direct_marker = self.has_direct_marker();
         let table = grid.spelling_table();
         let locked_length = self.locked_length();
         let remaining = remaining_digits(&self.digits, locked_length);
@@ -1815,6 +1828,31 @@ impl NineKeySession {
                 if precise {
                     candidates.push(candidate);
                 } else {
+                    push_ranked(
+                        &mut candidates,
+                        &mut leading,
+                        candidate,
+                        prefer_exact,
+                        initials_lead,
+                        grid,
+                    );
+                }
+            }
+        }
+        if let Some(direct) = &self.direct {
+            if direct_marker {
+                candidates.clear();
+                leading.clear();
+            }
+            let input = grid_direct::GridDirectInput::new(
+                table,
+                &self.digits,
+                &self.locked,
+                &self.splits,
+                initial,
+            );
+            for candidate in direct.candidates(&mut dictionary, grid, input) {
+                if !self.single_character_only || !is_han_phrase(&candidate.word) {
                     push_ranked(
                         &mut candidates,
                         &mut leading,
@@ -2242,7 +2280,10 @@ impl NineKeySession {
         };
         let table = self.grid.spelling_table();
         let letters = self.grid.letters(digit);
-        let raw_key = !self.precise() && self.locked.is_empty() && self.grid.offers_raw_key();
+        let raw_key = digit.is_ascii_digit()
+            && !self.precise()
+            && self.locked.is_empty()
+            && self.grid.offers_raw_key();
         self.spellings.reserve(letters.len() + usize::from(raw_key));
         for letter in letters
             .bytes()
@@ -2269,7 +2310,7 @@ impl NineKeySession {
             .filter(|&letter| table.starts_syllable(letter))
             .map(|letter| char::from(letter.to_ascii_uppercase()).to_string())
             .collect();
-        if self.locked.is_empty() && self.grid.offers_raw_key() {
+        if digit.is_ascii_digit() && self.locked.is_empty() && self.grid.offers_raw_key() {
             choices.push(char::from(digit).to_string());
         }
         choices
@@ -9484,10 +9525,9 @@ CREATE TABLE tbl_2_y(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl
                 let code = grid.code_of(letter).unwrap();
                 assert!(grid.letters(code).as_bytes().contains(&letter));
             }
-            // 九键不收大写；14／18 键全拼的大写是精确字母，见 `grid_exact`。
-            let exact = grid != KeyGrid::NineKey;
-            assert_eq!(grid.code_of(b'A'), exact.then_some(b'A'));
-            assert_eq!(grid.is_code(b'A'), exact);
+            // 全拼网格的大写是精确字母，见 `grid_exact`。
+            assert_eq!(grid.code_of(b'A'), Some(b'A'));
+            assert!(grid.is_code(b'A'));
             assert_eq!(grid.code_of(b'\''), None);
             assert!(!grid.is_code(b'\'') && !grid.is_code(b'1'));
         }

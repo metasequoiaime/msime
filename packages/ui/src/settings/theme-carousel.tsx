@@ -11,6 +11,7 @@ import {
 import { useLatestRef } from "../core/use-latest-ref";
 import * as settings from "./settings-style";
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "./settings-language";
 import { clamp } from "../core/number";
 import { subscribeToElementResize } from "../core/element-resize";
 
@@ -38,6 +39,7 @@ export interface ThemeCarouselProps {
 
 /** Shows the theme cards one at a time, switched with the arrows, the dots, the arrow keys, or a horizontal swipe on the track. */
 export function ThemeCarousel({ labels, selectedIndex, children }: ThemeCarouselProps) {
+  const text = useSettingsText();
   const track = useRef<HTMLDivElement>(null);
   const slides = Children.toArray(children);
   const count = slides.length;
@@ -107,13 +109,13 @@ export function ThemeCarousel({ labels, selectedIndex, children }: ThemeCarousel
     <section
       className={settings.themeCarouselViewport}
       aria-roledescription="carousel"
-      aria-label="主题列表"
+      aria-label={text("主题列表", "Theme gallery")}
       onKeyDown={onKeyDown}
     >
       <ActionButton
         action={() => show(index - 1, true)}
         className={settings.themeCarouselArrow}
-        ariaLabel="上一个主题"
+        ariaLabel={text("上一个主题", "Previous theme")}
         disabled={index <= 0}
         label="‹"
       />
@@ -132,7 +134,7 @@ export function ThemeCarousel({ labels, selectedIndex, children }: ThemeCarousel
       <ActionButton
         action={() => show(index + 1, true)}
         className={settings.themeCarouselArrow}
-        ariaLabel="下一个主题"
+        ariaLabel={text("下一个主题", "Next theme")}
         disabled={index >= count - 1}
         label="›"
       />
@@ -149,7 +151,7 @@ export function ThemeCarousel({ labels, selectedIndex, children }: ThemeCarousel
                 action={() => show(slide, true)}
                 key={slide}
                 className={settings.themeCarouselDot(slide === index, edge)}
-                ariaLabel={`查看${label}`}
+                ariaLabel={text(`查看${label}`, `View ${label}`)}
                 ariaCurrent={slide === index ? "true" : undefined}
                 label={null}
               />
@@ -163,9 +165,9 @@ export function ThemeCarousel({ labels, selectedIndex, children }: ThemeCarousel
         <ActionButton
           action={() => show(selectedIndex, true)}
           className={settings.themeCarouselCurrent}
-          ariaLabel="回到当前主题"
+          ariaLabel={text("回到当前主题", "Return to active theme")}
           disabled={index === clamp(selectedIndex, 0, Math.max(count - 1, 0))}
-          label="回到当前"
+          label={text("回到当前", "Back to active")}
         />
       </div>
     </section>

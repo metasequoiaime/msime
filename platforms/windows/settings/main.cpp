@@ -88,6 +88,7 @@
 #include "SentencePackModel.h"
 #include "SchemeResourcePackCatalog.h"
 #include "SettingsDocumentFile.h"
+#include "SettingsWebDavDialog.h"
 #include "SettingsMascotIntro.h"
 #include "SettingsNavIcons.h"
 #include "SettingsNavigation.h"
@@ -7563,6 +7564,37 @@ private:
     return button;
   }
 
+  fire_and_forget open_settings_webdav() {
+    if (dialog_open_)
+      co_return;
+    auto strong = get_strong();
+    flush_pending();
+    ContentDialog dialog;
+    dialog.Title(box_value(L"WebDAV 设置同步"));
+    dialog.CloseButtonText(L"关闭");
+    dialog.DefaultButton(ContentDialogButton::Close);
+    A11y::SetAutomationId(dialog, L"settings-webdav-dialog");
+    dialog.XamlRoot(root_.XamlRoot());
+    dialog.RequestedTheme(palette_.dark ? ElementTheme::Dark : ElementTheme::Light);
+    auto directory = path_utf8(state_directory());
+    if (directory.empty()) {
+      show_notice(L"找不到水杉输入法的数据目录。请先完成输入法安装。");
+      co_return;
+    }
+    msime::settings::populate_settings_webdav_dialog(
+        dialog, std::move(directory),
+        [weak = get_weak()] {
+          if (auto self = weak.get(); self && !self->closed_) {
+            self->reload_document();
+            if (!self->dialog_open_)
+              self->queue_refresh();
+          }
+        });
+    co_await show_dialog(dialog);
+    if (!closed_)
+      queue_refresh();
+  }
+
   void build_account_page(StackPanel const &page) {
     if (indexing_) {
       // 搜索索引不读账号状态：记下这一页在各种状态下的主要条目，结果都打开这一页。
@@ -7571,6 +7603,7 @@ private:
       record(L"手机号登录", L"我们会发送一个 6 位验证码完成登录");
       record(L"编辑资料", L"社区昵称");
       record(L"设置同步", std::wstring(am::sync_description));
+      record(L"WebDAV 设置同步", L"使用自己的网盘同步共享设置和主题");
       record(L"绑定 QQ 群助手", std::wstring(am::qq_link_note));
       record(L"合并用户词库", L"同步自造词和快捷短语");
       record(L"云剪贴板", L"");
@@ -7589,6 +7622,10 @@ private:
     account_resend_button_ = nullptr;
     account_login_button_ = nullptr;
     account_code_panel_ = nullptr;
+    auto webdav = add_group(page, L"网盘");
+    auto webdav_entry = link_row(webdav, L"WebDAV 设置同步", L"使用自己的网盘同步共享设置和主题", false,
+                                 [this] { open_settings_webdav(); });
+    A11y::SetAutomationId(webdav_entry, L"account-settings-webdav");
     if (account_loading_) {
       auto status = make_text(L"正在读取账号状态…", 14, palette_.sub);
       status.Margin(Thickness{4, 8, 4, 0});

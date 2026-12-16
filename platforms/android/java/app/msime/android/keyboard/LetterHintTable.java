@@ -28,6 +28,15 @@ public final class LetterHintTable {
         return HINTS.get(String.valueOf(c));
     }
 
+    /** 英文缺省只替换 X/C，用户设为空串时滑动仍消耗这次手势，但不提交任何文字。 */
+    public static String hint(String letter, boolean english, Map<String, String> overrides) {
+        if (english && letter != null && letter.length() == 1) {
+            String value = overrides.get(TextPolicy.lowercase(letter));
+            if (value != null) return value.isEmpty() ? null : value;
+        }
+        return hint(letter, english);
+    }
+
     /** 英文模式只替换 X/C；语言模式与中文标点开关分别处理。 */
     public static String hint(String letter, boolean english) {
         String hint = hint(letter);
@@ -63,7 +72,13 @@ public final class LetterHintTable {
     /** 日语方案的角标键面走日文表，画什么 Engine 就上屏什么；其余方案按中文标点开关转写。 */
     public static String face(String letter, boolean english, boolean japanese, boolean chinesePunctuation,
             ChineseSymbolFaces.Marks marks) {
-        String hint = hint(letter, english);
+        return face(letter, english, japanese, chinesePunctuation, marks, Map.of());
+    }
+
+    /** 角标、滑动预览和提交都按同一份英文自定义表取值。 */
+    public static String face(String letter, boolean english, boolean japanese, boolean chinesePunctuation,
+            ChineseSymbolFaces.Marks marks, Map<String, String> overrides) {
+        String hint = hint(letter, english, overrides);
         if (hint == null || english) return hint;
         if (japanese) return ChineseSymbolFaces.japaneseFace(hint);
         if (!chinesePunctuation) return hint;

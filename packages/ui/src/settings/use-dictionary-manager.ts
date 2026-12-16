@@ -4,6 +4,7 @@ import { runAsyncAction } from "../core/async-action";
 import { randomRequestId } from "../core/random-id";
 import { utf8ByteLength } from "../core/text";
 import { useDebouncedCallback } from "../core/use-debounced-callback";
+import { useLatestRef } from "../core/use-latest-ref";
 import { HOST_USER_WORDS_CHANGED_EVENT } from "./use-dictionary-sync";
 import {
   DICTIONARY_PAGE_SIZE,
@@ -23,6 +24,7 @@ import {
 import {
   describeImportResult,
   SCEL_PERSONAL_USE_NOTICE,
+  SCEL_PERSONAL_USE_NOTICE_EN,
   scelImportSource,
 } from "../dictionary/dictionary-messages";
 import {
@@ -48,6 +50,7 @@ import type {
 import type { DictionaryPhraseForm } from "./dictionary-entries";
 import { useMountedRef } from "./use-mounted-ref";
 import { useAsyncGeneration } from "./use-async-generation";
+import { useSettingsText, type SettingsText } from "./settings-language";
 
 export interface DictionaryManagerClient {
   dictionary?: DictionaryClient;
@@ -59,6 +62,7 @@ export interface DictionaryConfirmOptions {
   title: string;
   message: string;
   confirmLabel: string;
+  cancelLabel?: string;
   danger?: boolean;
 }
 
@@ -68,8 +72,15 @@ export interface UseDictionaryManagerOptions {
 }
 
 export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOptions) {
+  const text = useSettingsText();
+  const currentText = useLatestRef(text);
+  const liveText: SettingsText = (chinese, english) => currentText.current(chinese, english);
   const [phrases, setPhrases] = useState<DictionaryEntry[]>([]);
-  const [phrasePage, setPhrasePage] = useState({ offset: 0, hasMore: false, status: "" });
+  const [phrasePage, setPhrasePage] = useState<{
+    offset: number;
+    hasMore: boolean;
+    status: ((text: SettingsText) => string) | null;
+  }>({ offset: 0, hasMore: false, status: null });
   const [phraseBusy, setPhraseBusy] = useState(false);
   const [phraseError, setPhraseError] = useState("");
   const [dictionaryPendingCount, setDictionaryPendingCount] = useState(0);
@@ -180,7 +191,7 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
     const generation = ++phraseRequestGeneration.current;
     setPhraseBusy(true);
     if (!options.preserveError) setPhraseError("");
-    setPhrasePage((current) => ({ ...current, status: "查询中…" }));
+    setPhrasePage((current) => ({ ...current, status: (text) => text("查询中…", "Searching…") }));
     try {
       const query = phraseSearch.trim();
       // 新宿主的浏览入口允许空查询列出内置词条；旧宿主继续使用个人词库接口。个人粤语词库没有内置词条，浏览入口的 `cantonese` 又是发布的粤语词库，所以它总是走个人词库接口。
@@ -206,12 +217,15 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
       setPhrasePage({
         offset,
         hasMore: page.has_more && page.entries.length > 0,
-        status: dictionaryPageStatus(offset, entries.length, page.has_more),
+        status: (text) => dictionaryPageStatus(offset, entries.length, page.has_more, text),
       });
     } catch {
       if (!mounted.current || generation !== phraseRequestGeneration.current) return;
-      setPhraseError("无法读取词库。");
-      setPhrasePage((current) => ({ ...current, status: "查询失败，请重试" }));
+      setPhraseError(liveText("无法读取词库。", "Could not read the dictionary."));
+      setPhrasePage((current) => ({
+        ...current,
+        status: (text) => text("查询失败，请重试", "Search failed. Try again."),
+      }));
     } finally {
       if (mounted.current && generation === phraseRequestGeneration.current) setPhraseBusy(false);
     }
@@ -263,9 +277,13 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
     const generation = clientGeneration.current;
     const dictionary = client.dictionary;
     const confirmed = await confirm({
-      title: "删除词条",
-      message: `“${entry.value}”（${entry.key}）将被删除，此操作无法撤销。`,
-      confirmLabel: "删除",
+      title: text("删除词条", "Delete entry"),
+      message: text(
+        `“${entry.value}”（${entry.key}）将被删除，此操作无法撤销。`,
+        `Delete “${entry.value}” (${entry.key}) permanently?`,
+      ),
+      confirmLabel: text("删除", "Delete"),
+      cancelLabel: text("取消", "Cancel"),
       danger: true,
     });
     if (!confirmed || !mounted.current || clientGeneration.current !== generation) return;
@@ -283,7 +301,12 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
       (error) =>
         dictionaryErrorMessage(
           error,
-          `${dictionaryKindLabel(dictionaryKind)}删除失败，请稍后重试。`,
+          liveText(
+            `${dictionaryKindLabel(dictionaryKind)}删除失败，请稍后重试。`,
+            "Could not delete the dictionary entry. Try again later.",
+          ),
+          undefined,
+          liveText,
         ),
       generation,
     );
@@ -304,7 +327,7 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
           weight: form.weight,
         };
     if (!replacement.key || !replacement.value) {
-      setPhraseError("编码和短语不能为空。");
+      setPhraseError(text("编码和短语不能为空。", "Enter both a code and an entry."));
       return;
     }
     await runPhraseAction(
@@ -321,8 +344,12 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
       (error) =>
         dictionaryErrorMessage(
           error,
-          `${dictionaryKindLabel(dictionaryKind)}保存失败，请稍后重试。`,
+          liveText(
+            `${dictionaryKindLabel(dictionaryKind)}保存失败，请稍后重试。`,
+            "Could not save the dictionary entry. Try again later.",
+          ),
           dictionaryKind,
+          liveText,
         ),
       generation,
     );
@@ -344,18 +371,27 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
         if (!isCurrent()) return;
         let text: string;
         let textFormat: LocalDictionaryFormat;
-        let source = "";
+        let source: { name: string; entries: number } | undefined;
         let cut = false;
         if (scel) {
-          if (!scelText) throw new Error("这里不能导入搜狗细胞词库。");
+          if (!scelText)
+            throw new Error(
+              liveText("这里不能导入搜狗细胞词库。", "Sogou .scel import is unavailable here."),
+            );
           if (dictionaryKind !== "pinyin")
-            throw new Error("搜狗细胞词库只能导入拼音词库，请先把「词库」切换到拼音。");
+            throw new Error(
+              liveText(
+                "搜狗细胞词库只能导入拼音词库，请先把「词库」切换到拼音。",
+                "Select a Pinyin dictionary to import a Sogou .scel file.",
+              ),
+            );
           const encoded = await readScelFile(
             file,
             Math.min(
               MAX_SCEL_FILE_BYTES,
               dictionary.maxImportFileBytes ?? MAX_DICTIONARY_FILE_BYTES,
             ),
+            liveText,
           );
           if (!isCurrent()) return;
           const converted = await scelText(encoded);
@@ -363,9 +399,9 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
           if (dictionary.maxImportFileBytes !== undefined)
             ({ text, cut } = leadingImportRows(converted.text));
           textFormat = "standard";
-          source = scelImportSource(converted.name, converted.entries);
+          source = converted;
         } else {
-          text = await readDictionaryFile(file, dictionary.maxImportFileBytes);
+          text = await readDictionaryFile(file, dictionary.maxImportFileBytes, liveText);
           textFormat = format;
         }
         if (!isCurrent()) return;
@@ -379,7 +415,13 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
           );
           if (cut) imported = { ...imported, truncated: true };
         } else {
-          if (textFormat === "hans") throw new Error("hans format requires batch import");
+          if (textFormat === "hans")
+            throw new Error(
+              liveText(
+                "hans format requires batch import",
+                "Automatic Pinyin requires a host that supports batch import.",
+              ),
+            );
           const lines = text.split(/\r?\n/).filter(Boolean);
           for (const line of lines) {
             if (!isCurrent()) return;
@@ -403,11 +445,16 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
         if (!isCurrent()) return;
         if (imported)
           setPhraseNotice(
-            describeImportResult(dictionaryKindLabel(dictionaryKind), imported, source) +
-              (scel ? SCEL_PERSONAL_USE_NOTICE : ""),
+            describeImportResult(
+              dictionaryKindLabel(dictionaryKind, liveText),
+              imported,
+              source ? scelImportSource(source.name, source.entries, liveText) : "",
+              liveText,
+            ) + (scel ? liveText(SCEL_PERSONAL_USE_NOTICE, ` ${SCEL_PERSONAL_USE_NOTICE_EN}`) : ""),
           );
       },
-      (error) => importFailureMessage(dictionaryKindLabel(dictionaryKind), error),
+      (error) =>
+        importFailureMessage(dictionaryKindLabel(dictionaryKind, liveText), error, liveText),
       generation,
     );
   }
@@ -422,7 +469,11 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
         if (!isCurrent()) return;
         await loadPhrases(dictionaryKind, phrasePage.offset);
       },
-      () => "词条重试失败，请稍后重试。",
+      () =>
+        liveText(
+          "词条重试失败，请稍后重试。",
+          "Could not retry the dictionary request. Try again later.",
+        ),
       generation,
     );
   }
@@ -437,7 +488,11 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
         if (!isCurrent()) return;
         await loadPhrases(dictionaryKind, phrasePage.offset);
       },
-      () => "移除失败记录失败，请稍后重试。",
+      () =>
+        liveText(
+          "移除失败记录失败，请稍后重试。",
+          "Could not dismiss the failed request. Try again later.",
+        ),
       generation,
     );
   }
@@ -459,19 +514,22 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
         path = await saveExport(name, body);
       } catch (error) {
         if (!isCurrent()) return undefined;
-        // A host that knows why its own save failed (the Harmony save picker) says so in an Error; anything else is the macOS Downloads write.
+        // 宿主可以在 Error 中提供保存失败的细节，其余情况使用通用导出错误。
         setPhraseNotice("");
         setPhraseError(
-          error instanceof Error && error.message
-            ? error.message
-            : "无法写入“下载”文件夹，词库未导出。",
+          liveText(
+            error instanceof Error && error.message
+              ? error.message
+              : "无法写入“下载”文件夹，词库未导出。",
+            "Could not save the dictionary export.",
+          ),
         );
         return undefined;
       }
       if (!isCurrent()) return undefined;
-      // A host with a save picker resolves null when the user closes it, which is neither a failure nor an export.
+      // 保存选择器返回 null 表示用户取消。
       if (path === null) {
-        setPhraseNotice("已取消导出。");
+        setPhraseNotice(liveText("已取消导出。", "Export canceled."));
         return undefined;
       }
       return path;
@@ -486,11 +544,18 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
     if (!dictionary) return;
     const generation = clientGeneration.current;
     if (dictionaryFormat === "hans") {
-      setPhraseError("汉字自动注音格式仅支持导入。");
+      setPhraseError(
+        text(
+          "汉字自动注音格式仅支持导入。",
+          "Chinese text with automatic Pinyin is for import only.",
+        ),
+      );
       return;
     }
     if (dictionaryFormat === "scel") {
-      setPhraseError("搜狗细胞词库格式仅支持导入。");
+      setPhraseError(
+        text("搜狗细胞词库格式仅支持导入。", "Sogou .scel dictionaries are for import only."),
+      );
       return;
     }
     await runPhraseAction(
@@ -515,22 +580,39 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
         if (!isCurrent()) return;
         const payload = dictionaryExportPayload(dictionaryKind, dictionaryFormat, text);
         if (!payload.rows) {
-          setPhraseError("当前没有可导出的用户新增词条。");
+          setPhraseError(
+            liveText("当前没有可导出的用户新增词条。", "There are no personal entries to export."),
+          );
           return;
         }
         const path = await deliverDictionaryExport(
-          dictionaryExportName(dictionaryKind),
+          dictionaryExportName(dictionaryKind, liveText),
           payload.body,
           generation,
         );
         if (path === undefined || !isCurrent()) return;
         setPhraseNotice(
           path === null
-            ? `已导出 ${payload.rows} 条用户词条。`
-            : `已导出 ${payload.rows} 条用户词条到 ${path}。`,
+            ? liveText(
+                `已导出 ${payload.rows} 条用户词条。`,
+                `Exported personal entries: ${payload.rows}.`,
+              )
+            : liveText(
+                `已导出 ${payload.rows} 条用户词条到 ${path}。`,
+                `Exported personal entries: ${payload.rows}. Saved to ${path}.`,
+              ),
         );
       },
-      (error) => dictionaryErrorMessage(error, "词库导出失败，请稍后重试。"),
+      (error) =>
+        dictionaryErrorMessage(
+          error,
+          liveText(
+            "词库导出失败，请稍后重试。",
+            "Could not export the dictionary. Try again later.",
+          ),
+          undefined,
+          liveText,
+        ),
     );
   }
 
@@ -540,28 +622,45 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
     const generation = clientGeneration.current;
     await runPhraseAction(
       async (isCurrent) => {
-        setPhraseNotice("正在读取全部用户词库…");
+        setPhraseNotice(liveText("正在读取全部用户词库…", "Reading all personal dictionaries…"));
         const payload = personalDictionaryExportPayload(
           await loadAllPersonalDictionaryEntries(dictionary),
         );
         if (!isCurrent()) return;
         if (!payload.rows) {
-          setPhraseNotice("当前没有可导出的用户词条。");
+          setPhraseNotice(
+            liveText("当前没有可导出的用户词条。", "There are no personal entries to export."),
+          );
           return;
         }
         const path = await deliverDictionaryExport(
-          personalDictionaryExportName(),
+          personalDictionaryExportName(liveText),
           payload.body,
           generation,
         );
         if (path === undefined || !isCurrent()) return;
         setPhraseNotice(
           path === null
-            ? `已导出全部 ${payload.rows} 条用户词条。`
-            : `已导出全部 ${payload.rows} 条用户词条到 ${path}。`,
+            ? liveText(
+                `已导出全部 ${payload.rows} 条用户词条。`,
+                `Exported all personal entries: ${payload.rows}.`,
+              )
+            : liveText(
+                `已导出全部 ${payload.rows} 条用户词条到 ${path}。`,
+                `Exported all personal entries: ${payload.rows}. Saved to ${path}.`,
+              ),
         );
       },
-      (error) => dictionaryErrorMessage(error, "全部词库导出失败，请稍后重试。"),
+      (error) =>
+        dictionaryErrorMessage(
+          error,
+          liveText(
+            "全部词库导出失败，请稍后重试。",
+            "Could not export all dictionaries. Try again later.",
+          ),
+          undefined,
+          liveText,
+        ),
     );
   }
 
@@ -585,7 +684,11 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
         phraseRequestGeneration.current += 1;
         setPhraseError("");
         setPhrases([]);
-        setPhrasePage({ offset: 0, hasMore: false, status: "已清除学习数据" });
+        setPhrasePage({
+          offset: 0,
+          hasMore: false,
+          status: (text) => text("已清除学习数据", "Learned data cleared"),
+        });
         setDictionaryPendingCount(0);
         setDictionaryFailures([]);
         setDictionarySnapshotError("");
@@ -601,7 +704,7 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
   return {
     phrases,
     setPhrases,
-    phrasePage,
+    phrasePage: { ...phrasePage, status: phrasePage.status?.(text) ?? "" },
     phraseBusy,
     phraseError,
     dictionaryPendingCount,

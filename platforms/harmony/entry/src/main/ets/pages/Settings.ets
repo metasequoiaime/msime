@@ -73,7 +73,7 @@ import { SettingsFormFactorCapabilities, SettingsFormFactorProjection }
   from '../keyboard/settings/SettingsFormFactorCapabilities';
 import { VocabularyAction, VocabularyReviewRequest } from '../keyboard/settings/VocabularyReviewRequest';
 import { LocalVoiceModelAction, LocalVoiceModelPolicy } from '../keyboard/settings/LocalVoiceModelPolicy';
-import { HTTP_ASR_CHAT_AUDIO, HttpAsrConfigurationPolicy } from '../keyboard/input/HttpAsrConfigurationPolicy';
+import { HttpAsrConfigurationPolicy } from '../keyboard/input/HttpAsrConfigurationPolicy';
 import { AiAuthenticationPolicy } from '../keyboard/settings/AiAuthenticationPolicy';
 import { CredentialStatusPolicy } from '../keyboard/settings/CredentialStatusPolicy';
 import { AiEndpoint } from '../keyboard/settings/AiEndpoint';
@@ -2910,7 +2910,7 @@ class SettingsBridge {
     this.screenCaptureBusy = true;
     try {
       if (decision === ScreenCaptureProtectionDecision.AUTHENTICATE
-        && !(await this.screenCaptureAuthentication.authenticate(next))) {
+        && !(await this.screenCaptureAuthentication.authenticate(context, next))) {
         return JSON.stringify({ ok: false, error: 'screen_capture_authentication_failed' });
       }
       const saved: ScreenCaptureProtectionState = ScreenCaptureProtectionPolicy.after(current, next);
@@ -3427,10 +3427,10 @@ class SettingsBridge {
     }
     const boundary: string = '----MSIMEHarmonyCredentialProbe';
     // 按请求格式拼一秒静音：chat_audio 是 JSON，其余是 multipart。
-    const chat: boolean = format === HTTP_ASR_CHAT_AUDIO;
+    const chat: boolean = HttpAsrConfigurationPolicy.chat(format);
     const body: ArrayBuffer | string = chat
       ? HttpAsrConfigurationPolicy.chatAudioBody(model,
-        new util.Base64Helper().encodeToStringSync(this.silentWav()))
+        new util.Base64Helper().encodeToStringSync(this.silentWav()), format)
       : this.silentMultipart(boundary, model);
     const request = http.createHttp();
     installNoRedirectGuard(request);

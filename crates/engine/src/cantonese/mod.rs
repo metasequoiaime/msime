@@ -200,13 +200,7 @@ impl<'a> CantoneseLexicon<'a> {
             .lookup_readings(positions, 1)?
             .into_iter()
             .next();
-        let Some(user) = self.user else {
-            return Ok(best);
-        };
-        let Some((first, rest)) = positions.split_first() else {
-            return Ok(best);
-        };
-        let mut consider = |key: &String, entries: &Vec<LanguageEntry>| {
+        let consider = |key: &str, entries: &[LanguageEntry]| {
             // 每个键下的词已按权重从重到轻、同权重按文字排好，第一条就是这个键最重的。
             let Some(entry) = entries.first() else {
                 return;
@@ -216,12 +210,53 @@ impl<'a> CantoneseLexicon<'a> {
                     .weight
                     .cmp(&best_entry.weight)
                     .then_with(|| best_entry.text.cmp(&entry.text))
-                    .then_with(|| best_key.cmp(key))
+                    .then_with(|| best_key.as_str().cmp(key))
                     .is_gt()
             });
             if heavier {
-                best = Some((key.clone(), entry.clone()));
+                best = Some((key.to_owned(), entry.clone()));
             }
+        };
+        self.for_each_user_reading(positions, consider);
+        Ok(best)
+    }
+
+    pub(crate) fn lookup_readings(
+        &self,
+        positions: &[&[String]],
+        limit: usize,
+    ) -> Result<Vec<(String, LanguageEntry)>> {
+        let mut rows = self.dictionary.lookup_readings(positions, limit)?;
+        self.for_each_user_reading(positions, |key, entries| {
+            for entry in entries.iter().take(limit) {
+                rows.push((key.to_owned(), entry.clone()));
+            }
+        });
+        rows.sort_unstable_by(|(a_key, a), (b_key, b)| {
+            a_key
+                .cmp(b_key)
+                .then_with(|| a.text.cmp(&b.text))
+                .then_with(|| b.weight.cmp(&a.weight))
+        });
+        rows.dedup_by(|(a_key, a), (b_key, b)| a_key == b_key && a.text == b.text);
+        rows.sort_unstable_by(|(a_key, a), (b_key, b)| {
+            b.weight
+                .cmp(&a.weight)
+                .then_with(|| a.text.cmp(&b.text))
+                .then_with(|| a_key.cmp(b_key))
+        });
+        rows.truncate(limit);
+        Ok(rows)
+    }
+
+    fn for_each_user_reading(
+        &self,
+        positions: &[&[String]],
+        mut consider: impl FnMut(&str, &[LanguageEntry]),
+    ) {
+        let Some(user) = self.user else { return };
+        let Some((first, rest)) = positions.split_first() else {
+            return;
         };
         for reading in first.iter() {
             if rest.is_empty() {
@@ -242,7 +277,6 @@ impl<'a> CantoneseLexicon<'a> {
                 }
             }
         }
-        Ok(best)
     }
 
     /// `LanguageDictionary::lookup_into`，并入用户在 `key` 下的词。

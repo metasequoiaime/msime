@@ -671,18 +671,36 @@ final class ImeBottomRow {
         TouchKeyStyle.NumberPadSpace numberPadSpace = s.numberPadSpace;
         // 中/英在空格左边同样是位置习惯，密码框和数字字段里照用户的选择，不退回。
         boolean languageLeft = s.languageKeyLeft;
-        LanguageCyclePosition cycle = split || numberPad || layout == KeyboardLayout.HANDWRITING_LAYOUT
-            ? LanguageCyclePosition.ORIGINAL : s.imeLetterRows.cyclePosition();
+        LanguageCyclePosition cycle = s.imeLetterRows.cyclePosition();
+        boolean borrowedNumber = numberPad && layout == KeyboardLayout.STANDARD_TOUCH_LAYOUT;
+        boolean phoneSplit = split && s.getResources().getConfiguration().smallestScreenWidthDp
+            < s.splitKeyboardThresholdDp;
+        NineKeySplitPolicy.Columns cycleColumns = split && cycle != LanguageCyclePosition.ORIGINAL
+                && (!numberPad || borrowedNumber)
+            ? s.imeFrame.cycleSplitColumns(numberPad ? KeyboardLayout.Layer.LETTERS : s.keyboardLayer) : null;
+        if (!numberPad && (cycleColumns != null || (phoneSplit && cycle != LanguageCyclePosition.ORIGINAL)))
+            s.updateQuickPunctuation();
         String signature = layout + ":" + numberPad + ":" + globe + ":" + ownBottom + ":" + split + ":" + swapLanguageNumber
             + ":" + english + ":" + style + ":" + symbolFirst + ":" + numberPadSpace.resolved() + ":" + languageLeft
-            + ":" + shuangpinZero + ":" + cycle
+            + ":" + shuangpinZero + ":" + cycle + ":" + cycleColumns + ":" + phoneSplit
             + (split ? ":" + s.imeLetterRows.splitWidthDp() + ":" + s.splitKeyboardGapPercent() + ":" + s.splitKeyboardGapExplicit() : "")
             + (split && s.quickPunctuationButton != null ? ":" + s.quickPunctuationButton.getVisibility() : "");
         // 数字九宫格的底行跟着进入它的键面排：返回键留在原来 123 那一格（签名里已有 layout，换入口会重排）。
         java.util.List<KeyboardActionRow.DesignEntry> entries = ownBottom ? java.util.List.of()
             : numberPad ? KeyboardActionRow.numberPadEntries(layout, globe, swapLanguageNumber, style, symbolFirst, numberPadSpace, languageLeft)
             : KeyboardActionRow.designEntries(layout, globe, swapLanguageNumber, false, english, style, symbolFirst, numberPadSpace, languageLeft);
-        entries = cycle.align(entries);
+        if (numberPad) {
+            if (borrowedNumber && !split) entries = cycle.alignBorrowedNumberPad(entries);
+            if (cycleColumns != null) entries = cycle.arrangeBorrowedSplitNumberPad(entries);
+        } else if (split) {
+            float gap = SplitKeyboardPolicy.gapFraction(s.imeLetterRows.splitWidthDp(), s.splitKeyboardGapPercent(),
+                s.splitKeyboardGapExplicit());
+            entries = cycle.alignSplit(entries, cycleColumns, phoneSplit, gap,
+                !ViewPolicy.isGone(s.quickPunctuationButton));
+        } else {
+            entries = layout == KeyboardLayout.HANDWRITING_LAYOUT
+                ? cycle.alignHandwriting(entries) : cycle.align(entries);
+        }
         if (shuangpinZero && !entries.isEmpty()) entries = numberPad ? KeyboardActionRow.withShuangpinZeroShare(entries)
             : KeyboardActionRow.withShuangpinZero(entries, false);
         // 每次重申可见性：回复面板会藏起功能行，长按语音保留原行测量与触摸流并覆盖它。
@@ -696,6 +714,7 @@ final class ImeBottomRow {
         }
         if (signature.equals(s.actionRowSignature)) {
             if (!ownBottom) s.updateQuickPunctuation();
+            s.imeFrame.updateSplitCycleLanguage();
             return;
         }
         s.actionRowSignature = signature;
@@ -714,9 +733,13 @@ final class ImeBottomRow {
         // the loop above just told every slot it was visible.
         if (!ownBottom) s.updateQuickPunctuation();
         if (split) {
-            if (numberPad) s.imeLetterRows.splitNumberPadActionRow(s.actionRow, placed);
-            else s.imeLetterRows.splitSpaceRow(s.actionRow);
+            if (numberPad) {
+                LanguageCyclePosition numberCycle = borrowedNumber && (phoneSplit || cycleColumns != null)
+                    ? cycle : LanguageCyclePosition.ORIGINAL;
+                s.imeLetterRows.splitNumberPadActionRow(s.actionRow, placed, numberCycle, cycleColumns, symbolFirst);
+            } else s.imeLetterRows.splitSpaceRow(s.actionRow);
         }
+        s.imeFrame.updateSplitCycleLanguage();
         s.imeStyler.applyKeyboardGeometry();
     }
 }

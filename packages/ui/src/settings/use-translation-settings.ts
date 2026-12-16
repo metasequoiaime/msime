@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { aiCredentialOrigin, tencentSecretConfigured } from "./credential-utils";
 import { aiProviderUsesToken } from "./ai-provider-options";
 import {
@@ -8,6 +8,7 @@ import {
 } from "./translation-defaults";
 import { translationLanguageChoices, translationLanguages } from "./translation-language-helpers";
 import type { Preferences } from "../core/preferences-model";
+import { SettingsLanguageContext } from "./settings-language";
 
 export interface UseTranslationSettingsOptions {
   preferences?: Preferences;
@@ -38,6 +39,7 @@ export function useTranslationSettings({
   onDeviceDownloadable,
   onChange,
 }: UseTranslationSettingsOptions) {
+  const language = useContext(SettingsLanguageContext);
   const candidateTranslations = preferences?.candidate_translations ?? true;
   const candidateEnglishGloss = preferences?.candidate_english_gloss ?? false;
   const candidateGlossLanguagesEnabled =
@@ -48,6 +50,7 @@ export function useTranslationSettings({
     mobile,
     translationTargetLanguage,
     translationSecondaryLanguage,
+    language,
   );
   const customTranslation = preferences?.custom_translation ?? defaultCustomTranslation;
   const tencentTranslation = preferences?.tencent_tmt ?? defaultTencentTranslation;

@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { ActionButton } from "./action-button";
 import { feedbackIcons } from "./app-resources";
+import { useSettingsText } from "./settings-language";
 
 // 品牌图标来自 yldm-tech/ai-logo（packages/static-svg，MIT）；QQ 使用 bytedance/IconPark 的 tencent-qq（Apache-2.0）路径，并为企鹅、围巾和嘴脚分别着色。
 /** 彩色图标直接显示；GitHub 的单色图标随主题文字颜色变化。 */
@@ -21,7 +22,7 @@ export interface FeedbackChannelsProps {
   titleClassName: string;
 }
 
-/** Shared feedback channel cards of the feedback page. */
+/** 应用内表单与 GitHub 报告页共用的反馈渠道。 */
 export function FeedbackChannels({
   issuesUrl,
   feedbackCopied,
@@ -34,6 +35,7 @@ export function FeedbackChannels({
   bodyClassName,
   titleClassName,
 }: FeedbackChannelsProps) {
+  const text = useSettingsText();
   const channels: {
     id: string;
     icon: string;
@@ -49,27 +51,36 @@ export function FeedbackChannels({
       icon: feedbackIcons.github,
       mono: true,
       title: "GitHub Issues",
-      description: "适合提交可复现的问题、功能建议和开发讨论。",
+      description: text(
+        "适合提交可复现的问题、功能建议和开发讨论。",
+        "Report reproducible issues, request features, and discuss development.",
+      ),
       code: issuesUrl.replace("https://", ""),
-      action: "查看 Issues",
+      action: text("查看 Issues", "View issues"),
       onClick: onOpenIssues,
     },
     {
       id: "qq",
       icon: feedbackIcons.qq,
-      title: "QQ 交流群",
-      description: "适合中文用户进行日常交流、测试反馈和使用讨论。",
-      code: "群号：829919142",
-      action: feedbackCopied ? "已复制" : "复制群号",
+      title: text("QQ 交流群", "QQ group"),
+      description: text(
+        "适合中文用户进行日常交流、测试反馈和使用讨论。",
+        "A Chinese-language group for questions and testing feedback.",
+      ),
+      code: text("群号：829919142", "Group ID: 829919142"),
+      action: feedbackCopied ? text("已复制", "Copied") : text("复制群号", "Copy group ID"),
       onClick: onCopyGroup,
     },
     {
       id: "telegram",
       icon: feedbackIcons.telegram,
-      title: "Telegram 群组",
-      description: "面向国际用户和开发者的即时讨论频道。",
+      title: text("Telegram 群组", "Telegram group"),
+      description: text(
+        "面向国际用户和开发者的即时讨论频道。",
+        "Chat with international users and developers.",
+      ),
       code: "t.me/msimegroup",
-      action: "打开群组",
+      action: text("打开群组", "Open group"),
       onClick: onOpenTelegram,
     },
   ];

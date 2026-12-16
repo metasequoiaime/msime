@@ -1,4 +1,5 @@
 import type { DictionaryCollectionsClient } from "../dictionary/dictionary-collections";
+import type { SettingsText } from "../settings/settings-language";
 import type {
   CommunityLocalDictionaryClient,
   CommunityResource,
@@ -66,12 +67,16 @@ export async function installCommunityDictionaryLocally(
 export async function addCommunityReply(
   client: Pick<CommunityResourceClient, "save" | "detail" | "storeReply">,
   item: CommunityResource,
+  text: SettingsText = (chinese) => chinese,
 ): Promise<string> {
   await client.save(item.id, true);
   const latest = await client.detail(item.id);
-  if (!client.storeReply) return `已收藏「${item.name}」`;
+  if (!client.storeReply) return text(`已收藏「${item.name}」`, `Saved “${item.name}”.`);
   await client.storeReply(latest);
-  return `已添加「${item.name}」到高情商回复键盘`;
+  return text(
+    `已添加「${item.name}」到高情商回复键盘`,
+    `Added “${item.name}” to the Smart Replies keyboard.`,
+  );
 }
 
 /** 把共享词库的词条导入本机词库，每种词条类型发一次请求，返回实际应用的词条数。 */

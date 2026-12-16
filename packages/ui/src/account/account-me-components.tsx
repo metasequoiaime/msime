@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { GroupList, NavGroup } from "../core/platform-controls";
+import { useSettingsText } from "../settings/settings-language";
 import * as doc from "../settings/document-style";
 import * as account from "./account-style";
 
@@ -64,16 +65,27 @@ export function AccountMeSupportGroup({
   onOpenFeedback,
   onOpenAbout,
 }: AccountMeSupportGroupProps) {
+  const text = useSettingsText();
   if (!onReplayOnboarding && !onOpenFeedback && !onOpenAbout) return null;
   return (
     <GroupList>
       {onReplayOnboarding && (
-        <AccountMeRow title="新手引导" disabled={disabled} onClick={onReplayOnboarding} />
+        <AccountMeRow
+          title={text("新手引导", "Getting started")}
+          disabled={disabled}
+          onClick={onReplayOnboarding}
+        />
       )}
       {onOpenFeedback && (
-        <AccountMeRow title="帮助与反馈" disabled={disabled} onClick={onOpenFeedback} />
+        <AccountMeRow
+          title={text("帮助与反馈", "Help & feedback")}
+          disabled={disabled}
+          onClick={onOpenFeedback}
+        />
       )}
-      {onOpenAbout && <AccountMeRow title="关于" disabled={disabled} onClick={onOpenAbout} />}
+      {onOpenAbout && (
+        <AccountMeRow title={text("关于", "About")} disabled={disabled} onClick={onOpenAbout} />
+      )}
     </GroupList>
   );
 }

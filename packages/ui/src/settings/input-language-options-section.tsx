@@ -5,6 +5,7 @@ import { CandidatePronunciationSection } from "./candidate-pronunciation-section
 import { EnglishSuggestionsSection } from "./english-suggestions-section";
 import { MixedInputMoreRows, MixedInputSection } from "./mixed-input-section";
 import type { MixedInputPreferences } from "./mixed-input-preferences";
+import { useSettingsText } from "./settings-language";
 
 export interface InputLanguageOptionsSectionProps {
   grouped?: boolean;
@@ -56,6 +57,7 @@ export function InputLanguageOptionsSection({
   onCandidatePronunciationChange,
   onEnglishSuggestionsChange,
 }: InputLanguageOptionsSectionProps) {
+  const text = useSettingsText();
   const content = (
     <>
       {includeMixed && mixedInput && onMixedInputChange && (
@@ -97,5 +99,9 @@ export function InputLanguageOptionsSection({
     </>
   );
 
-  return grouped ? <GroupList title="多语言与释义">{content}</GroupList> : content;
+  return grouped ? (
+    <GroupList title={text("多语言与释义", "Languages and definitions")}>{content}</GroupList>
+  ) : (
+    content
+  );
 }

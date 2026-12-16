@@ -1,6 +1,15 @@
 import { ControlledCheckbox } from "../core/controlled-checkbox";
 import { ActionButton } from "./action-button";
+import { useSettingsText } from "./settings-language";
 import { retentionChoices, type StatisticsRetention } from "./typing-statistics-model";
+
+const englishRetention: Record<StatisticsRetention, string> = {
+  forever: "Keep forever",
+  "30d": "Last 30 days",
+  "90d": "Last 90 days",
+  "180d": "Last 180 days",
+  "365d": "Last 365 days",
+};
 
 // 手机菜单沿用原生 details/summary 展开状态，不另建 React 状态。
 const menuSummary =
@@ -29,23 +38,30 @@ export function StatisticsOptionsMenu({
   onRefresh: () => void;
   onReset: () => void;
 }) {
+  const text = useSettingsText();
+  const options = text("统计选项", "Statistics options");
+  const record = text("记录打字统计", "Record typing statistics");
+  const cleanup = text("自动清理", "Keep history for");
   return (
     <div className={`${className} flex min-h-0 justify-end`}>
       <details className="relative z-[3]">
-        <summary className={menuSummary} aria-label="统计选项">
+        <summary className={menuSummary} aria-label={options}>
           ⋯
         </summary>
-        <div className={menuPopover} role="menu" aria-label="统计选项">
+        <div className={menuPopover} role="menu" aria-label={options}>
           <div className="px-3 pt-2 pb-3">
-            <p className="m-0 text-base font-semibold leading-6">统计选项</p>
+            <p className="m-0 text-base font-semibold leading-6">{options}</p>
             <p className="mt-1 mb-0 text-xs leading-5 text-secondary">
-              统计只包含计数，不记录输入内容
+              {text(
+                "统计只包含计数，不记录输入内容",
+                "Statistics record counts without typed text.",
+              )}
             </p>
           </div>
           <label className={`${menuItem} justify-between`}>
-            <span className="min-w-0">记录打字统计</span>
+            <span className="min-w-0">{record}</span>
             <ControlledCheckbox
-              aria-label="记录打字统计"
+              aria-label={record}
               className="toggle shrink-0"
               checked={enabled}
               disabled={busy}
@@ -54,9 +70,9 @@ export function StatisticsOptionsMenu({
           </label>
           {onRetentionChange && (
             <label className="flex flex-col gap-2 px-3 pt-2 pb-4">
-              <span className="text-sm font-medium leading-5">自动清理</span>
+              <span className="text-sm font-medium leading-5">{cleanup}</span>
               <select
-                aria-label="自动清理"
+                aria-label={cleanup}
                 className="min-h-11 w-full rounded-xl border border-edge bg-subtle px-3 py-2 text-sm leading-5 text-body"
                 value={retention ?? "forever"}
                 disabled={busy}
@@ -66,7 +82,7 @@ export function StatisticsOptionsMenu({
               >
                 {retentionChoices.map(([value, label]) => (
                   <option key={value} value={value}>
-                    {label}
+                    {text(label, englishRetention[value])}
                   </option>
                 ))}
               </select>
@@ -78,14 +94,14 @@ export function StatisticsOptionsMenu({
             ariaBusy={busy}
             className={menuItem}
             disabled={busy}
-            label={busy ? "处理中…" : "刷新统计"}
+            label={busy ? text("处理中…", "Working…") : text("刷新统计", "Refresh statistics")}
             role="menuitem"
           />
           <ActionButton
             action={onReset}
             className={`${menuItem} text-danger not-disabled:hover:bg-[color-mix(in_srgb,var(--danger-text)_8%,transparent)]`}
             disabled={busy}
-            label="清空统计"
+            label={text("清空统计", "Clear statistics")}
             role="menuitem"
           />
         </div>

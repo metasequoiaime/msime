@@ -5,6 +5,8 @@ use super::*;
 /// 14 键里「你好」「不好」都是 `bugao`（BN UI GH AS OP），十八键里「你好」「波好」都是 `bihai`（BN IO H A IO）。
 const SQL: &str = "CREATE TABLE tbl_1_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);
 INSERT INTO tbl_1_n VALUES('ni','n','你',100);
+CREATE TABLE tbl_1_m(key TEXT,jp TEXT,value TEXT,weight INTEGER);
+INSERT INTO tbl_1_m VALUES('mi','m','米',200);
 CREATE TABLE tbl_1_b(key TEXT,jp TEXT,value TEXT,weight INTEGER);
 INSERT INTO tbl_1_b VALUES('bu','b','不',95),('bi','b','比',90),('bo','b','波',85);
 CREATE TABLE tbl_1_l(key TEXT,jp TEXT,value TEXT,weight INTEGER);
@@ -306,4 +308,54 @@ fn hardware_letters_dedicated_english_and_wubi_take_no_exact_letters() {
     assert!(!wubi.grid_key(b'Q').handled);
     assert_eq!(wubi.snapshot().editing_text, before.editing_text);
     assert!(wubi.grid_key(b'q').handled);
+}
+
+#[test]
+fn nine_key_exact_flicks_narrow_candidates_and_mix_with_digit_taps() {
+    let fixture = Fixture::new(SQL);
+    let mut session = fixture.session_with(|options| {
+        options.learning = false;
+        options.english.mixed_candidates = false;
+    });
+    session.set_key_grid(Some(KeyGrid::NineKey));
+
+    assert!(!session.grid_key(b'n').handled);
+    type_text(&mut session, "64");
+    assert!(!session.character(b'N', false).handled);
+    assert_eq!(session.snapshot().editing_text, "64");
+    assert!(words(&session).contains(&"米".to_owned()));
+    assert!(words(&session).contains(&"你".to_owned()));
+    session.command(Command::Cancel);
+
+    type_grid(&mut session, "NI");
+    assert_eq!(session.snapshot().editing_text, "NI");
+    assert_eq!(session.snapshot().nine_key_reading, "ni");
+    assert!(!words(&session).contains(&"米".to_owned()));
+    assert_eq!(
+        session
+            .snapshot()
+            .nine_key_spellings
+            .iter()
+            .filter(|spelling| spelling.as_str() == "N")
+            .count(),
+        1
+    );
+
+    assert!(session.command(Command::Backspace).handled);
+    assert_eq!(session.snapshot().editing_text, "N");
+    assert!(session.character(b'4', false).handled);
+    assert_eq!(session.snapshot().editing_text, "N4");
+    assert!(!words(&session).contains(&"米".to_owned()));
+    assert_eq!(
+        select_word(&mut session, "你").commit.as_deref(),
+        Some("你")
+    );
+
+    type_grid(&mut session, "W");
+    assert_eq!(
+        session.command(Command::CommitRaw).commit.as_deref(),
+        Some("w")
+    );
+    session.set_dedicated_english(true);
+    assert!(!session.grid_key(b'N').handled);
 }

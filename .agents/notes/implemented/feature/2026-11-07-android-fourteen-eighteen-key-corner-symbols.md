@@ -29,6 +29,12 @@ Android 的 14/18 键字母键是普通按键：点按经 `gridKey` 送整组；
 
 旧的 `bindEighteenKeySwipe`、`EighteenKeySwipePolicy.Gesture` 和 `FourteenKeyLayout.holdLetters` 被它取代，已删除；`EighteenKeySwipePolicy.letter` 的阈值和方向规则不变，由 `GridKeyGesturePolicy` 调用。26 键的 `bindLetterGestures` 当时不变，#11822 起也改用 `GridKeyGesturePolicy`，候选栏门控保留，见 [Android 26 键与 14/18 键字母键滑动判定统一](2026-11-22-android-letter-swipe-detection.md)。
 
+### 18 键反向滑动弹出选项（#12063）
+
+把符号方向从上滑改成下滑后，快速打字时向上偏移仍会打开选项。「滑动输入符号」总开关能挡住误触，但同时关掉了用户想保留的下滑符号。因此在 Android「键盘 → 手势」增加「18 键反向滑动弹出选项」。总开关关闭时这一行置灰并保留选择。
+
+共享偏好 `touch_eighteen_key_swipe_options` 缺省为真，沿用旧文档的手感。18 键每次按下时读取当前值，关闭后复用 `Gesture` 的反向点按分支。符号方向跟着「滑动方向」走，长按打开选项、横滑限定字母、14 键和 26 键均不变。手势冒烟覆盖两个方向，设备用例覆盖下滑出符号、上滑点按及长按选项。
+
 ### 选项和上屏
 
 `ImeLayoutRows#showGridLetterOptions` 列出这一键的小写字母、大写字母和符号的键面（QW 是 `q w Q W ；`，L 是 `l L “`），一行最多五格，与 26 键的选项共用 `showChoiceOptions` 和拖选。选字母经 `commitNineKeyHoldOption` 上屏（空闲时命令 2 不改变什么，全角开关照旧生效）；选符号和滑出符号同一条路。

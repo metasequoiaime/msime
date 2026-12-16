@@ -16,6 +16,10 @@ import {
 } from "@msime/ui";
 import { createDesktopPluginCommunity } from "../../src/core/desktop-host-services";
 import { settingsFormReady } from "../support/settings-form";
+import {
+  SettingsLanguageContext,
+  type SettingsLanguage,
+} from "../../../../packages/ui/src/settings/settings-language";
 
 afterEach(() => {
   cleanup();
@@ -118,6 +122,36 @@ test("the kind filter is sent with every page, including the ones load more appe
   fireEvent.click(await screen.findByRole("button", { name: "加载更多" }));
   await waitFor(() => expect(list).toHaveBeenLastCalledWith(1, "", "sound", false));
   expect(await screen.findByRole("button", { name: "查看插件 雷雨" })).not.toBeNull();
+});
+
+test("英语插件图库的类型、卡片和错误跟随语言，切换后保留原搜索状态", async () => {
+  const entry = plugin(first.id, "Example sound", { downloads: 12000 });
+  const list = vi
+    .fn()
+    .mockResolvedValueOnce({ plugins: [entry], has_more: false })
+    .mockRejectedValueOnce({ code: "community_not_found" });
+  const pluginClient = client({ list });
+  const lens = (language: SettingsLanguage) => (
+    <SettingsLanguageContext.Provider value={language}>
+      <CommunityPluginsPage client={pluginClient} contributions={false} />
+    </SettingsLanguageContext.Provider>
+  );
+  const view = render(lens("en"));
+  const card = await screen.findByRole("button", { name: "View plugin Example sound" });
+  expect(card.textContent).toContain("Sound packs");
+  expect(card.textContent).toContain("12,000");
+  expect(screen.queryByRole("button", { name: "Publish a plugin" })).toBeNull();
+  const types = screen.getByRole("group", { name: "Plugin types" });
+  fireEvent.click(within(types).getByRole("button", { name: "Sound packs" }));
+  await screen.findByText("This item is unavailable or has been removed.");
+  expect(list.mock.calls).toEqual([
+    [0, "", null, false],
+    [0, "", "sound", false],
+  ]);
+  view.rerender(lens("zh-CN"));
+  await screen.findByText("作品不存在或已下架。");
+  expect(screen.getByRole("button", { name: "查看插件 Example sound" })).toBeTruthy();
+  expect(list).toHaveBeenCalledTimes(2);
 });
 
 test("effect packs are listed and filtered like every other kind", async () => {

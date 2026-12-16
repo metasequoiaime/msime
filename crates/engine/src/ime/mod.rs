@@ -98,6 +98,7 @@ pub struct ImeSession {
     pinyin_tail: bool,
     /// 注音九键模式。注音编辑器被换掉再新建时（切到别的方案再切回来）由这里带过去。
     zhuyin_nine_key: bool,
+    cantonese_nine_key: bool,
     autocorrect_types: u32,
     quanpin_helpcode: bool,
     strict_quanpin_helpcode: bool,
@@ -193,6 +194,7 @@ impl ImeSession {
             wubi_options: WubiInputOptions::default(),
             pinyin_tail: false,
             zhuyin_nine_key: false,
+            cantonese_nine_key: false,
             autocorrect_types: 0,
             quanpin_helpcode: false,
             strict_quanpin_helpcode: false,
@@ -273,6 +275,11 @@ impl ImeSession {
         &self.state.request
     }
 
+    /// 双拼辅助码的有效设置。网格组字不生成普通双拼查询，直接读取会话设置。
+    pub(crate) fn shuangpin_helpcode_modes(&self) -> crate::types::ShuangpinHelpcodeModes {
+        self.shuangpin_helpcode_modes
+    }
+
     pub fn preedit(&self) -> &str {
         &self.state.preedit
     }
@@ -286,6 +293,13 @@ impl ImeSession {
         self.scheme
             .as_cantonese()
             .is_some_and(crate::cantonese::CantoneseScheme::is_shuangpin)
+    }
+
+    pub(crate) fn cantonese_glide_codes(&self) -> Option<impl Iterator<Item = [u8; 2]> + '_> {
+        self.scheme
+            .as_cantonese()
+            .filter(|_| self.force_cantonese_shuangpin)
+            .map(crate::cantonese::CantoneseScheme::glide_codes)
     }
 
     /// 粤语双拼组字展开成粤拼的显示文字，见 `CantoneseScheme::jyutping_display`；不在粤语双拼时为 `None`。
@@ -449,6 +463,7 @@ impl ImeSession {
             }
             if let Scheme::Cantonese(cantonese) = &mut self.scheme {
                 cantonese.set_force_shuangpin(self.force_cantonese_shuangpin);
+                cantonese.set_nine_key(self.cantonese_nine_key);
             }
         }
         self.bind_wubi_scheme();
@@ -672,6 +687,25 @@ impl ImeSession {
         if let Some(zhuyin) = self.scheme.as_zhuyin_mut() {
             zhuyin.set_nine_key(enabled);
             self.refresh_candidates();
+        }
+    }
+
+    pub(crate) fn cantonese_nine_key(&self) -> bool {
+        self.cantonese_nine_key && matches!(self.scheme, Scheme::Cantonese(_))
+    }
+
+    pub(crate) fn cantonese_grid_composing(&self) -> bool {
+        self.scheme
+            .as_cantonese()
+            .is_some_and(|scheme| scheme.grid_composing())
+    }
+
+    pub(crate) fn set_cantonese_nine_key(&mut self, enabled: bool) {
+        self.cantonese_nine_key = enabled;
+        if let Scheme::Cantonese(cantonese) = &mut self.scheme {
+            if cantonese.set_nine_key(enabled) {
+                self.refresh_candidates();
+            }
         }
     }
 

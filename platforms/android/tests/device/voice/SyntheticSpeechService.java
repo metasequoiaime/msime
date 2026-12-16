@@ -12,10 +12,14 @@ import android.speech.SpeechRecognizer;
 public class SyntheticSpeechService extends RecognitionService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Callback holding;
+    private boolean preview;
+    private boolean corrected;
     private android.content.BroadcastReceiver finishReceiver;
 
     @Override protected void onStartListening(Intent intent, Callback callback) {
-        if (getSharedPreferences("synthetic-speech", 0).getBoolean("hold", false)) {
+        var fixture = getSharedPreferences("synthetic-speech", 0);
+        preview = fixture.getBoolean("preview", false);
+        if (preview || fixture.getBoolean("hold", false)) {
             startHold(callback);
             return;
         }
@@ -53,12 +57,19 @@ public class SyntheticSpeechService extends RecognitionService {
     private void startHold(Callback callback) {
         clearHold();
         holding = callback;
+        corrected = false;
         finishReceiver = new android.content.BroadcastReceiver() {
             @Override public void onReceive(android.content.Context context, Intent intent) {
-                finishHold();
+                if (preview && "app.msime.android.test.CORRECT_SPEECH".equals(intent.getAction())) corrected = true;
+                else if (preview && "app.msime.android.test.FAIL_SPEECH".equals(intent.getAction())) failPreview();
+                else finishHold();
             }
         };
         android.content.IntentFilter filter = new android.content.IntentFilter("app.msime.android.test.FINISH_SPEECH");
+        if (preview) {
+            filter.addAction("app.msime.android.test.CORRECT_SPEECH");
+            filter.addAction("app.msime.android.test.FAIL_SPEECH");
+        }
         if (android.os.Build.VERSION.SDK_INT >= 33)
             registerReceiver(finishReceiver, filter, android.content.Context.RECEIVER_EXPORTED);
         else registerReceiver(finishReceiver, filter);
@@ -73,7 +84,7 @@ public class SyntheticSpeechService extends RecognitionService {
                 if (holding != callback) return;
                 try {
                     callback.rmsChanged(6f);
-                    callback.partialResults(result());
+                    callback.partialResults(result(preview ? corrected ? "合成更正" : "合成初稿" : "合成语音"));
                     handler.postDelayed(this, 200);
                 } catch (RemoteException disconnected) {
                     clearHold();
@@ -82,10 +93,10 @@ public class SyntheticSpeechService extends RecognitionService {
         });
     }
 
-    private static Bundle result() {
+    private static Bundle result(String text) {
         Bundle result = new Bundle();
         result.putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION,
-            new java.util.ArrayList<>(java.util.List.of("合成语音")));
+            new java.util.ArrayList<>(java.util.List.of(text)));
         return result;
     }
 
@@ -93,11 +104,19 @@ public class SyntheticSpeechService extends RecognitionService {
         Callback callback = holding;
         clearHold();
         if (callback == null) return;
-        // 留出编辑器在发送之后变化的真实异步窗口。
-        handler.postDelayed(() -> {
-            try { callback.endOfSpeech(); callback.results(result()); }
+        // 留出编辑器在发送之后变化的真实异步窗口。临时稿专项模拟不理会取消的迟到结果。
+        Handler resultHandler = preview ? new Handler(Looper.getMainLooper()) : handler;
+        resultHandler.postDelayed(() -> {
+            try { callback.endOfSpeech(); callback.results(result("合成语音")); }
             catch (RemoteException disconnected) { /* 输入法已取消时不再投递。 */ }
         }, 1000);
+    }
+
+    private void failPreview() {
+        Callback callback = holding;
+        clearHold();
+        if (callback != null) try { callback.error(SpeechRecognizer.ERROR_NO_MATCH); }
+        catch (RemoteException disconnected) { /* 旧会话不再需要回调。 */ }
     }
 
     private void clearHold() {

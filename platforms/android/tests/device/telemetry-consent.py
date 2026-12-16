@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""专用 API 35 AVD：真实系统退出补录及跨重启撤回；预先安装同源原生产品 APK。"""
+"""专用 API 35/37 AVD：真实系统退出补录及跨重启撤回；预先安装同源原生产品 APK。"""
 
 import json
 import os
@@ -8,13 +8,13 @@ import subprocess
 import sys
 import time
 
+from telemetry_device import require_telemetry_avd
+
 
 def main():
     sdk = Path(os.environ.get("ANDROID_SDK_ROOT", os.environ.get("ANDROID_HOME", "")))
     adb = str(sdk / "platform-tools/adb")
     serial = sys.argv[1] if len(sys.argv) == 2 else "emulator-5580"
-    if serial != "emulator-5580":
-        raise RuntimeError("requires dedicated emulator-5580")
 
     def run(*args, data=None, check=True):
         result = subprocess.run([adb, "-s", serial, *args], input=data, capture_output=True, check=check, timeout=60)
@@ -23,10 +23,7 @@ def main():
     def shell(command, **kwargs):
         return run("shell", command, **kwargs)
 
-    if run("emu", "avd", "name").splitlines()[0] != "msime-client-test":
-        raise RuntimeError("requires dedicated msime-client-test AVD")
-    if int(shell("getprop ro.build.version.sdk")) < 30:
-        raise RuntimeError("system exit history requires API 30+")
+    require_telemetry_avd(serial, run, system_exit=True)
     subprocess.run([adb, "-s", serial, "root"], check=True, timeout=60)
     run("wait-for-device")
     base = "/data/user/0/app.msime.android/files"

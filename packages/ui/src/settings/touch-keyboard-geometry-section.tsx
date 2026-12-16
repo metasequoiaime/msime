@@ -180,13 +180,19 @@ export function TouchKeyboardGeometrySection({
     />
   );
   // 只列这一页上看得到的几项：工具栏按钮只在触屏宿主的「工具栏」组里出现，以前桌面上也写着它。
-  const resetSubjects = touchKeyboardResetSubjects({
-    height: showHeight,
-    spacing: showSpacing,
-    voiceShortcut: showVoiceShortcut,
-    toolbar: toolbarComponents || harmonyToolbar !== undefined,
-  });
-  const resetDescription = `${resetSubjects}回到默认`;
+  const resetSubjects = touchKeyboardResetSubjects(
+    {
+      height: showHeight,
+      spacing: showSpacing,
+      voiceShortcut: showVoiceShortcut,
+      toolbar: toolbarComponents || harmonyToolbar !== undefined,
+    },
+    text,
+  );
+  const resetDescription = text(
+    `${resetSubjects}回到默认`,
+    `Restore default values for ${resetSubjects}.`,
+  );
 
   return (
     <>
@@ -243,7 +249,7 @@ export function TouchKeyboardGeometrySection({
               aria-label={text("恢复屏幕键盘默认设置", "Restore keyboard defaults")}
               onClick={() => onReset(resetSubjects)}
             >
-              恢复默认
+              {text("恢复默认", "Restore defaults")}
             </button>
           </GroupList>
         </>
@@ -398,10 +404,10 @@ export function TouchKeyboardGeometrySection({
               title={text("滑行输入", "Glide typing")}
               description={
                 phone
-                  ? text("只在全拼 26 键生效", "Available for 26-key Pinyin.")
+                  ? text("适用于全拼、普通话双拼和粤语双拼 26 键", "Available for 26-key Pinyin, Mandarin Shuangpin and Cantonese Shuangpin.")
                   : text(
-                      "在字母键上连续滑动输入拼音，停留可确认经过的键；只在全拼 26 键的字母面生效。",
-                      "Glide across letter keys to enter Pinyin. Pause to include a key along the path. Available on the letter layout of 26-key Pinyin.",
+                      "在全拼、普通话双拼或粤语双拼的 26 键字母面连续滑动输入，停留可确认经过的键。",
+                      "Glide across the 26-key Pinyin, Mandarin Shuangpin or Cantonese Shuangpin layout. Pause to include a key along the path.",
                     )
               }
               disabled={tabletFullKeysBusy}

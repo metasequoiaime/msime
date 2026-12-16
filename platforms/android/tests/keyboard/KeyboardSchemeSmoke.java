@@ -10,6 +10,7 @@ public final class KeyboardSchemeSmoke {
     static final AppEdition FULL = AppEdition.FULL;
     static final AppEdition PINYIN = AppEdition.of("pinyin", "quanpin,shuangpin", "quanpin", true);
     static final AppEdition WUBI = AppEdition.of("wubi", "wubi", "wubi", false);
+    static final AppEdition ZHUYIN = AppEdition.of("zhuyin", "zhuyin", "zhuyin", false, false);
     static final AppEdition JAPANESE = AppEdition.of("japanese", "japanese", "japanese", false);
     static final AppEdition VIETNAMESE = AppEdition.of("vietnamese", "vietnamese", "vietnamese", false);
     static final AppEdition TIBETAN = AppEdition.of("tibetan", "tibetan", "tibetan", false);
@@ -29,7 +30,7 @@ public final class KeyboardSchemeSmoke {
         check(value.shuangpinProfile().equals(expectedProfile));
         String expectedLayout = scheme == KeyboardScheme.HANDWRITING ? "handwriting"
             : scheme == KeyboardScheme.QUANPIN_NINE_KEY || scheme == KeyboardScheme.JAPANESE_NINE_KEY
-                || scheme == KeyboardScheme.ZHUYIN_NINE_KEY ? "nine_key"
+                || scheme == KeyboardScheme.ZHUYIN_NINE_KEY || scheme == KeyboardScheme.CANTONESE_NINE_KEY ? "nine_key"
             : scheme == KeyboardScheme.QUANPIN_FOURTEEN_KEY ? "fourteen_key"
             : scheme == KeyboardScheme.QUANPIN_EIGHTEEN_KEY ? "eighteen_key"
             : scheme == KeyboardScheme.NINE_KEY_SHUANGPIN ? "nine_key_shuangpin" : "twenty_six_key";
@@ -40,15 +41,15 @@ public final class KeyboardSchemeSmoke {
         check(Arrays.stream(KeyboardScheme.values()).map(KeyboardScheme::title).toList().equals(List.of(
             "全拼 26 键", "全拼 9 键", "小鹤双拼", "自然码双拼", "微软双拼", "首道双拼", "86 五笔", "日语 9 键", "日语 26 键", "手写", "韩语 26 键",
             "粤拼 26 键", "大千注音", "越南语 26 键", "藏文 26 键", "笔画", "注音 9 键", "全拼 14 键", "九键双拼", "全拼 18 键",
-            "粤语双拼", "智能 ABC 双拼", "搜狗双拼", "加加双拼", "紫光双拼", "国标双拼")));
+            "粤语双拼", "智能 ABC 双拼", "搜狗双拼", "加加双拼", "紫光双拼", "国标双拼", "粤拼 9 键")));
         check(Arrays.stream(KeyboardScheme.values()).map(KeyboardScheme::preferenceId).toList().equals(List.of(
             "quanpin", "nine_key", "xiaohe", "ziranma", "microsoft", "shoudao", "wubi",
             "japanese_nine_key", "japanese", "handwriting", "korean",
             "cantonese", "zhuyin", "vietnamese", "tibetan", "stroke", "zhuyin_nine_key", "fourteen_key",
-            "nine_key_shuangpin", "eighteen_key", "cantonese_shuangpin", "smart_abc", "sogou", "jiajia", "ziguang", "guobiao")));
+            "nine_key_shuangpin", "eighteen_key", "cantonese_shuangpin", "smart_abc", "sogou", "jiajia", "ziguang", "guobiao", "cantonese_nine_key")));
         check(Arrays.stream(KeyboardScheme.values()).map(value -> value.glyph() + value.badge()).toList().equals(
             List.of("拼26", "拼9", "鹤双", "自双", "微双", "S双", "五86", "あ9", "あ26", "写手", "한26",
-            "粤26", "注大千", "越26", "藏26", "笔5", "注9", "拼14", "双9", "拼18", "粤双", "智双", "搜双", "加双", "紫双", "国双")));
+            "粤26", "注大千", "越26", "藏26", "笔5", "注9", "拼14", "双9", "拼18", "粤双", "智双", "搜双", "加双", "紫双", "国双", "粤9")));
         // 五笔只有一个方案入口，标题与角标跟随 `wubi_profile`；缺省和未知值按 86 版，其它方案不受影响。
         check(KeyboardScheme.normalizedWubiProfile("wubi98").equals("wubi98"));
         check(KeyboardScheme.normalizedWubiProfile("wubi86").equals("wubi86"));
@@ -196,7 +197,8 @@ public final class KeyboardSchemeSmoke {
             KeyboardScheme.CANTONESE, KeyboardScheme.ZHUYIN, KeyboardScheme.VIETNAMESE, KeyboardScheme.TIBETAN,
             KeyboardScheme.STROKE, KeyboardScheme.ZHUYIN_NINE_KEY, KeyboardScheme.QUANPIN_FOURTEEN_KEY,
             KeyboardScheme.NINE_KEY_SHUANGPIN, KeyboardScheme.QUANPIN_EIGHTEEN_KEY, KeyboardScheme.CANTONESE_SHUANGPIN,
-            KeyboardScheme.SMART_ABC, KeyboardScheme.SOGOU, KeyboardScheme.JIAJIA, KeyboardScheme.ZIGUANG, KeyboardScheme.GUOBIAO)));
+            KeyboardScheme.SMART_ABC, KeyboardScheme.SOGOU, KeyboardScheme.JIAJIA, KeyboardScheme.ZIGUANG, KeyboardScheme.GUOBIAO,
+            KeyboardScheme.CANTONESE_NINE_KEY)));
         check(KeyboardScheme.enabledFromPreferenceIds(List.of("zhuyin_nine_key", "zhuyin", "quanpin"), FULL)
             .equals(List.of(KeyboardScheme.QUANPIN, KeyboardScheme.ZHUYIN, KeyboardScheme.ZHUYIN_NINE_KEY)));
         check(KeyboardScheme.enabledFromPreferenceIds(List.of("stroke", "quanpin"), FULL).equals(List.of(
@@ -205,6 +207,10 @@ public final class KeyboardSchemeSmoke {
             "tibetan", "vietnamese", "zhuyin", "cantonese", "quanpin"), FULL);
         check(languages.equals(List.of(KeyboardScheme.QUANPIN, KeyboardScheme.CANTONESE,
             KeyboardScheme.ZHUYIN, KeyboardScheme.VIETNAMESE, KeyboardScheme.TIBETAN)));
+        mapping(KeyboardScheme.CANTONESE_NINE_KEY, "wubi", "shoudao", "cantonese", "cantonese", "shoudao");
+        check(KeyboardScheme.fromPreferences("cantonese", "xiaohe", "nine_key", FULL) == KeyboardScheme.CANTONESE_NINE_KEY);
+        check(KeyboardScheme.CANTONESE_NINE_KEY.languageDictionary().equals(KeyboardScheme.CANTONESE.languageDictionary()));
+        check(KeyboardScheme.CANTONESE_NINE_KEY.resourcePack().equals(KeyboardScheme.CANTONESE.resourcePack()));
         // A scheme is offered only when its dictionary is in the recorded directory; Vietnamese needs none.
         check(KeyboardScheme.CANTONESE.languageDictionary().equals("msime-cantonese.db"));
         // 粤语双拼与粤拼共用 Engine 方案、26 键布局和词典；两者只靠 `selected` 区分，按方案和布局反查时落到粤拼。
@@ -447,7 +453,25 @@ public final class KeyboardSchemeSmoke {
             check(!KeyboardScheme.HANDWRITING.offeredBy(edition));
         }
         check(KeyboardScheme.HANDWRITING.offeredBy(FULL) && KeyboardScheme.HANDWRITING.offeredBy(PINYIN)
-            && KeyboardScheme.HANDWRITING.offeredBy(WUBI));
+            && KeyboardScheme.HANDWRITING.offeredBy(WUBI) && !KeyboardScheme.HANDWRITING.offeredBy(ZHUYIN));
+        // 注音版提供大千注音和注音 9 键，不提供手写。
+        check(!ZHUYIN.isFull() && !ZHUYIN.offersSchemeChoice() && !ZHUYIN.temporaryJapanese()
+            && ZHUYIN.defaultScheme().equals("zhuyin"));
+        check(Arrays.stream(KeyboardScheme.values()).filter(value -> value.offeredBy(ZHUYIN)).toList().equals(
+            List.of(KeyboardScheme.ZHUYIN, KeyboardScheme.ZHUYIN_NINE_KEY)));
+        check(KeyboardScheme.fallback(ZHUYIN) == KeyboardScheme.ZHUYIN);
+        check(KeyboardScheme.enabledFromPreferenceIds(null, ZHUYIN).equals(
+            List.of(KeyboardScheme.ZHUYIN, KeyboardScheme.ZHUYIN_NINE_KEY)));
+        check(KeyboardScheme.resolveEnabledSelection(null, "quanpin",
+            List.of(KeyboardScheme.HANDWRITING, KeyboardScheme.ZHUYIN, KeyboardScheme.ZHUYIN_NINE_KEY), ZHUYIN)
+            == KeyboardScheme.ZHUYIN);
+        check(KeyboardScheme.resolveEnabledSelection(null, "quanpin",
+            List.of(KeyboardScheme.ZHUYIN_NINE_KEY), ZHUYIN)
+            == KeyboardScheme.ZHUYIN_NINE_KEY);
+        check(KeyboardScheme.fromPreferences("zhuyin", "xiaohe", "handwriting", ZHUYIN) == KeyboardScheme.ZHUYIN);
+        check(KeyboardScheme.fromPreferences("zhuyin", "xiaohe", "nine_key", ZHUYIN) == KeyboardScheme.ZHUYIN_NINE_KEY);
+        check(KeyboardScheme.fromPreferences("quanpin", "xiaohe", "twenty_six_key", ZHUYIN) == KeyboardScheme.ZHUYIN);
+        mapping(ZHUYIN, KeyboardScheme.ZHUYIN, "quanpin", "xiaohe", "zhuyin", "zhuyin", "xiaohe");
         check(Arrays.stream(KeyboardScheme.values()).filter(value -> value.offeredBy(JAPANESE)).toList().equals(
             List.of(KeyboardScheme.JAPANESE_NINE_KEY, KeyboardScheme.JAPANESE)));
         check(Arrays.stream(KeyboardScheme.values()).filter(value -> value.offeredBy(VIETNAMESE)).toList().equals(
