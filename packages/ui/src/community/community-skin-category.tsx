@@ -1,11 +1,12 @@
 import * as style from "./community-style";
 import { CommunitySelectField } from "./community-select-field";
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "../settings/settings-language";
 
 import {
   type CommunitySkinCategory,
   communitySkinCategories,
-  communitySkinCategoryLabels,
+  communitySkinCategoryLabel,
 } from "./community-skin-category-model";
 export {
   type CommunitySkinCategory,
@@ -24,13 +25,14 @@ export function CommunitySkinCategoryFilter({
   value: CommunitySkinCategory | null;
   onChange: (category: CommunitySkinCategory | null) => void;
 }) {
+  const text = useSettingsText();
   return (
     <div className={style.kindFilter} role="group" aria-label={ariaLabel}>
       <ActionButton
         action={() => onChange(null)}
         className={value === null ? "primary" : "secondary"}
         ariaPressed={value === null}
-        label="全部"
+        label={text("全部", "All")}
       />
       {communitySkinCategories.map((item) => (
         <ActionButton
@@ -38,7 +40,7 @@ export function CommunitySkinCategoryFilter({
           action={() => onChange(item)}
           className={value === item ? "primary" : "secondary"}
           ariaPressed={value === item}
-          label={communitySkinCategoryLabels[item]}
+          label={communitySkinCategoryLabel(item, text)}
         />
       ))}
     </div>
@@ -57,9 +59,10 @@ export function CommunitySkinCategorySelect({
   disabled: boolean;
   onChange: (category: CommunitySkinCategory) => void;
 }) {
+  const text = useSettingsText();
   return (
     <CommunitySelectField
-      label="分类"
+      label={text("分类", "Category")}
       ariaLabel={ariaLabel}
       value={value}
       disabled={disabled}
@@ -67,7 +70,7 @@ export function CommunitySkinCategorySelect({
     >
       {communitySkinCategories.map((item) => (
         <option key={item} value={item}>
-          {communitySkinCategoryLabels[item]}
+          {communitySkinCategoryLabel(item, text)}
         </option>
       ))}
     </CommunitySelectField>

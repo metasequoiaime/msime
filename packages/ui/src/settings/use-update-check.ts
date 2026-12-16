@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAsyncActionRunner } from "../core/use-async-action";
+import { useSettingsText } from "./settings-language";
 import {
   describeUpdateVersion,
   fromHostUpdate,
@@ -8,6 +9,19 @@ import {
   type UpdateCheckResult,
   type ValidatedUpdate,
 } from "./update-manifest";
+
+const statusLabels = {
+  idle: ["", ""],
+  none: ["暂无可用发行版", "No release is available yet."],
+  current: ["已是最新版本", "You’re up to date"],
+  failed: ["检查失败，请稍后重试", "Could not check for updates. Try again later."],
+  nativeFailed: [
+    "无法打开自动更新，请稍后重试",
+    "Could not open automatic updates. Try again later.",
+  ],
+} as const;
+
+type UpdateOutcome = keyof typeof statusLabels | "available";
 
 export interface UseUpdateCheckOptions {
   /** 完整应用的原生更新流程，更新窗口由宿主呈现。给出了 `channel` 时一并传给宿主，按这个通道的更新 feed 检查。 */
@@ -38,14 +52,16 @@ export function useUpdateCheck({
   channel,
   currentAppVersion,
 }: UseUpdateCheckOptions) {
-  const [status, setStatus] = useState("");
+  const text = useSettingsText();
+  const [outcome, setOutcome] = useState<UpdateOutcome>("idle");
+  const clearStatus = useCallback(() => setOutcome("idle"), []);
   const [available, setAvailable] = useState<ValidatedUpdate | null>(null);
   // 从后台记录读到的那个结果；`available` 正是它（同一个对象）时，页面显示的是记录而不是这次打开后检查的结果。
   const [recorded, setRecorded] = useState<ValidatedUpdate | null>(null);
   const manualCheckStarted = useRef(false);
   const supported = !!checkForApplicationUpdate || (!!checkUpdate && !!platform);
   const { busy, generation, run } = useAsyncActionRunner(
-    setStatus,
+    clearStatus,
     undefined,
     checkUpdate,
     checkForApplicationUpdate,
@@ -59,10 +75,19 @@ export function useUpdateCheck({
   // DOM 可交互前完成结果重置，避免清掉首次点击已经启动的检查。
   useLayoutEffect(() => {
     manualCheckStarted.current = false;
-    setStatus("");
+    clearStatus();
     setAvailable(null);
     setRecorded(null);
-  }, [arch, channel, checkUpdate, checkForApplicationUpdate, currentAppVersion, edition, platform]);
+  }, [
+    arch,
+    channel,
+    checkUpdate,
+    checkForApplicationUpdate,
+    clearStatus,
+    currentAppVersion,
+    edition,
+    platform,
+  ]);
 
   // 后台检查已经找到新版本时直接显示，与手动检查发现新版本时一样；读不到或没有时保持原样。
   useEffect(() => {
@@ -82,7 +107,7 @@ export function useUpdateCheck({
         if (!update) return;
         setRecorded(update);
         setAvailable((current) => current ?? update);
-        setStatus((current) => current || `发现新版本 ${describeUpdateVersion(update)}`);
+        setOutcome((current) => (current === "idle" ? "available" : current));
       })
       .catch(() => undefined);
     return () => {
@@ -113,7 +138,8 @@ export function useUpdateCheck({
             : checkForApplicationUpdate(channel));
         },
         {
-          formatError: () => "无法打开自动更新，请稍后重试",
+          formatError: () => "",
+          onError: () => setOutcome("nativeFailed"),
         },
       );
       return;
@@ -133,7 +159,7 @@ export function useUpdateCheck({
         });
         if (!isCurrent()) return;
         if (result.status === "none") {
-          setStatus("暂无可用发行版");
+          setOutcome("none");
           return;
         }
         const update = fromHostUpdate(result.update);
@@ -141,12 +167,12 @@ export function useUpdateCheck({
           throw new Error("invalid update check result");
         if (result.status === "available") {
           setAvailable(update);
-          setStatus(`发现新版本 ${describeUpdateVersion(update)}`);
+          setOutcome("available");
         } else {
-          setStatus("已是最新版本");
+          setOutcome("current");
         }
       },
-      { formatError: () => "检查失败，请稍后重试" },
+      { formatError: () => "", onError: () => setOutcome("failed") },
     );
   }
 
@@ -154,5 +180,22 @@ export function useUpdateCheck({
   const installerDetailsStale =
     available !== null && available === recorded && available.channel !== "stable";
 
-  return { available, busy, checkForUpdate, installerDetailsStale, status, supported } as const;
+  const [chineseStatus, englishStatus] = statusLabels[outcome === "available" ? "idle" : outcome];
+  const status =
+    outcome === "available" && available
+      ? text(
+          `发现新版本 ${describeUpdateVersion(available)}`,
+          `New version available: ${describeUpdateVersion(available, text)}`,
+        )
+      : text(chineseStatus, englishStatus);
+
+  return {
+    available,
+    busy,
+    checkForUpdate,
+    installerDetailsStale,
+    isCurrentVersion: outcome === "current",
+    status,
+    supported,
+  } as const;
 }

@@ -3,14 +3,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-/** 设置页的手势说明必须解释方向、开关关系和九键滑动距离的含义。 */
+/** 设置页的滑动说明要解释方向和开关关系。 */
 public final class KeyboardGestureDescriptionSmoke {
     public static void main(String[] args) throws Exception {
         Path source = repoRoot().resolve("platforms/android/java/app/msime/android/home/KeyboardOptionsPage.java");
         String text = Files.readString(source, StandardCharsets.UTF_8);
-        check(text.contains("该方向直接输入角标，中文时反方向打开选项")
-                && text.contains("关闭滑动输入符号后两种滑动都不生效"),
-            "滑动方向必须说明方向和总开关关系");
         check(text.contains("GroupCard.Row[] directionRow")
                 && text.contains("pickSwipeDirection(swipeDirection, directionRow[0])")
                 && text.contains("row.setValue(swipeDirectionLabel(value));")

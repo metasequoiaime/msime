@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { GroupList } from "../core/platform-controls";
 import { NiuTransSection } from "./niutrans-section";
+import { useSettingsText } from "./settings-language";
 
 export interface NiuTransSettingsSectionProps {
   grouped?: boolean;
@@ -12,7 +13,7 @@ export interface NiuTransSettingsSectionProps {
   credentialTest?: ReactNode;
 }
 
-/** Shared NiuTrans settings binding; hosts choose whether the section owns a group wrapper. */
+/** 共享的 NiuTrans 配置，由宿主决定是否使用外层分组。 */
 export function NiuTransSettingsSection({
   grouped = false,
   available,
@@ -22,6 +23,7 @@ export function NiuTransSettingsSection({
   onApiKeyChange,
   credentialTest,
 }: NiuTransSettingsSectionProps) {
+  const text = useSettingsText();
   const content = (
     <NiuTransSection
       available={available}
@@ -33,5 +35,5 @@ export function NiuTransSettingsSection({
       {credentialTest}
     </NiuTransSection>
   );
-  return grouped ? <GroupList title="小牛翻译">{content}</GroupList> : content;
+  return grouped ? <GroupList title={text("小牛翻译", "NiuTrans")}>{content}</GroupList> : content;
 }

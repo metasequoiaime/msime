@@ -7,6 +7,7 @@
 #include "msime_client.h"
 #include "system/CapsLockRelease.h"
 #include <algorithm>
+#include <cerrno>
 #include <cstdlib>
 #include <fcntl.h>
 #include <filesystem>
@@ -18,6 +19,7 @@
 #include <nlohmann/json.hpp>
 #include <poll.h>
 #include <stdexcept>
+#include <system_error>
 #include <cstring>
 #include <sys/file.h>
 #include <sys/socket.h>
@@ -34,6 +36,31 @@ void require(bool condition, const char *message) {
   if (!condition)
     throw std::runtime_error(message);
 }
+
+int lock_test_preferences(const std::filesystem::path &root, const char *purpose) {
+  const int fd = open((root / "preferences.lock").c_str(),
+                      O_CREAT | O_RDWR | O_CLOEXEC, 0600);
+  if (fd < 0) {
+    const int error = errno;
+    throw std::system_error(error, std::generic_category(),
+                            std::string("Cannot open preferences lock for ") + purpose);
+  }
+
+  // 宿主的后台读取也会短暂持锁。等待它释放后，夹具仍须持有独占锁才开始操作。
+  const auto deadline = g_get_monotonic_time() + 2000000;
+  while (flock(fd, LOCK_EX | LOCK_NB) != 0) {
+    const int error = errno;
+    if ((error != EWOULDBLOCK && error != EINTR) ||
+        g_get_monotonic_time() >= deadline) {
+      close(fd);
+      throw std::system_error(error, std::generic_category(),
+                              std::string("Cannot acquire preferences lock for ") + purpose);
+    }
+    g_usleep(1000);
+  }
+  return fd;
+}
+
 struct ForwardedKey {
   guint keyval = 0;
   guint keycode = 0;
@@ -408,7 +435,8 @@ int main(int argc, char **argv) {
                                   std::string(argv[2]) == "--chaizi" ||
                                   std::string(argv[2]) == "--online-socket-switch" ||
                                   std::string(argv[2]) == "--stale-candidate-click" ||
-                                  std::string(argv[2]) == "--prediction")))
+                                  std::string(argv[2]) == "--prediction" ||
+                                  std::string(argv[2]) == "--shift-candidates")))
     return 2;
   try {
     const bool gnome_cantonese = argc == 3 && std::string(argv[2]) == "--gnome-cantonese-reading";
@@ -636,6 +664,56 @@ int main(int argc, char **argv) {
       g_test_dbus_down(bus);
       g_object_unref(bus);
     };
+    if (argc == 3 && std::string(argv[2]) == "--shift-candidates") {
+      auto enabled = options;
+      enabled.erase("preferences_directory");
+      enabled["preferences"]["candidate_page_size"] = 3;
+      enabled["preferences"]["cloud_candidates"] = false;
+      enabled["preferences"]["keybindings"]["switch_language_shift"] = false;
+      enabled["preferences"]["keybindings"]["shift_tap_select_candidates"] = true;
+      msime_ibus_configure(enabled.dump());
+      invoke("FocusIn");
+      const auto release_shift = [&](guint sym) { return key(sym, IBUS_RELEASE_MASK | IBUS_SHIFT_MASK); };
+      const auto compose = [&] {
+        require(key('n') && key('i') && seen.lookup_visible && seen.candidates.size() == 3,
+                "Shift candidate fixture needs three visible rows");
+      };
+      const auto commit_digit = [&](guint digit) {
+        compose();
+        require(key(digit) && !seen.committed.empty(), "The numeric baseline must commit a row");
+        auto committed = std::move(seen.committed);
+        seen.committed.clear();
+        return committed;
+      };
+      const auto second = commit_digit('2');
+      const auto third = commit_digit('3');
+      require(second != third, "The second and third numeric baselines must be distinct");
+      compose();
+      require(!release_shift(IBUS_Shift_L) && seen.committed.empty(),
+              "Unmatched Shift release selected a row");
+      require(!key(IBUS_Shift_L) && !key(IBUS_Shift_R, IBUS_SHIFT_MASK) &&
+                  !release_shift(IBUS_Shift_L) && !release_shift(IBUS_Shift_R) &&
+                  seen.committed.empty() && seen.input_enabled,
+              "Overlapping Shift keys selected a row or switched mode");
+      require(!key(IBUS_Shift_L) && !key(IBUS_Alt_L, IBUS_SHIFT_MASK) &&
+                  !release_shift(IBUS_Shift_L) && seen.committed.empty() && seen.input_enabled,
+              "Shift chord selected a row or switched mode");
+      for (guint sym : {IBUS_Shift_L, IBUS_Shift_R}) {
+        const auto &expected = sym == IBUS_Shift_L ? second : third;
+        require(!key(sym) && !key(sym, IBUS_SHIFT_MASK) && !release_shift(sym),
+                "Shift candidate tap intercepted the modifier stroke");
+        require(seen.committed == expected && seen.input_enabled,
+                "Shift candidate tap did not commit its visible slot");
+        seen.committed.clear();
+        if (sym == IBUS_Shift_L) compose();
+      }
+      invoke("Reset");
+      require(!key(IBUS_Shift_L) && !release_shift(IBUS_Shift_L) && seen.input_enabled,
+              "Shift candidate binding enabled language toggle");
+      finish();
+      std::cout << "IBus 左右 Shift 选词通过\n";
+      return 0;
+    }
     if (cantonese_reading) {
       const auto dictionaries = root / "language-dictionaries";
       std::filesystem::create_directory(dictionaries);
@@ -1638,10 +1716,7 @@ int main(int argc, char **argv) {
       require(wait_until(settled), "the store did not settle before the blocked save");
       // 用偏好锁固定保存中状态，验证勾选和文件仍一致时也不能把禁用菜单当作完成。
       const auto blocked_revision = stored_revision();
-      const int pending_scheme_lock =
-          open((root / "preferences.lock").c_str(), O_CREAT | O_RDWR, 0600);
-      require(pending_scheme_lock >= 0 && flock(pending_scheme_lock, LOCK_EX | LOCK_NB) == 0,
-              "Cannot lock pending Japanese scheme preference");
+      const int pending_scheme_lock = lock_test_preferences(root, "pending Japanese scheme");
       const bool first_taken = chord();
       const bool pending_observed = wait_until([&] { return !seen.scheme_sensitive; });
       const bool pending_settled = settled();
@@ -2358,6 +2433,71 @@ int main(int argc, char **argv) {
       g_object_unref(stale_surrounding);
       require(key(IBUS_period) && seen.committed == ".",
               "IBus did not use forwarded digit context when the cursor position was stale");
+      // 编辑器更新了真实 surrounding 后，不能继续沿用上一次中文上屏的过期类别。
+      struct NativeSurroundingCase {
+        const char *text;
+        guint cursor;
+        const char *expected;
+      };
+      for (const auto &test : {NativeSurroundingCase{"a尾", 1, "."},
+                               NativeSurroundingCase{"中1尾", 2, "."},
+                               NativeSurroundingCase{"A中尾", 2, "。"},
+                               NativeSurroundingCase{"尾", 0, "。"}}) {
+        auto current = ibus_text_new_from_static_string(test.text);
+        g_object_ref_sink(current);
+        IBUS_ENGINE_GET_CLASS(engine)->set_surrounding_text(engine, current, test.cursor, test.cursor);
+        seen.committed.clear();
+        require(key(IBUS_period), "Native surrounding punctuation was not consumed");
+        g_object_unref(current);
+        require(seen.committed == test.expected,
+                ("Native surrounding punctuation used the wrong context: committed=[" +
+                 seen.committed + "]")
+                    .c_str());
+      }
+      // Firefox 可能在引擎上屏中文短语后继续发布旧的 ASCII 组字内容。
+      // 下一次标点应依据已上屏的中文末尾，而不是这段过期内容。
+      invoke("Reset");
+      seen.committed.clear();
+      auto stale_after_commit = ibus_text_new_from_static_string("old");
+      g_object_ref_sink(stale_after_commit);
+      IBUS_ENGINE_GET_CLASS(engine)->set_surrounding_text(engine, stale_after_commit, 3, 3);
+      phrase();
+      require(key(IBUS_space), "Chinese phrase could not be committed before the stale surrounding check");
+      settle_lookup();
+      require(seen.committed == "你好",
+              ("Chinese phrase commit differed before stale surrounding check: committed=[" +
+               seen.committed + "]")
+                  .c_str());
+      seen.committed.clear();
+      IBUS_ENGINE_GET_CLASS(engine)->set_surrounding_text(engine, stale_after_commit, 3, 3);
+      // 真实键盘输入冒号携带 Shift 修饰位，不能在进入智能标点前清掉临时上屏快照。
+      require(key(':', IBUS_SHIFT_MASK),
+              "Shifted punctuation key after stale post-commit surrounding was not consumed");
+      g_object_unref(stale_after_commit);
+      require(seen.committed == "：",
+              ("Stale ASCII surrounding changed Chinese punctuation after a Chinese commit: committed=[" +
+               seen.committed + "]")
+                  .c_str());
+      // Firefox 会在中文提交后短暂重发带旧标记拼音的前文。
+      invoke("Reset");
+      auto context_before_preedit = ibus_text_new_from_static_string("a");
+      g_object_ref_sink(context_before_preedit);
+      IBUS_ENGINE_GET_CLASS(engine)->set_surrounding_text(engine, context_before_preedit, 1, 1);
+      g_object_unref(context_before_preedit);
+      seen.committed.clear();
+      phrase();
+      require(key(IBUS_space), "Chinese phrase could not be committed before stale preedit");
+      settle_lookup();
+      require(seen.committed == "你好", "Chinese phrase did not commit before stale preedit");
+      auto stale_preedit = ibus_text_new_from_static_string("anihao");
+      g_object_ref_sink(stale_preedit);
+      IBUS_ENGINE_GET_CLASS(engine)->set_surrounding_text(engine, stale_preedit, 3, 3);
+      g_object_unref(stale_preedit);
+      seen.committed.clear();
+      require(key(':', IBUS_SHIFT_MASK), "Shift colon after stale preedit was not consumed");
+      require(seen.committed == "：",
+              ("Firefox stale marked spelling changed the Chinese colon: committed=[" +
+               seen.committed + "]").c_str());
       invoke("FocusOut");
     }
     for (const auto *scope : {"app", "global"}) {
@@ -4751,11 +4891,8 @@ int main(int argc, char **argv) {
             "Quanpin scheme was not restored");
     auto committed = seen.committed;
     phrase();
-    int pending_punctuation_lock =
-        open((root / "preferences.lock").c_str(), O_CREAT | O_RDWR, 0600);
-    require(pending_punctuation_lock >= 0 &&
-                flock(pending_punctuation_lock, LOCK_EX | LOCK_NB) == 0,
-            "Cannot lock pending punctuation preference");
+    const int pending_punctuation_lock =
+        lock_test_preferences(root, "pending punctuation");
     invoke("PropertyActivate",
            g_variant_new("(su)", "ChinesePunctuation", PROP_STATE_UNCHECKED));
     require(seen.punctuation_enabled && seen.preedit_visible &&
@@ -4863,11 +5000,7 @@ int main(int argc, char **argv) {
             "Private text focus did not recover");
     invoke("FocusOut");
     invoke("FocusIn");
-    int pending_width_lock =
-        open((root / "preferences.lock").c_str(), O_CREAT | O_RDWR, 0600);
-    require(pending_width_lock >= 0 &&
-                flock(pending_width_lock, LOCK_EX | LOCK_NB) == 0,
-            "Cannot lock pending character-width preference");
+    const int pending_width_lock = lock_test_preferences(root, "pending character width");
     invoke("PropertyActivate", g_variant_new("(su)", "CharacterWidth", 1));
     require(!key('1') && seen.committed == committed + "你好",
             "Pending fullwidth save changed idle character handling");
@@ -4976,10 +5109,7 @@ int main(int argc, char **argv) {
     require(seen.candidates.size() == 3,
             "Conflicting revision replaced settings after focus recovery");
     invoke("Reset");
-    int lock =
-        open((root / "preferences.lock").c_str(), O_CREAT | O_RDWR, 0600);
-    require(lock >= 0 && flock(lock, LOCK_EX | LOCK_NB) == 0,
-            "Cannot lock synthetic preferences");
+    const int lock = lock_test_preferences(root, "synthetic writer");
     save(first_external_revision + 1, 4);
     settle();
     phrase();

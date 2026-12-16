@@ -1,5 +1,7 @@
 import { useState, type MutableRefObject } from "react";
 import type { AccountChallenge, AccountClient } from "./account-model";
+import { useLatestRef } from "../core/use-latest-ref";
+import { useSettingsText } from "../settings/settings-language";
 import { useInterval } from "../core/use-interval";
 
 export type AccountChannel = "email" | "phone";
@@ -16,6 +18,7 @@ export function useAccountVerification({
   clientGeneration: MutableRefObject<number>;
   setNotice: (message: string) => void;
 }) {
+  const text = useLatestRef(useSettingsText());
   const [channel, setChannel] = useState<AccountChannel | null>(null);
   const [target, setTarget] = useState("");
   const [code, setCode] = useState("");
@@ -54,7 +57,9 @@ export function useAccountVerification({
     setExpiresAt(timestamp + value.expiresIn * 1000);
     setResendAt(timestamp + 60_000);
     setCode("");
-    setNotice("验证码已发送，请查收。");
+    setNotice(
+      text.current("验证码已发送，请查收。", "Check your messages for the verification code."),
+    );
   };
 
   const signIn = async () => {

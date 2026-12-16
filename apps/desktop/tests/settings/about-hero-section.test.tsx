@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { testHost } from "../support/host";
 import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { AboutHeroSection, SettingsPage, type Snapshot } from "@msime/ui";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { AboutHeroSection, SettingsPage, type Snapshot, type UpdateCheckResult } from "@msime/ui";
 import { HarmonyAboutHero } from "../../../../packages/ui/src/settings/about-hero-section";
 
 afterEach(() => {
@@ -235,4 +235,99 @@ test("HarmonyOS 关于 reads the release date from the bridge into the hero", as
   renderAbout({}, vi.fn(), undefined, vi.fn().mockResolvedValue("2026-10-19"));
   const about = await screen.findByRole("group", { name: "关于" });
   expect(await within(about).findByText("版本 1.4.2（2026-10-19 发布） · HarmonyOS")).toBeTruthy();
+});
+
+test("鸿蒙英语版检查更新时切换语言，保留状态和原宿主请求", async () => {
+  let failFirst!: (error: unknown) => void;
+  const checkUpdate = vi
+    .fn<(request: { platform: string; currentVersion: string }) => Promise<UpdateCheckResult>>()
+    .mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          failFirst = reject;
+        }),
+    )
+    .mockResolvedValueOnce({ status: "none" })
+    .mockResolvedValueOnce({ status: "current", update: release("1.4.2") });
+  const client = {
+    load: vi.fn().mockResolvedValue(initial),
+    save: vi.fn(),
+    readAppVersion: vi.fn().mockResolvedValue("1.4.2"),
+    readAppReleaseDate: vi.fn().mockResolvedValue("2026-10-19"),
+    checkUpdate,
+    host: testHost({ platform: "harmony" }),
+  };
+  const tree = (language: "en" | "zh-CN") => (
+    <SettingsPage initialPage="about" client={client} language={language} />
+  );
+  const view = render(tree("en"));
+  const about = await screen.findByRole("group", { name: "About" });
+  await within(about).findByText("Version 1.4.2 (released 2026-10-19) · HarmonyOS");
+  fireEvent.click(within(about).getByRole("button", { name: "Check for updates" }));
+  expect(within(about).getByRole("button", { name: "Checking…" })).toHaveProperty("disabled", true);
+
+  view.rerender(tree("zh-CN"));
+  expect(within(about).getByRole("button", { name: "正在检查…" })).toHaveProperty("disabled", true);
+  await act(async () => failFirst(new Error("synthetic update failure")));
+  expect(within(about).getByRole("status").textContent).toBe("检查失败，请稍后重试");
+  view.rerender(tree("en"));
+  expect(within(about).getByRole("status").textContent).toBe(
+    "Could not check for updates. Try again later.",
+  );
+  expect(checkUpdate).toHaveBeenCalledOnce();
+
+  fireEvent.click(within(about).getByRole("button", { name: "Check for updates" }));
+  await within(about).findByText("No release is available yet.");
+  fireEvent.click(within(about).getByRole("button", { name: "Check for updates" }));
+  await within(about).findByRole("button", { name: "✓ Up to date" });
+  expect(checkUpdate.mock.calls).toEqual(
+    Array.from({ length: 3 }, () => [
+      {
+        platform: "harmony",
+        currentVersion: "1.4.2",
+      },
+    ]),
+  );
+});
+
+test("英语二合一显示新版本并沿用下载及发布入口", async () => {
+  const checkUpdate = vi.fn().mockResolvedValue({ status: "available", update: release("1.5.0") });
+  const openExternalUrl = vi.fn().mockResolvedValue(undefined);
+  render(
+    <SettingsPage
+      initialPage="about"
+      language="en"
+      client={{
+        load: vi.fn().mockResolvedValue({
+          ...initial,
+          preferences: { ...initial.preferences, update_channel: "nightly" },
+        }),
+        save: vi.fn(),
+        readAppVersion: vi.fn().mockResolvedValue("1.4.2"),
+        checkUpdate,
+        openExternalUrl,
+        host: testHost({ platform: "harmony", mobile_settings: false, panel_windows: true }),
+      }}
+    />,
+  );
+  const about = await screen.findByRole("group", { name: "About" });
+  await within(about).findByText("Version 1.4.2 · HarmonyOS 2in1");
+  expect(
+    within(about).getByRole("tab", { name: "Version & Updates" }).getAttribute("aria-selected"),
+  ).toBe("true");
+  expect(within(about).queryByRole("combobox", { name: "Update channel" })).toBeNull();
+
+  fireEvent.click(within(about).getByRole("button", { name: "Check for updates" }));
+  await within(about).findByText("New version available: v1.5.0");
+  expect(within(about).getByText("Metasequoia IME v1.5.0 has been released.")).toBeTruthy();
+  expect(checkUpdate).toHaveBeenCalledExactlyOnceWith({
+    platform: "harmony",
+    currentVersion: "1.4.2",
+  });
+  fireEvent.click(within(about).getByRole("button", { name: "Open downloads" }));
+  fireEvent.click(within(about).getByRole("button", { name: "Downloads for other platforms" }));
+  fireEvent.click(within(about).getByRole("button", { name: "Past releases" }));
+  await waitFor(() => expect(openExternalUrl).toHaveBeenCalledTimes(3));
+  expect(openExternalUrl.mock.calls[0][0]).toBe(openExternalUrl.mock.calls[1][0]);
+  expect(openExternalUrl.mock.calls[2][0]).toBe("https://github.com/metasequoiaime/msime/releases");
 });

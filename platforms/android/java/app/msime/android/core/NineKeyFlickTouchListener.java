@@ -5,7 +5,7 @@ import android.view.View;
 import app.msime.android.core.InputViewValuePolicy;
 import org.json.JSONObject;
 
-/** 九键滑动在首次超过阈值时确定动作；长按弹窗保留原有拖选。 */
+/** 九键滑动在首次超过阈值时确定动作；未开启精确拼音时，组字中超过阈值按点按这一键处理（#11915）；长按弹窗保留原有拖选。 */
 final class NineKeyFlickTouchListener implements View.OnTouchListener {
     private final MSIMEInputService service;
     private final ImeLayoutRows rows;
@@ -17,6 +17,7 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
     private boolean consumed;
     private boolean tap;
     private boolean digitFlick;
+    private boolean pinyin;
     private String flickText = "";
 
     NineKeyFlickTouchListener(MSIMEInputService service, ImeLayoutRows rows,
@@ -54,15 +55,22 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                 float dy = y - downY;
                 if (Math.max(Math.abs(dx), Math.abs(dy)) <= service.nineKeyFlickThreshold) return false;
                 consumed = true;
-                digitFlick = dy < 0 && -dy >= Math.abs(dx) && upDigitEnabled();
-                // 组字中保留字母滑动的点按回退；显式上滑数字沿用数字层的提交方式。
-                tap = !digitFlick && NineKeyFlickPolicy.asTap(service.hasEngineComposition(),
+                JSONObject preferences = chineseNineKeyPreferences();
+                pinyin = preferences != null
+                    && preferences.optBoolean(NineKeyFlickPolicy.PINYIN_PREFERENCE);
+                digitFlick = dy < 0 && -dy >= Math.abs(dx)
+                    && preferences != null && preferences.optBoolean(NineKeyFlickPolicy.UP_DIGIT_PREFERENCE);
+                NineKeyFlickPolicy.Layout layout = preferences == null
+                    ? NineKeyFlickPolicy.Layout.STANDARD
+                    : NineKeyFlickPolicy.Layout.from(preferences.optString(NineKeyFlickPolicy.LAYOUT_PREFERENCE));
+                // 记录第一次越过阈值时的方向与路由，松手时使用同一次判定。
+                tap = !digitFlick && NineKeyFlickPolicy.asTap(!pinyin && service.hasEngineComposition(),
                     service.localSettings.bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS), letters);
                 if (digitFlick) {
                     flickText = digit;
                 } else if (!tap) {
                     flickText = NineKeyFlickPolicy.character(letters,
-                        NineKeyFlickPolicy.letter(downX, downY, x, y, letters, service.nineKeyFlickThreshold));
+                        NineKeyFlickPolicy.letter(downX, downY, x, y, letters, service.nineKeyFlickThreshold, layout));
                 }
                 cancelButton(event);
                 button.setPressed(tap || !flickText.isEmpty());
@@ -85,8 +93,14 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                 if (!flickText.isEmpty()) {
                     service.imeKeyFeedback.playFeedback(button);
                     service.countKey(button);
-                    if (digitFlick) rows.commitNineKeyLiteral(flickText);
-                    else rows.commitNineKeyHoldOption(flickText);
+                    if (digitFlick) {
+                        rows.commitNineKeyLiteral(flickText);
+                    } else if (pinyin) {
+                        service.gridKey(Character.toUpperCase(flickText.charAt(0)));
+                    } else {
+                        rows.commitNineKeyHoldOption(flickText);
+                    }
+                    flickText = "";
                 }
                 return true;
             }
@@ -103,16 +117,15 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
         }
     }
 
-    private boolean upDigitEnabled() {
+    private JSONObject chineseNineKeyPreferences() {
         if (service.preferencesSnapshot == null
                 || !InputSchemeTraits.active(InputViewValuePolicy.scheme(service.view, -1),
                     InputSchemeTraits.QUANPIN, service.dedicatedEnglish)
                 || !InputViewValuePolicy.booleanValue(service.view, "nine_key", false)
                 || !"none".equals(InputViewValuePolicy.textOr(service.view, "local_mode", "none"))) {
-            return false;
+            return null;
         }
-        JSONObject preferences = service.preferencesSnapshot.optJSONObject("preferences");
-        return preferences != null && preferences.optBoolean(NineKeyFlickPolicy.UP_DIGIT_PREFERENCE);
+        return service.preferencesSnapshot.optJSONObject("preferences");
     }
 
     private void cancelButton(MotionEvent event) {

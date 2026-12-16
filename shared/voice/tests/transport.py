@@ -62,8 +62,8 @@ class SharedVoiceHandler(http.server.BaseHTTPRequestHandler):
         self.bodies[self.path] = (self.headers.get("Content-Type", ""), request)
         mode, scenario = self.path.strip("/").split("/")
         status = 200
-        # chat 场景是阿里云百炼的回答形状：文字在 choices[0].message.content。
-        payload = {"text": "synthetic result"} if mode == "asr" and scenario != "chat" else {
+        # 两种聊天音频服务都从 choices[0].message.content 取转写。
+        payload = {"text": "synthetic result"} if mode == "asr" and scenario not in ("chat", "gemini") else {
             "choices": [{"message": {"content": "synthetic result"}}]}
         if mode == "asr" and scenario in ASR_REPLY_CASES:
             payload = ASR_REPLY_CASES[scenario][0]
@@ -162,6 +162,20 @@ with LoopbackHTTPServer(("127.0.0.1", 0), SharedVoiceHandler) as server:
         data = part["input_audio"]["data"]
         assert data.startswith("data:audio/wav;base64,UklGR"), data[:40]
         assert base64.b64decode(data.split(",", 1)[1])[8:16] == b"WAVEfmt "
+        # Gemini 的录音不带数据 URL 前缀，转写指令在录音前单独发送。
+        url = f"http://127.0.0.1:{server.server_port}/asr/gemini"
+        subprocess.run([sys.argv[1], "asr", "gemini", url, "success"],
+                       check=True, timeout=10, env=environment)
+        content_type, body = SharedVoiceHandler.bodies["/asr/gemini"]
+        assert content_type == "application/json", content_type
+        request = json.loads(body)
+        assert request["model"] == "fixture" and request["stream"] is False
+        message, = request["messages"]
+        assert message["role"] == "user"
+        prompt, audio = message["content"]
+        assert prompt["type"] == "text" and "转写" in prompt["text"]
+        assert audio["type"] == "input_audio" and audio["input_audio"]["format"] == "wav"
+        assert base64.b64decode(audio["input_audio"]["data"], validate=True)[8:16] == b"WAVEfmt "
         assert not failures, failures
     finally:
         server.shutdown()

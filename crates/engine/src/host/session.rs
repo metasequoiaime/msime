@@ -187,6 +187,11 @@ impl Session {
 }
 
 impl Session {
+    /// 选中联想词后是否停止续词，见 [`crate::Session::set_prediction_once`]。
+    pub fn set_prediction_once(&mut self, once: bool) {
+        self.inner.set_prediction_once(once);
+    }
+
     /// 隐私输入立即关闭联想，不等待会话按偏好重建。
     pub fn set_prediction_allowed(&mut self, allowed: bool) {
         self.inner.set_prediction_allowed(allowed);
@@ -745,7 +750,7 @@ impl Session {
         Ok(())
     }
 
-    /// 14 键的一键，见 [`crate::Session::grid_key`]；不是当前网格的字母时不处理，状态不变。
+    /// 网格字母键，见 [`crate::Session::grid_key`]；全拼九键只接受大写精确字母。
     pub fn grid_key(&mut self, letter: u8) -> Result<EngineResult> {
         Ok(result_for(self.inner.grid_key(letter)))
     }
@@ -757,6 +762,18 @@ impl Session {
         points: &[GlidePoint],
     ) -> Result<EngineResult> {
         Ok(result_for(self.inner.glide(keyboard, points)))
+    }
+
+    /// 见 [`crate::Session::glide_with_final_key`]。
+    pub fn glide_with_final_key(
+        &mut self,
+        keyboard: &GlideKeyboard,
+        semicolon: (f32, f32),
+        points: &[GlidePoint],
+    ) -> Result<EngineResult> {
+        Ok(result_for(
+            self.inner.glide_with_final_key(keyboard, semicolon, points),
+        ))
     }
 
     /// 可选的中英混合滑行；共享内核持有候选与选词状态。

@@ -2,6 +2,7 @@ import { ScreenKeyboardPreview } from "../keyboard/screen-keyboard-preview";
 import type { TouchKeyboardSkinDesign } from "../keyboard/touch-keyboard-skin-design";
 import * as skin from "../keyboard/touch-skin-style";
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "./settings-language";
 import { SettingsGroupBlock } from "./settings-group-block";
 
 export interface ScreenKeyboardSkinsSectionProps {
@@ -25,15 +26,17 @@ export function ScreenKeyboardSkinsSection({
   onSelect,
   onToggleEditor,
 }: ScreenKeyboardSkinsSectionProps) {
+  const text = useSettingsText();
+  const title = text("我的皮肤", "My Skin");
   return (
-    <SettingsGroupBlock role="group" aria-label="我的皮肤">
+    <SettingsGroupBlock role="group" aria-label={title}>
       <div className={skin.skinGrid}>
         <article className={skin.skinCard(selected)}>
           <ActionButton
             action={onSelect}
             className={skin.skinCardButton}
             role="switch"
-            ariaLabel="屏幕键盘皮肤 我的皮肤"
+            ariaLabel={text("屏幕键盘皮肤 我的皮肤", "On-screen keyboard skin: My Skin")}
             ariaChecked={selected}
             label={
               <>
@@ -45,8 +48,8 @@ export function ScreenKeyboardSkinsSection({
                   phone={phone}
                 />
                 <span className={skin.skinCardCopy}>
-                  <strong>我的皮肤</strong>
-                  <small>自由配色 · 自定义键帽</small>
+                  <strong>{title}</strong>
+                  <small>{text("自由配色 · 自定义键帽", "Custom colors · Custom keycaps")}</small>
                 </span>
                 <span className={skin.skinCardCheck} aria-hidden="true">
                   {selected ? "✓" : ""}
@@ -60,7 +63,11 @@ export function ScreenKeyboardSkinsSection({
         action={onToggleEditor}
         ariaExpanded={editorOpen}
         className={`secondary ${skin.editorOpen}`}
-        label={editorOpen ? "收起自定义编辑器" : "设计我的皮肤"}
+        label={
+          editorOpen
+            ? text("收起自定义编辑器", "Hide editor")
+            : text("设计我的皮肤", "Design My Skin")
+        }
       />
     </SettingsGroupBlock>
   );

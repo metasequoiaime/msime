@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAsyncActionRunner } from "../core/use-async-action";
-import { libraryError } from "./touch-keyboard-skin-errors";
+import { libraryError, skinLibraryNotice } from "./touch-keyboard-skin-errors";
+import { useSettingsText } from "../settings/settings-language";
 import {
   boundedSkinName,
   type CustomSkinLibraryAction,
@@ -20,6 +21,7 @@ export type TouchSkinLibrarySaveResult = "created" | "renamed";
 
 /** 命名皮肤库的加载、表单与确认流程；布局、设计历史和使用设计由调用方持有。 */
 export function useTouchKeyboardSkinLibrary(library?: CustomSkinLibraryClient) {
+  const text = useSettingsText();
   const [saved, setSaved] = useState<SavedTouchKeyboardSkin[]>([]);
   const [notice, setNotice] = useState("");
   const [nameEditor, setNameEditor] = useState<TouchSkinLibraryNameEditor | null>(null);
@@ -72,19 +74,14 @@ export function useTouchKeyboardSkinLibrary(library?: CustomSkinLibraryClient) {
     if (!nameEditor) return;
     const name = skinName.trim();
     if (!name) {
-      setNotice("请输入皮肤名称。");
+      setNotice("custom_skin_invalid_name");
       return;
     }
     const created = nameEditor.operation === "create";
     const action: CustomSkinLibraryAction = created
       ? { operation: "create", name, design }
       : { operation: "rename", id: nameEditor.id, name };
-    if (
-      await mutate(
-        action,
-        created ? "设计已保存到我的皮肤；保存页面设置后会应用到键盘。" : "皮肤名称已更新。",
-      )
-    ) {
+    if (await mutate(action, created ? "created" : "renamed")) {
       setNameEditor(null);
       return created ? "created" : "renamed";
     }
@@ -96,17 +93,14 @@ export function useTouchKeyboardSkinLibrary(library?: CustomSkinLibraryClient) {
       operation === "update"
         ? { operation: "update", id: item.id, design }
         : { operation: "delete", id: item.id };
-    const succeeded = await mutate(
-      action,
-      operation === "update" ? "已用当前设计更新这套皮肤。" : "已删除这套皮肤。",
-    );
+    const succeeded = await mutate(action, operation === "update" ? "updated" : "deleted");
     if (succeeded) setConfirmation(null);
     return succeeded;
   };
   return {
     saved,
     busy,
-    notice,
+    notice: skinLibraryNotice(notice, text),
     setNotice,
     nameEditor,
     skinName,

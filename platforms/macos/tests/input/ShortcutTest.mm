@@ -10,6 +10,7 @@
 #import <ServiceManagement/ServiceManagement.h>
 #import "../settings/TestPreferenceSuite.h"
 #import "../settings/PreferenceViewLookup.h"
+#import "CandidateCorrectionDisplayTest.h"
 
 // 既有候选文字回归使用出厂徽标；包装只属于本测试，不让其他引入控制器的测试产生未使用函数。
 static NSString *CandidateDisplay(NSDictionary *candidate, BOOL traditional) {
@@ -7969,6 +7970,79 @@ static void TestEditableShiftController() {
 }
 
 // #11846：`keybindings.shift_tap_uppercase_english` 默认关，单按 Shift 进英文后照旧把字母交给应用；打开后只有单按 Shift 从中文切到英文才输出大写，标点照常走中文标点，其它入口进入的英文仍是普通英文。
+static void TestShiftTapCandidateSelection() {
+    NSString *suite = [@"msime.shift-tap-candidates." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    MSIMEAppearancePreferences *prefs = [[MSIMEAppearancePreferences alloc] initWithDefaults:defaults];
+    ModeController *controller = [ModeController alloc];
+    ShortcutClient *client = [ShortcutClient new];
+    ShortcutSession *session = [ShortcutSession new];
+    HiddenCandidatePanel *panel = [HiddenCandidatePanel new];
+    panel.contentView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, 100)];
+    panel.requestedVisible = YES;
+    const uint64_t generation = 7;
+    NSMutableArray<MSIMECandidateButton *> *buttons = [NSMutableArray array];
+    for (NSUInteger slot = 0; slot < 3; ++slot) {
+        MSIMECandidateButton *button = [MSIMECandidateButton new];
+        button.tag = (NSInteger)slot;
+        button.candidateID = @{@"session": @1, @"generation": @(generation), @"index": @(slot + 10)};
+        [panel.contentView addSubview:button];
+        [buttons addObject:button];
+    }
+    NSMutableDictionary *view = [@{@"focused": @YES, @"editing_text": @"ceshi",
+        @"session": @1, @"generation": @(generation)} mutableCopy];
+    [controller setValue:prefs forKey:@"appearance"];
+    [controller setValue:client forKey:@"activeClient"];
+    [controller setValue:session forKey:@"session"];
+    [controller setValue:panel forKey:@"panel"];
+    [controller setValue:view forKey:@"view"];
+    assert(!prefs.shiftTapSelectCandidates);
+    [prefs applySharedInputPreferences:@{@"keybindings": @{
+        @"switch_language_shift": @NO, @"shift_tap_select_candidates": @YES}}];
+    assert(prefs.shiftTapSelectCandidates && !prefs.shiftTapShortcut);
+
+    __block double clock = 10.0;
+    BOOL (^tapShift)(unsigned short) = ^BOOL(unsigned short key) {
+        assert(![controller handleEvent:TapEvent(NSEventTypeFlagsChanged, key, NSEventModifierFlagShift, clock) client:client]);
+        const BOOL handled = [controller handleEvent:TapEvent(NSEventTypeFlagsChanged, key, 0, clock + 0.1) client:client];
+        clock += 1.0;
+        return handled;
+    };
+    assert(tapShift(56));
+    assert(session.selectCalls == 1 && session.selectedGeneration == generation && session.selectedIndex == 11);
+    assert(tapShift(60));
+    assert(session.selectCalls == 2 && session.selectedIndex == 12 && !prefs.englishMode);
+
+    [buttons[2] removeFromSuperview];
+    assert(tapShift(60) && session.selectCalls == 2);
+    view[@"generation"] = @8;
+    assert(tapShift(56) && session.selectCalls == 2);
+    view[@"generation"] = @(generation);
+
+    assert(![controller handleEvent:TapEvent(NSEventTypeFlagsChanged, 56, NSEventModifierFlagShift, clock) client:client]);
+    assert(![controller handleEvent:TapEvent(NSEventTypeFlagsChanged, 60, NSEventModifierFlagShift, clock + 0.02) client:client]);
+    assert(![controller handleEvent:TapEvent(NSEventTypeFlagsChanged, 60, NSEventModifierFlagShift, clock + 0.04) client:client]);
+    assert([controller handleEvent:TapEvent(NSEventTypeFlagsChanged, 56, 0, clock + 0.1) client:client]);
+    assert(session.selectCalls == 2 && !prefs.englishMode);
+    clock += 1.0;
+
+    controller.secureInput = YES;
+    assert(!tapShift(56) && session.selectCalls == 2);
+    controller.secureInput = NO;
+    panel.requestedVisible = NO;
+    assert(!tapShift(56) && !prefs.englishMode);
+    NSDictionary *empty = @{@"focused": @YES, @"editing_text": @"", @"candidates": @[]};
+    session.finishTransition = @{@"handled": @YES, @"view": empty};
+    session.cancelTransition = session.finishTransition;
+    [controller setValue:empty forKey:@"view"];
+    [prefs applySharedInputPreferences:@{@"keybindings": @{
+        @"switch_language_shift": @YES, @"shift_tap_select_candidates": @YES}}];
+    assert(tapShift(60) && prefs.englishMode && session.selectCalls == 2);
+    [prefs applySharedInputPreferences:@{@"keybindings": @{@"switch_language_shift": @YES}}];
+    assert(!prefs.shiftTapSelectCandidates);
+    MSIMERemoveTestPreferenceSuite(defaults, suite);
+}
+
 static void TestShiftTapUppercaseEnglish() {
     NSString *suite = [@"msime.shift-tap-uppercase." stringByAppendingString:NSUUID.UUID.UUIDString];
     NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
@@ -8151,6 +8225,7 @@ static void TestModifierTaps() {
         assert(!tap.observe(up, true, true)); // A release after focus acquisition cannot toggle.
         assert(!tap.observe(down, true, true));
         assert(tap.observe(up, true, true));
+        assert(tap.isolatedShiftTap() == (flag == NSEventModifierFlagShift));
         assert(!tap.observe(up, true, true));
         for (double time : {1.5, 2.0, 0.9}) {
             tap.reset();
@@ -8199,6 +8274,7 @@ static void TestModifierTaps() {
         assert(!tap.observe(TapEvent(NSEventTypeFlagsChanged, otherSide, flag, 1.02), true, true));
         assert(!tap.observe(TapEvent(NSEventTypeFlagsChanged, code, flag, 1.04), true, true));
         assert(tap.observe(TapEvent(NSEventTypeFlagsChanged, otherSide, 0, 1.1), true, true));
+        assert(!tap.isolatedShiftTap());
         if (flag == NSEventModifierFlagShift) {
             tap.reset();
             assert(!tap.observe(down, true, true));
@@ -10801,7 +10877,7 @@ show_selected_bar = true
             assert(NSMinY(caret) - 4 - (NSHeight(panel.frame) - 48) >= NSMinY(MSIMECandidateScreen(caret).visibleFrame));
             assert(fabs(NSMaxY(panel.frame) - 48 - (NSMinY(caret) - 4)) <= 0.5 && NSMaxY(panel.frame) > NSMaxY(caret));
             assert(first.showSelectedBar == [theme isEqual:NSAppearanceNameDarkAqua]);
-            const auto tokens = [external resolvedSkinForDark:[theme isEqual:NSAppearanceNameDarkAqua]].tokens;
+            const auto tokens = [external candidateWindowSkinForDark:dark].tokens;
             assert([chrome.fillColor isEqual:SkinColor(tokens.surface)]);
             assert([first.titleColor isEqual:SkinColor(tokens.selectedText)]);
             NSBitmapImageRep *bitmap = [chrome bitmapImageRepForCachingDisplayInRect:chrome.bounds];
@@ -16401,6 +16477,10 @@ int main(int argc, char **argv) {
             TestAdaptiveCandidatePaginationKeepsCurrentPage();
             return 0;
         }
+        if (argc == 2 && std::string(argv[1]) == "--correction-display") {
+            TestCandidateCorrectionDisplay();
+            return 0;
+        }
         if (argc == 2 && std::string(argv[1]) == "--session-recovery") {
             TestSessionUnavailableIsReported();
             TestIdleSessionRecovery();
@@ -16438,6 +16518,10 @@ int main(int argc, char **argv) {
         // 可重绑切换热键的重绑路径单独可跑：全量 suite 里皮肤颜色断言在无图形会话的机器上先于它中止。
         if (argc == 2 && std::string(argv[1]) == "--editable-shift") {
             TestEditableShiftController();
+            return 0;
+        }
+        if (argc == 2 && std::string(argv[1]) == "--shift-candidate-selection") {
+            TestShiftTapCandidateSelection();
             return 0;
         }
         if (argc == 2 && std::string(argv[1]) == "--quick-phrase-hotkey") {
@@ -17657,7 +17741,7 @@ int main(int argc, char **argv) {
                 [controller appearanceChanged:nil];
                 assert(NSEqualSizes(layoutPanel.frame.size, unscaled));
             }
-            assert([((MSIMECandidateChromeView *)layoutPanel.contentView).fillColor isEqual:SkinColor(plain.surface)]);
+            assert([((MSIMECandidateChromeView *)layoutPanel.contentView).fillColor isEqual:SkinColor([appearance candidateWindowSkinForDark:[match isEqual:NSAppearanceNameDarkAqua]].tokens.surface)]);
         }
         // Palette and native drawing coverage: every global theme, two layouts and both appearances.
         NSDictionary *preservedView = [[controller valueForKey:@"view"] copy];
@@ -17675,7 +17759,7 @@ int main(int argc, char **argv) {
                     const BOOL dark = [theme isEqual:NSAppearanceNameDarkAqua];
                     auto tokens = [appearance resolvedSkinForDark:dark].tokens;
                     if (chrome.liquidGlassActive) msime::mac::ApplyNativeGlassCandidateContrast(tokens, dark);
-                    assert([chrome.fillColor isEqual:SkinColor(tokens.surface)]);
+                    assert([chrome.fillColor isEqual:SkinColor([appearance candidateWindowSkinForDark:dark].tokens.surface)]);
                     assert([chrome.strokeColor isEqual:SkinColor(tokens.border)]);
                     assert(chrome.cornerRadius == tokens.radius && chrome.lineWidth == tokens.borderWidth);
                     assert(!chrome.isOpaque && !layoutPanel.isOpaque);
@@ -17714,7 +17798,7 @@ int main(int argc, char **argv) {
                     assert([SkinColor(picked.text) isEqual:override] && [unselected.titleColor isEqual:override]);
                     assert([unselected.translationColor isEqual:SkinColor(picked.number)]);
                     assert([selected.titleColor isEqual:SkinColor(picked.selectedText)]);
-                    assert([chrome.fillColor isEqual:SkinColor(tokens.surface)]);
+                    assert([chrome.fillColor isEqual:SkinColor([appearance candidateWindowSkinForDark:dark].tokens.surface)]);
                     for (NSView *child in chrome.candidateContentView.subviews)
                         if ([child.identifier isEqual:@"candidate-preedit"]) {
                             assert([((NSTextField *)child).textColor isEqual:SkinColor(picked.accent)]);
@@ -18539,6 +18623,7 @@ int main(int argc, char **argv) {
         @autoreleasepool { TestEditableShiftController(); }
         @autoreleasepool { TestModifierTaps(); }
         @autoreleasepool { TestShiftTapUppercaseEnglish(); }
+        @autoreleasepool { TestShiftTapCandidateSelection(); }
         @autoreleasepool { TestLeftOptionHoldOpensSymbolPanel(); }
         @autoreleasepool { TestShiftChordRecoversWithoutFlagsChanged(); }
         @autoreleasepool { TestInputModeStatusItem(); }

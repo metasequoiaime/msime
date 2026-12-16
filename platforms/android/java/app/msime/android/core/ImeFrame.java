@@ -186,10 +186,14 @@ final class ImeFrame {
     }
 
     NineKeySplitPolicy.Columns cycleSplitColumns() {
+        return cycleSplitColumns(s.keyboardLayer);
+    }
+
+    NineKeySplitPolicy.Columns cycleSplitColumns(KeyboardLayout.Layer layer) {
         Configuration config = s.getResources().getConfiguration();
         return NineKeySplitPolicy.columns(s.splitKeyboardEnabled, config.smallestScreenWidthDp, config.screenWidthDp,
             config.orientation == Configuration.ORIENTATION_LANDSCAPE, s.splitKeyboardPortrait, s.splitKeyboardThresholdDp,
-            KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT, s.keyboardLayer, s.floatingDrawn(), oneHanded(s.oneHandedMode));
+            KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT, layer, s.floatingDrawn(), oneHanded(s.oneHandedMode));
     }
 
     boolean splitCycleLanguageInSidePad() {

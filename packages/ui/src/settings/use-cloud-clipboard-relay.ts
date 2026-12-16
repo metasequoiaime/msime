@@ -9,14 +9,15 @@ import {
   type CloudClipboardWebDavPreferences,
 } from "./cloud-clipboard-relay";
 import { errorCode } from "../core/error-code";
+import { useSettingsText, type SettingsText } from "./settings-language";
 
 export type CloudClipboardSyncMode = "account" | "relay" | "webdav";
 
-/** 「测试连接」的状态：没测过、正在测、通过，或者失败时给人看的一句话。 */
+type WebDavProbeProgress = { kind: "idle" } | { kind: "probing" } | { kind: "passed" };
+
+/** 「测试连接」的状态和当前应用语言下的失败提示。 */
 export type CloudClipboardWebDavProbeState =
-  | { kind: "idle" }
-  | { kind: "probing" }
-  | { kind: "passed" }
+  | WebDavProbeProgress
   | { kind: "failed"; message: string };
 
 export interface UseCloudClipboardRelayOptions {
@@ -73,20 +74,38 @@ export interface CloudClipboardRelayState {
 }
 
 /** 「测试连接」失败时给人看的一句话。错误码见 `crates/host-api/include/msime_client.h` 的 `msime_client_cloud_clipboard_webdav_probe`。 */
-export function cloudClipboardWebDavProbeMessage(error: unknown): string {
+export function cloudClipboardWebDavProbeMessage(
+  error: unknown,
+  text: SettingsText = (chinese) => chinese,
+): string {
   switch (errorCode(error)) {
     case "relay_not_configured":
-      return "地址、账号或应用密码不完整。";
+      return text(
+        "地址、账号或应用密码不完整。",
+        "Enter the server URL, username, and app password.",
+      );
     case "webdav_unsupported":
-      return "这个网盘不支持云剪贴板需要的文件操作（独占创建、列目录），请换一个 WebDAV 服务或文件夹。";
+      return text(
+        "这个网盘不支持云剪贴板需要的文件操作（独占创建、列目录），请换一个 WebDAV 服务或文件夹。",
+        "This server does not support exclusive file creation or directory listing. Choose another WebDAV service or folder.",
+      );
     case "relay_unauthorized":
-      return "网盘拒绝了这个账号或应用密码。";
+      return text(
+        "网盘拒绝了这个账号或应用密码。",
+        "The server rejected your username or app password.",
+      );
     case "relay_unavailable":
-      return "连不上网盘，请检查地址和网络；证书须由公网信任的机构签发。";
+      return text(
+        "连不上网盘，请检查地址和网络；证书须由公网信任的机构签发。",
+        "Cannot reach the server. Check the address, network connection, and publicly trusted certificate.",
+      );
     case "webdav_rate_limited":
-      return "网盘暂时限制了请求次数（坚果云免费账号每 30 分钟 600 次，与其他应用共用），请稍后再试。";
+      return text(
+        "网盘暂时限制了请求次数（坚果云免费账号每 30 分钟 600 次，与其他应用共用），请稍后再试。",
+        "The server rate limit was reached. Jianguoyun free accounts share 600 requests per 30 minutes across apps. Try again later.",
+      );
   }
-  return "测试连接失败，请稍后再试。";
+  return text("测试连接失败，请稍后再试。", "Connection test failed. Try again later.");
 }
 
 function initialMode(relayUrl: string, webdavUrl: string): CloudClipboardSyncMode {
@@ -104,6 +123,7 @@ export function useCloudClipboardRelay({
   onChange,
   onWebDavChange,
 }: UseCloudClipboardRelayOptions): CloudClipboardRelayState {
+  const text = useSettingsText();
   const savedUrl = relay?.url ?? "";
   const savedToken = relay?.token ?? "";
   const savedWebDavUrl = webdav?.url ?? "";
@@ -119,9 +139,9 @@ export function useCloudClipboardRelay({
   const [webdavUrl, setWebDavUrl] = useState(savedWebDavUrl);
   const [webdavUsername, setWebDavUsername] = useState(savedWebDavUsername);
   const [webdavPassword, setWebDavPassword] = useState("");
-  const [webdavProbe, setWebDavProbe] = useState<CloudClipboardWebDavProbeState>({
-    kind: "idle",
-  });
+  const [webdavProbe, setWebDavProbe] = useState<
+    WebDavProbeProgress | { kind: "failed"; code: string | undefined }
+  >({ kind: "idle" });
   // 草稿或同步方式每改一次加一，旧的「测试连接」结果回来时据此丢弃。
   const draftGeneration = useRef(0);
 
@@ -138,8 +158,9 @@ export function useCloudClipboardRelay({
 
   const trimmedUrl = url.trim();
   const trimmedToken = token.trim();
-  const urlIssue = cloudClipboardRelayUrlIssue(trimmedUrl);
-  const tokenIssue = trimmedToken || !savedToken ? cloudClipboardRelayTokenIssue(trimmedToken) : "";
+  const urlIssue = cloudClipboardRelayUrlIssue(trimmedUrl, text);
+  const tokenIssue =
+    trimmedToken || !savedToken ? cloudClipboardRelayTokenIssue(trimmedToken, text) : "";
   const changed =
     trimmedUrl !== savedUrl ||
     (trimmedToken !== "" && trimmedToken !== savedToken) ||
@@ -151,10 +172,12 @@ export function useCloudClipboardRelay({
   const trimmedWebDavUsername = webdavUsername.trim();
   // 应用密码原样使用，不去掉首尾空白：有的网盘允许它们出现在密码里。
   const effectivePassword = webdavPassword !== "" ? webdavPassword : savedWebDavPassword;
-  const webdavUrlIssue = cloudClipboardWebDavUrlIssue(trimmedWebDavUrl);
-  const webdavUsernameIssue = cloudClipboardWebDavUsernameIssue(trimmedWebDavUsername);
+  const webdavUrlIssue = cloudClipboardWebDavUrlIssue(trimmedWebDavUrl, text);
+  const webdavUsernameIssue = cloudClipboardWebDavUsernameIssue(trimmedWebDavUsername, text);
   const webdavPasswordIssue =
-    webdavPassword || !savedWebDavPassword ? cloudClipboardWebDavPasswordIssue(webdavPassword) : "";
+    webdavPassword || !savedWebDavPassword
+      ? cloudClipboardWebDavPasswordIssue(webdavPassword, text)
+      : "";
   const webdavDraft: CloudClipboardWebDavPreferences = {
     url: trimmedWebDavUrl,
     username: trimmedWebDavUsername,
@@ -188,7 +211,7 @@ export function useCloudClipboardRelay({
       await probeWebDav(webdavDraft);
     } catch (error) {
       if (generation === draftGeneration.current) {
-        setWebDavProbe({ kind: "failed", message: cloudClipboardWebDavProbeMessage(error) });
+        setWebDavProbe({ kind: "failed", code: errorCode(error) });
       }
       return false;
     }
@@ -227,7 +250,10 @@ export function useCloudClipboardRelay({
     webdavUrlIssue,
     webdavUsernameIssue,
     webdavPasswordIssue,
-    webdavProbe,
+    webdavProbe:
+      webdavProbe.kind === "failed"
+        ? { kind: "failed", message: cloudClipboardWebDavProbeMessage(webdavProbe, text) }
+        : webdavProbe,
     canProbeWebDav,
     canSaveWebDav,
     editWebDavUrl: edit(setWebDavUrl),

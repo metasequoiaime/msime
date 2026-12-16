@@ -1,4 +1,5 @@
 import { ActionButton } from "./action-button";
+import { useSettingsText } from "./settings-language";
 
 export interface DictionaryPaginationProps {
   busy: boolean;
@@ -18,18 +19,19 @@ export function DictionaryPagination({
   pageSize,
   onPageChange,
 }: DictionaryPaginationProps) {
+  const text = useSettingsText();
   return (
     <div className="flex max-w-full flex-wrap items-center justify-end gap-2 text-xs text-secondary">
       <ActionButton
         action={() => onPageChange(Math.max(0, offset - pageSize))}
         disabled={busy || offset === 0}
-        label="上一页"
+        label={text("上一页", "Previous page")}
       />
       <span aria-live="polite">{status}</span>
       <ActionButton
         action={() => onPageChange(offset + pageSize)}
         disabled={busy || !hasMore}
-        label="下一页"
+        label={text("下一页", "Next page")}
       />
     </div>
   );

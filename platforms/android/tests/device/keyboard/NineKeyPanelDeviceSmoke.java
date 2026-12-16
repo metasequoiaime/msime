@@ -27,7 +27,8 @@ public final class NineKeyPanelDeviceSmoke extends DeviceSmoke {
     }
 
     @Override protected String successDescription() {
-        return flick != null ? "九键四向 flick、取消、长按数字和共享阈值" : partialSelection ? "九键展开后连续逐字选词，面板留着并换上剩余组字的候选，选完整句上屏后收起"
+        return "mapping-after".equals(flick) ? "九键默认滑动、两套四向映射和拼音候选上屏"
+            : flick != null ? "九键默认滑动、取消、长按数字和共享阈值" : partialSelection ? "九键展开后连续逐字选词，面板留着并换上剩余组字的候选，选完整句上屏后收起"
             : recentOnly ? "nine-key spelling picks remain recorded and visible across input restarts with default model decisions"
             : "nine-key panel locks, backspace, filters and recent spelling selections";
     }

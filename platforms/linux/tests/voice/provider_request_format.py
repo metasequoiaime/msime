@@ -45,6 +45,17 @@ class ProviderRequestFormat(unittest.TestCase):
         self.assertEqual(wav[:4], b"RIFF")
         self.assertEqual(len(wav), 44 + 320)
 
+    def test_gemini_sends_a_transcription_instruction_and_wav_bytes(self):
+        body, mime = voice.request_body(bytes(320), {"provider": "gemini", "model": "fixture"}, "auto")
+        self.assertEqual(mime, "application/json")
+        instruction, audio = json.loads(body)["messages"][0]["content"]
+        self.assertEqual(instruction["type"], "text")
+        self.assertIn("转写", instruction["text"])
+        self.assertEqual(audio["type"], "input_audio")
+        self.assertEqual(audio["input_audio"]["format"], "wav")
+        self.assertEqual(base64.b64decode(audio["input_audio"]["data"], validate=True), voice.wav_audio(bytes(320)))
+        self.assertEqual(voice.capture_byte_limit("gemini"), voice.capture_byte_limit("bailian"))
+
     def test_chat_audio_refuses_a_recording_over_the_upload_limit(self):
         with self.assertRaises(ValueError):
             voice.request_body(b"\0" * voice.CHAT_AUDIO_MAX_WAV,

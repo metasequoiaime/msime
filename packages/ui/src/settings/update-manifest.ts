@@ -1,4 +1,5 @@
 import { releasesPageUrl } from "./app-resources";
+import type { SettingsText } from "./settings-language";
 
 export type Version = { display: string; parts: number[] };
 
@@ -62,13 +63,19 @@ export function updateChannelOf(value: unknown): UpdateChannel {
 }
 
 /** 页面上称呼一个发布的方式：稳定版只写版本号，测试版写「测试版 v1.2.0」，每日构建写「每日构建 v1.2.0（构建 123）」。同一个版本号每天都有新的每日构建，只有带上构建号用户才分得清是不是又出了新的。 */
-export function describeUpdateVersion(update: ValidatedUpdate): string {
+export function describeUpdateVersion(
+  update: ValidatedUpdate,
+  text: SettingsText = (chinese) => chinese,
+): string {
   const version = `v${update.version.display}`;
-  if (update.channel === "beta") return `测试版 ${version}`;
+  if (update.channel === "beta") return text(`测试版 ${version}`, `Beta ${version}`);
   if (update.channel === "nightly")
     return update.buildRun === null
-      ? `每日构建 ${version}`
-      : `每日构建 ${version}（构建 ${update.buildRun}）`;
+      ? text(`每日构建 ${version}`, `Nightly ${version}`)
+      : text(
+          `每日构建 ${version}（构建 ${update.buildRun}）`,
+          `Nightly ${version} (build ${update.buildRun})`,
+        );
   return version;
 }
 

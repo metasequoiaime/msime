@@ -1,6 +1,7 @@
 import { MsimeMark } from "../core/brand-logo";
 import { MascotIllustration } from "../core/mascot";
 import * as doc from "./document-style";
+import { useSettingsText } from "./settings-language";
 
 export interface AboutHeroSectionProps {
   logo: string;
@@ -41,10 +42,10 @@ export interface HarmonyAboutHeroProps {
   onCheckForUpdate?: () => void;
 }
 
-const updateLabels: Record<AboutUpdateState, string> = {
-  idle: "检查更新",
-  checking: "正在检查…",
-  latest: "✓ 已是最新版本",
+const updateLabels: Record<AboutUpdateState, [string, string]> = {
+  idle: ["检查更新", "Check for updates"],
+  checking: ["正在检查…", "Checking…"],
+  latest: ["✓ 已是最新版本", "✓ Up to date"],
 };
 
 /**
@@ -58,15 +59,19 @@ export function HarmonyAboutHero({
   updateStatus,
   onCheckForUpdate,
 }: HarmonyAboutHeroProps) {
+  const text = useSettingsText();
   return (
     <div className={doc.appHero}>
       <span className={doc.appHeroMark} aria-hidden="true">
         <MsimeMark size={66} />
       </span>
       <div className={doc.appHeroText}>
-        <span className={doc.appHeroTitle}>水杉输入法</span>
+        <span className={doc.appHeroTitle}>{text("水杉输入法", "Metasequoia IME")}</span>
         <span className={doc.appHeroVersion}>
-          {`版本 ${version}${releaseDate ? `（${releaseDate} 发布）` : ""} · ${platformLabel}`}
+          {text(
+            `版本 ${version}${releaseDate ? `（${releaseDate} 发布）` : ""} · ${platformLabel}`,
+            `Version ${version}${releaseDate ? ` (released ${releaseDate})` : ""} · ${platformLabel}`,
+          )}
         </span>
         <span className={doc.appHeroCopyright}>© 2026 Metasequoia</span>
         {updateStatus && (
@@ -83,7 +88,7 @@ export function HarmonyAboutHero({
           aria-busy={update === "checking"}
           onClick={onCheckForUpdate}
         >
-          {updateLabels[update]}
+          {text(...updateLabels[update])}
         </button>
       )}
     </div>

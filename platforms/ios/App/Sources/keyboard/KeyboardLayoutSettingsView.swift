@@ -47,6 +47,7 @@ struct KeyboardLayoutSettingsView: View {
   @State private var shuangpinKeyHints = KeyboardLayoutPreference.shuangpinKeyHints
   @State private var quanpinShift = KeyboardLayoutPreference.quanpinShift
   @State private var preciseNineKey = false
+  @State private var doubleSpacePeriod = false
   /// 「按键布局」里的顶部数字行决定手机键盘有几排，高度百分比按它算（`heightPercent`）。
   @State private var keyLayoutStyle = TouchKeyLayoutStyle.mirrored
   @State private var dragBase: (height: Double, keySpacing: Double, rowSpacing: Double)?
@@ -470,7 +471,7 @@ struct KeyboardLayoutSettingsView: View {
   }
 
   private var gestureGroup: some View {
-    DesignGroup(title: "手势", info: "滑行输入只在全拼 26 键的字母键盘上生效，轻点照常输入单个字母。") {
+    DesignGroup(title: "手势", info: "滑行输入在全拼、普通话双拼和粤语双拼的 26 键字母层生效，轻点照常输入单个字母。") {
       DesignToggleRow(title: "滑动输入符号", info: "总开关：开启后字母键按「滑动方向」和下面的每键设置执行上滑、下滑动作（默认出角标）；关闭后字母键不响应上下滑，长按仍输入角标",
                       isOn: Binding(get: { swipeSymbols }, set: { enabled in
                         swipeSymbols = enabled
@@ -528,7 +529,7 @@ struct KeyboardLayoutSettingsView: View {
           .accessibilityHint("手指移动超过这个距离才输入上、左或右方向对应的字母；数字请长按输入")
         DesignDivider()
       }
-      DesignToggleRow(title: "滑行输入", info: "在字母键上连续滑动输入拼音，停留可确认经过的键",
+      DesignToggleRow(title: "滑行输入", info: "在字母键上连续滑动输入拼音。键面有分号韵母键时，也可以滑到该键。",
                       isOn: Binding(get: { glideTyping }, set: { enabled in
                         glideTyping = enabled
                         KeyboardLayoutPreference.glideTyping = enabled
@@ -543,7 +544,7 @@ struct KeyboardLayoutSettingsView: View {
                       }))
         .accessibilityIdentifier("appBilingualGlideSwitch")
       DesignDivider()
-      DesignToggleRow(title: "横滑键盘移动光标", info: "无组字时从字符键左右滑动；开启滑行输入时，字母键优先输入拼音",
+      DesignToggleRow(title: "横滑键盘移动光标", info: "无组字时从字符键左右滑动；滑行输入可用时，字母键优先组字",
                       isOn: Binding(get: { cursorSwipe }, set: { enabled in
                         cursorSwipe = enabled
                         KeyboardLayoutPreference.cursorSwipe = enabled
@@ -566,6 +567,16 @@ struct KeyboardLayoutSettingsView: View {
                         KeyboardLayoutPreference.spaceVoice = enabled
                       }))
       .accessibilityIdentifier("appSpaceVoiceSwitch")
+      DesignDivider()
+      DesignToggleRow(title: "双击空格输入句号",
+                      info: "连续轻点两次空格插入中文句号或英文句号加空格。上屏后联想出现时，空格先收起联想并输入空格。",
+                      isOn: Binding(get: { doubleSpacePeriod }, set: { enabled in
+                        saveFailed = !MetasequoiaInputSessionBridge.updateSharedPreferences {
+                          $0["touch_space_double_tap_period"] = enabled
+                        }
+                        if !saveFailed { doubleSpacePeriod = enabled }
+                      }))
+      .accessibilityIdentifier("appDoubleSpacePeriodSwitch")
       DesignDivider()
       // 扇形菜单是空格上滑的行为，给它一个本机开关：关掉后上滑回到「底行按键滑动」里的配置。
       DesignToggleRow(title: "空格弧滑扇形菜单",
@@ -889,6 +900,7 @@ struct KeyboardLayoutSettingsView: View {
     // The document is what the keyboard will use, including a value synced from another device that no keyboard has mirrored into the App Group yet.
     guard let preferences else { return }
     preciseNineKey = preferences[Self.preciseNineKeyKey] as? Bool ?? false
+    doubleSpacePeriod = preferences["touch_space_double_tap_period"] as? Bool ?? false
     tabOpensCandidates = KeyboardLayoutPreference.tabShowsMoreCandidates(preferences)
     oneHandSidePad = TouchOneHandedSidePanel(in: preferences) == .numberPad
     // 文档是权威：先抄进 App Group，再从 App Group 读回页面，两边才是同一个值。
