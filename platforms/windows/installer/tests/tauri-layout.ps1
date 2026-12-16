@@ -9,11 +9,11 @@ if ($data.Count -ne 1 -or -not $data[0].Value.Contains('\config.toml')) {
 }
 $server = @($records | Where-Object { $_.Value.Contains('\server_exe\*') })
 if ($server.Count -ne 1 -or -not $server[0].Value.Contains('recursesubdirs')) {
-    throw 'Missing native WinUI/Tauri executable installation rule'
+    throw 'Missing native Windows executable installation rule'
 }
 # 调试符号和链接器的增量状态不进安装包；PDB 由 Collect-Symbols.ps1 打成单独的发布资产。
-if (-not $server[0].Value.Contains('Excludes: "*.pdb,*.ilk,resources\*"')) {
-    throw 'Server files include PDB or .ilk files'
+if (-not $server[0].Value.Contains('Excludes: "*.pdb,*.ilk,resources\*,MSIME.exe,WebView2Loader.dll"')) {
+    throw 'Server files include symbols or former WebView2 binaries'
 }
 # The voice runtime DLLs carry upstream version resources; an upgrade must replace them with the pinned build even when an older one reports a higher version.
 if (-not $server[0].Value.Contains('ignoreversion')) {
@@ -65,4 +65,4 @@ if (-not $script.Contains('RobocopySucceeded') -or
     -not $script.Contains('原目录中的数据保持不变')) {
     throw 'Installer migration must fail closed when user data copy fails'
 }
-Write-Output 'Installer carries native WinUI/Tauri outputs'
+Write-Output 'Installer carries native settings and panel outputs'

@@ -16,7 +16,11 @@ public:
   using Foreground = std::function<HWND()>;
   using SendKeys = std::function<UINT(HWND, const std::vector<INPUT>&)>;
   using OpenSurface = std::function<bool(std::string_view)>;
-  explicit KeyboardWindow(Foreground foreground = {}, SendKeys send = {}, OpenSurface open = {});
+  using SendGrouped = std::function<int32_t(char)>;
+  enum class Surface { Compatibility, Modern };
+  explicit KeyboardWindow(Foreground foreground = {}, SendKeys send = {}, OpenSurface open = {},
+                          Surface surface = Surface::Compatibility, SendGrouped grouped = {});
+  static int run_modern(HINSTANCE instance, int show);
   ~KeyboardWindow();
   KeyboardWindow(const KeyboardWindow&) = delete;
   KeyboardWindow& operator=(const KeyboardWindow&) = delete;

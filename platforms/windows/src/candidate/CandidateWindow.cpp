@@ -2476,6 +2476,7 @@ void CandidateWindow::invoke_accessible(int id, LPARAM token) {
   const auto &candidate = value.candidates[static_cast<size_t>(id - 1)];
   CandidateClick click{value.lease, candidate.session, candidate.generation, candidate.index};
   click.translation_page = value.translation_page;
+  click.selection = candidate.selection;
   click_(click);
 }
 CandidateSkinMetrics CandidateWindow::skin_metrics(const CandidatePresentation &value) const {
@@ -2615,7 +2616,7 @@ void CandidateWindow::commit_cell(size_t slot) {
     return;
   const auto &item = (*painted_grid_.items)[painted_grid_.start + slot];
   CandidateClick click{painted_->lease, painted_->session, painted_->generation, item.index};
-  click.expanded_text = item.text;
+  click.selection = {item.original_text, item.source, true};
   click_(click);
 }
 std::pair<double, double> CandidateWindow::card_point(int x, int y) const {
@@ -2656,6 +2657,7 @@ std::optional<CandidateClick> CandidateWindow::hit(int x, int y) {
   CandidateClick click{painted_->lease, candidate.session,
                        candidate.generation, candidate.index};
   click.translation_page = painted_->translation_page;
+  click.selection = candidate.selection;
   return click;
 }
 std::optional<bool> CandidateWindow::pager_hit(int x, int y) {

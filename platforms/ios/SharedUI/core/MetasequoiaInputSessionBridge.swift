@@ -37,6 +37,14 @@ private func msimeClientResetCacheRaw(_ session: UInt64) -> UnsafeMutablePointer
 private func msimeClientSelectRaw(_ session: UInt64, _ generation: UInt64, _ index: UInt) -> UnsafeMutablePointer<CChar>?
 @_silgen_name("msime_client_select_any_candidate")
 private func msimeClientSelectAnyCandidateRaw(_ session: UInt64, _ generation: UInt64, _ index: UInt) -> UnsafeMutablePointer<CChar>?
+@_silgen_name("msime_client_select_checked")
+private func msimeClientSelectCheckedRaw(
+  _ session: UInt64, _ generation: UInt64, _ index: UInt, _ text: UnsafePointer<MSIMEByte>?, _ count: UInt, _ source: UInt8
+) -> UnsafeMutablePointer<CChar>?
+@_silgen_name("msime_client_select_any_candidate_checked")
+private func msimeClientSelectAnyCandidateCheckedRaw(
+  _ session: UInt64, _ generation: UInt64, _ index: UInt, _ text: UnsafePointer<MSIMEByte>?, _ count: UInt, _ source: UInt8
+) -> UnsafeMutablePointer<CChar>?
 @_silgen_name("msime_client_select_edge")
 private func msimeClientSelectEdgeRaw(_ session: UInt64, _ generation: UInt64, _ index: UInt, _ edge: UInt8) -> UnsafeMutablePointer<CChar>?
 @_silgen_name("msime_client_pin_candidate")
@@ -1319,6 +1327,23 @@ final class MetasequoiaInputSessionBridge: @unchecked Sendable {
   func selectAnyCandidate(generation: UInt64, globalIndex: UInt64) -> MetasequoiaInputSnapshot {
     guard let index = UInt(exactly: globalIndex) else { return diagnostic("候选已失效") }
     return dispatch(preservingViewOnRejection: true) { msimeClientSelectAnyCandidate(handle, generation, index) }
+  }
+
+  /// 把屏上候选对应的引擎原文，连同发布时的代次、下标和来源一起交给会话校验。
+  func selectDisplayedCandidate(
+    generation: UInt64, globalIndex: UInt64, text: String, source: Int, allowsOffPage: Bool = false
+  ) -> MetasequoiaInputSnapshot {
+    guard let index = UInt(exactly: globalIndex), let source = MSIMEByte(exactly: source) else {
+      return diagnostic("候选已失效")
+    }
+    return dispatch(preservingViewOnRejection: true) {
+      MSIMEInputThread.shared.sync { [handle] in
+        Array(text.utf8).withUnsafeBufferPointer { bytes in
+          let select = allowsOffPage ? msimeClientSelectAnyCandidateCheckedRaw : msimeClientSelectCheckedRaw
+          return select(handle, generation, index, bytes.baseAddress, UInt(bytes.count), source)
+        }
+      }
+    }
   }
 
   /// Whether a whole-answer candidate sits on the page the strip is showing. Pin, remove, fix and 以词定字 are page-bounded in the runtime, so the expanded panel offers them only for these entries.

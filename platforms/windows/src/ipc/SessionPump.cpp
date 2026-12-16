@@ -117,6 +117,15 @@ PumpResult SessionPump::run(const PipeTicket &ticket) {
           presentation_.open_cloud_clipboard(*route.route);
         continue;
       }
+      if (packet->event_type == FanyImePipeEventType::UiLessSelect) {
+        if ((ticket.capabilities & FanyImeProtocol::CheckedUiLessSelection) &&
+            route.route && presentation_.select_uiless) {
+          const auto request = FanyImeUiLessSelection::Decode(*packet);
+          if (request && request->focus == route.route->token)
+            presentation_.select_uiless(*route.route, *request);
+        }
+        continue;
+      }
       // 字段属性记在这个客户端上，不经过焦点，也没有回复。管道按序投递，所以它先于 TIP 紧接着发的按键或状态快照生效。
       if (packet->event_type == FanyImePipeEventType::FieldTraits) {
         if (!enqueue([&, ticket, packet = *packet](InputState &state) {
