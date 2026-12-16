@@ -1,4 +1,5 @@
 import { boundedGraphemes } from "../core/text";
+import { useSettingsText } from "../settings/settings-language";
 import * as style from "./community-style";
 
 export interface CommunitySearchFormProps {
@@ -18,6 +19,7 @@ export function CommunitySearchForm({
   onSubmit,
   look,
 }: CommunitySearchFormProps) {
+  const text = useSettingsText();
   const harmony = look === "harmony";
   return (
     <form
@@ -38,7 +40,7 @@ export function CommunitySearchForm({
       />
       {!harmony && (
         <button type="submit" className={style.searchSubmit}>
-          搜索
+          {text("搜索", "Search")}
         </button>
       )}
     </form>

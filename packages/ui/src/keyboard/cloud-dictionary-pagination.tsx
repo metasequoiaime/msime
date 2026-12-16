@@ -1,5 +1,6 @@
 import * as cloud from "./cloud-panel-style";
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "../settings/settings-language";
 
 export interface CloudDictionaryPaginationProps {
   offset: number;
@@ -17,20 +18,22 @@ export function CloudDictionaryPagination({
   onPrevious,
   onNext,
 }: CloudDictionaryPaginationProps) {
+  const text = useSettingsText();
+  const page = Math.floor(offset / 100) + 1;
   return (
     <div className={cloud.dictionaryPagination}>
       <ActionButton
         action={onPrevious}
         className={cloud.dictionaryButton}
         disabled={busy || offset === 0}
-        label="上一页"
+        label={text("上一页", "Previous page")}
       />
-      <span>第 {Math.floor(offset / 100) + 1} 页</span>
+      <span>{text(`第 ${page} 页`, `Page ${page}`)}</span>
       <ActionButton
         action={onNext}
         className={cloud.dictionaryButton}
         disabled={busy || !hasMore}
-        label="下一页"
+        label={text("下一页", "Next page")}
       />
     </div>
   );

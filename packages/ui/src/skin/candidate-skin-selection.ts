@@ -1,3 +1,4 @@
+import type { SettingsLanguage } from "../settings/settings-language";
 import type { ExternalSkin } from "./external-skins";
 import {
   candidateSkinFor,
@@ -15,6 +16,7 @@ export interface CandidateSkinSelectionOptions {
   customTheme?: CustomTheme;
   packages: readonly CandidateSkinSelectionPackage[];
   previewTheme: ThemeAppearance;
+  language?: SettingsLanguage;
 }
 
 export interface CandidateSkinSelection {
@@ -32,6 +34,7 @@ export function candidateSkinSelection({
   customTheme,
   packages,
   previewTheme,
+  language = "zh-CN",
 }: CandidateSkinSelectionOptions): CandidateSkinSelection {
   // 两个槽位中的包都算正在使用；同一个包占两槽时保留原来的槽位顺序。
   const skinsInUse =
@@ -63,9 +66,12 @@ export function candidateSkinSelection({
       ? ([false, true] as const)
           .map((dark) => {
             const name = drawnSkinName(dark);
+            if (language === "en") {
+              return `${dark ? "Dark" : "Light"} mode: ${name ? `“${name}”` : "no skin"}`;
+            }
             return `${dark ? "深色" : "浅色"}模式${name ? `用「${name}」` : "不用皮肤"}`;
           })
-          .join("，") + "。"
+          .join(language === "en" ? " · " : "，") + (language === "en" ? "." : "。")
       : null;
   return { skinsInUse, packageInUse, slotSummary, slotOf };
 }

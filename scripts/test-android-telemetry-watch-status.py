@@ -8,10 +8,13 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parent.parent
-SPEC = importlib.util.spec_from_file_location("telemetry_watch", ROOT / "platforms/android/tests/device/telemetry-watch.py")
+DEVICE = ROOT / "platforms/android/tests/device"
+sys.path.insert(0, str(DEVICE))
+SPEC = importlib.util.spec_from_file_location("telemetry_watch", DEVICE / "telemetry-watch.py")
 WATCH = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(WATCH)
 

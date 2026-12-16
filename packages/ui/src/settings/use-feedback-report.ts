@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useLatestRef } from "../core/use-latest-ref";
+import { useSettingsText } from "./settings-language";
 import { useTemporaryFlag } from "../core/use-temporary-flag";
 import { externalUrlMaxLength } from "./use-external-url";
 import { useMountedRef } from "./use-mounted-ref";
@@ -36,6 +38,7 @@ export function useFeedbackReport({
   openExternalUrl,
   setError,
 }: UseFeedbackReportOptions) {
+  const text = useLatestRef(useSettingsText());
   const mounted = useMountedRef();
   const [kind, setKind] = useState("功能异常");
   const [detail, setDetail] = useState("");
@@ -45,7 +48,7 @@ export function useFeedbackReport({
 
   async function runHostAction(
     action: () => Promise<void>,
-    failure: string,
+    failure: [string, string],
     onSuccess?: () => void,
   ) {
     if (!mounted.current) return;
@@ -54,24 +57,32 @@ export function useFeedbackReport({
       await action();
       if (mounted.current) onSuccess?.();
     } catch {
-      if (mounted.current) setError?.(failure);
+      if (mounted.current) setError?.(text.current(...failure));
     }
   }
 
   const copyReport = () => {
     if (!copyText) return;
-    return runHostAction(() => copyText(report), "复制报告失败，请重试。", showReportCopied);
+    return runHostAction(
+      () => copyText(report),
+      ["复制报告失败，请重试。", "Could not copy the report. Try again."],
+      showReportCopied,
+    );
   };
   const submit = () => {
     if (!openExternalUrl) return;
     return runHostAction(
       () => openExternalUrl(issueReportUrl(issuesUrl, kind, report)),
-      "无法打开外部链接，请稍后重试。",
+      ["无法打开外部链接，请稍后重试。", "Could not open the external link. Try again later."],
     );
   };
   const copyGroup = () => {
     if (!copyText) return;
-    return runHostAction(() => copyText("829919142"), "复制群号失败，请重试。", showFeedbackCopied);
+    return runHostAction(
+      () => copyText("829919142"),
+      ["复制群号失败，请重试。", "Could not copy the group ID. Try again."],
+      showFeedbackCopied,
+    );
   };
 
   return {

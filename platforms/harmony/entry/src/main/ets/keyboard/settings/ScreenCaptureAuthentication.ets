@@ -1,3 +1,4 @@
+import common from '@ohos.app.ability.common';
 import userAuth from '@ohos.userIAM.userAuth';
 import cryptoFramework from '@ohos.security.cryptoFramework';
 import { KeyboardLog, describeError } from '../KeyboardLog';
@@ -23,7 +24,7 @@ export class ScreenCaptureAuthentication {
   }
 
   /** 弹出系统认证，`enabling` 决定标题；成功时回答真，取消、失败、超时都回答假。 */
-  authenticate(enabling: boolean): Promise<boolean> {
+  authenticate(context: common.UIAbilityContext, enabling: boolean): Promise<boolean> {
     this.cancel();
     return new Promise<boolean>((resolve: (success: boolean) => void): void => {
       let instance: userAuth.UserAuthInstance;
@@ -43,7 +44,11 @@ export class ScreenCaptureAuthentication {
           challenge: cryptoFramework.createRandom().generateRandomSync(16).data,
           authType: types, authTrustLevel: userAuth.AuthTrustLevel.ATL1
         };
-        const widget: userAuth.WidgetParam = { title: enabling ? '打开防止截屏' : '关闭防止截屏' };
+        const titleResource: string = enabling
+          ? 'settings_enable_screen_capture_protection' : 'settings_disable_screen_capture_protection';
+        const widget: userAuth.WidgetParam = {
+          title: context.resourceManager.getStringByNameSync(titleResource)
+        };
         instance = userAuth.getUserAuthInstance(parameters, widget);
         const callback: userAuth.IAuthCallback = {
           onResult: (result: userAuth.UserAuthResult): void => {

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { answerConfirm } from "../support/confirm";
 import {
+  SettingsLanguageContext,
   VocabularyReviewPage,
   VocabularyReviewPanel,
   type VocabularyReviewClient,
@@ -753,4 +754,53 @@ test("a voice the host cannot find is reported on the page", async () => {
   render(<VocabularyReviewPanel client={client({ speak })} />);
   fireEvent.click(await screen.findByRole("button", { name: "朗读 ubiquitous" }));
   expect(await screen.findByText("系统没有可用的朗读语音")).toBeTruthy();
+});
+
+test("英语词汇练习按词表标识翻译，保留用户词表、释义和作答字段", async () => {
+  const current = status({
+    wordbooks: [
+      { id: "zk", name: "中考", total: 1200, builtin: true },
+      { id: "custom", name: "合成词表", total: 4, builtin: false },
+    ],
+    settings: { wordbook: "zk", newPerDay: 20, sessionLimit: 200 },
+    queue: [{ word: "sample", phonetic: "", meaning: "合成释义" }],
+  });
+  const api = client({ load: vi.fn(async () => current) });
+  const renderPage = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <VocabularyReviewPage client={api} />
+    </SettingsLanguageContext.Provider>
+  );
+  const view = render(renderPage("en"));
+  const books = await screen.findByLabelText("Word list");
+  expect(within(books).getByRole("option", { name: /Zhongkao/ })).toHaveProperty("value", "zk");
+  expect(within(books).getByRole("option", { name: /合成词表/ })).toHaveProperty("value", "custom");
+
+  fireEvent.click(screen.getByRole("button", { name: "Show the definition of sample" }));
+  expect(screen.getByText("合成释义")).toBeTruthy();
+  view.rerender(renderPage("zh-CN"));
+  expect(screen.getByRole("button", { name: "sample 的释义" })).toBeTruthy();
+  expect(api.load).toHaveBeenCalledOnce();
+  view.rerender(renderPage("en"));
+  fireEvent.click(screen.getByRole("button", { name: "I know it" }));
+  await waitFor(() => expect(api.answer).toHaveBeenCalledExactlyOnceWith("zk", "sample", true));
+});
+
+test("英语生词本导出使用英文建议文件名，保留 CSV 字节", async () => {
+  const contents = "sample,,合成释义\n";
+  const saveExport = vi.fn(async () => null);
+  const api = client({
+    load: vi.fn(async () => personalStatus()),
+    exportPersonalWordbook: vi.fn(async () => contents),
+  });
+  render(
+    <SettingsLanguageContext.Provider value="en">
+      <VocabularyReviewPage client={api} saveExport={saveExport} />
+    </SettingsLanguageContext.Provider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Export saved words" }));
+  await waitFor(() =>
+    expect(saveExport).toHaveBeenCalledExactlyOnceWith("saved-words.csv", contents),
+  );
+  expect(screen.queryByText(/Exported to/)).toBeNull();
 });

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Row } from "../core/platform-controls";
 import { colorSwatch } from "../keyboard/touch-skin-style";
 import { normalizedColor } from "../theme/global-theme";
+import { useSettingsText } from "./settings-language";
 import * as settings from "./settings-style";
 
 export interface HexColorRowProps {
@@ -14,6 +15,7 @@ export interface HexColorRowProps {
 
 /** 原生取色器选 RGB，文本框支持透明度；无效草稿失焦后恢复当前受控颜色。 */
 export function HexColorRow({ title, value, onChange }: HexColorRowProps) {
+  const translate = useSettingsText();
   const [text, setText] = useState(value);
   useEffect(() => setText(value), [value]);
   const invalid = normalizedColor(text) === null || !text.trim().startsWith("#");
@@ -24,14 +26,14 @@ export function HexColorRow({ title, value, onChange }: HexColorRowProps) {
         <input
           type="color"
           className={colorSwatch}
-          aria-label={`${title}取色器`}
+          aria-label={translate(`${title}取色器`, `${title} color picker`)}
           value={value.slice(0, 7).toLowerCase()}
           onChange={(event) => onChange(`${event.target.value.toUpperCase()}${alpha}`)}
         />
         <input
           type="text"
           className={settings.skinEditorHex}
-          aria-label={`${title}色值`}
+          aria-label={translate(`${title}色值`, `${title} hex value`)}
           aria-invalid={invalid}
           spellCheck={false}
           maxLength={9}

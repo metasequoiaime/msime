@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import * as style from "./community-style";
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "../settings/settings-language";
 import { CommunityConfirmationActions } from "./community-confirmation-actions";
 
 export interface CommunityConfirmationProps {
@@ -23,6 +24,7 @@ export function CommunityConfirmation({
   confirmLabel,
   actionsClassName,
 }: CommunityConfirmationProps) {
+  const text = useSettingsText();
   return (
     <div className={style.confirmation} role="alertdialog" aria-label={ariaLabel}>
       <p>{message}</p>
@@ -34,7 +36,12 @@ export function CommunityConfirmation({
           disabled={actionBusy}
           label={confirmLabel}
         />
-        <ActionButton action={onCancel} ariaBusy={actionBusy} disabled={actionBusy} label="取消" />
+        <ActionButton
+          action={onCancel}
+          ariaBusy={actionBusy}
+          disabled={actionBusy}
+          label={text("取消", "Cancel")}
+        />
       </CommunityConfirmationActions>
     </div>
   );

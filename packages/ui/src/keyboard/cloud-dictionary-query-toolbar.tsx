@@ -4,6 +4,7 @@ import * as cloud from "./cloud-panel-style";
 import { CloudDictionaryKindSelect } from "./cloud-dictionary-kind-select";
 import type { CloudDictionaryKind } from "./cloud-dictionary-kind-tabs";
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "../settings/settings-language";
 
 export interface CloudDictionaryQueryToolbarProps {
   kind: CloudDictionaryKind;
@@ -41,10 +42,11 @@ export function CloudDictionaryQueryToolbar({
   onQuery,
   children,
 }: CloudDictionaryQueryToolbarProps) {
+  const text = useSettingsText();
   return (
     <div className={live ? cloud.dictionaryLiveToolbar : cloud.dictionaryToolbar}>
       <label className={`${cloud.dictionaryField} ${cloud.dictionaryDesktopOnlyField}`}>
-        词库
+        {text("词库", "Dictionary")}
         <CloudDictionaryKindSelect value={kind} disabled={busy} onChange={onKindChange} />
       </label>
       <label className={`${cloud.dictionaryField} ${cloud.dictionarySearch} min-w-0`}>
