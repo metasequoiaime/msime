@@ -5987,7 +5987,10 @@ public final class MSIMEInputService extends InputMethodService {
 
     boolean microsoftShiftActsAsFinal() {
         String localMode = view == null ? "none" : InputViewValuePolicy.textOr(view, "local_mode", "none");
+        boolean chineseSession = session != 0 && view != null && !dedicatedEnglish
+            && !EditorPolicy.password(editorInputType);
         return view != null && displayedTouchLayout(view) == STANDARD_TOUCH_LAYOUT
+            && chineseSession && keyboardLayer != KeyboardLayout.Layer.SYMBOLS
             && MicrosoftShuangpinKeyPolicy.shiftActsAsFinal(dedicatedEnglish, selectedScheme,
                 localMode, hasEngineComposition(), customShuangpinSemicolon());
     }
