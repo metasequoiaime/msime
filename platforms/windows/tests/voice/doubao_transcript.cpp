@@ -37,10 +37,14 @@ int main() {
     REQUIRE(replay({first, frame(true, "{}")}).text == "甲");
     auto silence = replay({frame(true, R"({"result":{"text":""}})")});
     REQUIRE(silence.text.empty() && silence.error.empty());
+    const auto disconnect = replay({first});
+    const auto invalid = replay({first, frame(true, "{")});
+    const auto provider = replay({first, json::parse(R"({"ok":true,"value":{"error_code":45000001}})")});
+    REQUIRE(disconnect.error != invalid.error);
+    REQUIRE(provider.error.find("45000001") != std::string::npos);
     for (const auto &failure : {
-             replay({}), replay({first}), replay({first, last}, false),
-             replay({first, json::parse(R"({"ok":true,"value":{"error_code":45000001}})")}),
-             replay({first, json::parse(R"({"ok":false})")}), replay({first, frame(true, "{")}),
+             replay({}), disconnect, invalid, provider, replay({first, last}, false),
+             replay({first, json::parse(R"({"ok":false})")}),
              replay({first, frame(true, R"({"error":{"code":42}})")}),
              replay({first, frame(true, R"({"payload_msg":{"code":42}})")}),
              replay({first, frame(true, R"({"result":[{"text":"甲"},{"text":null}]})")}),

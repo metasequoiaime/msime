@@ -18,8 +18,10 @@ DoubaoResponse receive_doubao_result(Receive receive, const std::atomic_bool &fi
   std::string current;
   try {
     for (;;) {
-      const auto reply = receive();
+      const nlohmann::json reply = receive();
       const bool sent = final_dispatched.load();
+      if (reply.is_null())
+        return {{}, "豆包语音识别连接中断，未收到完整结果。"};
       if (!reply.is_object() || !reply.value("ok", false))
         break;
       const auto &value = reply.at("value");
@@ -40,10 +42,12 @@ DoubaoResponse receive_doubao_result(Receive receive, const std::atomic_bool &fi
       if (last)
         return {std::move(current), {}};
     }
+  } catch (const nlohmann::json::exception &) {
+    return {{}, "豆包语音识别返回了无效的结果。"};
   } catch (...) {
     // 解码和预览回调均在接收线程上；异常不能逸出线程，也不向界面传递响应正文。
     return {{}, "豆包语音识别结果处理失败。"};
   }
-  return {{}, "豆包语音识别中断，未收到完整结果。"};
+  return {{}, "豆包语音识别返回了无效的结果。"};
 }
 } // namespace msime::windows
