@@ -8,7 +8,9 @@ public final class OverlayLayerSmoke {
     public static void main(String[] args) {
         OverlayLayer[] layers = OverlayLayer.values();
         check(layers[0] == OverlayLayer.PANEL, "the panel is the bottom layer");
-        check(layers.length == 5, "five layers: panel, reading strip, key preview, long-press, magnifier");
+        check(OverlayLayer.PANEL.compareTo(OverlayLayer.FLOATING_APPEARANCE) < 0
+            && OverlayLayer.FLOATING_APPEARANCE.compareTo(OverlayLayer.KEY_PREVIEW) < 0,
+            "浮动键盘设置位于面板上方、按键预览下方");
         check(OverlayLayer.READING_STRIP.compareTo(OverlayLayer.KEY_PREVIEW) < 0,
             "the key preview draws over the reading strip");
         check(OverlayLayer.KEY_PREVIEW.compareTo(OverlayLayer.LONG_PRESS) < 0,
