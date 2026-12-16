@@ -36,7 +36,7 @@ use msime_client_core::punctuation::{
 use msime_client_core::resources::{ResourceSet, ResourceStore, VerifiedMarker};
 use msime_client_providers::resource_packs::{self, ResourcePack};
 use msime_client_providers::voice::doubao_frame::{
-    audio_frame, decode_error_code, decode_json_frame, start_frame,
+    audio_frame, decode_error_code, decode_json_frame, dictation_start_frame,
 };
 use msime_client_providers::voice::VoiceSessionState;
 use msime_client_services::typing_statistics::{

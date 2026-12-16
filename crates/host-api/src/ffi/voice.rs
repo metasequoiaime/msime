@@ -326,7 +326,7 @@ pub unsafe extern "C" fn msime_client_doubao_start_frame(
     };
     unsafe {
         write_doubao_frame(
-            start_frame(enable_itn, enable_punc, enable_ddc, boosting),
+            dictation_start_frame(enable_itn, enable_punc, enable_ddc, boosting, cfg!(windows)),
             output,
             output_capacity,
             output_length,
