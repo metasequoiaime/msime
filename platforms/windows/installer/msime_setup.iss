@@ -214,14 +214,14 @@ Source: "{#MySourceRoot}\tsf_dll\64\*.dll"; \
 
 ; server_exe 含本地语音识别运行时（sherpa-onnx-c-api.dll、onnxruntime.dll、onnxruntime_providers_shared.dll）。Server 从自身目录 LoadLibrary 加载它们，因此必须与 MetasequoiaImeServer.exe 同目录；ignoreversion 保证升级时换成本包锁定的版本。PDB 和链接器的 .ilk 不装，见上面 TSF 一节。
 Source: "{#MySourceRoot}\server_exe\*"; \
-    Excludes: "*.pdb,*.ilk,resources\*"; \
+    Excludes: "*.pdb,*.ilk,resources\*,MSIME.exe,WebView2Loader.dll"; \
     DestDir: "{autopf}\{#MyEditionInstallDir}\server"; \
     Flags: ignoreversion recursesubdirs createallsubdirs{#ServerX64Check}
 
-; Windows on Arm 上 Server 一侧换成原生 ARM64：server_exe_arm64 是同一组程序的 ARM64 构建（Server、看门狗、准备程序、设置窗口及其 Windows App SDK、原生面板、Tauri 面板外壳、MCP 服务、宿主 DLL、vcpkg 运行时和语音识别运行时）。上一条在这台机器上跳过 server_exe 里的全部 EXE 和 DLL，资源和数据照样从 server_exe 装；两边都有的非程序文件（设置窗口的资源索引等）由这一条随后覆盖成 ARM64 构建的那一份。
+; Windows on Arm 上 Server 一侧换成原生 ARM64：server_exe_arm64 是同一组程序的 ARM64 构建（Server、看门狗、准备程序、设置窗口及其 Windows App SDK、原生面板、MCP 服务、宿主 DLL、vcpkg 运行时和语音识别运行时）。上一条在这台机器上跳过 server_exe 里的全部 EXE 和 DLL，资源和数据照样从 server_exe 装；两边都有的非程序文件（设置窗口的资源索引等）由这一条随后覆盖成 ARM64 构建的那一份。
 #ifdef HasArm64Server
 Source: "{#MySourceRoot}\server_exe_arm64\*"; \
-    Excludes: "*.pdb,*.ilk"; \
+    Excludes: "*.pdb,*.ilk,MSIME.exe,WebView2Loader.dll"; \
     DestDir: "{autopf}\{#MyEditionInstallDir}\server"; \
     Flags: ignoreversion recursesubdirs createallsubdirs; Check: IsArm64
 
@@ -257,6 +257,9 @@ Source: "{#MySourceRoot}\app_data\config.default.toml"; \
 #endif
 
 [InstallDelete]
+; 现代面板迁至原生宿主后，升级时一并移除旧的共享面板可执行文件。
+Type: files; Name: "{autopf}\{#MyEditionInstallDir}\server\MSIME.exe"
+Type: files; Name: "{autopf}\{#MyEditionInstallDir}\server\WebView2Loader.dll"
 ; 符号改为单独发布资产之前的包会把所有 PDB、设置程序增量链接的 .ilk 和一份多余的 TSF DLL 装进 Server 目录，而升级沿用这个目录；这里删掉它们，让升级收回空间。那里的 TSF DLL 从未被加载或注册：TIP 从版本目录运行。
 Type: files; Name: "{autopf}\{#MyEditionInstallDir}\server\*.pdb"
 Type: files; Name: "{autopf}\{#MyEditionInstallDir}\server\*.ilk"
@@ -298,14 +301,6 @@ const
   { 本版本写进所有权标记的内容。标记里带着版本 id，OwnsDataDir 只认它，不认别的版本的标记。 }
   DataDirMarkerText = 'This directory is managed by Metasequoia IME (edition {#Edition}).';
 
-  { WebView2 Evergreen Runtime 在 EdgeUpdate 里的固定客户端 ID。}
-  WebView2ClientKey =
-    'Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
-  { InitializeSetup 在选语言对话框之前就跑，拿不到用户选的语言，界面本身也是中文，
-    所以下载页统一给简体中文版，省得用户落到英文页上再自己切。}
-  WebView2DownloadUrl =
-    'https://developer.microsoft.com/zh-cn/microsoft-edge/webview2';
-
 var
   VersionDirName: String;
   DataDirPage: TInputDirWizardPage;
@@ -322,25 +317,6 @@ var
   { 卸载时是否连数据目录一起删除，由 DecideUserDataRemoval 在 usUninstall 一开始决定。默认保留。 }
   RemoveUserDataOnUninstall: Boolean;
 
-{ WebView2 Runtime 不随包分发：它有自己的 Evergreen 更新通道，安装器不该替用户装。但缺了它，点表情、手写这些面板什么都不出现，用户看不到任何解释，所以在安装开始前查一遍，把原因当场说清楚。Visual C++ 运行库不再需要：包里的每个程序和 DLL 都静态链接 C 运行库（.agents/notes/implemented/architecture/2026-12-02-windows-static-crt.md）。
-
-  返回空串表示没装；否则是 pv 里的版本号。}
-function ReadWebView2Version: String;
-begin
-  Result := '';
-  { 机器级安装由 32 位的 EdgeUpdate 写入，键落在 WOW6432Node 下。本安装器跑在
-    64 位模式，HKLM 默认就是 64 位视图，所以主查 HKLM32；HKLM64 作为后备，
-    以防将来的 ARM64 / 原生 64 位布局换了位置。用户级安装写在 HKCU。
-    卸载没清干净的机器上 pv 可能残留成 0.0.0.0。}
-  if not RegQueryStringValue(HKLM32, WebView2ClientKey, 'pv', Result) then
-    if not RegQueryStringValue(HKLM64, WebView2ClientKey, 'pv', Result) then
-      if not RegQueryStringValue(HKCU, WebView2ClientKey, 'pv', Result) then
-        Result := '';
-  Result := Trim(Result);
-  if Result = '0.0.0.0' then
-    Result := '';
-end;
-
 #ifdef HasArm64Server
 { server_exe 的安装条目逐个文件调用它：Windows on Arm 上 x64 的 EXE 和 DLL 由 server_exe_arm64 那一条装原生 ARM64 的，其余文件（资源、词库、插件包、模型、edition.json）照样装。 }
 function ServerFileForThisMachine: Boolean;
@@ -355,25 +331,10 @@ begin
 end;
 #endif
 
-procedure OpenDownloadPage(const Url: String);
-var
-  ErrorCode: Integer;
-begin
-  { 安装器是提权进程，用它拉起的浏览器会以管理员身份运行；交还给原用户。}
-  ShellExecAsOriginalUser(
-    'open', Url, '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
-end;
-
 function InitializeSetup: Boolean;
-var
-  WebView2Version: String;
-  Prompt: String;
 begin
   Result := True;
-#ifdef Windows7Architecture
-  { Win7 产品由原生窗口与已核验的随应用运行库组成，无需 WebView2。 }
-  exit;
-#else
+#ifndef Windows7Architecture
 #ifndef HasArm64Tip
   { 不带 ARM64 的本机测试包（见文件头 HasArm64Tip）：Windows on Arm 上没有能注册的 TIP，装上也打不了字。 }
   if IsArm64 then
@@ -385,31 +346,6 @@ begin
   end;
 #endif
 #endif
-
-  WebView2Version := ReadWebView2Version;
-  if WebView2Version <> '' then
-  begin
-    Log('WebView2 Runtime found: ' + WebView2Version);
-    exit;
-  end;
-  Log('Prerequisite missing: Microsoft Edge WebView2 Runtime.');
-
-  Prompt := '这台电脑缺少输入法运行所需的系统组件：' + #13#10 + #13#10 +
-    '● Microsoft Edge WebView2 Runtime' + #13#10 +
-    '   缺少它表情 / 手写 / 屏幕键盘 / 语音 / 云剪贴板 / 云词库 / 背单词面板都打不开；' + #13#10 +
-    '   设置窗口、托盘语音输入和候选窗口是原生实现，不受影响。' + #13#10 +
-    '   下载：' + WebView2DownloadUrl + #13#10 + #13#10 +
-    '点击「是」打开下载页面并结束本次安装，装好组件后重新运行本安装程序；' + #13#10 +
-    '点击「否」继续安装（装完仍需自行补齐上述组件，输入法才能正常工作）。';
-
-  { 静默安装（CI、企业批量部署）不该被一个对话框卡住：默认继续，缺什么已经写进日志了。}
-  if
-    SuppressibleMsgBox(Prompt, mbConfirmation, MB_YESNO, IDNO) = IDYES
-  then
-  begin
-    OpenDownloadPage(WebView2DownloadUrl);
-    Result := False;
-  end;
 end;
 
 function ResolvePreviousDataDir: String;
@@ -1052,7 +988,7 @@ begin
   Result := True;
 end;
 
-{ 只停可执行文件在本安装的 server 目录里的进程。几个版本的 Server、看门狗、设置窗口、MSIME.exe 和 msime-mcp.exe 同名，按映像名结束（taskkill /IM）会把同时安装的其他版本一起停掉，所以每个版本（包括 full）都按路径停。ProcessName 为空时停目录里的全部进程。 }
+{ 只停可执行文件在本安装的 server 目录里的进程。几个版本的 Server、看门狗、设置窗口、原生面板和 msime-mcp.exe 同名，按映像名结束（taskkill /IM）会把同时安装的其他版本一起停掉，所以每个版本（包括 full）都按路径停。ProcessName 为空时停目录里的全部进程。 }
 // 用 ExecNativeSys 启动 64 位 PowerShell：32 位 PowerShell 读不到 64 位进程的映像路径，$_.Path 为空，Server 和看门狗就停不掉。
 procedure StopProcessesUnder(const Directory, ProcessName: String);
 var
@@ -1089,7 +1025,7 @@ begin
   ServerDir := ExpandConstant('{autopf}\{#MyEditionInstallDir}\server');
   { Watchdog 必须先停，否则它可能在升级或卸载期间重新启动 Server。}
   StopProcessesUnder(ServerDir, 'MetasequoiaImeWatchdog');
-  { 然后是 Server、WinUI 设置窗口、承载面板的 MSIME.exe 或 msime-client-panels.exe 和 AI 助手拉起的 msime-mcp.exe：它们都在 server 目录里，也都不在 Server 的进程树里。}
+  { 然后是 Server、WinUI 设置窗口、承载面板的 msime-client-panels.exe 和 AI 助手拉起的 msime-mcp.exe：它们都在 server 目录里，也都不在 Server 的进程树里。}
   StopProcessesUnder(ServerDir, '');
 end;
 

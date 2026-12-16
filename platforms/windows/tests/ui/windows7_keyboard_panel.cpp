@@ -29,6 +29,82 @@ void pump(const std::function<bool()>& condition) {
     if (condition()) return; assert(GetTickCount64() < deadline); MsgWaitForMultipleObjects(0,nullptr,FALSE,20,QS_ALLINPUT);
   }
 }
+void modern_keyboard() {
+  TemporaryState temporary;
+  Environment state(L"MSIME_CLIENT_STATE_DIR", temporary.path);
+  Environment options(L"MSIME_CLIENT_HOST_OPTIONS", temporary.path / L"runtime-options.json");
+  PreferencesStore store(temporary.path.u8string());
+  const auto initial = store.load();
+  assert(initial.snapshot);
+  const auto instance = GetModuleHandleW(nullptr);
+  const auto editor = CreateWindowExW(0, L"EDIT", L"", WS_POPUP, 0, 0, 120, 100, nullptr, nullptr, instance, nullptr);
+  assert(editor);
+  HWND foreground = editor;
+  unsigned ordinary = 0, grouped = 0;
+  char letter = 0;
+  int32_t delivery = 1;
+  auto source = [&] { return foreground; };
+  auto send = [&](HWND target, const std::vector<INPUT>& keys) {
+    assert(target == editor && keys.size() == 2);
+    ++ordinary;
+    return static_cast<UINT>(keys.size());
+  };
+  auto send_grouped = [&](char group) { ++grouped; letter = group; return delivery; };
+  const auto grouped_key = [&](HWND host) {
+    for (int id = keyboard_panel_first_key; id < keyboard_panel_first_key + 200; ++id) {
+      auto button = GetDlgItem(host, id);
+      if (!button) break;
+      if (control_text::read(button) == "BN") return button;
+    }
+    return static_cast<HWND>(nullptr);
+  };
+  const auto modern = KeyboardWindow::Surface::Modern;
+  {
+    KeyboardWindow window(source, send, {}, modern, send_grouped);
+    assert(window.create(instance));
+    const auto host = window.handle();
+    const auto layout = GetDlgItem(host, keyboard_panel_layout);
+    pump([&] { return IsWindowEnabled(layout) != FALSE; });
+    assert(control_text::read(layout) == "切换十八键");
+    SendMessageW(layout, BM_CLICK, 0, 0);
+    const auto key = grouped_key(host);
+    assert(key);
+    SendMessageW(key, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(3, 3));
+    assert(grouped == 0);
+    SendMessageW(key, WM_LBUTTONUP, 0, MAKELPARAM(3, 3));
+    assert(grouped == 1 && letter == 'b' && ordinary == 0);
+    delivery = -1;
+    SendMessageW(key, BM_CLICK, 0, 0);
+    const auto status = GetDlgItem(host, keyboard_panel_status);
+    assert(grouped == 2 && ordinary == 0 && control_text::read(status)->find("未确认") != std::string::npos);
+    delivery = 0;
+    SendMessageW(key, BM_CLICK, 0, 0);
+    assert(grouped == 3 && ordinary == 0 && control_text::read(status)->find("未接通") != std::string::npos);
+    foreground = nullptr;
+    SendMessageW(key, BM_CLICK, 0, 0);
+    assert(grouped == 3 && ordinary == 0);
+    DestroyWindow(host);
+  }
+  foreground = editor;
+  {
+    KeyboardWindow window(source, send, {}, modern, send_grouped);
+    assert(window.create(instance));
+    const auto host = window.handle();
+    pump([&] { return grouped_key(host) != nullptr; });
+    const auto changed = store.save(*initial.snapshot, {{{"touch_keyboard_layout"}, "nine_key_shuangpin"}});
+    assert(changed.snapshot);
+    pump([&] {
+      const auto first = GetDlgItem(host, keyboard_panel_first_key);
+      return first && control_text::read(first)->find('\n') != std::string::npos;
+    });
+    assert(!grouped_key(host) && ordinary == 0 && store.load().snapshot->revision() == changed.snapshot->revision());
+    DestroyWindow(host);
+  }
+  DestroyWindow(editor);
+  assert(msime_client_windows_grouped_panel_key('1') == 0);
+  std::puts("现代屏幕键盘：十八键、未确认不重发、键面重开读回与共享偏好实时更新均通过。");
+}
+
 }
 int main() {
   // 键盘面板的「语音」「设置」按钮经 launch_surface 打开别的程序：Win7 包里是两个 -win7 程序，现代包里是旁边的 WinUI 设置和原生面板宿主自己。
@@ -102,5 +178,6 @@ int main() {
   assert(!IsWindowEnabled(control(keyboard_panel_first_key)));
   click(keyboard_panel_first_key); assert(sends == before);
   DestroyWindow(host); DestroyWindow(editor); DestroyWindow(second);
+  modern_keyboard();
   std::puts("Windows 7 keyboard: real HWND release/cancel, modifiers, target drift, serial delivery, shared nine-key hints and read-only preferences passed");
 }
