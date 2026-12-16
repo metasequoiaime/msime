@@ -12,6 +12,23 @@ mod desktop_helpcode_import;
 mod local_translation;
 mod mobile_clipboard_retention;
 mod model_reload_dedup;
+mod quick_phrase_capacity;
+mod wanxiang_helpcode_import;
+
+#[test]
+fn next_word_prediction_space_opt_out_only_applies_to_android() {
+    let mut preferences = Preferences::default();
+    assert!(prediction_space_selects(
+        HostPlatform::Android,
+        &preferences
+    ));
+    preferences.next_word_prediction_space_selects = false;
+    assert!(!prediction_space_selects(
+        HostPlatform::Android,
+        &preferences
+    ));
+    assert!(prediction_space_selects(HostPlatform::Ios, &preferences));
+}
 
 #[test]
 fn telemetry_test_origin_rejects_before_storage_or_network() {
@@ -31,6 +48,16 @@ fn telemetry_test_origin_rejects_before_storage_or_network() {
 use crate::account::msime_client_account_name;
 use msime_client_core::host_surface::compiled_input_schemes;
 use sha2::{Digest, Sha256};
+
+#[test]
+fn next_word_prediction_once_only_applies_to_android() {
+    let preferences = Preferences {
+        next_word_prediction_once: true,
+        ..Preferences::default()
+    };
+    assert!(prediction_once(HostPlatform::Android, &preferences));
+    assert!(!prediction_once(HostPlatform::Ios, &preferences));
+}
 
 #[test]
 fn eighteen_key_quanpin_layout_starts_on_android_and_ios() {
@@ -341,6 +368,7 @@ fn local_mode_resource_gates_preserve_unrelated_modes() {
         shuangpin_preedit_separated: false,
         force_cantonese_shuangpin: false,
         cantonese_output_conversion: None,
+        cantonese_reading: false,
         single_character_only: false,
         caret_edit_suffix: false,
         learning: false,
@@ -2479,6 +2507,22 @@ fn wubi_profile_reaches_engine_options() {
         assert_eq!(session.options.wubi_profile, 2);
         assert_eq!(session.applied.wubi_profile, WubiProfile::WubiXsj);
     });
+    read(msime_client_destroy(handle));
+}
+
+#[test]
+fn cantonese_reading_round_trips_and_reaches_new_and_updated_sessions() {
+    assert!(!Preferences::default().cantonese_reading);
+    let mut preferences = Preferences {
+        cantonese_reading: true,
+        ..chinese_preferences()
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let handle = test_host_preferences(dir.path(), preferences.clone());
+    SESSIONS.with(|sessions| assert!(sessions.borrow()[&handle].options.cantonese_reading));
+    preferences.cantonese_reading = false;
+    update(handle, 1, &preferences);
+    SESSIONS.with(|sessions| assert!(!sessions.borrow()[&handle].options.cantonese_reading));
     read(msime_client_destroy(handle));
 }
 
@@ -26026,4 +26070,48 @@ fn local_reporting_consent_alone_does_not_schedule_an_engine_rebuild() {
     // 别的项不同照样要重建。
     requested.learning = !requested.learning;
     assert!(session_preferences_differ(&requested, &without));
+}
+
+#[test]
+fn cantonese_nine_key_requires_android_and_an_enabled_touch_scheme() {
+    let mut preferences = Preferences {
+        scheme: InputScheme::Cantonese,
+        touch_keyboard_layout: TouchKeyboardLayout::NineKey,
+        ..chinese_preferences()
+    };
+    let scheme = Some(SchemeType::Cantonese);
+    assert_eq!(
+        layout_key_grid_for(HostPlatform::Android, scheme, &preferences),
+        None
+    );
+    preferences
+        .touch_keyboard_schemes
+        .enabled
+        .insert(TouchKeyboardScheme::CantoneseNineKey);
+    for selection in [None, Some(TouchKeyboardScheme::CantoneseNineKey)] {
+        preferences.touch_keyboard_schemes.selected = selection;
+        assert_eq!(
+            layout_key_grid_for(HostPlatform::Android, scheme, &preferences),
+            Some(KeyGrid::NineKey)
+        );
+        for platform in [
+            HostPlatform::Ios,
+            HostPlatform::Harmony,
+            HostPlatform::Macos,
+            HostPlatform::Windows,
+            HostPlatform::Linux,
+        ] {
+            assert_eq!(layout_key_grid_for(platform, scheme, &preferences), None);
+        }
+    }
+    for selection in [
+        TouchKeyboardScheme::Cantonese,
+        TouchKeyboardScheme::CantoneseShuangpin,
+    ] {
+        preferences.touch_keyboard_schemes.selected = Some(selection);
+        assert_eq!(
+            layout_key_grid_for(HostPlatform::Android, scheme, &preferences),
+            None
+        );
+    }
 }

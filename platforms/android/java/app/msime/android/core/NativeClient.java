@@ -402,6 +402,27 @@ public final class NativeClient {
         return TextPolicy.utf8(dictionarySyncRaw(payload));
     }
 
+    private static final int SETTINGS_SYNC_REQUEST_LIMIT = 64 * 1024;
+
+    /** 在工作线程调用共享设置同步入口。连接草稿含应用密码，不记录请求。 */
+    public static String settingsSync(String request) {
+        byte[] payload = utf8(request);
+        if (payload.length > SETTINGS_SYNC_REQUEST_LIMIT)
+            throw new IllegalArgumentException("Settings sync request is too large");
+        return TextPolicy.utf8(settingsSyncRaw(payload));
+    }
+
+    /** 启动本进程的共享 Rust 后台同步线程。 */
+    static String startSettingsSync(String request) {
+        byte[] payload = utf8(request);
+        if (payload.length > SETTINGS_SYNC_REQUEST_LIMIT)
+            throw new IllegalArgumentException("Settings sync request is too large");
+        return TextPolicy.utf8(startSettingsSyncRaw(payload));
+    }
+
+    /** 请求结束后台同步。已经发出的操作由 Rust 完成。 */
+    static native void stopSettingsSync();
+
     /**
      * Decode a Doubao streaming response frame with the shared implementation.
      *
@@ -939,6 +960,13 @@ public final class NativeClient {
         return converted == null ? null : TextPolicy.utf8(converted);
     }
 
+    /** 用共享的 OpenCC `t2s` 词组表把繁体中文转为简体中文；失败时返回 null。 */
+    public static String traditionalToSimplified(String text) {
+        if (text == null || text.isEmpty()) return text;
+        byte[] converted = traditionalToSimplifiedRaw(text.getBytes(StandardCharsets.UTF_8));
+        return converted == null ? null : TextPolicy.utf8(converted);
+    }
+
     /** 按共享偏好的 OpenCC 变体转换文本；未知编号由 host-api 拒绝，调用方保留原文。 */
     public static String convertToTraditional(String text, int variant) {
         if (text == null || text.isEmpty()) return text;
@@ -1233,6 +1261,8 @@ public final class NativeClient {
     private static native byte[] cloudClipboardRelayExchangeRaw(byte[] request);
     private static native byte[] cloudClipboardWebDavProbeRaw(byte[] request);
     private static native byte[] dictionarySyncRaw(byte[] request);
+    private static native byte[] settingsSyncRaw(byte[] request);
+    private static native byte[] startSettingsSyncRaw(byte[] request);
     private static native byte[] doubaoDecodeFrameRaw(byte[] frame);
     private static native byte[] doubaoStartFrameRaw(boolean itn, boolean punctuation, boolean ddc,
         byte[] boostingTableId);
@@ -1265,6 +1295,7 @@ public final class NativeClient {
     private static native byte[] voiceWebSocketEndpointRaw(byte[] endpoint);
     private static native byte[] voiceProviderUpdateRaw(byte[] request);
     private static native byte[] simplifiedToTraditionalRaw(byte[] text);
+    private static native byte[] traditionalToSimplifiedRaw(byte[] text);
     private static native byte[] convertToTraditionalRaw(byte[] text, int variant);
     private static native byte[] resetCacheRaw(long session);
     private static native byte[] startSettledRerankRaw(long session);

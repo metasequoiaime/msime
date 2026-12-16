@@ -12,7 +12,7 @@ use msime_client_services::dictionary::personal::{
     PersonalDictionaryError, PersonalDictionaryStore, PersonalWord, PersonalWordApplied,
     PersonalWordKind, PersonalWordRequestStatus,
 };
-use msime_engine::host::{DictionaryEntry, DictionaryKind};
+use msime_engine::host::{DictionaryEntry, DictionaryInsertPolicy, DictionaryKind};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::ffi::c_char;
@@ -745,7 +745,7 @@ fn import_chunk(
             previous: None,
             replacement: Some(entry),
             request_id: receipt,
-            preserve_existing: false,
+            insert_policy: DictionaryInsertPolicy::Replace,
         })
         .collect();
     match msime_engine::host::dictionary_edit_batch(options, &edits) {
@@ -1688,9 +1688,12 @@ fn personal_dictionary_sync_with_access(
                         previous: entries[*index].0.as_ref(),
                         replacement: entries[*index].1.as_ref(),
                         request_id: &requests[*index].id,
-                        preserve_existing: requests[*index]
-                            .id
-                            .starts_with(COLLECTION_REQUEST_PREFIX),
+                        insert_policy: if requests[*index].id.starts_with(COLLECTION_REQUEST_PREFIX)
+                        {
+                            DictionaryInsertPolicy::KeepPersonalAndBundled
+                        } else {
+                            DictionaryInsertPolicy::Replace
+                        },
                     })
                     .collect();
                 let applied = msime_engine::host::dictionary_edit_batch(options, &edits)
@@ -1872,7 +1875,7 @@ fn apply_collection_engine_batch(
             previous: entries[*index].0.as_ref(),
             replacement: entries[*index].1.as_ref(),
             request_id: &edits[*index].request_id,
-            preserve_existing: true,
+            insert_policy: DictionaryInsertPolicy::KeepPersonalAndBundled,
         })
         .collect();
     let applied = if engine_edits.is_empty() {
@@ -1968,7 +1971,7 @@ fn normalize_personal_word(word: PersonalWord) -> Result<PersonalWord, String> {
     })
 }
 
-fn personal_engine_entry(word: &PersonalWord) -> msime_engine::host::DictionaryEntry {
+pub(crate) fn personal_engine_entry(word: &PersonalWord) -> msime_engine::host::DictionaryEntry {
     msime_engine::host::DictionaryEntry {
         kind: match word.kind {
             PersonalWordKind::Pinyin => DictionaryKind::Pinyin,

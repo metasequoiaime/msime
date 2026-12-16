@@ -10,6 +10,7 @@
 #import <ServiceManagement/ServiceManagement.h>
 #import "../settings/TestPreferenceSuite.h"
 #import "../settings/PreferenceViewLookup.h"
+#import "CandidateCorrectionDisplayTest.h"
 
 // 既有候选文字回归使用出厂徽标；包装只属于本测试，不让其他引入控制器的测试产生未使用函数。
 static NSString *CandidateDisplay(NSDictionary *candidate, BOOL traditional) {
@@ -378,6 +379,7 @@ static void CheckMenu(NSMenu *menu, id controller) {
 @property(nonatomic, copy) NSString *committedAtPalette;
 @property(nonatomic) NSUInteger screenKeyboardCalls;
 @property(nonatomic) NSUInteger cloudClipboardCalls;
+@property(nonatomic) NSUInteger localClipboardCalls;
 @property(nonatomic) NSUInteger restartCalls;
 @property(nonatomic) NSUInteger terminationCalls;
 // 选中文字造词每次要打开的表单：读到的选中文字和当时的方案标识。
@@ -634,6 +636,7 @@ static void TestKeyLatencyIsLoggedWithoutTheKey() {
 }
 - (void)showScreenKeyboard:(id)sender { (void)sender; ++self.screenKeyboardCalls; }
 - (void)showCloudClipboard:(id)sender { (void)sender; ++self.cloudClipboardCalls; }
+- (BOOL)openLocalClipboardForCurrentClient { ++self.localClipboardCalls; return YES; }
 - (void)restartCurrentInputMethod { ++self.restartCalls; }
 - (void)terminateCurrentInputMethod { ++self.terminationCalls; }
 - (void)presentAddWordEditorForSelection:(NSString *)text scheme:(NSString *)scheme {
@@ -2613,6 +2616,7 @@ static void TestToggleHotkeyRebinding(void) {
 #include "QuickPhraseHotkeyChecks.inc"
 #include "AddSelectedWordHotkeyChecks.inc"
 #include "CloudClipboardHotkeyChecks.inc"
+#include "LocalClipboardHotkeyChecks.inc"
 
 static void TestDedicatedEnglish(MSIMEAppearancePreferences *appearance) {
     ModeController *controller = [ModeController alloc];
@@ -2996,6 +3000,7 @@ static void TestKeypadDecimal(MSIMEAppearancePreferences *appearance) {
 static void ForgetSystemInputMode() {
     MSIMEResetSystemInputModeState(MSIMESharedSystemInputModeState());
     MSIMESharedSystemInputModeState().left = nil;
+    MSIMESharedSystemInputModeState().traditionalPinyin = false;
 }
 
 @interface ModeSelectingClient : ShortcutClient
@@ -3434,6 +3439,35 @@ static void TestOnlyListedShuangpinKeepsSavedScheme() {
     client = freshProcess(@[MSIMEChineseInputModeID, MSIMEShuangpinInputModeID]);
     [controller systemDidReportInputMode:MSIMEShuangpinInputModeID client:client];
     assert([appearance.inputScheme isEqual:@"shuangpin"]);
+
+    // 「水杉繁体全拼」（Hant）与其他入口并存时：选中 Hant 切到全拼；按 Shift 切英文再切回中文仍回到 Hant，不弹回 Hans；唤醒恢复期间系统误报 Hans 仍选回 Hant；用户明确选回 Hans 后才切回简体全拼。
+    client = freshProcess(@[MSIMEChineseInputModeID, MSIMETraditionalPinyinInputModeID, MSIMEShuangpinInputModeID, MSIMEEnglishInputModeID]);
+    appearance.inputScheme = @"shuangpin";
+    [controller systemDidReportInputMode:MSIMETraditionalPinyinInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"quanpin"] && !appearance.englishMode);
+    assert([MSIMESharedSystemInputModeState().current isEqualToString:MSIMETraditionalPinyinInputModeID]);
+    assert(MSIMESharedSystemInputModeState().traditionalPinyin);
+    const NSUInteger beforeHantEnglish = client.selectedModes.count;
+    [controller setEnglishInputMode:YES];
+    assert([client.selectedModes.lastObject isEqual:MSIMEEnglishInputModeID] && client.selectedModes.count == beforeHantEnglish + 1);
+    [controller setEnglishInputMode:NO];
+    assert(!appearance.englishMode && [appearance.inputScheme isEqual:@"quanpin"]);
+    assert([client.selectedModes.lastObject isEqual:MSIMETraditionalPinyinInputModeID] && client.selectedModes.count == beforeHantEnglish + 2);
+    assert([MSIMESharedSystemInputModeState().current isEqualToString:MSIMETraditionalPinyinInputModeID]);
+    MSIMEBeginSystemInputModeRestore(MSIMESharedSystemInputModeState(), NSProcessInfo.processInfo.systemUptime);
+    [controller systemDidReportInputMode:MSIMEChineseInputModeID client:client];
+    assert([client.selectedModes.lastObject isEqual:MSIMETraditionalPinyinInputModeID] && MSIMESharedSystemInputModeState().traditionalPinyin);
+    [controller systemDidReportInputMode:MSIMEChineseInputModeID client:client];
+    assert(!MSIMESharedSystemInputModeState().traditionalPinyin && [MSIMESharedSystemInputModeState().current isEqualToString:MSIMEChineseInputModeID]);
+    [controller setEnglishInputMode:YES];
+    [controller setEnglishInputMode:NO];
+    assert([client.selectedModes.lastObject isEqual:MSIMEChineseInputModeID]);
+
+    // 列表里只加了「水杉繁体全拼」一个中文入口、设置里选了双拼：切进时系统落在唯一入口上，不覆盖用户保存的双拼方案（#11911）。
+    client = freshProcess(@[MSIMETraditionalPinyinInputModeID, MSIMEEnglishInputModeID]);
+    appearance.inputScheme = @"shuangpin";
+    [controller systemDidReportInputMode:MSIMETraditionalPinyinInputModeID client:client];
+    assert([appearance.inputScheme isEqual:@"shuangpin"] && !appearance.englishMode);
 
     MSIMEFocusedController = nil;
     ListedInputModes = nil;
@@ -7936,6 +7970,79 @@ static void TestEditableShiftController() {
 }
 
 // #11846：`keybindings.shift_tap_uppercase_english` 默认关，单按 Shift 进英文后照旧把字母交给应用；打开后只有单按 Shift 从中文切到英文才输出大写，标点照常走中文标点，其它入口进入的英文仍是普通英文。
+static void TestShiftTapCandidateSelection() {
+    NSString *suite = [@"msime.shift-tap-candidates." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    MSIMEAppearancePreferences *prefs = [[MSIMEAppearancePreferences alloc] initWithDefaults:defaults];
+    ModeController *controller = [ModeController alloc];
+    ShortcutClient *client = [ShortcutClient new];
+    ShortcutSession *session = [ShortcutSession new];
+    HiddenCandidatePanel *panel = [HiddenCandidatePanel new];
+    panel.contentView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, 100)];
+    panel.requestedVisible = YES;
+    const uint64_t generation = 7;
+    NSMutableArray<MSIMECandidateButton *> *buttons = [NSMutableArray array];
+    for (NSUInteger slot = 0; slot < 3; ++slot) {
+        MSIMECandidateButton *button = [MSIMECandidateButton new];
+        button.tag = (NSInteger)slot;
+        button.candidateID = @{@"session": @1, @"generation": @(generation), @"index": @(slot + 10)};
+        [panel.contentView addSubview:button];
+        [buttons addObject:button];
+    }
+    NSMutableDictionary *view = [@{@"focused": @YES, @"editing_text": @"ceshi",
+        @"session": @1, @"generation": @(generation)} mutableCopy];
+    [controller setValue:prefs forKey:@"appearance"];
+    [controller setValue:client forKey:@"activeClient"];
+    [controller setValue:session forKey:@"session"];
+    [controller setValue:panel forKey:@"panel"];
+    [controller setValue:view forKey:@"view"];
+    assert(!prefs.shiftTapSelectCandidates);
+    [prefs applySharedInputPreferences:@{@"keybindings": @{
+        @"switch_language_shift": @NO, @"shift_tap_select_candidates": @YES}}];
+    assert(prefs.shiftTapSelectCandidates && !prefs.shiftTapShortcut);
+
+    __block double clock = 10.0;
+    BOOL (^tapShift)(unsigned short) = ^BOOL(unsigned short key) {
+        assert(![controller handleEvent:TapEvent(NSEventTypeFlagsChanged, key, NSEventModifierFlagShift, clock) client:client]);
+        const BOOL handled = [controller handleEvent:TapEvent(NSEventTypeFlagsChanged, key, 0, clock + 0.1) client:client];
+        clock += 1.0;
+        return handled;
+    };
+    assert(tapShift(56));
+    assert(session.selectCalls == 1 && session.selectedGeneration == generation && session.selectedIndex == 11);
+    assert(tapShift(60));
+    assert(session.selectCalls == 2 && session.selectedIndex == 12 && !prefs.englishMode);
+
+    [buttons[2] removeFromSuperview];
+    assert(tapShift(60) && session.selectCalls == 2);
+    view[@"generation"] = @8;
+    assert(tapShift(56) && session.selectCalls == 2);
+    view[@"generation"] = @(generation);
+
+    assert(![controller handleEvent:TapEvent(NSEventTypeFlagsChanged, 56, NSEventModifierFlagShift, clock) client:client]);
+    assert(![controller handleEvent:TapEvent(NSEventTypeFlagsChanged, 60, NSEventModifierFlagShift, clock + 0.02) client:client]);
+    assert(![controller handleEvent:TapEvent(NSEventTypeFlagsChanged, 60, NSEventModifierFlagShift, clock + 0.04) client:client]);
+    assert([controller handleEvent:TapEvent(NSEventTypeFlagsChanged, 56, 0, clock + 0.1) client:client]);
+    assert(session.selectCalls == 2 && !prefs.englishMode);
+    clock += 1.0;
+
+    controller.secureInput = YES;
+    assert(!tapShift(56) && session.selectCalls == 2);
+    controller.secureInput = NO;
+    panel.requestedVisible = NO;
+    assert(!tapShift(56) && !prefs.englishMode);
+    NSDictionary *empty = @{@"focused": @YES, @"editing_text": @"", @"candidates": @[]};
+    session.finishTransition = @{@"handled": @YES, @"view": empty};
+    session.cancelTransition = session.finishTransition;
+    [controller setValue:empty forKey:@"view"];
+    [prefs applySharedInputPreferences:@{@"keybindings": @{
+        @"switch_language_shift": @YES, @"shift_tap_select_candidates": @YES}}];
+    assert(tapShift(60) && prefs.englishMode && session.selectCalls == 2);
+    [prefs applySharedInputPreferences:@{@"keybindings": @{@"switch_language_shift": @YES}}];
+    assert(!prefs.shiftTapSelectCandidates);
+    MSIMERemoveTestPreferenceSuite(defaults, suite);
+}
+
 static void TestShiftTapUppercaseEnglish() {
     NSString *suite = [@"msime.shift-tap-uppercase." stringByAppendingString:NSUUID.UUID.UUIDString];
     NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
@@ -8118,6 +8225,7 @@ static void TestModifierTaps() {
         assert(!tap.observe(up, true, true)); // A release after focus acquisition cannot toggle.
         assert(!tap.observe(down, true, true));
         assert(tap.observe(up, true, true));
+        assert(tap.isolatedShiftTap() == (flag == NSEventModifierFlagShift));
         assert(!tap.observe(up, true, true));
         for (double time : {1.5, 2.0, 0.9}) {
             tap.reset();
@@ -8166,6 +8274,7 @@ static void TestModifierTaps() {
         assert(!tap.observe(TapEvent(NSEventTypeFlagsChanged, otherSide, flag, 1.02), true, true));
         assert(!tap.observe(TapEvent(NSEventTypeFlagsChanged, code, flag, 1.04), true, true));
         assert(tap.observe(TapEvent(NSEventTypeFlagsChanged, otherSide, 0, 1.1), true, true));
+        assert(!tap.isolatedShiftTap());
         if (flag == NSEventModifierFlagShift) {
             tap.reset();
             assert(!tap.observe(down, true, true));
@@ -10768,7 +10877,7 @@ show_selected_bar = true
             assert(NSMinY(caret) - 4 - (NSHeight(panel.frame) - 48) >= NSMinY(MSIMECandidateScreen(caret).visibleFrame));
             assert(fabs(NSMaxY(panel.frame) - 48 - (NSMinY(caret) - 4)) <= 0.5 && NSMaxY(panel.frame) > NSMaxY(caret));
             assert(first.showSelectedBar == [theme isEqual:NSAppearanceNameDarkAqua]);
-            const auto tokens = [external resolvedSkinForDark:[theme isEqual:NSAppearanceNameDarkAqua]].tokens;
+            const auto tokens = [external candidateWindowSkinForDark:dark].tokens;
             assert([chrome.fillColor isEqual:SkinColor(tokens.surface)]);
             assert([first.titleColor isEqual:SkinColor(tokens.selectedText)]);
             NSBitmapImageRep *bitmap = [chrome bitmapImageRepForCachingDisplayInRect:chrome.bounds];
@@ -14781,6 +14890,7 @@ static void TestCrossCommitSpacingReentrancy() {
         [client insertText:@" " replacementRange:NSMakeRange(NSNotFound, NSNotFound)];
     };
     assert([controller handleEvent:LayoutKey(15, @"R", NSEventModifierFlagShift) client:client]);
+    DrainMainQueue();
     assert([client.document isEqual:@"用Ru "]);
     // 原始写入本身重入，也不能让外层事后改写较新的文字。
     client.document = @"用";
@@ -14791,6 +14901,7 @@ static void TestCrossCommitSpacingReentrancy() {
         assert([controller handleEvent:LayoutKey(1, @"s", 0) client:client]);
     };
     assert([controller handleEvent:LayoutKey(15, @"R", NSEventModifierFlagShift) client:client]);
+    DrainMainQueue();
     assert([client.document isEqual:@"用Rus"]);
     // 退格和导航维持原来的 NO；查询过期后不补写被删掉的 R。
     client.document = @"用";
@@ -14803,6 +14914,7 @@ static void TestCrossCommitSpacingReentrancy() {
         client.selection = NSMakeRange(0, 0);
     };
     assert([controller handleEvent:LayoutKey(15, @"R", NSEventModifierFlagShift) client:client]);
+    DrainMainQueue();
     assert([client.document isEqual:@"用"] && client.selection.location == 0);
     // 普通上屏查询里重入新组字，不让旧上屏清掉它的标记或视图。
     client.document = @"Rust";
@@ -14812,6 +14924,7 @@ static void TestCrossCommitSpacingReentrancy() {
     client.duringContextRead = ^{ [controller apply:@{@"view":nextView}]; };
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"},
                         @"view":@{@"editing_text":@"", @"candidates":@[]}}];
+    DrainMainQueue();
     assert([client.document isEqual:@"Rust写"] && [client.marked isEqual:@"n"]);
     assert([[controller valueForKey:@"view"] isEqual:nextView]);
     // 最后的显式替换同样可能重入；替换完成后不能再画旧空标记。
@@ -14820,6 +14933,7 @@ static void TestCrossCommitSpacingReentrancy() {
     client.duringReplacement = ^{ [controller apply:@{@"view":nextView}]; };
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"},
                         @"view":@{@"editing_text":@"", @"candidates":@[]}}];
+    DrainMainQueue();
     assert([client.document isEqual:@"Rust 写"] && [client.marked isEqual:@"n"]);
     assert([[controller valueForKey:@"view"] isEqual:nextView]);
     // 无副作用的抬键只取消格式化，不能阻止已完成上屏清理旧候选。
@@ -14832,6 +14946,7 @@ static void TestCrossCommitSpacingReentrancy() {
         [controller handleEvent:up client:client];
     };
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idleAfterCommit}];
+    DrainMainQueue();
     assert([[controller valueForKey:@"view"] isEqual:idleAfterCommit]);
     assert([client.marked isEqual:@""]);
     // 查询回调里变更开关也取消剩余读取及格式化。
@@ -14839,6 +14954,7 @@ static void TestCrossCommitSpacingReentrancy() {
     client.selection = NSMakeRange(4, 0);
     client.duringContextRead = ^{ [prefs applySharedInputPreferences:@{}]; };
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idleAfterCommit}];
+    DrainMainQueue();
     assert([client.document isEqual:@"Rust写"]);
     [prefs applySharedInputPreferences:@{@"cross_commit_spacing":@YES, @"cross_commit_spacing_excluded_apps":@[]}];
     // 安全或焦点变化只取消格式化，已经落地的原文保留。
@@ -14848,12 +14964,14 @@ static void TestCrossCommitSpacingReentrancy() {
     client.duringContextRead = ^{ controller.secureInput = YES; };
     NSDictionary *idle = @{@"editing_text":@"", @"candidates":@[]};
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.document isEqual:@"Rust写"]);
     controller.secureInput = NO;
     prefs.englishMode = YES;
     ShortcutClient *other = [ShortcutClient new];
     client.duringBundleRead = ^{ [controller setValue:other forKey:@"activeClient"]; };
     assert([controller handleEvent:LayoutKey(15, @"R", NSEventModifierFlagShift) client:client]);
+    DrainMainQueue();
     assert([client.document isEqual:@"Rust写R"]);
     [controller setValue:client forKey:@"activeClient"];
     [controller setValue:nil forKey:@"view"];
@@ -15214,11 +15332,14 @@ static void TestCrossCommitSpacingInTextView() {
     ModeController *controller = [ModeController alloc];
     [controller setValue:prefs forKey:@"appearance"];
     [controller setValue:textView forKey:@"activeClient"];
-    for (NSString *letter in @[@"R", @"u", @"s", @"t"])
+    for (NSString *letter in @[@"R", @"u", @"s", @"t"]) {
         assert([controller handleEvent:LayoutKey(32, letter, 0) client:textView]);
+        DrainMainQueue();
+    }
     prefs.englishMode = NO;
     NSDictionary *idle = @{@"scheme":@0, @"editing_text":@"", @"candidates":@[]};
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([textView.string isEqual:@"用 Rust 写"] && textView.selectedRange.location == textView.string.length);
     // 真实 marked text 被替换后读取刚上屏部分，既不读拼音，也不改右侧文本。
     textView.string = @"Rust右";
@@ -15226,6 +15347,7 @@ static void TestCrossCommitSpacingInTextView() {
     [textView setMarkedText:@"xie" selectionRange:NSMakeRange(3, 0) replacementRange:NSMakeRange(NSNotFound, NSNotFound)];
     [controller setValue:@YES forKey:@"clientHasMarkedText"];
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([textView.string isEqual:@"Rust 写右"] && textView.selectedRange.location == 6);
     MSIMERemoveTestPreferenceSuite(defaults, suite);
 }
@@ -15248,19 +15370,24 @@ static void TestCrossCommitSpacing() {
     NSDictionary *idle = @{@"scheme":@0, @"editing_text":@"", @"candidates":@[]};
     [controller setValue:idle forKey:@"view"];
     assert([controller handleEvent:LayoutKey(15, @"R", NSEventModifierFlagShift) client:client]);
+    DrainMainQueue();
     assert([client.document isEqual:@"用 R"]);
     assert(![controller valueForKey:@"session"]);
     for (NSString *letter in @[@"u", @"s", @"t"]) {
         assert([controller handleEvent:LayoutKey(32, letter, 0) client:client]);
+        DrainMainQueue();
     }
     prefs.englishMode = NO;
     [controller apply:@{@"commit":@"写", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.document isEqual:@"用 Rust 写"]);
     [controller apply:@{@"commit":@"Rust", @"commit_context":@{@"scheme":@0, @"local_mode":@"temporary_english"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.document isEqual:@"用 Rust 写 Rust"]);
     [prefs applySharedInputPreferences:@{@"cross_commit_spacing":@YES, @"cross_commit_spacing_excluded_apps":@[@"COM.EXAMPLE.WRITER"]}];
     NSUInteger reads = client.documentReads;
     [controller apply:@{@"commit":@"字", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.document hasSuffix:@"Rust字"] && client.documentReads == reads);
     prefs.englishMode = YES;
     assert(![controller handleEvent:LayoutKey(15, @"R", NSEventModifierFlagShift) client:client]);
@@ -15270,26 +15397,31 @@ static void TestCrossCommitSpacing() {
     for (NSString *mode in @[@"url", @"date_time", @"calculator", @"temporary_japanese"]) {
         reads = client.documentReads;
         [controller apply:@{@"commit":@"A", @"commit_context":@{@"scheme":@0, @"local_mode":mode}, @"view":idle}];
+        DrainMainQueue();
         assert([client.committed isEqual:@"A"] && client.documentReads == reads);
     }
     controller.secureInput = YES;
     reads = client.documentReads;
     [controller apply:@{@"commit":@"字", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.committed isEqual:@"字"] && client.documentReads == reads);
     controller.secureInput = NO;
     prefs.fullWidthInput = YES;
     reads = client.documentReads;
     [controller apply:@{@"commit":@"A", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.committed isEqual:@"A"] && client.documentReads == reads);
     prefs.fullWidthInput = NO;
     // 鼠标选择替换已有文字，使用替换起点之前的实时前文，不使用上次上屏的影子。
     client.document = @"Rust旧";
     client.selection = NSMakeRange(4, 1);
     [controller apply:@{@"commit":@"新", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.document isEqual:@"Rust 新"]);
     [prefs applySharedInputPreferences:@{}];
     reads = client.documentReads;
     [controller apply:@{@"commit":@"A", @"commit_context":@{@"scheme":@0, @"local_mode":@"none"}, @"view":idle}];
+    DrainMainQueue();
     assert([client.committed isEqual:@"A"] && client.documentReads == reads);
     MSIMERemoveTestPreferenceSuite(defaults, suite);
 }
@@ -16345,6 +16477,10 @@ int main(int argc, char **argv) {
             TestAdaptiveCandidatePaginationKeepsCurrentPage();
             return 0;
         }
+        if (argc == 2 && std::string(argv[1]) == "--correction-display") {
+            TestCandidateCorrectionDisplay();
+            return 0;
+        }
         if (argc == 2 && std::string(argv[1]) == "--session-recovery") {
             TestSessionUnavailableIsReported();
             TestIdleSessionRecovery();
@@ -16384,6 +16520,10 @@ int main(int argc, char **argv) {
             TestEditableShiftController();
             return 0;
         }
+        if (argc == 2 && std::string(argv[1]) == "--shift-candidate-selection") {
+            TestShiftTapCandidateSelection();
+            return 0;
+        }
         if (argc == 2 && std::string(argv[1]) == "--quick-phrase-hotkey") {
             TestQuickPhraseHotkeyRouting();
             return 0;
@@ -16394,6 +16534,10 @@ int main(int argc, char **argv) {
         }
         if (argc == 2 && std::string(argv[1]) == "--cloud-clipboard-hotkey") {
             TestCloudClipboardHotkeyRouting();
+            return 0;
+        }
+        if (argc == 2 && std::string(argv[1]) == "--local-clipboard-hotkey") {
+            TestLocalClipboardHotkeyRouting();
             return 0;
         }
         if (argc == 2 && std::string(argv[1]) == "--toggle-hotkeys") {
@@ -17597,7 +17741,7 @@ int main(int argc, char **argv) {
                 [controller appearanceChanged:nil];
                 assert(NSEqualSizes(layoutPanel.frame.size, unscaled));
             }
-            assert([((MSIMECandidateChromeView *)layoutPanel.contentView).fillColor isEqual:SkinColor(plain.surface)]);
+            assert([((MSIMECandidateChromeView *)layoutPanel.contentView).fillColor isEqual:SkinColor([appearance candidateWindowSkinForDark:[match isEqual:NSAppearanceNameDarkAqua]].tokens.surface)]);
         }
         // Palette and native drawing coverage: every global theme, two layouts and both appearances.
         NSDictionary *preservedView = [[controller valueForKey:@"view"] copy];
@@ -17615,7 +17759,7 @@ int main(int argc, char **argv) {
                     const BOOL dark = [theme isEqual:NSAppearanceNameDarkAqua];
                     auto tokens = [appearance resolvedSkinForDark:dark].tokens;
                     if (chrome.liquidGlassActive) msime::mac::ApplyNativeGlassCandidateContrast(tokens, dark);
-                    assert([chrome.fillColor isEqual:SkinColor(tokens.surface)]);
+                    assert([chrome.fillColor isEqual:SkinColor([appearance candidateWindowSkinForDark:dark].tokens.surface)]);
                     assert([chrome.strokeColor isEqual:SkinColor(tokens.border)]);
                     assert(chrome.cornerRadius == tokens.radius && chrome.lineWidth == tokens.borderWidth);
                     assert(!chrome.isOpaque && !layoutPanel.isOpaque);
@@ -17654,7 +17798,7 @@ int main(int argc, char **argv) {
                     assert([SkinColor(picked.text) isEqual:override] && [unselected.titleColor isEqual:override]);
                     assert([unselected.translationColor isEqual:SkinColor(picked.number)]);
                     assert([selected.titleColor isEqual:SkinColor(picked.selectedText)]);
-                    assert([chrome.fillColor isEqual:SkinColor(tokens.surface)]);
+                    assert([chrome.fillColor isEqual:SkinColor([appearance candidateWindowSkinForDark:dark].tokens.surface)]);
                     for (NSView *child in chrome.candidateContentView.subviews)
                         if ([child.identifier isEqual:@"candidate-preedit"]) {
                             assert([((NSTextField *)child).textColor isEqual:SkinColor(picked.accent)]);
@@ -18408,6 +18552,38 @@ int main(int argc, char **argv) {
             assert([client.committed isEqual:convert ? @"漢語" : @"汉语"]);
             assert([transition[@"commit"] isEqual:@"汉语"]);
         }
+        // 五笔按字形区分「于」和「於」。新视图已经切到拼音，仍按选字时的视图判断。
+        for (NSString *code in @[@"gf", @"gfk", @"yu"]) {
+            NSString *expected = [code isEqual:@"yu"] ? @"於" : @"于";
+            NSDictionary *context = @{@"scheme": @2, @"local_mode": @"none", @"script_conversion": @YES};
+            NSMutableDictionary *view = [scriptView mutableCopy];
+            [view addEntriesFromDictionary:context];
+            view[@"editing_text"] = code;
+            view[@"preedit"] = code;
+            view[@"candidates"] = @[@{@"text": @"于", @"code": code, @"source": @0, @"highlighted": @YES, @"id": word[@"id"]}];
+            [controller setValue:view forKey:@"view"];
+            [controller renderCandidates];
+            assert([PageButton(layoutPanel.contentView, 0).toolTip isEqual:expected]);
+            [controller apply:@{@"handled": @YES, @"commit": @"于，", @"commit_context": context,
+                                @"view": @{@"scheme": @0, @"editing_text": @"", @"candidates": @[]}}];
+            assert([client.committed isEqual:[expected stringByAppendingString:@"，"]]);
+        }
+        // 五笔按字形区分「余」和「餘」。新视图已经切到拼音，仍按选字时的视图判断。
+        for (NSString *code in @[@"wtu", @"wgs", @"wgsu", @"yu"]) {
+            NSString *expected = [code isEqual:@"yu"] ? @"餘" : @"余";
+            NSDictionary *context = @{@"scheme": @2, @"local_mode": @"none", @"script_conversion": @YES};
+            NSMutableDictionary *view = [scriptView mutableCopy];
+            [view addEntriesFromDictionary:context];
+            view[@"editing_text"] = code;
+            view[@"preedit"] = code;
+            view[@"candidates"] = @[@{@"text": @"余", @"code": code, @"source": @0, @"highlighted": @YES, @"id": word[@"id"]}];
+            [controller setValue:view forKey:@"view"];
+            [controller renderCandidates];
+            assert([PageButton(layoutPanel.contentView, 0).toolTip isEqual:expected]);
+            [controller apply:@{@"handled": @YES, @"commit": @"余，", @"commit_context": context,
+                                @"view": @{@"scheme": @0, @"editing_text": @"", @"candidates": @[]}}];
+            assert([client.committed isEqual:[expected stringByAppendingString:@"，"]]);
+        }
         NSMutableDictionary *japaneseView = [scriptView mutableCopy];
         japaneseView[@"local_mode"] = @"temporary_japanese";
         japaneseView[@"script_conversion"] = @NO;
@@ -18447,6 +18623,7 @@ int main(int argc, char **argv) {
         @autoreleasepool { TestEditableShiftController(); }
         @autoreleasepool { TestModifierTaps(); }
         @autoreleasepool { TestShiftTapUppercaseEnglish(); }
+        @autoreleasepool { TestShiftTapCandidateSelection(); }
         @autoreleasepool { TestLeftOptionHoldOpensSymbolPanel(); }
         @autoreleasepool { TestShiftChordRecoversWithoutFlagsChanged(); }
         @autoreleasepool { TestInputModeStatusItem(); }
@@ -18516,6 +18693,7 @@ int main(int argc, char **argv) {
         @autoreleasepool { TestQuickPhraseHotkeyRouting(); }
         @autoreleasepool { TestAddSelectedWordHotkeyRouting(); }
         @autoreleasepool { TestCloudClipboardHotkeyRouting(); }
+        @autoreleasepool { TestLocalClipboardHotkeyRouting(); }
         @autoreleasepool { TestVimModeEscapeRouting(); }
         @autoreleasepool { TestNextWordPredictionKeysTypeNormally(); }
         @autoreleasepool { TestDedicatedEnglish(appearance); }

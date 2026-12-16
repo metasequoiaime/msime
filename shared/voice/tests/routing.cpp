@@ -58,6 +58,10 @@ int main() {
     assert(resolved_asr_endpoint("bailian", default_asr_endpoint("doubao")) ==
            default_asr_endpoint("bailian"));
     assert(asr_request_format("BAILIAN") == "chat_audio");
+    assert(asr_request_format("GEMINI") == "chat_audio_wav");
+    assert(default_asr_endpoint("gemini") == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    assert(default_asr_model("gemini") == "gemini-4-hydrogen");
+    assert(batch_capture_sample_limit_for("gemini") == batch_capture_sample_limit_for("bailian"));
     for (const auto *provider : {"openai", "groq", "siliconflow", "everyapi", "mistral"})
         assert(asr_request_format(provider) == "multipart");
     // Windows v0.11.1 目录里的三家：智谱与 MiniMax 是 OpenAI 兼容表单上传，自定义由用户填地址。

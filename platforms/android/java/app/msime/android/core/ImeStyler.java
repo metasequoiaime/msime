@@ -407,6 +407,8 @@ final class ImeStyler {
     void applySkinToView(View node, boolean candidateContext, KeyboardSkin target) {
         target = themed(target);
         if (node instanceof TextEditPanelGrid editGrid) editGrid.setSkin(target);
+        if (node instanceof CandidateWrapLayout grid)
+            grid.setRowDividerColor(ColorPolicy.withAlpha(s.candidateAppearance.text(), 0.20f));
         CharSequence description = node.getContentDescription();
         boolean candidate = candidateContext || node == s.candidateViewport || node == s.expandedCandidates
             || (description != null && description.toString().startsWith("候选 "));
@@ -473,7 +475,10 @@ final class ImeStyler {
         if (s.keyboardSurface != null) applySkinBackground(s.keyboardSurface);
         CandidateCanvasAssets canvas = s.candidateAppearance.canvas();
         boolean canvasActive = canvas != null && ViewPolicy.isVisible(s.candidateViewport);
-        s.imeFrame.setKeysCovered(canvas != null && ViewPolicy.isVisible(s.expandedCandidateScroll));
+        // 单手展开面板只盖键列，侧栏和侧边数字键盘也要暂停接收触摸。
+        boolean singleHandPanel = (ViewPolicy.isVisible(s.expandedCandidateScroll)
+            || ViewPolicy.isVisible(s.imeNineKeyPanel.root())) && ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(s));
+        s.imeFrame.setKeysCovered(singleHandPanel || (canvas != null && ViewPolicy.isVisible(s.expandedCandidateScroll)));
         int candidateSurface = s.candidateAppearance.surface();
         Typeface decorationFont = canvas != null && canvas.banner != null && canvas.banner.candidate() != null
             ? candidateTypeface() : Typeface.DEFAULT;
@@ -611,7 +616,8 @@ final class ImeStyler {
         s.keyboardSurface.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
         s.keyboardSurface.setClipToOutline(false);
         int widthDp = KeyboardFormFactorPolicy.surfaceWidthDp(configuration.smallestScreenWidthDp,
-            configuration.screenWidthDp, s.splitKeyboardDrawn(), ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(s)));
+            configuration.screenWidthDp, s.splitKeyboardDrawn() || s.imeFrame.splitNineKey() != null,
+            ImeFrame.oneHanded(ImeFrame.effectiveOneHanded(s)));
         int width = widthDp == 0 ? FrameLayout.LayoutParams.MATCH_PARENT : s.pixels(widthDp);
         FrameLayout.LayoutParams params = LayoutPolicy.frameParamsPx(
             width, s.editorPreviewExpanded() ? s.editorPreviewKeyboardHeight

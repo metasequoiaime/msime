@@ -4,7 +4,7 @@ use super::*;
 
 const CODES: &[(&str, &str)] = &[("你", "ab"), ("拟", "cd"), ("逆", "ea"), ("好", "ef")];
 
-fn grid_runtime(directory: &std::path::Path) -> Runtime<msime_engine::host::Session> {
+fn grid_options(directory: &std::path::Path) -> msime_engine::host::EngineOptions {
     let mut options = real_engine_options(directory);
     options.helpcode = true;
     options.grid_helpcode = true;
@@ -24,6 +24,11 @@ fn grid_runtime(directory: &std::path::Path) -> Runtime<msime_engine::host::Sess
              INSERT INTO tbl_2_n VALUES('ni''hao','nh','你好',1000),('ni''hao','nh','拟好',800),('ni''hao','nh','逆好',600);",
         )
         .unwrap();
+    options
+}
+
+fn grid_runtime(directory: &std::path::Path) -> Runtime<msime_engine::host::Session> {
+    let options = grid_options(directory);
     let mut runtime = Runtime::new(msime_engine::host::Session::new(&options).unwrap(), 9).unwrap();
     runtime.focus(true).unwrap();
     runtime.set_key_grid(Some(KeyGrid::FourteenKey)).unwrap();
@@ -31,6 +36,81 @@ fn grid_runtime(directory: &std::path::Path) -> Runtime<msime_engine::host::Sess
         assert!(runtime.dispatch(Action::GridKey(letter)).unwrap().handled);
     }
     runtime
+}
+
+#[test]
+fn grid_direct_helpcode_slash_reaches_composition_on_all_key_routes() {
+    for grid in [
+        KeyGrid::FourteenKeyShuangpin(
+            msime_engine::resolve_fourteen_key_shuangpin(
+                msime_engine::ShuangpinProfileKind::Xiaohe,
+                None,
+            )
+            .unwrap(),
+        ),
+        KeyGrid::EighteenKeyShuangpin(
+            msime_engine::resolve_eighteen_key_shuangpin(
+                msime_engine::ShuangpinProfileKind::Xiaohe,
+                None,
+            )
+            .unwrap(),
+        ),
+    ] {
+        for slash in [
+            Action::Character {
+                value: b'/',
+                shift: false,
+            },
+            Action::Punctuation(b'/'),
+            Action::PunctuationAscii(b'/'),
+        ] {
+            let directory = tempfile::tempdir().unwrap();
+            let mut options = grid_options(directory.path());
+            options.scheme = 1;
+            options.shuangpin_helpcode_modes.direct_helpcode = true;
+            let mut runtime =
+                Runtime::new(msime_engine::host::Session::new(&options).unwrap(), 9).unwrap();
+            runtime.focus(true).unwrap();
+            runtime.set_key_grid(Some(grid)).unwrap();
+            let reading = grid.encode("ni");
+            grid_keys(&mut runtime, reading.as_bytes());
+            let current = runtime.view();
+            let index = current
+                .nine_key_spellings
+                .iter()
+                .position(|text| text == "ni")
+                .unwrap();
+            runtime
+                .dispatch(Action::ChooseNineKeySpelling(NineKeySpellingId {
+                    session: current.session,
+                    generation: current.generation,
+                    index,
+                }))
+                .unwrap();
+            let before = grid_keys(&mut runtime, b"cd").view;
+            assert!(before.spelling_symbols.contains('/'));
+            let ended = runtime.dispatch(slash).unwrap();
+            assert!(ended.handled && ended.commit.is_none());
+            assert_eq!(ended.view.editing_text, format!("{}/", before.editing_text));
+            let rest = grid.encode("hao");
+            let full = grid_keys(&mut runtime, rest.as_bytes()).view;
+            let id = full
+                .candidates
+                .iter()
+                .find(|candidate| candidate.text == "拟好")
+                .unwrap()
+                .id;
+            assert_eq!(
+                runtime
+                    .dispatch(Action::Select(id))
+                    .unwrap()
+                    .commit
+                    .as_deref(),
+                Some("拟好")
+            );
+            assert!(runtime.view().editing_text.is_empty());
+        }
+    }
 }
 
 fn texts(view: &View) -> Vec<String> {

@@ -137,6 +137,52 @@ final class KeyGapRoutingTests: XCTestCase {
     }
   }
 
+  func testSkinSpacingMovesTheKeyboardAndKeepsGapRouting() throws {
+    preserveSharedTheme()
+    let previous = InputSchemePreference.scheme
+    defer { InputSchemePreference.scheme = previous }
+    var design = CustomKeyboardSkin()
+    XCTAssertTrue(GlobalThemePreference.apply(design))
+    let controller = self.controller(.quanpin)
+    func height() throws -> CGFloat {
+      try XCTUnwrap(controller.view.constraints.first { $0.identifier == "keyboardHeight" }).constant
+    }
+    func refresh() throws {
+      controller.viewWillAppear(false)
+      controller.view.frame.size.height = try height()
+      controller.view.layoutIfNeeded()
+    }
+    try refresh()
+    let originalQ = frame(try key("字母 Q", in: controller), in: controller)
+    let originalHeight = try height()
+    let originalKeySpacing = KeyboardLayoutPreference.keySpacing
+    let originalRowSpacing = KeyboardLayoutPreference.rowSpacing
+
+    design.iosLayout = KeyboardSkinLayout(keySpacing: 4, rowSpacing: 10, horizontalPadding: 12, verticalPadding: 9)
+    XCTAssertTrue(GlobalThemePreference.apply(design))
+    try refresh()
+    let q = try key("字母 Q", in: controller)
+    let w = try key("字母 W", in: controller)
+    let s = try key("字母 S", in: controller)
+    let qFrame = frame(q, in: controller), wFrame = frame(w, in: controller), sFrame = frame(s, in: controller)
+    XCTAssertEqual(wFrame.minX - qFrame.maxX, 4, accuracy: 0.5)
+    XCTAssertEqual(sFrame.minY - wFrame.maxY, 10, accuracy: 0.5)
+    XCTAssertEqual(qFrame.minX - originalQ.minX, 9, accuracy: 0.5)
+    XCTAssertEqual(qFrame.height, originalQ.height, accuracy: 0.5)
+    XCTAssertGreaterThan(try height(), originalHeight)
+    XCTAssertTrue(hit(CGPoint(x: qFrame.maxX + 1, y: qFrame.midY), in: controller) === q)
+    XCTAssertEqual(KeyboardLayoutPreference.keySpacing, originalKeySpacing)
+    XCTAssertEqual(KeyboardLayoutPreference.rowSpacing, originalRowSpacing)
+
+    design.iosLayout = nil
+    XCTAssertTrue(GlobalThemePreference.apply(design))
+    try refresh()
+    let restored = frame(try key("字母 Q", in: controller), in: controller)
+    XCTAssertEqual(restored.minX, originalQ.minX, accuracy: 0.5)
+    XCTAssertEqual(restored.width, originalQ.width, accuracy: 0.5)
+    XCTAssertEqual(try height(), originalHeight, accuracy: 0.5)
+  }
+
   func testAPressedKeyKeepsItsLayoutArea() throws {
     let previous = InputSchemePreference.scheme
     defer { InputSchemePreference.scheme = previous }

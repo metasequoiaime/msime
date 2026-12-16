@@ -46,8 +46,13 @@ int main(int argc, char **argv) {
     const std::string presenter = read(root + "/UI/CandidateListUIPresenter.cpp");
     expect(presenter, "Global::JapaneseSpaceReplyKeepsComposition(", true, "a navigation reply to a Japanese Space keeps the composition");
     expect(presenter, "_NoteJapaneseConversionStarted();", true, "the TIP records that the conversion started");
+    expect_before(presenter, "msime::tsf::ClassifyCandidateFinalizeNoOp(serverMsgType, spaceKey, japaneseSpaceKeeps)",
+                  "_HandleCompleteCommitFirst(ec, pContext);\n    _OpenCandidateCommitPair(candidatePairedOpening",
+                  "non-space NavigationIgnored and Japanese Space conversion return before the fallback commit");
     expect_before(presenter, "Global::JapaneseSpaceReplyKeepsComposition(", "_HandleCompleteCommitFirst(ec, pContext);\n    _OpenCandidateCommitPair(candidatePairedOpening",
                   "the navigation reply returns before the fallback commit");
+    const std::string category = read(root + "/Key/KeyStateCategory.cpp");
+    expect(category, "/*spaceKey=*/true);", true, "Space callers mark spaceKey when finalizing candidates");
 
     const std::string sink = read(root + "/Key/KeyEventSink.cpp");
     expect(sink, "_JapaneseEnterCommitsCandidate(capturedModifiers)", true, "Enter asks whether the conversion is running");

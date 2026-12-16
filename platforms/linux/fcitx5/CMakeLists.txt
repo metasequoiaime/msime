@@ -300,6 +300,9 @@ if(BUILD_TESTING)
   add_test(NAME fcitx5-async-poll-while-typing COMMAND fcitx5-native-test --async-poll)
   set(MSIME_FCITX5_TEST_RESOURCES "" CACHE PATH "Verified resources directory for the native Fcitx5 test")
   if(MSIME_FCITX5_TEST_RESOURCES)
+    add_test(NAME fcitx5-shift-candidates
+      COMMAND fcitx5-native-test "${MSIME_FCITX5_TEST_RESOURCES}" --shift-candidates)
+    set_tests_properties(fcitx5-shift-candidates PROPERTIES TIMEOUT 90)
     add_test(NAME fcitx5-custom-voice-hotkey
       COMMAND fcitx5-native-test "${MSIME_FCITX5_TEST_RESOURCES}" --voice-hotkey)
     set_tests_properties(fcitx5-custom-voice-hotkey PROPERTIES TIMEOUT 60)

@@ -25,6 +25,7 @@
 #import "../dictionary/DictionaryCollectionsWindow.h"
 #import "../core/ClientDictionaryRuntime.h"
 #import "../settings/AppearancePreferences.h"
+#import "../candidate/CandidateCorrectionDisplay.h"
 #import "InputMenu.h"
 #import "../core/NativeSettingsLauncher.h"
 #import "../settings/PreferencesWindowController.h"
@@ -100,6 +101,7 @@
 #import "../core/CustomTranslationBatch.h"
 #import "../cloud/TranslationCache.h"
 #include "../core/WubiCodeHintPolicy.h"
+#include "../core/WubiTraditionalForm.h"
 #include "../core/PairedPunctuation.h"
 #include "../core/PairedPunctuation.h"
 #include "../core/TypingStatistics.h"
@@ -699,6 +701,7 @@ struct MSIMEExpandedGridGeometry {
     CGFloat rowVisibleWidth = 0;
     CGFloat maxWidth = 0;
     NSUInteger columns = 0;
+    NSString *correctionDisplay = @"full";
     std::shared_ptr<std::vector<MSIMECandidatePageGeometry>> layouts;
     std::vector<CGFloat> rowOffsets;
     CGFloat rowsWidth = 0;
@@ -716,7 +719,7 @@ struct MSIMEExpandedGridGeometry {
         return entries == other.entries && [font isEqual:other.font] && [glossFont isEqual:other.glossFont] &&
             skin == other.skin && dark == other.dark && adaptive == other.adaptive && scale == other.scale &&
             inset == other.inset && toggleColumn == other.toggleColumn && rowVisibleWidth == other.rowVisibleWidth &&
-            maxWidth == other.maxWidth && columns == other.columns;
+            maxWidth == other.maxWidth && columns == other.columns && [correctionDisplay isEqualToString:other.correctionDisplay];
     }
 };
 
@@ -3072,6 +3075,16 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     [self renderCandidatesMovingExpandedCursor];
 }
 
+// 数字键和左右 Shift 都从高亮项所在行选词。
+- (void)selectExpandedCandidateInCurrentRowAtSlot:(NSUInteger)slot {
+    const NSUInteger columns = MAX((NSUInteger)1, [self usesAdaptiveCandidates] ? _appearance.candidateColumns : _appearance.pageSize);
+    const BOOL adaptive = [self usesAdaptiveCandidates] && !_adaptiveExpandedRows.widths.empty();
+    const NSUInteger row = adaptive ? _adaptiveExpandedRows.rowFor(_expandedCursor) : _expandedCursor / columns;
+    const NSUInteger index = (adaptive ? _adaptiveExpandedRows.starts[row] : row * columns) + slot;
+    const NSUInteger end = adaptive ? _adaptiveExpandedRows.starts[row + 1] : MIN((row + 1) * columns, _expandedCandidates.count);
+    if (index < end) [self selectExpandedCandidateAtIndex:index pointer:NO];
+}
+
 // 网格开着时的每一个键，见本节开头。返回 NO 时网格已经收起，这个键照常往下走。
 - (BOOL)handleExpandedCandidateEvent:(NSEvent *)event client:(id)sender {
     (void)sender;
@@ -3090,12 +3103,8 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
         const int slot = msime::mac::CandidateDigitSlotOnPage(msime::mac::PhysicalCandidateDigitSlot(event.keyCode), columns);
         if (slot >= 0 && !MSIMEStrictBoolean(_view[@"nine_key"]) &&
             !MSIMESpellingSymbol(_view, (unichar)msime::mac::PhysicalCandidateDigitCharacter(slot))) {
-            const BOOL adaptive = [self usesAdaptiveCandidates] && !_adaptiveExpandedRows.widths.empty();
-            const NSUInteger row = adaptive ? _adaptiveExpandedRows.rowFor(_expandedCursor) : _expandedCursor / columns;
-            const NSUInteger index = (adaptive ? _adaptiveExpandedRows.starts[row] : row * columns) + (NSUInteger)slot;
             // 这一行没有的序号（最后一行不满）留在网格里，不当作输入。
-            if (index < (adaptive ? _adaptiveExpandedRows.starts[row + 1] : count))
-                [self selectExpandedCandidateAtIndex:index pointer:NO];
+            [self selectExpandedCandidateInCurrentRowAtSlot:(NSUInteger)slot];
             return YES;
         }
         switch (event.keyCode) {
@@ -5539,6 +5548,10 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
         });
         return YES;
     };
+    if ([route isEqualToString:@"local-clipboard"]) {
+        [shared performSelector:@selector(showLocalClipboardWithOptions:selectionAttempt:) withObject:options withObject:selection];
+        return YES;
+    }
     MSIMEDesktopInputSession *inputSession = [[MSIMEDesktopInputSession alloc]
         initWithTargetPID:application.processIdentifier launchTime:application.launchDate.timeIntervalSince1970
         clipboard:[route isEqualToString:@"cloud-clipboard"] || [route isEqualToString:@"emoji"]
@@ -5604,6 +5617,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
 #include "InputControllerQuickPhrase.inc"
 #include "InputControllerAddSelectedWord.inc"
 #include "InputControllerCloudClipboardHotkey.inc"
+#include "InputControllerLocalClipboardHotkey.inc"
 
 - (BOOL)synchronizeManagedEnglishMode {
     if ([self quickPhraseModeActive]) return YES;
@@ -5751,7 +5765,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     if (![_session isKindOfClass:MSIMEClientSession.class]) return NO;
     return MSIMEEnableInputMode(identifier, TISCreateInputSourceList, TISEnableInputSource) == noErr;
 }
-// 让输入菜单里选中的模式（中、双、五、粤、注、英、日、한、越、藏或笔）与中英文状态和实际运行的方案保持一致。系统报告过的切换已经记为当前显示的模式，所以这里不会把它回声回去。
+// 让输入菜单里选中的模式（中、繁复用中、双、五、粤、注、英、日、한、越、藏或笔）与中英文状态和实际运行的方案保持一致。系统报告过的切换已经记为当前显示的模式，所以这里不会把它回声回去。
 //
 // 所有方案切换都会走到这里——不论来自输入菜单、两个设置窗口、Tauri 设置页还是用户选中的模式——所以按需模式也在这里打开：实际运行的方案从上次同步的方案（lastSyncedInputScheme，跨启动保留）变成粤拼、注音、越南文、藏文或笔画时，先启用对应模式再选中它。这里看的是实际生效的方案，所以词库装好之前就选了的方案，在词库到位时才算选中。方案和上次同步的一样时不启用任何模式，用户从输入菜单移除的模式不会在每次启动时被加回来。第一次同步（还没有 lastSyncedInputScheme）落在这五个方案上同样启用：这个持久记录是后来才加的，加上它之前就在用粤拼的人，否则要先切走再切回来才能看到「粤」。模式没能打开时不记录这次切换，下一次同步再试。macOS 27 不允许进程启用键盘输入模式，`TISEnableInputSource` 在那里返回 noErr 而状态不变，所以这里在那个版本上打不开任何模式，只是照常记录；用户要在系统设置里自己添加，设置页的「菜单栏入口」会说明去哪里加。
 - (void)syncSystemInputModeForClient:(id)client {
@@ -5763,7 +5777,8 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
         NSString *optIn = MSIMEOptInInputModeToEnable(synced, scheme, YES);
         if (!optIn || [self enableOptInInputMode:optIn]) _appearance.lastSyncedInputScheme = scheme;
     }
-    NSString *mode = MSIMEInputModeID(MSIMEInputModeFor(_appearance.englishMode, scheme));
+    MSIMESystemInputModeState &state = MSIMESharedSystemInputModeState();
+    NSString *mode = MSIMEInputModeID(MSIMEInputModeForSystemState(_appearance.englishMode, scheme, state));
     const BOOL selected = MSIMESelectSystemInputMode(MSIMESharedSystemInputModeState(), mode, client, [self inputModeAvailability]);
     // 控制器自己请求系统换入口的每一次都记下，和 input_mode_report 对着看，才分得清一份报告是这次请求的回执还是用户选的。
     if (selected) msime_macos_diagnostic_writef("input_mode_select mode=%s", MSIMESharedSystemInputModeState().current.pathExtension.UTF8String ?: "");
@@ -5799,6 +5814,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
             !MSIMESystemInputModeRestoring(state, NSProcessInfo.processInfo.systemUptime);
         if (!MSIMERecordRestoredSystemInputMode(state, selected)) return;
         if (unreported) {
+            MSIMERecordQuanpinInputModePreference(state, selected);
             NSString *target = [controller schemeForSelectedInputMode:selected switchedIn:state.switchedIn];
             msime_macos_diagnostic_writef("input_mode_activation mode=%s scheme=%s target=%s switched_in=%d left=%s", selected.pathExtension.UTF8String ?: "",
                                           controller->_appearance.inputScheme.UTF8String ?: "", target.UTF8String ?: "-", state.switchedIn ? 1 : 0,
@@ -5812,7 +5828,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
 // 控制器此刻的输入模式：英文模式是「英」，其余按实际运行的方案（MSIMEEffectiveInputScheme）。
 - (NSString *)currentInputModeID {
     NSString *scheme = MSIMEEffectiveInputScheme(_appearance.inputScheme, _appearance.lastChineseScheme, [self inputSchemeHostOptions]);
-    return MSIMEInputModeID(MSIMEInputModeFor(_appearance.englishMode, scheme));
+    return MSIMEInputModeID(MSIMEInputModeForSystemState(_appearance.englishMode, scheme, MSIMESharedSystemInputModeState()));
 }
 // 把菜单栏状态项摆成 `mode`，nil 表示隐藏。只有输入法进程（Info.plist 声明了 IMK 连接名）真的往菜单栏放东西；测试进程不碰菜单栏，测试经 inputModeStatusItemPresenter 换上替身。
 - (void)presentInputModeStatusItem:(NSString *)mode {
@@ -5862,6 +5878,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
         return;
     }
     MSIMEFinishSystemInputModeSwitchIn(state);
+    MSIMERecordQuanpinInputModePreference(state, value);
     [self ensureAppearance];
     [self applySharedInputPreferencesBeforeFirstUse];
     // The report can arrive before activateServer: or handleEvent: has named the client, and the mode is remembered per application.
@@ -5872,7 +5889,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     const MSIMEInputMode mode = MSIMEInputModeForID(value);
     NSString *scheme = _appearance.inputScheme;
     const BOOL reportConfirmsEnglishToChineseSwitch = englishToChineseModeSwitchPending &&
-        switchInHandled && mode == MSIMEInputMode::Chinese;
+        switchInHandled && (mode == MSIMEInputMode::Chinese || mode == MSIMEInputMode::TraditionalPinyin);
     _englishToChineseModeSwitchPending = NO;
     NSString *target = reportConfirmsEnglishToChineseSwitch ? nil : [self schemeForSelectedInputMode:value switchedIn:switchedIn];
     // 诊断日志记下每一次被采纳的报告和它把方案改成了什么：模式名和方案名都不是输入内容。方案莫名其妙被改掉时（开盖后变成注音），这一行能说明是谁报告了哪个模式。
@@ -7919,7 +7936,8 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
 
 // 先让原文落地再读上下文，避免同步查询中的下一键越过尚未上屏的文字。
 - (void)formatCrossCommitText:(NSString *)text context:(NSDictionary *)context
-                       client:(id<MSIMETextClient>)client isCurrent:(BOOL (^)(void))isCurrent {
+                       client:(id<MSIMETextClient>)client isCurrent:(BOOL (^)(void))isCurrent
+                  afterKey:(BOOL)afterKey {
     NSDictionary *config = _appearance.crossCommitSpacing;
     if (!text.length || text.length > 4096 || ![config[@"enabled"] isEqual:@YES] ||
         _appearance.runtimeFullWidthInput || ![context isKindOfClass:NSDictionary.class]) return;
@@ -7927,6 +7945,21 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         return isCurrent() && ![self secureEventInputActive] && !self->_appearance.runtimeFullWidthInput &&
             [config isEqual:self->_appearance.crossCommitSpacing];
     };
+    if (!canFormat()) return;
+    // Chromium 系客户端（Chrome、ChatGPT 桌面版等）把按键处理中不带范围的 insertText: 攒到按键结束才发，
+    // 带范围的替换却立即发出，同步替换会先于原文落地，"PR" 变成 " PRPR"。推到按键返回之后，期间有新键或新派发则由
+    // canFormat 放弃。随后还要按范围定位光标的上屏（commit_cursor_suffix）仍同步改写，定位依赖改写后的文档。
+    if (!afterKey) {
+        [self formatLandedCrossCommitText:text context:context client:client config:config canFormat:canFormat];
+        return;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self formatLandedCrossCommitText:text context:context client:client config:config canFormat:canFormat];
+    });
+}
+
+- (void)formatLandedCrossCommitText:(NSString *)text context:(NSDictionary *)context client:(id<MSIMETextClient>)client
+                             config:(NSDictionary *)config canFormat:(BOOL (^)(void))canFormat {
     if (!canFormat()) return;
     @try {
         NSString *application = [client respondsToSelector:@selector(bundleIdentifier)] ? [(id)client bundleIdentifier] : nil;
@@ -7963,7 +7996,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     };
     [client insertText:text replacementRange:NSMakeRange(NSNotFound, NSNotFound)];
     if (isCurrent())
-        [self formatCrossCommitText:text context:[self directEnglishSpacingContext] client:client isCurrent:isCurrent];
+        [self formatCrossCommitText:text context:[self directEnglishSpacingContext] client:client isCurrent:isCurrent afterKey:YES];
     // 格式化替换不重复计数，统计只记本次原始上屏。
     MSIMERecordTypingStatistics(_preferencesDirectory ?: [self runtimeOptions][@"preferences_directory"], text,
                                 msime::mac::TypingSource::English);
@@ -8228,7 +8261,20 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     NSString *bundle = [sender respondsToSelector:@selector(bundleIdentifier)] ? [sender bundleIdentifier] : nil;
     return msime::mac::CaptureEditableShiftFocus(bundle);
 }
-- (BOOL)observeModifierTap:(NSEvent *)event client:(id)sender {
+- (void)selectRenderedCandidateAtSlot:(NSInteger)slot {
+    // 候选窗可能还在显示前一代的页面。依屏幕上的身份选词，过期或缺行时让组字继续。
+    NSDictionary *identifier = MSIMERenderedCandidateIdentity(_panel, slot);
+    if (!MSIMECurrentCandidateIdentity(identifier, _view)) return;
+    uint64_t generation = 0; NSUInteger index = 0;
+    if (!MSIMEStrictUnsignedInteger(identifier[@"generation"], &generation) ||
+        !MSIMEStrictUnsignedIntegerValue(identifier[@"index"], &index)) return;
+    NSDictionary *selected = [self usesPresentedCandidatePages]
+        ? [_session selectAnyCandidateGeneration:generation index:index error:nil]
+        : [_session selectGeneration:generation index:index error:nil];
+    if (selected) [self apply:selected];
+}
+
+- (BOOL)handleModifierTap:(NSEvent *)event client:(id)sender {
     const BOOL restricted = _appearance.shiftTapRequiresEditable && _appearance.shiftTapShortcut;
     const bool wasArmed = _editableShiftGate.armed();
     const bool allowed = _editableShiftGate.observe(event, restricted, [self, sender] {
@@ -8237,10 +8283,28 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     if (_editableShiftGate.armed() && !wasArmed && ![self startEditableShiftMouseMonitoring])
         [self cancelEditableShiftTap];
     if (!_editableShiftGate.armed()) [self stopEditableShiftMouseMonitoring];
-    const bool tap = _modifierTap.observe(event, _appearance.shiftTapShortcut, _appearance.controlTapShortcut);
+    const bool tap = _modifierTap.observe(event, _appearance.shiftTapShortcut || _appearance.shiftTapSelectCandidates,
+        _appearance.controlTapShortcut);
+    if (!tap) return NO;
     const bool shift = event.type == NSEventTypeFlagsChanged && (event.keyCode == 56 || event.keyCode == 60);
-    // Control 轻点和其他切换快捷键不受可编辑焦点限制。
-    return tap && (!shift || allowed);
+    if (shift && _appearance.shiftTapSelectCandidates && _panel.isVisible && ![self secureEventInputActive] &&
+        (_expandedCandidates.count || MSIMERenderedCandidateIdentity(_panel, 0))) {
+        if (_modifierTap.isolatedShiftTap()) {
+            const NSUInteger slot = event.keyCode == 56 ? 1 : 2;
+            if (_expandedCandidates) {
+                if ([self expandedCandidatesStillApply]) [self selectExpandedCandidateInCurrentRowAtSlot:slot];
+            } else {
+                [self selectRenderedCandidateAtSlot:(NSInteger)slot];
+            }
+        }
+        return YES;
+    }
+    // 可编辑焦点限制只针对单按 Shift 切换。Control 轻点按原来的开关处理。
+    if (shift && (!_appearance.shiftTapShortcut || !allowed)) return NO;
+    const BOOL wasEnglish = _appearance.englishMode;
+    [self toggleInputModeFromModifierTap];
+    _uppercaseEnglishMode = shift && _appearance.shiftTapUppercaseEnglish && !wasEnglish && _appearance.englishMode;
+    return YES;
 }
 
 // #11859：按住左 Option 约 400 毫秒打开表情与符号面板。判定在 MSIMELeftOptionHold，这里只接事件、计时器和面板。
@@ -8449,14 +8513,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     }
     [self syncVoiceHoldPoll];
     if (voiceShortcut.consumed) return YES;
-    if ([self observeModifierTap:event client:sender]) {
-        const BOOL shiftTap = event.type == NSEventTypeFlagsChanged && (event.keyCode == 56 || event.keyCode == 60);
-        const BOOL wasEnglish = _appearance.englishMode;
-        [self toggleInputModeFromModifierTap];
-        // 只有打开 `keybindings.shift_tap_uppercase_english` 且这次单按 Shift 真的从中文切到英文，才进入大写英文；Control、Caps Lock 轻点和其它入口保持普通英文。
-        _uppercaseEnglishMode = shiftTap && _appearance.shiftTapUppercaseEnglish && !wasEnglish && _appearance.englishMode;
-        return YES;
-    }
+    if ([self handleModifierTap:event client:sender]) return YES;
     if (event.type != NSEventTypeKeyDown) {
         // 放在这次修饰键变化自己的处理之后：比较光标时排着的键可能先被处理，它们本来就在这次变化之后。
         if (event.type == NSEventTypeFlagsChanged && (event.keyCode == 54 || event.keyCode == 55) &&
@@ -8500,6 +8557,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     if ([self handleQuickPhraseHotkey:event]) return YES;
     if ([self handleAddSelectedWordHotkey:event client:sender]) return YES;
     if ([self handleCloudClipboardHotkey:event]) return YES;
+    if ([self handleLocalClipboardHotkey:event]) return YES;
     const NSEventModifierFlags competing = NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption;
     if (_doubaoVoiceRequest) [self cancelDoubaoVoiceInput];
     if (_liveVoiceToken) [self cancelLiveVoiceInput];
@@ -8726,17 +8784,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
             MSIMESpellingSymbolString(_view, event.characters))) {
         const int slot = physicalDigit;
         if (slot >= 0) {
-            // The panel owns the rendered snapshot. If it is from an older
-            // generation, consume the key until the new page is visible instead
-            // of letting it fall through to Engine numeric input.
-            NSDictionary *identifier = MSIMERenderedCandidateIdentity(_panel, slot);
-            if (!MSIMECurrentCandidateIdentity(identifier, _view)) return YES;
-            uint64_t generation = 0; NSUInteger index = 0;
-            if (!MSIMEStrictUnsignedInteger(identifier[@"generation"], &generation) || !MSIMEStrictUnsignedIntegerValue(identifier[@"index"], &index)) return YES;
-            NSDictionary *selected = [self usesPresentedCandidatePages]
-                ? [_session selectAnyCandidateGeneration:generation index:index error:nil]
-                : [_session selectGeneration:generation index:index error:nil];
-            if (selected) [self apply:selected];
+            [self selectRenderedCandidateAtSlot:slot];
             return YES;
         }
     }
@@ -9378,7 +9426,8 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     if (_appearance.traditionalOutput && !MSIMEStrictBoolean(transition[@"word_character_converted"]) &&
         MSIMEScriptConversionApplies(transition[@"commit_context"]) && [transition[@"commit"] isKindOfClass:NSString.class]) {
         NSMutableDictionary *converted = [transition mutableCopy];
-        converted[@"commit"] = MSIMEChineseOutputString(transition[@"commit"], YES, _appearance.traditionalChineseVariant);
+        const BOOL keepForm = MSIMEKeepWubiCommit(previousView, transition[@"commit_context"], transition[@"commit"]);
+        converted[@"commit"] = MSIMEChineseOutputString(transition[@"commit"], !keepForm, _appearance.traditionalChineseVariant);
         if ([cursorSuffix isKindOfClass:NSString.class])
             converted[@"commit_cursor_suffix"] = MSIMEChineseOutputString(cursorSuffix, YES, _appearance.traditionalChineseVariant);
         displayTransition = converted;
@@ -9424,7 +9473,8 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     MSIMEApplyTransitionWithCommitObserver(displayTransition, textClient, preeditStyle, pendingClosing,
         &_clientHasMarkedText, isCurrent, ^(NSString *text) {
             if (sourceOverride == msime::mac::TypingSource::Unknown)
-                [self formatCrossCommitText:text context:transition[@"commit_context"] client:textClient isCurrent:canEditCommittedText];
+                [self formatCrossCommitText:text context:transition[@"commit_context"] client:textClient isCurrent:canEditCommittedText
+                                     afterKey:!self->_applyPositionedCaret];
         }, canEditCommittedText);
     if (isCurrent() && openedClosing) {
         _clientHasMarkedText = YES;
@@ -9729,10 +9779,14 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     }
     CGFloat numberWidth = 0;
     NSUInteger index = 0;
+    NSString *correctionDisplay = _appearance.candidateCorrectionDisplay;
     for (NSDictionary *candidate in candidates) {
+        NSDictionary *displayCandidate = MSIMECandidateForCorrectionDisplay(candidate, _view, correctionDisplay,
+                                                                           MSIMEStrictBoolean(candidate[@"corrected"]));
         NSString *hint = MSIMEWubiCodeHint(candidate, _view, _wubiCodeHintEnabled);
-        NSString *text = CandidateTextRun(candidate, traditional, traditionalVariant, _aiBadgeString, _fixedBadgeString);
-        NSString *annotation = CandidateAnnotationRun(candidate, traditional, traditionalVariant, hint);
+        const BOOL convertRow = traditional && !MSIMEKeepWubiForm(_view, candidate);
+        NSString *text = CandidateTextRun(displayCandidate, convertRow, traditionalVariant, _aiBadgeString, _fixedBadgeString);
+        NSString *annotation = CandidateAnnotationRun(displayCandidate, traditional, traditionalVariant, hint);
         NSString *reading = @"";
         if (hanjaReadings) {
             reading = annotation;
@@ -9746,7 +9800,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         NSString *gloss = MSIMECandidateGlossRun(reading, translation);
         // The tooltip and the accessibility label keep the reading apart from the Hanja rather than running the two together.
         NSString *display = hanjaReadings ? (reading.length ? [NSString stringWithFormat:@"%@ %@", text, reading] : text)
-                                          : CandidateDisplayWithWubiHint(candidate, traditional, traditionalVariant, hint, _aiBadgeString, _fixedBadgeString);
+                                          : CandidateDisplayWithWubiHint(displayCandidate, convertRow, traditionalVariant, hint, _aiBadgeString, _fixedBadgeString);
         [texts addObject:text];
         [annotations addObject:annotation];
         [displays addObject:display];
@@ -10317,7 +10371,8 @@ static const char *MSIMEMotionPresetName(msime::mac::SkinAnimationPreset preset)
                 NSString *badge = skin.decorationCandidate->stripBadge ? @"" : CandidateSourceBadge(candidate, _aiBadgeString);
                 word = MSIMEChineseOutputString([text stringByAppendingString:badge],
                     _appearance.traditionalOutput && MSIMEScriptConversionApplies(_view) &&
-                    ![candidate[@"source"] isEqual:@13] && ![candidate[@"source"] isEqual:@18],
+                    ![candidate[@"source"] isEqual:@13] && ![candidate[@"source"] isEqual:@18] &&
+                    !MSIMEKeepWubiForm(_view, candidate),
                     _appearance.traditionalChineseVariant);
             }
         }
@@ -10517,6 +10572,7 @@ static const char *MSIMEMotionPresetName(msime::mac::SkinAnimationPreset preset)
     grid.rowVisibleWidth = rowVisible.size.width;
     grid.maxWidth = adaptive ? _appearance.candidateMaxWidth : 0;
     grid.columns = adaptive ? _appearance.candidateColumns : columns;
+    grid.correctionDisplay = _appearance.candidateCorrectionDisplay ?: @"full";
     if (_expandedGridMovesCursor && _expandedGridGeometry && _expandedGridGeometry->sameInputs(grid)) {
         grid = *_expandedGridGeometry;
     } else {

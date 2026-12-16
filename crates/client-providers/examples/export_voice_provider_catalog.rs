@@ -2,7 +2,7 @@
 
 use msime_client_core::preferences::RETIRED_VOLCENGINE_MODELS;
 use msime_client_providers::voice::provider::{
-    asr_request_format, ASR_REQUEST_CHAT_AUDIO, ASR_REQUEST_MULTIPART,
+    asr_request_format, ASR_REQUEST_CHAT_AUDIO, ASR_REQUEST_CHAT_AUDIO_WAV, ASR_REQUEST_MULTIPART,
 };
 use msime_client_providers::voice::provider_catalog::{
     ASR_PROVIDERS, DOUBAO_STREAM_ENDPOINTS, POLISH_PROVIDERS,
@@ -47,8 +47,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .iter()
         .filter_map(|preset| {
             let format = asr_request_format(preset.id)?;
-            matches!(format, ASR_REQUEST_MULTIPART | ASR_REQUEST_CHAT_AUDIO)
-                .then_some((preset, format))
+            matches!(
+                format,
+                ASR_REQUEST_MULTIPART | ASR_REQUEST_CHAT_AUDIO | ASR_REQUEST_CHAT_AUDIO_WAV
+            )
+            .then_some((preset, format))
         })
         .collect();
     let methods = [
