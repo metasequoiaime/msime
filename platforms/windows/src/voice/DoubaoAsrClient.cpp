@@ -1,5 +1,5 @@
 #include "DoubaoAsrClient.h"
-#include "DoubaoTranscript.h"
+#include "DoubaoResponse.h"
 #include "../../../../shared/voice/DoubaoAuth.h"
 #include "msime_client.h"
 #include "../../../common/HostApiString.h"
@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <utility>
 
@@ -93,43 +94,6 @@ bool SendBinary(HINTERNET websocket, const std::vector<std::uint8_t> &packet)
 }
 
 #endif
-
-struct ParsedResponse
-{
-    bool last = false;
-    int code = 0;
-    std::string text;
-};
-
-// A message the decoder refuses (another message type, a truncated or oversized frame, a payload that is not gzip JSON) carries no transcript and does not end the exchange.
-ParsedResponse ParseResponse(const std::vector<std::uint8_t> &message)
-{
-    ParsedResponse response;
-    if (message.empty())
-        return response;
-    const auto decoded = msime::host_api::own_string(
-        msime_client_doubao_decode_frame(message.data(), message.size()));
-    if (!decoded)
-        return response;
-    try
-    {
-        const auto reply = nlohmann::json::parse(decoded.get());
-        if (!reply.value("ok", false))
-            return response;
-        const auto &value = reply.at("value");
-        if (value.contains("error_code"))
-        {
-            response.code = value.at("error_code").get<int>();
-            return response;
-        }
-        response.last = value.at("last").get<bool>();
-        response.text = msime::windows::doubao_transcript(nlohmann::json::parse(value.at("payload").get<std::string>()));
-    }
-    catch (...)
-    {
-    }
-    return response;
-}
 
 #if !defined(MSIME_WINDOWS7_CLIENT) || !MSIME_WINDOWS7_CLIENT
 bool ReceiveMessage(HINTERNET websocket, std::vector<std::uint8_t> &message)
@@ -277,7 +241,7 @@ std::string DoubaoAsrClient::Finish()
     if (worker_.joinable())
         worker_.join();
     std::lock_guard<std::mutex> result_lock(result_mutex_);
-    return result_;
+    return error_.empty() ? result_ : std::string{};
 }
 
 std::string DoubaoAsrClient::LastError() const
@@ -333,51 +297,31 @@ void DoubaoAsrClient::Run()
     }
 
     // 两种传输均允许独立收发，识别增量在 Finish 前交回；curl 的单句柄调用由适配器串行化。
-    std::thread receiver([this, &receive] {
+    std::atomic_bool final_dispatched{false};
+    std::thread receiver([this, &receive, &final_dispatched] {
         std::vector<std::uint8_t> message;
-        std::string last_notified_text;
-        while (receive(message))
+        auto result = msime::windows::receive_doubao_result(
+            [&] {
+                const auto decoded = msime::host_api::own_string(
+                    receive(message) ? msime_client_doubao_decode_frame(message.data(), message.size()) : nullptr);
+                return decoded ? nlohmann::json::parse(decoded.get()) : nlohmann::json{};
+            },
+            final_dispatched, [this](const std::string &text) {
+                if (transcript_callback_)
+                    transcript_callback_(text);
+            });
+        const bool failed = !result.error.empty();
         {
-            const ParsedResponse response = ParseResponse(message);
-            if (!response.text.empty())
-            {
-                {
-                    std::lock_guard<std::mutex> lock(result_mutex_);
-                    result_ = response.text;
-                }
-                if (response.text != last_notified_text)
-                {
-                    last_notified_text = response.text;
-                    if (transcript_callback_)
-                    {
-                        // The callback crosses back into the Server/TSF
-                        // boundary. A provider update must never be allowed
-                        // to escape this receiver thread: an allocation or a
-                        // host callback failure otherwise invokes
-                        // std::terminate and takes down the input method.
-                        try
-                        {
-                            transcript_callback_(response.text);
-                        }
-                        catch (...)
-                        {
-                            std::lock_guard<std::mutex> lock(result_mutex_);
-                            if (error_.empty())
-                                error_ = "豆包语音识别结果处理失败。";
-                        }
-                    }
-                }
-            }
-            if (response.last || response.code != 0)
-            {
-                if (response.code != 0)
-                {
-                    std::lock_guard<std::mutex> lock(result_mutex_);
-                    if (error_.empty())
-                        error_ = "豆包语音识别失败（code " + std::to_string(response.code) + "）。请检查 Access Token。";
-                }
-                break;
-            }
+            std::lock_guard<std::mutex> lock(result_mutex_);
+            if (error_.empty())
+                error_ = std::move(result.error);
+            result_ = std::move(result.text);
+        }
+        if (failed)
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            canceled_ = true;
+            cv_.notify_one();
         }
     });
 
@@ -396,6 +340,7 @@ void DoubaoAsrClient::Run()
             cv_.wait(lock, [this] { return canceled_ || finishing_ || !audio_queue_.empty(); });
             if (canceled_)
             {
+                lock.unlock();
                 close_and_join_receiver();
                 return;
             }
@@ -414,7 +359,8 @@ void DoubaoAsrClient::Run()
             {
                 {
                     std::lock_guard<std::mutex> lock(result_mutex_);
-                    error_ = "豆包语音识别音频发送失败。";
+                    if (error_.empty())
+                        error_ = "豆包语音识别音频发送失败。";
                 }
                 close_and_join_receiver();
                 return;
@@ -430,18 +376,23 @@ void DoubaoAsrClient::Run()
             {
                 {
                     std::lock_guard<std::mutex> lock(result_mutex_);
-                    error_ = "豆包语音识别音频发送失败。";
+                    if (error_.empty())
+                        error_ = "豆包语音识别音频发送失败。";
                 }
                 close_and_join_receiver();
                 return;
             }
             pending.erase(pending.begin(), pending.begin() + static_cast<std::ptrdiff_t>(kPcmChunkBytes));
         }
-        if (!send(AudioFrame(sequence, pending.data(), pending.size(), true)))
+        const auto final_frame = AudioFrame(sequence, pending.data(), pending.size(), true);
+        // 服务端可能在发送调用返回前就回包；发送失败仍由 Finish 拒绝。
+        final_dispatched.store(true);
+        if (!send(final_frame))
         {
             {
                 std::lock_guard<std::mutex> lock(result_mutex_);
-                error_ = "豆包语音识别结束帧发送失败。";
+                if (error_.empty())
+                    error_ = "豆包语音识别结束帧发送失败。";
             }
             close_and_join_receiver();
             return;

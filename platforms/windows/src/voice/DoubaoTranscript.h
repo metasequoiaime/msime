@@ -22,6 +22,32 @@ inline bool valid_doubao_text(std::string_view text) {
   return true;
 }
 
+// 末帧可以只确认结束；显式失败或损坏的片段不能当成无文字的确认，导致预览意外上屏。
+inline bool valid_doubao_reply(const nlohmann::json &message) {
+  const auto valid_segment = [](const nlohmann::json &segment) {
+    const auto text = segment.find("text");
+    return segment.is_object() &&
+           (text == segment.end() ||
+            (text->is_string() && valid_doubao_text(text->get_ref<const std::string &>())));
+  };
+  const auto valid_body = [&](const nlohmann::json &body) {
+    if (!body.is_object() || (body.contains("error") && !body.at("error").is_null()) ||
+        (body.contains("code") && body.at("code") != 0))
+      return false;
+    const auto result = body.find("result");
+    if (result == body.end())
+      return true;
+    if (!result->is_array())
+      return valid_segment(*result);
+    for (const auto &segment : *result)
+      if (!valid_segment(segment))
+        return false;
+    return true;
+  };
+  return valid_body(message) &&
+         (!message.contains("payload_msg") || valid_body(message.at("payload_msg")));
+}
+
 // The transcript in one Doubao response body. bigmodel_async returns "result" as an object; bigmodel_nostream documents it as a list of segments, whose texts are joined in order. MSIME-Windows doubao_asr_client.cpp ExtractTranscript accepts either shape so one parser covers both endpoints.
 inline std::string doubao_body_transcript(const nlohmann::json &body) {
   if (!body.is_object() || !body.contains("result"))

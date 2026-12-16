@@ -14,6 +14,10 @@ HarmonyOS `VoiceResponsePolicy.batchResult` 同样在提取顶层 `text` 或聊�
 
 ## Decision
 
+Windows 的豆包 WebSocket 也把预览与可上屏结果分开。`receive_doubao_result` 只在客户端已开始发送结束包且收到合法末帧后交出文字；服务端只确认结束而没有新文字时，沿用上一次全量快照，与 macOS 一致。正常结束且从未有文字仍归入无语音。提前结束、错误帧、回包损坏或断流都返回服务失败，即使预览已有文字也不上屏。`Finish` 在收发线程退出后再检查发送错误，覆盖结束包发送与收包并发的情况。
+
+这条规则同时用于 WinHTTP 和 [Win7 的传输适配器](../feature/2026-10-24-windows7-doubao-websocket.md)。接收失败会唤醒等待音频的发送线程；关闭连接和等待接收线程时不持有队列锁。只检查最后一条文字是否为空能保留断线前的片段，但会把半段当成成功交给编辑器。这里不重发音频、不把响应正文写入错误信息。
+
 在共享 C++ 解析入口提取任何文字之前，拒绝非 `null` 顶层错误，以及首候选 `length`、`content_filter`。抛出固定 `VoiceError`，沿用 `recognize_cloud_asr` 的 `CloudAsrError` 和宿主现有识别失败处理，不透传服务端错误正文。缺省、`null` 与正常结束保持兼容；转写字段顺序、请求、重试和空文字契约保持原样。
 
 Linux `transcript` 在提取任何别名前应用同一规则，抛出固定、不可重试的 `VoiceRequestError()`。`Handler.handle` 沿用原有异常分支发送空正文的 `ok: false`，不会进入部分文字发送、润色或最终文字投递；SiliconFlow 不把这类协议失败当网络故障重试。通用 HTTP worker、凭据探测和既有 4096 字节文字边界保持原样。
@@ -37,6 +41,8 @@ HarmonyOS `batchResult` 在提取两种文字形状前应用同一规则，拒�
 
 ## Verification
 
+`windows-doubao-transcript` 用合成的解码结果覆盖正常分段、重复预览、空确认、无语音、提前末帧、部分文字后断开、无回包、错误码及损坏的末帧。
+
 `shared-voice-http-transport` 通过真实 curl 回环请求覆盖 48 种回复，包含四种转写字段、六种非 `null` 错误、截断与过滤，以及缺省、`null`、正常结束。旧实现误接受了 32 种明确失败回复，修复后全部通过；原有上传格式、重试、重定向与响应大小回归保持通过。
 
 macOS `http-voice-request` 增加顶层错误、聊天截断和带文字别名的过滤回复，确认回调发生在主线程、正文为空且返回固定错误说明，不触发润色。旧实现错误进入润色，修复后通过。不访问外部服务、不录音、不使用真实输入或凭据。
@@ -59,7 +65,7 @@ iOS `CustomServiceTests` 新增 4 种明确失败回复和 `error: null` 兼容�
 
 - 明确失败的转写不会进入润色或投递，宿主沿用现有失败提示；不增加日志或服务端错误正文透传。
 - 省略结束状态的服务依然不能证明结果完整，未知结束原因沿用现有兼容行为。明确失败时舍弃服务已经生成的部分文字。
-- 覆盖共享 C++ 的 macOS、Windows 转写入口、Linux 用户会话服务的批量转写、iOS 整句转写解析、Android 两种整句上传格式及 HarmonyOS 批量转写解析，不覆盖流式识别或凭据探测。
+- 覆盖共享 C++ 的 macOS、Windows 转写入口、Linux 用户会话服务的批量转写、iOS 整句转写解析、Android 两种整句上传格式及 HarmonyOS 批量转写解析。流式识别只覆盖 Windows 豆包的收尾，不覆盖凭据探测。
 - 本机缺少 Windows 完整交叉工具链，共享测试不能替代 Windows 产品构建与系统输入法验收；也未验证外部 HTTPS、麦克风录音或完整语音交互。
 
 ## Sources
