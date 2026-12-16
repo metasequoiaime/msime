@@ -5,6 +5,8 @@
 //! 写成对 [`AccountApi`]、[`AccountSessionStorage`] 和 [`SyncLocal`] 泛型的函数，测试用假的后端和内存里的本机驱动。
 
 pub(crate) mod manual;
+#[cfg(windows)]
+pub(crate) mod windows;
 
 use crate::dictionary_request_json;
 use crate::dictionary_snapshot::inspect_snapshot_json;
@@ -85,6 +87,14 @@ pub(crate) struct HostInputs {
     pub(crate) settings_locked: bool,
     /// Android：本机预置、还没被认领的示例常用语；不上传，也不会被当成本机多出来的删掉。
     pub(crate) excluded_phrase_texts: Vec<String>,
+    /// Windows 的账号轮次已经核对会话，在同一轮里直接应用词条。其他宿主继续用自己的空闲队列。
+    #[cfg(windows)]
+    #[serde(skip)]
+    pub(crate) windows_dictionary: bool,
+    /// 界面上显式发起的轮次可以请输入宿主暂时放开词库。
+    #[cfg(windows)]
+    #[serde(skip)]
+    pub(crate) windows_release_dictionary: bool,
 }
 
 /// 交给宿主写的值。只列出与宿主传进来的不同的那些。
@@ -1189,6 +1199,17 @@ pub(crate) fn run<A: AccountApi, S: AccountSessionStorage, L: SyncLocal>(
     request: RunRequest,
     now_ms: u64,
 ) -> Result<Value, String> {
+    run_checked(session, store, local, request, now_ms, None)
+}
+
+fn run_checked<A: AccountApi, S: AccountSessionStorage, L: SyncLocal>(
+    session: &BackendAccountSession<A, S>,
+    store: &SyncStateStore,
+    local: &L,
+    request: RunRequest,
+    now_ms: u64,
+    expected_account: Option<&str>,
+) -> Result<Value, String> {
     let identity = match identity(session) {
         Ok(identity) => identity,
         Err(_) => {
@@ -1197,6 +1218,9 @@ pub(crate) fn run<A: AccountApi, S: AccountSessionStorage, L: SyncLocal>(
         }
     };
     let user = identity.as_ref().map(|(user, _)| user.clone());
+    if expected_account.is_some_and(|expected| user.as_deref() != Some(expected)) {
+        return Err("dictionary_account_changed".to_owned());
+    }
     let capabilities = request.capabilities;
     let participating: Vec<Section> = [
         (
@@ -2194,6 +2218,10 @@ impl SyncLocal for HostLocal {
             .and_then(|()| snapshot_words(&local_file));
         let _ = std::fs::remove_file(&local_file);
         let held: HashSet<String> = local?.iter().filter_map(stored_identity).collect();
+        #[cfg(windows)]
+        if self.inputs.windows_dictionary {
+            return windows::merge_local(self, &held, &cloud);
+        }
         let store = self.personal_store()?;
         let state = store.read().map_err(storage)?;
         let waiting: Vec<&PersonalWordRequest> = state

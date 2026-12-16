@@ -300,6 +300,7 @@ final class ImeToolbar {
             case REDO -> s.redoShortcutButton;
             case VOICE -> s.voiceShortcutButton;
             case RANDOM_DIGITS -> s.randomDigitsShortcutButton;
+            case LOCAL_INPUT -> s.localInputShortcutButton;
             case DISMISS -> s.dismissShortcutButton;
             case SELECT_ALL, CUT, COPY, PASTE -> editButtons.get(item);
         };

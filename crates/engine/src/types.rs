@@ -540,17 +540,16 @@ impl SchemeType {
         }
     }
 
-    /// 九键网格能拼出该方案的音节：全拼用拼音九宫格，注音用注音九键。
+    /// 全拼、注音和粤拼各自解释九键网格的组码。
     pub const fn nine_key(self) -> bool {
         match self {
-            Self::Quanpin | Self::Zhuyin => true,
+            Self::Quanpin | Self::Zhuyin | Self::Cantonese => true,
             Self::Shuangpin
             | Self::Wubi
             | Self::JapaneseRomaji
             | Self::Korean
             | Self::Vietnamese
             | Self::Tibetan
-            | Self::Cantonese
             | Self::Stroke => false,
         }
     }
@@ -863,6 +862,12 @@ impl WordItem {
         Some(crate::ordering::StaticEvidence {
             log_prob_milli_nats: self.weight.saturating_sub(bonus),
             characters: self.word.chars().count(),
+            longest_word_characters: self
+                .sentence_words
+                .iter()
+                .map(|word| word.chars().count())
+                .max()
+                .unwrap_or(0),
         })
     }
 
@@ -2135,9 +2140,9 @@ mod tests {
         for (name, predicate) in off {
             assert!(!predicate(scheme), "{name}");
         }
-        // 除上面两处外，每个谓词都与粤拼相同。
+        // 除 `accepts_apostrophe`、`draws_reading`、`nine_key` 外，每个谓词都与粤拼相同。
         for (name, predicate) in on.into_iter().chain(off) {
-            if name == "accepts_apostrophe" || name == "draws_reading" {
+            if name == "accepts_apostrophe" || name == "draws_reading" || name == "nine_key" {
                 assert_ne!(
                     predicate(scheme),
                     predicate(SchemeType::Cantonese),
@@ -2226,7 +2231,7 @@ mod tests {
     #[test]
     fn cantonese_predicates() {
         let scheme = SchemeType::Cantonese;
-        let on: [Named; 6] = [
+        let on: [Named; 7] = [
             ("is_chinese", SchemeType::is_chinese),
             (
                 "outputs_traditional_natively",
@@ -2239,8 +2244,9 @@ mod tests {
             ("host_smart_punctuation", SchemeType::host_smart_punctuation),
             ("widens_full_width", SchemeType::widens_full_width),
             ("accepts_apostrophe", SchemeType::accepts_apostrophe),
+            ("nine_key", SchemeType::nine_key),
         ];
-        let off: [Named; 20] = [
+        let off: [Named; 19] = [
             (
                 "cancel_keeps_composition",
                 SchemeType::cancel_keeps_composition,
@@ -2280,7 +2286,6 @@ mod tests {
             ("locks_caret", SchemeType::locks_caret),
             ("supports_fuzzy", SchemeType::supports_fuzzy),
             ("supports_autocorrect", SchemeType::supports_autocorrect),
-            ("nine_key", SchemeType::nine_key),
             ("helpcode", SchemeType::helpcode),
         ];
         for (name, predicate) in on {
@@ -2438,9 +2443,11 @@ mod tests {
         let mut item = WordItem::new("xian", "西安", 36000, CandidateSource::Generated, "xi'an");
         assert_eq!(item.static_evidence(), None);
         item.sentence_association = true;
+        item.sentence_words = vec!["西安".into()];
         let expected = Some(crate::ordering::StaticEvidence {
             log_prob_milli_nats: -4000,
             characters: 2,
+            longest_word_characters: 2,
         });
         assert_eq!(item.static_evidence(), expected);
         item.source = CandidateSource::NeuralKeyboard;

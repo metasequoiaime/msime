@@ -12,12 +12,28 @@ import org.json.JSONObject;
 /** 真实输入法键位交换：中文、英文、数字层及外语九键都使用同一个本机设置。 */
 public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
     private static final String SETTING = "platform.android.swap_language_number_keys";
+    private String cycleGeometry;
+    private boolean cycleScreenshots;
+    private String cycleSide;
+    private String cycleLayer;
+
+    @Override public void onCreate(android.os.Bundle arguments) {
+        cycleLayer = arguments == null ? null : arguments.getString("cycle-layer");
+        cycleSide = arguments == null ? null : arguments.getString("cycle-side");
+        cycleGeometry = arguments == null ? null : arguments.getString("cycle-geometry");
+        cycleScreenshots = arguments != null && "true".equals(arguments.getString("cycle-screenshots"));
+        super.onCreate(arguments);
+    }
 
     @Override protected String successDescription() {
         return "language/number key positions, English and foreign layouts, restore and persistence";
     }
 
     @Override protected void runChecks() throws Exception {
+        if (cycleGeometry != null) {
+            new LanguageCycleGeometryDeviceChecks(this).run(cycleGeometry, cycleScreenshots, cycleSide, cycleLayer);
+            return;
+        }
         File root = getTargetContext().getFilesDir();
         JSONObject options = new JSONObject(new String(Files.readAllBytes(new File(root, "runtime-options.json").toPath()), StandardCharsets.UTF_8));
         File directory = new File(options.getString("preferences_directory")).getCanonicalFile();
@@ -154,6 +170,13 @@ public final class LanguageNumberKeySwapDeviceSmoke extends DeviceSmoke {
             if (original == null) Files.deleteIfExists(preferences.toPath()); else publish(preferences, original);
             if (originalLocal == null) Files.deleteIfExists(local.toPath()); else publish(local, originalLocal);
             restartIme();
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 35) {
+            LanguageCycleGeometryDeviceChecks geometry = new LanguageCycleGeometryDeviceChecks(this);
+            geometry.run("split", false, null, null);
+            geometry.run("portrait", false, null, "handwriting");
+            geometry.run("portrait", false, null, "borrowed-number");
+            geometry.run("split", false, null, "borrowed-number");
         }
     }
 

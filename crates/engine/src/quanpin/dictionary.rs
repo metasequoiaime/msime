@@ -18,8 +18,8 @@ use crate::ime::online_batch::{
     replace_cached_online_candidate_batch, replace_online_candidate_batch,
 };
 use crate::lattice::decode::{
-    decode_pinned, BeamPrefixCache, BeamResume, BigramMemo, PinnedSpan, SentenceNgramTables,
-    SENTENCE_PATHS,
+    decode_constrained_sentences, decode_pinned, BeamPrefixCache, BeamResume, BigramMemo,
+    PinnedSpan, SentenceNgramTables, SENTENCE_PATHS,
 };
 use crate::lattice::merge::{
     decode_lattice, decode_lattice_borrowed, merge_decoded, merge_decoded_borrowed,
@@ -775,6 +775,47 @@ impl QuanpinDictionary {
     pub fn conversion_rows(&mut self, span: &[String], limit: usize) -> Vec<DictRow> {
         self.validate_row_caches();
         cached_lattice_span(&self.database, &mut self.lattice_span_cache, span, limit)
+    }
+
+    pub(crate) fn grid_sentence_enabled(&self) -> bool {
+        self.sentence_association.word_lattice
+    }
+
+    /// 组码已限定音节和其中的辅助码时，先筛词边再解码，避免同音高频词提前挤掉匹配字。
+    pub(crate) fn constrained_grid_sentences(
+        &mut self,
+        syllables: &[String],
+        reading: &str,
+        accepts: impl Fn(usize, &str) -> bool,
+    ) -> Vec<WordItem> {
+        self.validate_row_caches();
+        let personal = self.personal.model();
+        let mut options = self.sentence_tables.options(self.sentence_alternatives);
+        options.personal = Some(&*personal);
+        options.bigram_memo = Some(&self.bigram_memo);
+        let database = &self.database;
+        let span_cache = &mut self.lattice_span_cache;
+        let mut lookup =
+            |span: &[String]| cached_lattice_span(database, span_cache, span, UNLIMITED_ROWS);
+        let mut paths = decode_constrained_sentences(syllables, &mut lookup, &options, accepts);
+        if options.emit > 0 {
+            paths.truncate(options.emit);
+        }
+        paths
+            .into_iter()
+            .map(|path| {
+                let mut row = WordItem::new(
+                    reading,
+                    path.sentence,
+                    (path.log_prob * 1000.0) as i64,
+                    CandidateSource::Generated,
+                    path.key,
+                );
+                row.sentence_association = true;
+                row.sentence_words = path.words;
+                row
+            })
+            .collect()
     }
 
     /// 整句改字的重新转换：与整句候选同一套词网格、n 元表和个人模型，钉住的段原样保留（`decode_pinned`）。

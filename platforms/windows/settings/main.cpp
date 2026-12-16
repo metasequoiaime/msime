@@ -88,6 +88,7 @@
 #include "SentencePackModel.h"
 #include "SchemeResourcePackCatalog.h"
 #include "SettingsDocumentFile.h"
+#include "SettingsWebDavDialog.h"
 #include "SettingsMascotIntro.h"
 #include "SettingsNavIcons.h"
 #include "SettingsNavigation.h"
@@ -378,7 +379,7 @@ std::optional<std::string> runtime_options_document() {
 }
 
 bool dictionary_write(std::string const &action);
-fire_and_forget note_dictionary_sync_change(std::string options);
+fire_and_forget note_dictionary_sync_change(std::string options, bool reset = false);
 
 // One request of the 词库 page through msime_client_settings_dictionary, the same code the Tauri settings page runs: a write first has the Server let go of its sessions, and a refusal comes back as the page's code. Blocks, so only off the UI thread.
 Response settings_dictionary_call(std::string const &options, std::string const &action) {
@@ -635,8 +636,25 @@ bool dictionary_write(std::string const &action) {
 }
 
 // 以 local_change 记一次本机改动：只记录、不联网，Rust 按防抖稍后发送；没配网盘时 Rust 只答 dictionary_sync_not_configured。另放到线程池上跑，词库页不等它：Server 的自动同步正在联网时它要等那把文件锁。
-fire_and_forget note_dictionary_sync_change(std::string options) {
+fire_and_forget note_dictionary_sync_change(std::string options, bool reset) {
   co_await resume_background();
+  if (const auto account = account_directory(); !account.empty()) {
+    JsonObject document;
+    document.SetNamedValue(L"state_directory", JsonValue::CreateStringValue(hstring(account.wstring())));
+    JsonObject action;
+    if (reset) {
+      action.SetNamedValue(L"operation", JsonValue::CreateStringValue(L"windows_dictionary_reset"));
+      document.SetNamedValue(L"options", JsonObject::Parse(text(options)));
+    } else {
+      action.SetNamedValue(L"operation", JsonValue::CreateStringValue(L"mark_dirty"));
+      action.SetNamedValue(L"section", JsonValue::CreateStringValue(L"dictionary"));
+    }
+    document.SetNamedValue(L"action", action);
+    const auto body = utf8(document.Stringify());
+    auto result = take_response(msime_client_cloud_sync(
+        reinterpret_cast<const uint8_t *>(body.data()), body.size()));
+    (void)result;
+  }
   (void)dictionary_sync_call(options, R"({"operation":"run","trigger":"local_change"})");
 }
 
@@ -6568,6 +6586,9 @@ private:
   }
 
   void account_signed_out() {
+    account_dictionary_sync_enabled_.reset();
+    account_dictionary_sync_requested_ = false;
+    account_dictionary_sync_line_.clear();
     account_user_.reset();
     account_providers_linked_.clear();
     account_provider_names_.clear();
@@ -6586,6 +6607,9 @@ private:
   }
 
   void enter_account_page() {
+    account_dictionary_sync_enabled_.reset();
+    account_dictionary_sync_requested_ = false;
+    account_dictionary_sync_line_.clear();
     ++account_generation_;
     account_stale_ = true;
     account_loading_ = true;
@@ -7538,6 +7562,37 @@ private:
     return button;
   }
 
+  fire_and_forget open_settings_webdav() {
+    if (dialog_open_)
+      co_return;
+    auto strong = get_strong();
+    flush_pending();
+    ContentDialog dialog;
+    dialog.Title(box_value(L"WebDAV 设置同步"));
+    dialog.CloseButtonText(L"关闭");
+    dialog.DefaultButton(ContentDialogButton::Close);
+    A11y::SetAutomationId(dialog, L"settings-webdav-dialog");
+    dialog.XamlRoot(root_.XamlRoot());
+    dialog.RequestedTheme(palette_.dark ? ElementTheme::Dark : ElementTheme::Light);
+    auto directory = path_utf8(state_directory());
+    if (directory.empty()) {
+      show_notice(L"找不到水杉输入法的数据目录。请先完成输入法安装。");
+      co_return;
+    }
+    msime::settings::populate_settings_webdav_dialog(
+        dialog, std::move(directory),
+        [weak = get_weak()] {
+          if (auto self = weak.get(); self && !self->closed_) {
+            self->reload_document();
+            if (!self->dialog_open_)
+              self->queue_refresh();
+          }
+        });
+    co_await show_dialog(dialog);
+    if (!closed_)
+      queue_refresh();
+  }
+
   void build_account_page(StackPanel const &page) {
     if (indexing_) {
       // 搜索索引不读账号状态：记下这一页在各种状态下的主要条目，结果都打开这一页。
@@ -7546,6 +7601,7 @@ private:
       record(L"手机号登录", L"我们会发送一个 6 位验证码完成登录");
       record(L"编辑资料", L"社区昵称");
       record(L"设置同步", std::wstring(am::sync_description));
+      record(L"WebDAV 设置同步", L"使用自己的网盘同步共享设置和主题");
       record(L"绑定 QQ 群助手", std::wstring(am::qq_link_note));
       record(L"合并用户词库", L"同步自造词和快捷短语");
       record(L"云剪贴板", L"");
@@ -7564,6 +7620,10 @@ private:
     account_resend_button_ = nullptr;
     account_login_button_ = nullptr;
     account_code_panel_ = nullptr;
+    auto webdav = add_group(page, L"网盘");
+    auto webdav_entry = link_row(webdav, L"WebDAV 设置同步", L"使用自己的网盘同步共享设置和主题", false,
+                                 [this] { open_settings_webdav(); });
+    A11y::SetAutomationId(webdav_entry, L"account-settings-webdav");
     if (account_loading_) {
       auto status = make_text(L"正在读取账号状态…", 14, palette_.sub);
       status.Margin(Thickness{4, 8, 4, 0});
@@ -8035,9 +8095,19 @@ private:
   }
 
   fire_and_forget merge_user_dictionary();
+  static Response call_account_dictionary_sync(std::string const &body);
+  static std::string account_dictionary_sync_body(
+      JsonObject const &action, std::optional<std::string> const &options = std::nullopt);
+  void read_account_dictionary_sync();
+  bool apply_account_dictionary_sync_status(JsonValue const &value);
+  void set_account_dictionary_sync(bool enabled);
+  void run_account_dictionary_sync(std::wstring const &trigger, std::wstring const &choice = {});
+  fire_and_forget choose_account_dictionary_sync(bool cleared);
+  void build_account_dictionary_sync(StackPanel const &group);
 
   void build_account_cloud(StackPanel const &page) {
     auto group = add_group(page, L"云端");
+    build_account_dictionary_sync(group);
     auto merge = link_row(group, L"合并用户词库", L"", false, [this] { merge_user_dictionary(); });
     merge.IsEnabled(!account_busy_);
     // 共享页的 MeRow：整行是按钮，行尾「›」。
@@ -16689,7 +16759,7 @@ private:
             request.SetNamedValue(L"options", JsonValue::Parse(text(options)));
             auto response = account_call(account_body(request));
             if (response.ok)
-              note_dictionary_sync_change(options);
+              note_dictionary_sync_change(options, true);
             return response;
           }
           return settings_dictionary_call(options, body);
@@ -28713,6 +28783,9 @@ private:
   std::optional<Response> account_pending_status_;
   std::optional<Response> account_pending_providers_;
   std::optional<AccountUser> account_user_;
+  std::optional<bool> account_dictionary_sync_enabled_;
+  bool account_dictionary_sync_requested_ = false;
+  std::wstring account_dictionary_sync_line_;
   std::vector<std::wstring> account_providers_linked_;
   am::ProviderNames account_provider_names_;
   bool account_email_ = false;
@@ -29014,6 +29087,7 @@ private:
 };
 
 #include "AccountDictionaryMerge.inl"
+#include "AccountDictionarySync.inl"
 
 // Without a XAML compiler the application supplies the metadata provider itself; the WinUI controls' own provider answers for every type this window uses.
 struct App : ApplicationT<App, Markup::IXamlMetadataProvider> {

@@ -5,6 +5,7 @@ fn evidence(total: i64, characters: usize) -> Option<StaticEvidence> {
     Some(StaticEvidence {
         log_prob_milli_nats: total,
         characters,
+        longest_word_characters: 0,
     })
 }
 

@@ -332,6 +332,8 @@ final class ImePanels {
         s.closeReplyKeyboard();
         s.symbolPanel.resetForPresentation(loadSymbolRecents(),
             SymbolCategoryOrderPolicy.ordered(s.localSettings.text(AndroidLocalSettings.SYMBOL_CATEGORY_ORDER)));
+        s.symbolPanel.setDirectReturnVisible(s.keyboardLayer == KeyboardLayout.Layer.SYMBOLS
+            && !s.directNumberPad());
         // 面板原先没有底色，网格空着时直接透出底下的字母键；铺上键盘底图。
         s.imeStyler.applySkinBackground(s.symbolPanel);
         ViewPolicy.show(s.symbolPanel);
@@ -655,7 +657,9 @@ final class ImePanels {
             app.msime.android.KeyboardSkinModeChoice.selected(preferences, hostDark, libraryItems);
         String globalTheme = KeyboardSkin.effectiveTheme(themes, selectedChoice.theme(), hostDark);
         PagedTileGrid grid = new PagedTileGrid(s);
-        grid.setGrid(4, 2);
+        // 手机横屏的皮肤面板只有一排的可用高度，改成单行分页，避免第二排被 ScrollView 截掉；平板和竖屏仍保留两排。
+        int rows = s.pickerPhoneLandscape() ? 1 : 2;
+        grid.setGrid(4, rows);
         // 行高容下按 390:292 的迷你键盘（约 86 dp 宽时 65 dp 高）、描边和下方的名字；行距、列距取设计的 6 / 10。
         grid.setSpacing(92, 6, 10, 4);
         grid.setContentDescription("键盘皮肤选择器");
@@ -742,7 +746,7 @@ final class ImePanels {
             cards.add(card);
             grid.addView(card);
         }
-        addPagedGrid(s.skinPanel, grid, PagedTileGrid.pageOf(selectedIndex, PagedTileGrid.perPage(4, 2)));
+        addPagedGrid(s.skinPanel, grid, PagedTileGrid.pageOf(selectedIndex, PagedTileGrid.perPage(4, rows)));
         s.imeStyler.applySkin();
         styleSkinPicker(cards);
     }
@@ -3290,6 +3294,11 @@ final class ImePanels {
                 }
 
                 @Override public void close() { s.closeSymbolPanel(); }
+
+                @Override public void returnToKeyboard() {
+                    s.closeSymbolPanel();
+                    s.imeLetterRows.returnToLetters();
+                }
 
                 @Override public void restyle(View view) { s.imeStyler.applySkinToView(view); }
             });

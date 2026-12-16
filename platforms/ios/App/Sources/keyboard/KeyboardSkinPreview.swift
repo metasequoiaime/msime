@@ -38,6 +38,21 @@ struct KeyboardSkinPreview: View {
   var onBottomKeyTap: ((TouchBottomRowLayout.Slot) -> Void)? = nil
   @Environment(\.colorScheme) private var colorScheme
 
+  private var previewGeometry: KeyboardGeometry {
+    skin.design?.iosLayout?.applying(to: layout) ?? layout
+  }
+
+  private var basePreviewPadding: NSDirectionalEdgeInsets {
+    NSDirectionalEdgeInsets(top: 7, leading: 7, bottom: drawsHomeIndicator ? 0 : 7, trailing: 7)
+  }
+
+  private var previewPadding: NSDirectionalEdgeInsets {
+    skin.design?.iosLayout?.applying(to: basePreviewPadding) ?? basePreviewPadding
+  }
+
+  private var keysWidth: CGFloat { 390 - previewPadding.leading - previewPadding.trailing }
+  private var skinKeySpacing: CGFloat? { skin.design?.iosLayout?.keySpacing.map { CGFloat($0) } }
+
   private func color(_ value: UIColor) -> Color {
     Color(uiColor: resolved(value))
   }
@@ -65,15 +80,18 @@ struct KeyboardSkinPreview: View {
 
   /// 画布高度：设计稿高度加上用户拖出的高度调整；画顶部数字行时再加一排字母行和一道行距，字母键的大小因此不变，就像键盘打开数字行时整块变高一排。
   private var canvasHeight: CGFloat {
-    let height: CGFloat = referenceHeight + heightAdjustment
+    let rowGaps: CGFloat = topStrip == .hidden ? 3 : 4
+    let rowDelta = rowGaps * CGFloat(previewGeometry.rowSpacing - layout.rowSpacing)
+    let padDelta = previewPadding.top + previewPadding.bottom - basePreviewPadding.top - basePreviewPadding.bottom
+    let height: CGFloat = referenceHeight + heightAdjustment + rowDelta + padDelta
     guard letterLayer.numberRow else { return height }
-    let spacing = CGFloat(layout.rowSpacing)
+    let spacing = CGFloat(previewGeometry.rowSpacing)
     let strip: CGFloat = switch topStrip {
     case .candidates: Self.candidateStripHeight * stripScale + spacing
     case .toolbar, .reserved: Self.toolbarStripHeight * stripScale + spacing
     case .hidden: 0
     }
-    let padding = 7 + (drawsHomeIndicator ? Self.homeIndicatorHeight : 7)
+    let padding = previewPadding.top + previewPadding.bottom + (drawsHomeIndicator ? Self.homeIndicatorHeight : 0)
     // 底行以上三排字母行和它们之间两道行距的高度。
     let letters = height - padding - strip - spacing - Self.bottomRowHeight
     return height + max((letters - 2 * spacing) / 3, 0) + spacing
@@ -84,13 +102,11 @@ struct KeyboardSkinPreview: View {
   private static let toolbarStripHeight: CGFloat = 46
   private static let homeIndicatorHeight: CGFloat = 24
   private static let bottomRowHeight: CGFloat = 44
-  /// 按键区宽度：画布按 390 点宽画，左右各留 7 点。
-  private static let keysWidth: CGFloat = 390 - 14
   /// 14 键第三排两端的功能键宽度，与真实手机键盘保持一致。
   private static let letterGridEdgeWidth: CGFloat = 44
 
-  /// 26 键字母键宽度：第 1 排 10 个字母键在按键区里均分，三排字母键都取这个宽度，与真实键盘一致（第 3 排多出的宽度变成 ⇧/Z、M/⌫ 之间的空隙，而不是把字母键加宽）。键距跟随 `layout.keySpacing`。
-  private var letterKeyWidth: CGFloat { (Self.keysWidth - CGFloat(layout.keySpacing) * 9) / 10 }
+  /// 26 键字母键宽度：第 1 排 10 个字母键在按键区里均分，三排字母键都取这个宽度，与真实键盘一致（第 3 排多出的宽度变成 ⇧/Z、M/⌫ 之间的空隙，而不是把字母键加宽）。键距跟随 `previewGeometry.keySpacing`。
+  private var letterKeyWidth: CGFloat { (keysWidth - CGFloat(previewGeometry.keySpacing) * 9) / 10 }
 
   /// 工具栏图标和标志只随顶栏缩小、不随它放大。
   private var toolbarContentScale: CGFloat { min(1, stripScale) }
@@ -100,15 +116,16 @@ struct KeyboardSkinPreview: View {
   private var layoutTitle: String { nineKey ? "9 键" : letterGrid?.title ?? "26 键" }
 
   // Match the native nine-key sidebar proportions within the 390-point canvas.
-  private var nineKeySidebarWidth: CGFloat { (390 - 14) * layout.sidebarRatio }
+  private var nineKeySidebarWidth: CGFloat { keysWidth * previewGeometry.sidebarRatio }
 
   private var keyboard: some View {
     VStack(spacing: 0) {
-      VStack(spacing: layout.rowSpacing) {
+      VStack(spacing: previewGeometry.rowSpacing) {
         if topStrip != .hidden { strip }
         keys
       }
-      .padding(.horizontal, 7).padding(.top, 7).padding(.bottom, drawsHomeIndicator ? 0 : 7)
+      .padding(.horizontal, previewPadding.leading)
+      .padding(.top, previewPadding.top).padding(.bottom, previewPadding.bottom)
       if drawsHomeIndicator { homeIndicator }
     }
     .foregroundStyle(color(skin.keyForeground))
@@ -155,6 +172,7 @@ struct KeyboardSkinPreview: View {
       Image(systemName: "chevron.down").font(.system(size: 15 * toolbarContentScale, weight: .semibold))
         .frame(maxWidth: .infinity)
     }
+    .foregroundStyle(color(skin.panelForeground))
     .lineLimit(1)
     .frame(height: Self.toolbarStripHeight * stripScale)
   }
@@ -176,8 +194,8 @@ struct KeyboardSkinPreview: View {
   /// 字母层的框架、顶部数字行和底行，按用户在「按键布局」里选的样式（`keyLayout`）和中/英键、逗号句号、符号键盘设置排，与键盘取自同一张表（`KeyboardPreviewLetterLayer`）。
   private var letterLayer: KeyboardPreviewLetterLayer {
     KeyboardPreviewLetterLayer(nineKey: nineKey, letterGrid: letterGrid != nil, style: keyLayout,
-                               language: layout.showsBottomLanguage, nineKeyZero: nineKeyZero,
-                               hidePunctuation: layout.hidesPunctuation, hideSymbol: layout.hidesSymbol)
+                               language: previewGeometry.showsBottomLanguage, nineKeyZero: nineKeyZero,
+                               hidePunctuation: previewGeometry.hidesPunctuation, hideSymbol: previewGeometry.hidesSymbol)
   }
 
   /// 带工具栏或不带顶栏的 26 键与 14/18 键缩略图照设计稿画底行键面：空格上是麦克风和方案名，回车是图标；候选行变体和九键写「空格」「换行」。
@@ -190,7 +208,7 @@ struct KeyboardSkinPreview: View {
       nineKeyTallReturn(layer)
     } else {
       letterBlock(layer)
-      bottomRow(layer.bottomRow, width: Self.keysWidth)
+      bottomRow(layer.bottomRow, width: keysWidth)
     }
   }
 
@@ -198,14 +216,14 @@ struct KeyboardSkinPreview: View {
   @ViewBuilder
   private func letterBlock(_ layer: KeyboardPreviewLetterLayer) -> some View {
     if nineKey {
-      HStack(spacing: 6) {
+      HStack(spacing: skinKeySpacing ?? 6) {
         nineKeySidebar(layer.nineKeySidebar)
         nineKeyGrid
         nineKeyControls(layer.nineKeyControls)
       }.frame(maxHeight: .infinity)
     } else if letterGrid == .eighteenKey {
       GeometryReader { proxy in
-        VStack(spacing: layout.rowSpacing) {
+        VStack(spacing: previewGeometry.rowSpacing) {
           if layer.numberRow { numberRow }
           ForEach(Array(EighteenKeyLayout.rows.enumerated()), id: \.offset) { index, keys in
             letterGridPreviewRow(keys, index: index, width: proxy.size.width, eighteen: true)
@@ -213,20 +231,20 @@ struct KeyboardSkinPreview: View {
         }
       }.frame(maxHeight: .infinity)
     } else if letterGrid == .fourteenKey {
-      VStack(spacing: layout.rowSpacing) {
+      VStack(spacing: previewGeometry.rowSpacing) {
         if layer.numberRow { numberRow }
         ForEach(Array(FourteenKeyLayout.rows.enumerated()), id: \.offset) { index, keys in
           letterGridPreviewRow(keys, index: index, width: nil, eighteen: false)
         }
       }.frame(maxHeight: .infinity)
     } else {
-      VStack(spacing: layout.rowSpacing) {
+      VStack(spacing: previewGeometry.rowSpacing) {
         if layer.numberRow { numberRow }
         // 第一行在皮肤页（letterHints）画数字角标 1–0；按键布局页（onLetterTap）画真实角标符号。
         letterRow(Array("qwertyuiop").map(String.init),
                   hints: letterHints ? Array("1234567890").map(String.init) : nil)
-        letterRow(Array("asdfghjkl").map(String.init)).padding(.horizontal, 376 * layout.letterInsetRatio)
-        HStack(spacing: CGFloat(layout.keySpacing)) {
+        letterRow(Array("asdfghjkl").map(String.init)).padding(.horizontal, keysWidth * previewGeometry.letterInsetRatio)
+        HStack(spacing: CGFloat(previewGeometry.keySpacing)) {
           key("⇧", function: true).frame(width: Self.letterGridEdgeWidth)
           Spacer(minLength: 0)
           letterRow(Array("zxcvbnm").map(String.init), keyWidth: letterKeyWidth)
@@ -245,17 +263,18 @@ struct KeyboardSkinPreview: View {
     let firstTotal = first.reduce(CGFloat.zero) { $0 + keyLayout.letterWidths.weight(for: $1.letters) }
     let currentTotal = keys.reduce(CGFloat.zero) { $0 + keyLayout.letterWidths.weight(for: $1.letters) }
     let rest = varied ? max(0, (firstTotal - currentTotal) / 2) : 0
-    let totalWidth = width ?? Self.keysWidth
-    let unit = (totalWidth - 5 * CGFloat(first.count - 1)) / firstTotal
-    let gapCorrection = varied ? -CGFloat(max(0, first.count - keys.count)) * 5 / 2 : 0
+    let totalWidth = width ?? keysWidth
+    let spacing = skinKeySpacing ?? 5
+    let unit = (totalWidth - spacing * CGFloat(first.count - 1)) / firstTotal
+    let gapCorrection = varied ? -CGFloat(max(0, first.count - keys.count)) * spacing / 2 : 0
     let spacerWidth = max(0, rest * unit + gapCorrection)
     let equalEdgeWidth = Self.letterGridEdgeWidth
     let edgeWidth = varied ? spacerWidth : equalEdgeWidth
     let cells = (index == 2 ? ["符"] : []) + keys.map(\.face) + (index == 2 ? ["⌫"] : [])
     let fixedEdges = index == 2 && !eighteen ? 2 * equalEdgeWidth : 0
-    let equalUnit = (totalWidth - 5 * CGFloat(cells.count - 1) - fixedEdges)
+    let equalUnit = (totalWidth - spacing * CGFloat(cells.count - 1) - fixedEdges)
       / CGFloat(eighteen && index == 2 ? cells.count : keys.count)
-    HStack(spacing: 5) {
+    HStack(spacing: spacing) {
       if index < 2 && varied && rest > 0 { Color.clear.frame(width: spacerWidth) }
       ForEach(Array(cells.enumerated()), id: \.offset) { cellIndex, face in
         let isEdge = index == 2 && (cellIndex == 0 || cellIndex == cells.count - 1)
@@ -278,14 +297,14 @@ struct KeyboardSkinPreview: View {
 
   /// 九键左侧的标点栏，标点自上而下各占一格。
   private func nineKeySidebar(_ marks: [String]) -> some View {
-    VStack(spacing: 5) {
+    VStack(spacing: skin.design?.iosLayout?.rowSpacing ?? 5) {
       ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in key(mark) }
     }.frame(width: nineKeySidebarWidth)
   }
 
   // Same frame as the keyboard's pinyin grid: key 1 opens symbols, the right column holds ⌫, the syllable separator and the closing mark.
   private var nineKeyGrid: some View {
-    VStack(spacing: layout.rowSpacing) {
+    VStack(spacing: previewGeometry.rowSpacing) {
       row(["@#", "ABC", "DEF"])
       row(["GHI", "JKL", "MNO"])
       row(["PQRS", "TUV", "WXYZ"])
@@ -294,7 +313,7 @@ struct KeyboardSkinPreview: View {
 
   /// 九键右列在九宫格旁的几格，都画成功能键。
   private func nineKeyControls(_ titles: [String]) -> some View {
-    VStack(spacing: layout.rowSpacing) {
+    VStack(spacing: previewGeometry.rowSpacing) {
       ForEach(Array(titles.enumerated()), id: \.offset) { _, title in key(title, function: true) }
     }.frame(width: nineKeySidebarWidth)
   }
@@ -302,11 +321,12 @@ struct KeyboardSkinPreview: View {
   /// 九键「右侧大回车」：符号栏下方是 符，九宫格下方是底行中间几格，右列 ⌫ 和分词下面的回车从第三行一直伸到底行，与键盘和「按键布局」页的画法相同。整块占九宫格加底行的高度，回车的高度是一排九宫格、一道行距和底行之和。
   private func nineKeyTallReturn(_ layer: KeyboardPreviewLetterLayer) -> some View {
     let side = nineKeySidebarWidth
-    let gridWidth = Self.keysWidth - side * 2 - 6 * 2
-    let spacing = CGFloat(layout.rowSpacing)
+    let keySpacing = skinKeySpacing ?? 6
+    let gridWidth = keysWidth - side * 2 - keySpacing * 2
+    let spacing = CGFloat(previewGeometry.rowSpacing)
     return GeometryReader { proxy in
       let rowHeight = max((proxy.size.height - Self.bottomRowHeight - spacing * 3) / 3, 0)
-      HStack(alignment: .top, spacing: 6) {
+      HStack(alignment: .top, spacing: keySpacing) {
         VStack(spacing: spacing) {
           nineKeySidebar(layer.nineKeySidebar)
           if let symbols = layer.bottomRow.first { bottomKey(symbols.slot).frame(height: Self.bottomRowHeight) }
@@ -329,7 +349,7 @@ struct KeyboardSkinPreview: View {
 
   /// 一排按份额分宽的底行键：`width` 扣掉键距后按 `TouchBottomRowLayout` 的份额分给各键。
   private func bottomRow(_ keys: [TouchBottomRowLayout.Key], width: CGFloat) -> some View {
-    let spacing: CGFloat = miniatureBottomRow ? 5 : 6
+    let spacing: CGFloat = skinKeySpacing ?? (miniatureBottomRow ? 5 : 6)
     let total = keys.reduce(0) { $0 + $1.weight }
     let unit = total > 0 ? max(width - spacing * CGFloat(max(keys.count - 1, 0)), 0) / total : 0
     return HStack(spacing: spacing) {
@@ -391,7 +411,7 @@ struct KeyboardSkinPreview: View {
 
   /// 一行等宽按键；`hints` 每个键各有一个时，把角标提示和对应标题配对。
   private func row(_ titles: [String], hints: [String] = []) -> some View {
-    HStack(spacing: CGFloat(layout.keySpacing)) {
+    HStack(spacing: CGFloat(previewGeometry.keySpacing)) {
       ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
         key(title, hint: index < hints.count ? hints[index] : nil)
       }
@@ -402,7 +422,7 @@ struct KeyboardSkinPreview: View {
   /// 可点；否则保持纯展示——皮肤页只给第一行画 `hints` 里的数字角标，其余行不画。键面字母显示大写，与真实键盘一致。
   /// `keyWidth` 给定时每个字母键固定成这个宽度（第 3 排 7 键与第 1 排 10 键等宽），不给定时整行均分。
   private func letterRow(_ titles: [String], hints: [String]? = nil, keyWidth: CGFloat? = nil) -> some View {
-    HStack(spacing: CGFloat(layout.keySpacing)) {
+    HStack(spacing: CGFloat(previewGeometry.keySpacing)) {
       ForEach(Array(titles.enumerated()), id: \.offset) { index, title in
         let lower = title.lowercased()
         // 可点（按键布局页）时画真实符号；否则只画显式传入的数字角标，与原来的展示行为一致。

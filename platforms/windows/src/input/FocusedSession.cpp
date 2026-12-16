@@ -729,9 +729,9 @@ std::optional<PendingReply> FocusedSession::configured_key(
   return result;
 }
 void FocusedSession::refresh_field_traits() {
-  // 全屏应用在前台（游戏、视频、演示，用户没想在那里听打字声）作为 FULLSCREEN 交给核心：声音和背景音乐静音，特效和连击照常。
-  const bool fullscreen = fullscreen_check_ ? fullscreen_check_() : foreground_is_fullscreen(GetForegroundWindow());
-  session_.set_field_traits(server_field_traits(tip_field_traits_, fullscreen));
+  // 真正全屏时向核心报告 FULLSCREEN，静音同时保留打字特效和连击。
+  const bool mute_audio = fullscreen_check_ ? fullscreen_check_() : foreground_mutes_typing_audio(GetForegroundWindow());
+  session_.set_field_traits(server_field_traits(tip_field_traits_, mute_audio));
 }
 void FocusedSession::set_field_traits(uint32_t traits) {
   check_thread();

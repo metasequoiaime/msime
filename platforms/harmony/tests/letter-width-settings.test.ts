@@ -107,4 +107,15 @@ for (const reply of [
   check(store.write("varied").error.length > 0 && writes === 0, "无效快照不能写回空设置");
 }
 
+{
+  const f = fixture();
+  check(!f.store.read().doubleSpacePeriod && f.writes() === 0, "旧文档双击空格默认关闭");
+  check(f.store.write("varied").mode === "varied", "先保存独立的键宽选择");
+  check(f.store.writeDoubleSpacePeriod(true).doubleSpacePeriod, "可以启用双击空格");
+  const reopened = f.reopen().read();
+  check(reopened.doubleSpacePeriod && reopened.mode === "varied", "重开回读并保留键宽");
+  f.conflict();
+  check(f.store.writeDoubleSpacePeriod(false).doubleSpacePeriod, "保存冲突时回读已启用状态");
+}
+
 console.log("鸿蒙原生宽窄设置：默认回读、单字段保存、重开、并发与失败边界通过");
