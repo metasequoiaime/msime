@@ -61,6 +61,12 @@ pub enum Action {
         points: Vec<GlidePoint>,
         bilingual: bool,
     },
+    /// 有分号韵母键的双拼滑行。
+    GlideWithFinalKey {
+        keyboard: Box<GlideKeyboard>,
+        semicolon: (f32, f32),
+        points: Vec<GlidePoint>,
+    },
     SelectHighlighted,
     Finish,
     /// 焦点即将离开，宿主替用户结束组字（命令 20）。同 [`Action::Finish`]，只有一处不同：高亮行是插件指令行（来源 14）时原样上屏预编辑串（`/uuid`），因为这一次用户没在看候选窗。按键结束（`Finish`、标点）照旧上屏高亮行，和 `/rq` 一致。
@@ -157,6 +163,8 @@ pub struct Runtime<E: InputEngine = Session> {
     pub(crate) escape_keeps_selected_word: bool,
     /// 左右方向键在光标已经停在输入串端点、编辑器动不了它时改成移动候选高亮（偏好 `navigation.left_right`）。和 `backspace_reverts_selection` 一样是宿主状态：判断在 runtime 里做，宿主只照常发光标命令。
     pub(crate) left_right_navigation: bool,
+    /// 空闲联想期间是否用空格选择高亮候选。
+    prediction_space_selects: bool,
     /// 候选窗是竖排：左右键与候选的排列方向垂直，只编辑输入串，`left_right_navigation` 不接管。由 host-api 按偏好 `candidate_layout` 设，只有桌面宿主会是竖排，触屏的候选栏总是横排。
     pub(crate) vertical_candidates: bool,
     /// 中文状态下首页最多展示几个英文候选（`mixed_input.first_page_count`，1–3）：在线座位整理时英文组在头段的留位数，第一行总能留位。
@@ -533,6 +541,11 @@ pub fn score_settled_rerank(mut request: SettledRerankRequest) -> SettledRerankS
 }
 
 impl Runtime<Session> {
+    /// 当前联想仍可选，选择后按新偏好决定是否继续续词。
+    pub fn set_prediction_once(&mut self, once: bool) {
+        self.engine.set_prediction_once(once);
+    }
+
     /// 打开或关闭云候选固定席位；宿主偏好变化时立即刷新当前组字。
     pub fn set_cloud_candidates_enabled(&mut self, enabled: bool) -> Result<(), RuntimeError> {
         if self.engine.cloud_candidates_enabled() == enabled {
@@ -967,6 +980,11 @@ impl<E: InputEngine> Runtime<E> {
         self.escape_keeps_selected_word = enabled;
     }
 
+    /// 只改变联想时空格的路由，正在组字时仍可用空格选词。
+    pub fn set_prediction_space_selects(&mut self, enabled: bool) {
+        self.prediction_space_selects = enabled;
+    }
+
     /// 左右键的候选回退（`navigation.left_right`）：只影响左右键这一次怎么解释，不动组字状态，也不重建 Engine。
     pub fn set_left_right_navigation(&mut self, enabled: bool) {
         self.left_right_navigation = enabled;
@@ -1298,6 +1316,7 @@ impl<E: InputEngine> Runtime<E> {
             backspace_reverts_selection: true,
             escape_keeps_selected_word: false,
             left_right_navigation: false,
+            prediction_space_selects: true,
             english_first_page_count: 1,
             vertical_candidates: false,
             phrase_prefix: String::new(),
@@ -1801,7 +1820,7 @@ impl<E: InputEngine> Runtime<E> {
         self.engine.pending_suffix()
     }
 
-    /// 换触屏的组码网格。九键要求全拼或注音，14 键要求全拼或五笔，十八键和九键双拼要求全拼，双拼 14 键和 18 键要求双拼；方案不符报 `InvalidNineKeyScheme`，组字中切换报 `CompositionActive`。
+    /// 换触屏的组码网格。九键要求全拼、注音或粤拼，14 键要求全拼或五笔，十八键和九键双拼要求全拼，双拼 14 键和 18 键要求双拼；方案不符报 `InvalidNineKeyScheme`，组字中切换报 `CompositionActive`。
     pub fn set_key_grid(&mut self, grid: Option<KeyGrid>) -> Result<(), RuntimeError> {
         let scheme = scheme_type(self.cached.scheme);
         let supported = match grid {
@@ -1895,6 +1914,10 @@ impl<E: InputEngine> Runtime<E> {
             // 暂存词段后不开放新模式；Tab 仅在剩余拼写能接收末尾辅助码时由引擎公布。
             spelling_symbols: if self.phrase_prefix.is_empty() || self.cached.local_mode != "none" {
                 self.cached.spelling_symbols.clone()
+            } else if self.grid_spells_helpcode_slash(b'/')
+                && self.cached.spelling_symbols.contains('/')
+            {
+                "/".into()
             } else if self.cached.spelling_symbols.contains('\t') {
                 "\t".to_owned()
             } else {
@@ -3809,7 +3832,9 @@ impl<E: InputEngine> Runtime<E> {
     fn punctuation(&mut self, value: u8) -> Result<EngineResult, RuntimeError> {
         // A symbol the Engine spells with (an operator in the expression mode) or opens a mode with (`/` with nothing composed) is input, whichever route the host chose for the key: finishing first would commit the half-typed spelling. A phrase still being held is a composition too, and the mark has to end it rather than open a mode after it.
         if self.cached.spelling_symbols.as_bytes().contains(&value)
-            && (self.cached.local_mode != "none" || self.phrase_prefix.is_empty())
+            && (self.cached.local_mode != "none"
+                || self.phrase_prefix.is_empty()
+                || self.grid_spells_helpcode_slash(value))
         {
             return self.engine.character(value, false);
         }
@@ -3822,6 +3847,14 @@ impl<E: InputEngine> Runtime<E> {
             return self.engine.punctuation(value);
         }
         self.finish_with_punctuation(value)
+    }
+
+    fn grid_spells_helpcode_slash(&self, value: u8) -> bool {
+        value == b'/'
+            && matches!(
+                self.cached.key_grid,
+                Some(KeyGrid::FourteenKeyShuangpin(_) | KeyGrid::EighteenKeyShuangpin(_))
+            )
     }
 
     /// 从宿主高亮的那一行结束组字，再把标点接在后面：普通标点键走到最后就是这一步，撤回 `/` 转出来的超级简拼之后的 `//` 也直接走这一步（`jianpin_slash`）。
@@ -3896,7 +3929,9 @@ impl<E: InputEngine> Runtime<E> {
                     .is_some_and(|scheme| !scheme.opens_table_modes())
                     || (!self.cached.editing_text.is_empty()
                         && !matches!(value, b'/' | b'@' | b'.' | b':'))));
-        if spells && self.cached.spelling_symbols.as_bytes().contains(&value) {
+        if (spells || self.grid_spells_helpcode_slash(value))
+            && self.cached.spelling_symbols.as_bytes().contains(&value)
+        {
             return self.engine.character(value, false);
         }
         if value == b'\'' && self.engine.takes_local_separator() {
@@ -3975,28 +4010,35 @@ impl<E: InputEngine> Runtime<E> {
         {
             return Ok(self.transition(empty_result(true)));
         }
-        // 空闲联想没有可编辑的组字；导航键清掉建议后交还编辑器，不能沿用普通候选的高亮导航。
-        if self.cached.prediction
+        // Android 空格通常走选中高亮命令，也可能走字符入口。关闭选词时与导航键一样，
+        // 先让联想候选失效，再交回宿主按普通空格处理（含全角转换）。
+        let pass_space = !self.prediction_space_selects
             && matches!(
                 &action,
-                Action::NextCandidate
-                    | Action::PreviousCandidate
-                    | Action::NextPage
-                    | Action::PreviousPage
-                    | Action::FirstCandidate
-                    | Action::FirstCandidateOrHome
-                    | Action::LastCandidate
-                    | Action::Command(
-                        Command::MoveLeft
-                            | Command::MoveRight
-                            | Command::MoveHome
-                            | Command::MoveEnd
-                            | Command::ConversionLeft
-                            | Command::ConversionRight
-                    )
-                    | Action::SegmentMoveLeft
-                    | Action::SegmentMoveRight
-            )
+                Action::SelectHighlighted | Action::Character { value: b' ', .. }
+            );
+        if self.cached.prediction
+            && (pass_space
+                || matches!(
+                    &action,
+                    Action::NextCandidate
+                        | Action::PreviousCandidate
+                        | Action::NextPage
+                        | Action::PreviousPage
+                        | Action::FirstCandidate
+                        | Action::FirstCandidateOrHome
+                        | Action::LastCandidate
+                        | Action::Command(
+                            Command::MoveLeft
+                                | Command::MoveRight
+                                | Command::MoveHome
+                                | Command::MoveEnd
+                                | Command::ConversionLeft
+                                | Command::ConversionRight
+                        )
+                        | Action::SegmentMoveLeft
+                        | Action::SegmentMoveRight
+                ))
         {
             self.advance()?;
             self.engine.command(Command::Cancel)?;
@@ -4283,6 +4325,7 @@ impl<E: InputEngine> Runtime<E> {
                 if value != b'\t'
                     && !self.phrase_prefix.is_empty()
                     && self.cached.local_mode == "none"
+                    && !self.grid_spells_helpcode_slash(value)
                     && self.cached.spelling_symbols.as_bytes().contains(&value) =>
             {
                 self.punctuation(value)
@@ -4447,6 +4490,13 @@ impl<E: InputEngine> Runtime<E> {
                     self.engine.glide(keyboard, points)
                 }
             }
+            Action::GlideWithFinalKey {
+                ref keyboard,
+                semicolon,
+                ref points,
+            } => self
+                .engine
+                .glide_with_final_key(keyboard, semicolon, points),
             // A scheme that spells with Space lists it among its spelling symbols (Zhuyin's first tone, or opening its list with no syllable pending), and then the Space command is that key rather than a pick of the highlighted row.
             Action::SelectHighlighted
                 if self.cached.spelling_symbols.as_bytes().contains(&b' ') =>

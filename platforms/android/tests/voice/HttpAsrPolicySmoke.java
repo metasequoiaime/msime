@@ -155,6 +155,12 @@ public final class HttpAsrPolicySmoke {
                 .equals("multipart/form-data; boundary=" + boundary)
                 && HttpAsrPolicy.contentType("chat_audio", boundary).equals("application/json"),
             "each format declares its own content type");
+        String gemini = new String(HttpAsrPolicy.chatAudioWavBody("fixture", new byte[] {'R', 'I', 'F', 'F'}),
+            java.nio.charset.StandardCharsets.UTF_8);
+        check(HttpAsrPolicy.supported("chat_audio_wav")
+                && HttpAsrPolicy.contentType("chat_audio_wav", boundary).equals("application/json")
+                && gemini.contains("转写") && gemini.contains("\"format\":\"wav\",\"data\":\"UklGRg==\"")
+                && !gemini.contains("data:audio/"), "Gemini 需要纯 Base64 和 WAV 格式");
         String chat = new String(HttpAsrPolicy.chatAudioBody("qwen3-asr-flash", new byte[] {'R', 'I', 'F', 'F'}),
             StandardCharsets.UTF_8);
         check(chat.equals("{\"model\":\"qwen3-asr-flash\",\"stream\":false,\"messages\":[{\"role\":\"user\","

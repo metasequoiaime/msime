@@ -37,7 +37,7 @@ enum KeyboardLayoutPreference {
   static let nineKeyFlickThresholdDocumentKey = "touch_nine_key_flick_threshold"
   static let nineKeyFlickThresholdKey = "keyboard.gesture.nineKeyFlickThreshold"
   static let nineKeyFlickThresholdDefault: Double = 24
-  static let nineKeyFlickThresholdRange: ClosedRange<Double> = 14...48
+  static let nineKeyFlickThresholdRange: ClosedRange<Double> = 14...64
   static let nineKeyFlickThresholdStep: Double = 2
   static var nineKeyFlickThreshold: Double {
     get { spacing(key: nineKeyFlickThresholdKey, fallback: nineKeyFlickThresholdDefault, range: nineKeyFlickThresholdRange) }
@@ -1103,8 +1103,8 @@ enum BottomKeySwipePreference {
 }
 
 struct KeyboardGeometry: Equatable {
-  let keySpacing: Double
-  let rowSpacing: Double
+  var keySpacing: Double
+  var rowSpacing: Double
   var sidebarRatio: Double { 0.14 }
   /// 手机的中间字母行在两侧各缩进按键区的这一比例，约半个键宽，让九个键像设计稿那样居中排在上一行十个键的下方。
   var letterInsetRatio: Double { 0.05 }

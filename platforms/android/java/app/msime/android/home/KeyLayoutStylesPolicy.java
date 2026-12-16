@@ -93,7 +93,7 @@ public final class KeyLayoutStylesPolicy {
             case QUANPIN, CANTONESE, CANTONESE_SHUANGPIN -> Kind.TWENTY_SIX;
             case WUBI -> "fourteen_key".equals(wubiLayout) ? Kind.FOURTEEN : Kind.TWENTY_SIX;
             case QUANPIN_FOURTEEN_KEY, QUANPIN_EIGHTEEN_KEY -> Kind.FOURTEEN;
-            case QUANPIN_NINE_KEY, NINE_KEY_SHUANGPIN, STROKE -> Kind.NINE;
+            case QUANPIN_NINE_KEY, NINE_KEY_SHUANGPIN, CANTONESE_NINE_KEY, STROKE -> Kind.NINE;
             default -> null;
         };
     }

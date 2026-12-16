@@ -69,8 +69,10 @@ private final class FakeDocument: @unchecked Sendable {
         "revision": revision,
         "controls": [
           ["key": "quanpin_helpcode.component_filter_backtick", "offered": backtickOffered, "enabled": backtickOffered],
+          ["key": "candidate_correction_display", "offered": true, "enabled": true],
           ["key": "keybindings.shift_tap_uppercase_english", "offered": true,
            "enabled": (preferences["keybindings"] as? [String: Any])?["switch_language_shift"] as? Bool ?? true],
+          ["key": "keybindings.shift_tap_select_candidates", "offered": true, "enabled": true],
           ["key": "keybindings.symbol_panel_left_option_hold", "offered": true, "enabled": true],
           ["key": "preserve_english_punctuation", "offered": offered, "enabled": offered],
           ["key": "update_auto_download", "offered": offered, "enabled": offered],
@@ -129,8 +131,10 @@ private final class FakeDocument: @unchecked Sendable {
     try await testRejectedWriteShowsStoredValue()
     try await testExternalChangesAndQueuedWrites()
     try await testShiftTapUppercaseEnglish()
+    try await testShiftTapSelectCandidates()
     try await testLeftOptionHold()
     try await testComponentFilterBacktick()
+    await testCandidateCorrectionDisplay()
     try await testUpdateAutoDownload()
     try await testAddSelectedWordHotkey()
     testHotkeyChordNames()
@@ -273,6 +277,23 @@ private final class FakeDocument: @unchecked Sendable {
     check(settings.controls?.control(key)?.enabled == true, "turning Shift switching back on enables the row again")
   }
 
+  @MainActor static func testShiftTapSelectCandidates() async throws {
+    let document = FakeDocument()
+    document.externalPatch(["keybindings": ["switch_language_shift": false]])
+    let settings = store(document)
+    await settings.reload()
+    let key = SettingsKey.shiftTapSelectCandidates
+    check(settings.controls?.control(key)?.enabled == true, "candidate selection can be enabled with Shift switching off")
+    check(settings.value(key) == nil, "older preferences leave candidate selection off")
+    document.clearCalls()
+    let saved = await settings.write(key, true).value
+    check(saved, "turning it on was saved")
+    let patch = document.calls.first { $0.entry == .preferencesPatch }?.request["patch"] as? [String: Any]
+    check(NSDictionary(dictionary: patch ?? [:]).isEqual(to: ["keybindings": ["shift_tap_select_candidates": true]]), "the patch carries only this key")
+    check(settings.value(SettingsKey.shiftTapUppercaseEnglish) as? Bool == false, "uppercase remains off")
+    check(settings.value("keybindings.switch_language_shift") as? Bool == false, "Shift mode switching remains off")
+  }
+
   /// #11859：出厂关，文档里没有这个键时按关显示；改动只写 `keybindings` 里这一个键，别的切换键和大写英文开关保留；关掉单按 Shift 切换不影响这一行；关掉时写的是 `false` 而不是删键。
   @MainActor static func testLeftOptionHold() async throws {
     let document = FakeDocument()
@@ -280,7 +301,7 @@ private final class FakeDocument: @unchecked Sendable {
     await settings.reload()
     let key = SettingsKey.symbolPanelLeftOptionHold
     check(key == "keybindings.symbol_panel_left_option_hold", "the key matches controls.rs")
-    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, key, SettingsKey.addSelectedWord,
+    check(NativeSettingsPage.keys.keys == [SettingsKey.shiftTapUppercaseEnglish, SettingsKey.shiftTapSelectCandidates, key, SettingsKey.addSelectedWord,
                                          SettingsKey.openLocalClipboard, SettingsKey.openCloudClipboard],
           "the rows belong to the keys group, Shift first, the hotkeys last")
     guard let row = settings.controls?.control(key) else { return check(false, "Rust lists the row") }
@@ -363,6 +384,24 @@ private final class FakeDocument: @unchecked Sendable {
     await settings.refreshIfChanged()
     check(page.autoDownload.wrappedValue, "another process turning it on shows on the switch")
     check(UpdatesPage.autoDownloadInfo.contains("设置窗口开着时生效"), "the note says it only works while the settings window is open")
+  }
+
+  @MainActor static func testCandidateCorrectionDisplay() async {
+    let document = FakeDocument()
+    let settings = store(document)
+    await settings.reload()
+    let key = SettingsKey.candidateCorrectionDisplay
+    guard let controls = settings.controls else { return check(false, "the input controls were loaded") }
+    check(NativeSettingsPage.input.keys.contains(key) && controls.offers(key), "the row belongs to input settings")
+    let selection = InputPage(store: settings, controls: controls).correctionDisplay
+    check(selection.wrappedValue == "full", "a missing key displays complete annotation")
+    selection.wrappedValue = "marker"
+    selection.wrappedValue = "hidden"
+    _ = await settings.write("smart_punctuation", true).value
+    check(selection.wrappedValue == "hidden" && document.current.preferences[key] as? String == "hidden", "the latest selection is saved")
+    selection.wrappedValue = "full"
+    _ = await settings.write("smart_punctuation", true).value
+    check(selection.wrappedValue == "full" && document.current.preferences[key] == nil, "the default clears only the display preference")
   }
 
   /// #11949：录到的组合键先经 Rust 试写，通过才写进 `keybindings.add_selected_word`，补丁只带这一个键；冲突和不合法的组合键给出与 Windows 相同的提示、文档不变；Esc 什么也不做；Delete 清除时删掉这个键，别的切换键保留；试写带上当前文档的切换键和 Ctrl+F9 语音键开关。
@@ -526,6 +565,7 @@ private final class FakeDocument: @unchecked Sendable {
         "controls": [
           ["key": "quanpin_helpcode.component_filter_backtick", "offered": backtick, "enabled": backtick],
           ["key": "keybindings.shift_tap_uppercase_english", "offered": keys, "enabled": false],
+          ["key": "keybindings.shift_tap_select_candidates", "offered": keys, "enabled": keys],
           ["key": "keybindings.symbol_panel_left_option_hold", "offered": keys, "enabled": false],
           ["key": "preserve_english_punctuation", "offered": punctuation, "enabled": punctuation],
           ["key": "update_auto_download", "offered": updates, "enabled": true],

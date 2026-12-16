@@ -241,6 +241,18 @@
       "value": "保存失败或设置已变化，请重试"
     },
     {
+      "name": "settings_double_space_period",
+      "value": "双击空格输入句号"
+    },
+    {
+      "name": "settings_double_space_period_accessibility_help",
+      "value": "双击空格输入句号的说明：没有组字时，快速点两次空格输入句号。中文输入「。」，英文输入句点和空格。开启后，点按空格会收起上屏后的联想。"
+    },
+    {
+      "name": "settings_double_space_period_help",
+      "value": "没有组字时，快速点两次空格输入句号。中文输入「。」，英文输入句点和空格。开启后，点按空格会收起上屏后的联想。"
+    },
+    {
       "name": "settings_letter_widths",
       "value": "14/18 键字母宽度"
     },
@@ -278,7 +290,7 @@
     },
     {
       "name": "settings_flick_distance_invalid",
-      "value": "滑动距离须为 14–48 之间的偶数"
+      "value": "滑动距离须为 14–64 之间的偶数"
     },
     {
       "name": "settings_shuangpin_help",

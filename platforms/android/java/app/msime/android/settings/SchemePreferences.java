@@ -22,7 +22,16 @@ public final class SchemePreferences {
         String scheme = InputViewValuePolicy.textOr(preferences, "scheme", edition.defaultScheme());
         String profile = InputViewValuePolicy.textOr(preferences, "shuangpin_profile", "xiaohe");
         String touchLayout = InputViewValuePolicy.textOr(preferences, "touch_keyboard_layout", "twenty_six_key");
-        return KeyboardScheme.fromPreferences(scheme, profile, touchLayout, edition);
+        KeyboardScheme applied = KeyboardScheme.fromPreferences(scheme, profile, touchLayout, edition);
+        if (applied != KeyboardScheme.CANTONESE_NINE_KEY) return applied;
+
+        // 旧文档可能从别的方案留下九键布局，按 Host API 的规则核对粤拼九键是否已启用。
+        JSONObject schemes = preferences == null ? null : preferences.optJSONObject("touch_keyboard_schemes");
+        String selected = InputViewValuePolicy.textOr(schemes, "selected", null);
+        String nineKey = KeyboardScheme.CANTONESE_NINE_KEY.preferenceId();
+        if (nineKey.equals(selected)) return applied;
+        List<String> enabled = enabledIds(preferences);
+        return selected == null && enabled != null && enabled.contains(nineKey) ? applied : KeyboardScheme.CANTONESE;
     }
 
     /** 键盘方案列表 `touch_keyboard_schemes.enabled` 的原样内容（跳过 null 项），交给 {@link KeyboardScheme#enabledFromPreferenceIds}；没有存过列表时为 null。 */

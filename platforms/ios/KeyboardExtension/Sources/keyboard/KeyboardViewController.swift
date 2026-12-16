@@ -210,6 +210,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var spaceVoiceEnabled = true
   /// 「空格确认」（`SpaceConfirmPreference.isEnabled`）的开关，每次键盘出现时读一次。
   private var spaceConfirmEnabled = true
+  private var doubleSpacePeriod = DoubleSpacePeriodGesture()
   /// 「滑动输入符号」（`KeyboardLayoutPreference.swipeSymbols`）的开关，每次键盘出现时读一次，再交给每个字母键。
   private var swipeSymbolsEnabled = true
   private var swipeSymbolsDirection: KeyboardLayoutPreference.SwipeDirection = .up
@@ -484,7 +485,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var japaneseConversionIndex: Int?
   /// 「空格确认」关闭时，按空格在候选条上高亮选中的候选下标；组字变化或确认后清零。
   private var spaceSelectedCandidateIndex: Int?
-  private(set) var isChineseMode = true
+  private(set) var isChineseMode = true {
+    didSet { if oldValue != isChineseMode { doubleSpacePeriod.reset() } }
+  }
   /// 经功能菜单「手写」进入手写前的方案和中英状态，再点一次这个图块回到它们（#9703）；经其他途径换方案时清掉，那时离开手写按 `InputSchemePreference.handwritingReturn` 取第一个不是手写的方案。
   private var schemeBeforeHandwriting: ChineseInputScheme?
   private var englishBeforeHandwriting = false
@@ -500,6 +503,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var inputContext = KeyboardInputContext()
   private(set) var inputScheme: ChineseInputScheme = .editionFallback {
     didSet {
+      if oldValue != inputScheme { doubleSpacePeriod.reset() }
       if (letterGrid(for: oldValue) == nil) != (letterGrid(for: inputScheme) == nil) {
         applyReadingRowPlacement()
       }
@@ -1515,6 +1519,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     closeKeyboardService()
     // 自己改动的回声：那次改动之后的组字仍是当前的组字。
     if ownEditEcho.isEcho(at: ProcessInfo.processInfo.systemUptime) { return }
+    doubleSpacePeriod.reset()
     // 会话在键盘出现前或收起后没有组字可结束；此时不能问已销毁的句柄，否则宿主的焦点回调会把「尚未准备完成」画出来。
     guard !session.dictionarySessionSuspended else { return }
     session.flushPendingCharacters()
@@ -1586,6 +1591,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
+    doubleSpacePeriod.reset()
     // 删除记录只在本次键盘显示期间有效：收起时不带着被删文本跨输入框/跨唤起存活。
     lastUndoDeletion = nil
     temporaryUndoVisible = false
@@ -1854,7 +1860,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     keyColumn.insertArrangedSubview(
       japaneseKeys, at: keyColumn.arrangedSubviews.firstIndex(of: handwriting) ?? keyColumn.arrangedSubviews.count)
     // The kana surface now has a dedicated punctuation row beneath the three kana rows.
-    japaneseHeight = japaneseKeys.heightAnchor.constraint(equalToConstant: Self.japaneseKeyBlockHeight)
+    japaneseHeight = japaneseKeys.heightAnchor.constraint(equalToConstant: themedJapaneseKeyBlockHeight)
     japaneseKeys.setComposing(hasComposition)
     updateSpaceKeyTitle()
     updateReturnKey()
@@ -2078,6 +2084,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     glideTrail.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     root.addSubview(glideTrail)
     glideGesture.isArmed = { [weak self] in self?.glideTypingArmed ?? false }
+    glideGesture.schemeIdentifier = { [weak self] in
+      guard let self else { return "" }
+      let profile = usesShuangpin ? ShuangpinCustomLayout.profile(in: session.sharedPreferences) : ""
+      return "\(inputScheme.rawValue):\(profile)"
+    }
     glideGesture.letterIndex = { [weak self, weak root] view in
       guard let self, let root else { return nil }
       var node: UIView? = view
@@ -2087,9 +2098,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       }
       return nil
     }
-    glideGesture.keyFrames = { [weak self, weak root] in
-      guard let self, let root else { return [] }
-      return glideLetterKeys.map { KeyAreaStackView.layoutFrame(of: $0, in: root) }
+    glideGesture.keyFrames = { [weak self] in
+      guard let self, let layout = currentKeyLayout else { return [] }
+      guard showsSemicolonKey else { return layout.letters }
+      guard let semicolon = layout.semicolon else { return [] }
+      return layout.letters + [semicolon]
     }
     glideGesture.onBegan = { [weak self, weak root] in
       guard let self, let root else { return }
@@ -2110,11 +2123,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     root.addGestureRecognizer(glideGesture)
   }
 
-  /// 此刻按下的字母键能否开始滑行：开关打开；显示的是全拼 26 键的字母层，不是符号层、九键、手写、笔画、注音或韩文键帽；中文模式而不是英文；没有本地输入模式；Shift 也没有把下一个字母变成辅助码。
+  /// 全拼、普通话双拼和粤语双拼的 26 键字母层支持滑行。英文、本地模式、符号层、回复面板和输入辅助码时交给各自的按键手势。
   private var glideTypingArmed: Bool {
-    glideTypingEnabled && isChineseMode && inputScheme == .quanpin && !isInLocalMode && !showsSymbols
-      && !replyKeyboardShown && !entersHelpcode && glideLetterKeys.count == GlideTyping.letters.count
-      && letterRowViews.allSatisfy { !$0.isHidden }
+    let supported = inputScheme == .quanpin || usesShuangpin || inputScheme == .cantoneseShuangpin
+    return glideTypingEnabled && isChineseMode && supported && (!showsSemicolonKey || microsoftFinalKey?.isHidden == false)
+      && !usesLetterGrid && !isInLocalMode && !showsSymbols && !replyKeyboardShown && !entersHelpcode
+      && glideLetterKeys.count == GlideTyping.letters.count && letterRowViews.allSatisfy { !$0.isHidden }
   }
 
   /// 滑行结束：键区重新接受新的手指，轨迹抬手时淡出，被打断时直接清空。
@@ -2213,8 +2227,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// 抬手：把这一笔交给 Engine，回应像轻点字母键那样渲染。Engine 不处理（方案或模式不对、解不出音节）时丢掉这一笔，一个键也不输入。
   private func typeGlide(_ samples: [GlideTyping.Sample], frames: [CGRect]) {
+    let scheme = inputScheme
     synchronizeInputSchemePreference()
-    guard glideTypingArmed, let request = GlideTyping.request(frames: frames, samples: samples, bilingual: bilingualGlideEnabled) else { return }
+    guard inputScheme == scheme, glideTypingArmed,
+          frames.count == (showsSemicolonKey ? GlideTyping.keyCountWithSemicolon : GlideTyping.letters.count),
+          let request = GlideTyping.request(frames: frames, samples: samples,
+                                           bilingual: scheme == .quanpin && bilingualGlideEnabled) else { return }
     let snapshot = session.glide(request)
     guard snapshot.isHandled else { return }
     render(snapshot)
@@ -2350,7 +2368,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // 中缝两侧各还有一个键距，宽度减去它们，两半最里面的键之间正好空出 `gapRatio`（见 `KeyboardSplitLayout.gapViewWidth`）。低于 required，隐藏时让 stack view 的零宽约束胜出。
     let width = gap.widthAnchor.constraint(
       equalTo: root.widthAnchor, multiplier: KeyboardSplitLayout.gapRatio,
-      constant: -2 * CGFloat(KeyboardLayoutPreference.keySpacing))
+      constant: -2 * CGFloat(keyboardGeometry.keySpacing))
     width.priority = .init(999)
     width.isActive = true
     splitGaps.append(gap)
@@ -4057,7 +4075,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         let rest = letterGridWidthMode == .varied ? max(0, (firstWeight - letterWeight) / 2) : 0
         // 短行多出的一个键距也要由两端空白承担，所以每个空白减去半个键距。
         let gapCorrection = letterGridWidthMode == .varied
-          ? -CGFloat(max(0, firstKeyCount - item.keys.count)) * CGFloat(KeyboardLayoutPreference.keySpacing) / 2 : 0
+          ? -CGFloat(max(0, firstKeyCount - item.keys.count)) * CGFloat(keyboardGeometry.keySpacing) / 2 : 0
         item.row.distribution = letterGridWidthMode == .varied || grid == .fourteenKey && index == rows.count - 1 ? .fill : .fillEqually
         item.leadingSpacer?.isHidden = letterGridWidthMode != .varied || rest <= 0
         item.trailingSpacer?.isHidden = item.leadingSpacer?.isHidden ?? true
@@ -5916,6 +5934,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// `touchDown` 是这一键按下时手指在键区里的位置（`KeyboardKeyButton.touchDownLocation`），只有 26 键的字母键和 `;` 的真实触摸才有；它只用于 26 键双拼的纠错计价（`TouchPointPolicy.sendsTouch`），其余情况照常输入这个字符。
   func handleCharacter(_ character: String, touchDown: CGPoint? = nil) {
+    doubleSpacePeriod.reset()
     playInputClick()
     if isChineseMode {
       synchronizeInputSchemePreference()
@@ -8409,7 +8428,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   private func applyLayoutPreferences() {
     guard actionRow != nil else { return }
-    let layout = KeyboardLayoutPreference.geometry
+    let layout = keyboardGeometry
     updateLetterRowInsets()
     guard appliedLayout != layout else { return }
     appliedLayout = layout
@@ -8425,7 +8444,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     oneHandSidePadStack.spacing = keyRowSpacing
     strokeKeys?.applySpacing(row: layout.rowSpacing, key: layout.keySpacing)
     nineKeyHeight.constant = layout.rowSpacing * 2
-    japaneseHeight?.constant = Self.japaneseKeyBlockHeight
+    japaneseHeight?.constant = themedJapaneseKeyBlockHeight
     // 分几步拼出来：写成一个长的 + 表达式时，CI 上的编译器会在类型推断上超时。
     var keyRows: [UIView] = letterRowViews
     if let numberRowView { keyRows.append(numberRowView) }
@@ -8470,6 +8489,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let toolbarEmojiAvailable: Bool
     let globe: Bool
     let geometry: KeyboardGeometry
+    let skinLayout: KeyboardSkinLayout?
     let formFactor: KeyboardFormFactor
     /// 键面按哪种形态画（iPad 单手时是手机的），见 `keyFaceFormFactor`。
     let keyFace: KeyboardFormFactor
@@ -8511,7 +8531,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       chinese: isChineseMode, scheme: inputScheme, letterGrid: typesLetterGrid ? letterGrid : nil, localMode: currentLocalMode,
       symbols: showsSymbols, moreSymbols: showsMoreSymbols,
       toolbarEmojiAvailable: toolbarEmojiAvailable, globe: needsInputModeSwitchKey,
-      geometry: KeyboardLayoutPreference.geometry,
+      geometry: keyboardGeometry, skinLayout: activeKeyboardSkinLayout,
       formFactor: formFactor, keyFace: keyFaceFormFactor, fullKeys: KeyboardLayoutPreference.tabletFullKeys,
       split: split, splitLetters: split && KeyboardLayoutPreference.splitLetterDuplicates,
       keyStyle: activeKeyLayoutStyle, numberRowFits: numberRowFits)
@@ -8536,7 +8556,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       || KeyboardSplitLayout.phoneIsActive(
         idiom: traitCollection.userInterfaceIdiom, formFactor: formFactor, landscape: landscape,
         rowWidth: keyRowWidth,
-        keySpacing: CGFloat(KeyboardLayoutPreference.keySpacing), enabled: KeyboardLayoutPreference.phoneLandscapeSplit)
+        keySpacing: CGFloat(keyboardGeometry.keySpacing), enabled: KeyboardLayoutPreference.phoneLandscapeSplit)
     guard active else { return false }
     return KeyboardSplitLayout.splitsLayout(scheme: inputScheme, chinese: isChineseMode, localMode: isInLocalMode)
   }
@@ -8689,9 +8709,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     let kana = kanaFace && !showsSymbols
     if kana { ensureJapaneseKeys() }
     japaneseKeys?.isHidden = !kana
-    japaneseHeight?.constant = Self.japaneseKeyBlockHeight
+    japaneseHeight?.constant = themedJapaneseKeyBlockHeight
     japaneseHeight?.isActive = kana
-    japaneseKeys?.applyLayout()
+    japaneseKeys?.applyLayout(keyboardGeometry)
     actionRow?.isHidden = kana
     japaneseGlobeButton?.isHidden = !needsInputModeSwitchKey
     japaneseKeys?.setModeColumnFull(needsInputModeSwitchKey)
@@ -8843,7 +8863,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         globeWidthConstraint = actionGlobeButton.widthAnchor.constraint(equalToConstant: 44)
         globeWidthConstraint?.isActive = true
       }
-      let layout = KeyboardLayoutPreference.geometry
+      let layout = keyboardGeometry
       // 符：数字页在顶部有表情入口时的符号键、#+= 层的符号键、假名标点菜单、字母行上的可选键，以及拼音网格和笔画键底行最左边的键，九键上打开符号面板只走它（网格的 @# 键把常用标点放进候选条）。
       // 手机 26 键在 123 之后放 符，空格右边放逗号；14 键第三排自带 符，手写不画字母行，都不加。
       let phoneLetterSymbols = style == .phone && letterRowsShown
@@ -9600,6 +9620,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     var steps = 0
     switch state {
     case .began:
+      doubleSpacePeriod.reset()
       cursorMovement.begin(at: position, document: document)
       // While spelling, the drag edits the spelling: the caret walks through the pinyin as ← / → do in the Windows composition, and typing or backspace then acts there. A Japanese reading keeps ending the composition, because its conversion owns the space key.
       // A Korean syllable, a Zhuyin conversion and a Vietnamese word have no caret inside them either, so the drag finishes them and moves the document caret.
@@ -9660,6 +9681,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     session.flushPendingCharacters()
     flushDeferredInputSnapshot()
     if !handwriting.isHidden && handwriting.hasInk {
+      doubleSpacePeriod.reset()
       if spaceConfirmEnabled {
         _ = handwriting.commitFirst()
       } else {
@@ -9686,13 +9708,33 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       return
     }
     clearSmartPunctuationArming()
-    if !isChineseMode {
-      if commitEnglishBoundary(" ") {
-        finishTemporaryEnglish()
+    let doubleTapEnabled = session.sharedPreferences?["touch_space_double_tap_period"] as? Bool == true
+      && !hasComposition && !isInLocalMode && !isCredentialField
+      && (!isChineseMode || inputScheme.writesChinese)
+    let now = UInt64(ProcessInfo.processInfo.systemUptime * 1000)
+    if doubleTapEnabled {
+      if enginePrediction {
+        if candidatePanel != nil { closeKeyboardPicker() }
+        render(session.cancel())
+      }
+      if let replacement = doubleSpacePeriod.replacement(in: textDocumentProxy, at: now, english: !isChineseMode) {
+        replacePrecedingCharacter(with: replacement)
+        if !isChineseMode { refreshEnglishSuggestions() }
         return
       }
-      insertDirectText(" ")
-      refreshEnglishSuggestions()
+    } else {
+      doubleSpacePeriod.reset()
+    }
+    let previousSpaceContext = doubleTapEnabled
+      ? DoubleSpacePeriodGesture.contextBeforeInsertingSpace(in: textDocumentProxy) : nil
+    if !isChineseMode {
+      if !commitEnglishBoundary(" ") {
+        insertDirectText(" ")
+        refreshEnglishSuggestions()
+      }
+      if let previousSpaceContext {
+        doubleSpacePeriod.arm(in: textDocumentProxy, previousContext: previousSpaceContext, at: now)
+      }
       finishTemporaryEnglish()
       return
     }
@@ -9719,6 +9761,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     render(snapshot)
     if !snapshot.isHandled {
       insertDirectText(" ")
+      if let previousSpaceContext {
+        doubleSpacePeriod.arm(in: textDocumentProxy, previousContext: previousSpaceContext, at: now)
+      }
     }
   }
 
@@ -9791,6 +9836,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// 键盘每次经 `textDocumentProxy` 改动文档之后都记一笔，`textWillChange` 据此认出自己的回声。
   func noteOwnEdit() {
+    doubleSpacePeriod.reset()
     ownEditEcho.recordOwnEdit(at: ProcessInfo.processInfo.systemUptime)
     scheduleEmailSuffixRefresh()
   }
@@ -9845,6 +9891,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// The runtime converts what it commits and the keyboard converts what it inserts itself, so both are told together.
   private func setFullWidthInput(_ enabled: Bool) {
+    if enabled != fullWidthInput { doubleSpacePeriod.reset() }
     fullWidthInput = enabled
     session.setCharacterWidth(fullwidth: enabled)
   }
@@ -10298,7 +10345,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       }
       defer {
         CandidateStripSizing.apply(to: chip, word: page[offset], viewport: candidateScrollView,
-                                   enabled: bilingualGlideEnabled && glideTypingArmed, hasAlternatives: page.count > 1,
+                                   enabled: bilingualGlideEnabled && inputScheme == .quanpin && glideTypingArmed, hasAlternatives: page.count > 1,
                                    spacing: candidateStack.spacing)
       }
       if !visibleEmailSuffixes.isEmpty {
@@ -11672,10 +11719,22 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     formFactor == .phone && letterRowViews.first?.isHidden == false
   }
 
-  /// 手机竖屏 26 键沿用用户设置的排距。
-  private var keyRowSpacing: CGFloat {
-    CGFloat(KeyboardLayoutPreference.rowSpacing)
+  private var activeKeyboardSkinLayout: KeyboardSkinLayout? {
+    appliedKeySkin?.design?.iosLayout
   }
+
+  private var keyboardGeometry: KeyboardGeometry {
+    let baseline = KeyboardLayoutPreference.geometry
+    return activeKeyboardSkinLayout?.applying(to: baseline) ?? baseline
+  }
+
+  private var keyboardPagePadding: NSDirectionalEdgeInsets {
+    let baseline = formFactor.padding
+    return activeKeyboardSkinLayout?.applying(to: baseline) ?? baseline
+  }
+
+  /// 当前皮肤或本机布局指定的排距。
+  private var keyRowSpacing: CGFloat { CGFloat(keyboardGeometry.rowSpacing) }
 
   /// 按键列使用用户设置的排距。
   private var keyColumnSpacing: CGFloat {
@@ -11698,7 +11757,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     formFactor.keyboardHeight(
       topRow: shownTopRowHeight, rowSpacing: keyRowSpacing,
       landscape: isLandscape, handwriting: !handwriting.isHidden, numberRow: showsKeyboardNumberRow,
-      letterKeys: showsPhoneLetterRows, phoneNumberRow: showsPhoneNumberRow)
+      letterKeys: showsPhoneLetterRows, phoneNumberRow: showsPhoneNumberRow,
+      paddingOverride: keyboardPagePadding)
       + (spellingEditorShown ? CompositionEditorBar.height : 0)
   }
 
@@ -11739,7 +11799,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// 按键行可用的宽度：键盘外框减去两侧内边距。单手模式的块宽、中间一排的缩进和 iPhone 横屏能不能分离都按它算，所以键盘调整收窄之后它们跟着整块键盘走，而不是按整个视图宽度。
   private var keyRowWidth: CGFloat {
-    keyboardFrame.width - formFactor.padding.leading - formFactor.padding.trailing
+    let padding = keyboardPagePadding
+    return keyboardFrame.width - padding.leading - padding.trailing
   }
 
   /// 把键盘外框放到 `keyboardFrame` 的位置：左右离视图边各空出多少、底边抬高多少。值没变时不碰约束，所以在 `viewDidLayoutSubviews` 里每次调用也不会引起多余的布局。
@@ -11755,7 +11816,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 当前设备形态下键盘四周的内边距和顶栏下的间距（dc.html `kbPad`、`kbGap`）。iPad 键盘停靠或浮动时设备形态会变。
   private func applyKeyboardMetrics() {
     guard let root = keyboardRoot, let topRow = compositionContainer, keyboardPaddingConstraints.count == 4 else { return }
-    let padding = formFactor.padding
+    let padding = keyboardPagePadding
     keyboardPaddingConstraints[0].constant = padding.top
     keyboardPaddingConstraints[1].constant = padding.leading
     keyboardPaddingConstraints[2].constant = -padding.trailing
@@ -11766,6 +11827,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   }
 
   /// 假名面板的四排：按存储行距排列的手机竖屏按键区高度，所以竖屏时假名键盘与字母键盘一样高。面板自己决定按键尺寸，在所有设备形态上都保持这个高度。
+  private var themedJapaneseKeyBlockHeight: CGFloat {
+    KeyboardHeightPercent.portraitKeyBlockHeight(tablet: false, numberRow: false, rowSpacing: keyRowSpacing)
+  }
+
   static var japaneseKeyBlockHeight: CGFloat {
     KeyboardHeightPercent.portraitKeyBlockHeight(
       tablet: false, numberRow: false, rowSpacing: CGFloat(KeyboardLayoutPreference.rowSpacing))
@@ -12140,7 +12205,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
           let input = textDocumentProxy as? UITextInput,
           input.supportsAdaptiveImageGlyph == true,
           let range = input.selectedTextRange,
-          let insert = input.insert else { return false }
+          let insert = input.insert(_:replacementRange:) else { return false }
     let glyph = NSAdaptiveImageGlyph(imageContent: png)
     insert(glyph, range)
     return true
@@ -12353,6 +12418,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// 给键盘换上 `KeyboardTheme.current`。`onlyIfChanged` 时（每次出现由 `viewWillAppear` 调用），皮肤和 trait 都与上一次换装相同、也没有按键在窗口外建过，就跳过重画背景、重走整棵按键树重设每个按键的配置这些重活；按键状态相关的更新（回车、方案键、工具栏、候选条）照常做。视图不在窗口里时只看皮肤：trait 还没定，在窗口外走的一遍也只会留下标记让 `viewIsAppearing` 再走一遍，这两项交给它判断。
   private func applyKeyboardSkin(onlyIfChanged: Bool = false) {
+    let previousLayout = activeKeyboardSkinLayout
     let skin = KeyboardTheme.current
     let skinChanged = !onlyIfChanged || appliedKeySkin != skin
     let needsWindowPass = view.window != nil
@@ -12392,6 +12458,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
     view.tintColor = skin.accent
     applyCandidateAppearance()
+    if actionRow != nil, activeKeyboardSkinLayout != previousLayout {
+      updateKeyboardLayoutIfNeeded()
+      updatePreferredKeyboardHeight()
+    }
   }
 
   /// 窗口里的补走：只把 `decorateKey` 按当时 trait 解析的阴影色按现在的 trait 重新解析，按键配置不动。

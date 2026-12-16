@@ -465,6 +465,8 @@ impl InputSession {
 
         let scheme = self.scheme();
         let lowercase_letter = value.is_ascii_lowercase();
+        let cantonese_grid_digit =
+            (b'2'..=b'9').contains(&value) && self.engine.cantonese_nine_key();
         // 双拼辅助码的间接触发键（`event_listener_keys.cpp` 的对应物）：`;` 先让给 `ing` 韵母，
         // 再看它当前归句中还是末尾；反引号同理。返回写进输入串的标记字符。
         let helpcode_marker = self.shuangpin_helpcode_marker(value);
@@ -485,6 +487,7 @@ impl InputSession {
             && (self.has_composition() || starts_pinyin_with_shift)
             && matches!(scheme, SchemeType::Quanpin | SchemeType::Shuangpin);
         if !lowercase_letter
+            && !cantonese_grid_digit
             && !composing_pinyin_uppercase
             && value != b'\''
             && !microsoft_final
@@ -520,7 +523,7 @@ impl InputSession {
         } else if value.is_ascii_alphabetic() {
             SchemeKey::Letter(value)
         } else {
-            // Only a key the scheme claims gets past the filter above; none of the current schemes claims one here.
+            // 粤拼九键的数字作为组码进入当前方案。
             SchemeKey::Symbol(value)
         };
         // 必须在 `handle_key` 之前交出：它会同步刷新候选。只有双拼方案收，大写字母（辅助码）和标记不带触点。
@@ -937,6 +940,13 @@ impl InputSession {
             self.reset_composition();
         }
         self.engine.set_zhuyin_nine_key(enabled);
+    }
+
+    pub(super) fn set_cantonese_nine_key(&mut self, enabled: bool) {
+        if self.is_cantonese() && self.engine.cantonese_nine_key() != enabled {
+            self.reset_composition();
+        }
+        self.engine.set_cantonese_nine_key(enabled);
     }
 
     /// 注音九键钉读音：钉住时 handled，没有可钉的目标或下标越界时 unhandled，读词库失败时 handled 并附诊断。只在注音自己的规则生效时起作用。
