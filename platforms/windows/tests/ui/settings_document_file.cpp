@@ -43,7 +43,7 @@ int main() {
     std::filesystem::create_directories(base / "server");
     const auto executable = base / "server" / "msime-client-settings.exe";
     require(third_party_notices_path(executable) == base / "THIRD_PARTY_NOTICES.txt");
-    require(third_party_notices_path(std::filesystem::path("server") / "MSIME.exe").empty());
+    require(third_party_notices_path(std::filesystem::path("server") / "msime-client-settings.exe").empty());
 
     // 写出后原样读回；覆盖已有文件，不留临时文件。
     const auto target = base / "settings.json";

@@ -728,6 +728,29 @@ static NSDictionary *decode(char *response, NSError **error) {
     if (![self checkThreadAndHandle:error]) return nil;
     return decode(msime_client_select(_handle, generation, index), error);
 }
+- (nullable NSDictionary *)selectDisplayedCandidate:(NSDictionary *)candidate currentPageOnly:(BOOL)currentPageOnly error:(NSError **)error {
+    if (![self checkThreadAndHandle:error]) return nil;
+    NSDictionary *identity = candidate[@"id"];
+    NSString *text = candidate[@"text"];
+    if (![identity isKindOfClass:NSDictionary.class] || ![text isKindOfClass:NSString.class]) {
+        setError(error, @"候选身份或文字无效");
+        return nil;
+    }
+    uint64_t session = 0, generation = 0, index = 0, source = 0;
+    if (!parseUInt64(identity[@"session"], @"候选会话", &session, error) ||
+        !parseUInt64(identity[@"generation"], @"候选代次", &generation, error) ||
+        !parseUInt64(identity[@"index"], @"候选座位", &index, error) ||
+        !parseUInt64(candidate[@"source"], @"候选来源", &source, error)) return nil;
+    if (session != _handle || static_cast<NSUInteger>(index) != index || source > UINT8_MAX) {
+        setError(error, @"候选身份或来源不再有效");
+        return nil;
+    }
+    NSData *utf8 = [text dataUsingEncoding:NSUTF8StringEncoding];
+    if (!utf8) { setError(error, @"候选文字无法编码"); return nil; }
+    auto select = currentPageOnly ? msime_client_select_checked : msime_client_select_any_candidate_checked;
+    return decode(select(_handle, generation, static_cast<NSUInteger>(index),
+                         static_cast<const uint8_t *>(utf8.bytes), utf8.length, static_cast<uint8_t>(source)), error);
+}
 - (nullable NSDictionary *)selectEdgeGeneration:(uint64_t)generation index:(NSUInteger)index edge:(uint8_t)edge error:(NSError **)error {
     if (![self checkThreadAndHandle:error]) return nil;
     return decode(msime_client_select_edge(_handle, generation, index, edge), error);

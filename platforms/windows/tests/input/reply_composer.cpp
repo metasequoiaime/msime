@@ -205,12 +205,20 @@ void cursor_runtime_tests() {
         if (route == 4 || route == 5) {
           const auto &candidate = view.at("candidates").front();
           const auto &id = candidate.at("id");
-          std::optional<std::string> expanded;
-          if (route == 5)
-            expanded = candidate_output(candidate.at("text").get<std::string>(), traditional,
-                                        candidate.value("source", 0u));
-          const auto selected = composer.select_candidate(session, id.at("session"),
-              id.at("generation"), id.at("index"), 0, true, expanded);
+          auto selection = candidate_selection(candidate);
+          selection.expanded = route == 5;
+          const auto pick = [&](const CandidateSelection &expected) {
+            return composer.select_candidate(session, id.at("session"), id.at("generation"),
+                                             id.at("index"), 0, expected, true);
+          };
+          auto stale = selection;
+          stale.source = static_cast<uint8_t>(selection.source + 1);
+          require(!pick(stale) && session.view() == view && !composer.has_pending());
+          stale = selection;
+          const auto projected = candidate_output(selection.text, traditional, selection.source);
+          stale.text = projected == selection.text ? "synthetic-wrong-candidate" : projected;
+          require(!pick(stale) && session.view() == view && !composer.has_pending());
+          const auto selected = pick(selection);
           require(selected && selected->ui_selection && !selected->ui_selection->before_trigger);
           reply = *selected;
         } else {

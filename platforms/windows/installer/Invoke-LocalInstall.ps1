@@ -166,10 +166,10 @@ try {
         $rustArchitectures = @('x64', 'x86') + @($(if ($Arm64) { 'arm64' }))
         # 指纹记在产物旁边：输入、版本、架构、工具链都没变，且各架构的产物都在，就直接用这一份。编译前先删掉旧指纹，中途失败的半成品不会被当成完整的复用。
         $stamp = Join-Path $rustRoot 'local-install-inputs.sha256'
-        $fingerprint = Get-RustInputFingerprint $RepoRoot @('msime local rust outputs v1', "version $TargetVersion", "architectures $($rustArchitectures -join ',')")
+        $fingerprint = Get-RustInputFingerprint $RepoRoot @('msime local rust outputs v2', "version $TargetVersion", "architectures $($rustArchitectures -join ',')")
         $expected = @(foreach ($arch in $rustArchitectures) {
             foreach ($name in @('msime_host_api.dll', 'msime_host_api.dll.lib', 'msime_host_api_tip.dll')) { Join-Path $rustRoot "$arch/$name" }
-            if ($arch -ne 'x86') { foreach ($name in @('msime-mcp.exe', 'MSIME.exe')) { Join-Path $rustRoot "$arch/$name" } }
+            if ($arch -ne 'x86') { Join-Path $rustRoot "$arch/msime-mcp.exe" }
         })
         $reusable = -not $RebuildRust -and $fingerprint -and (Test-Path -LiteralPath $stamp -PathType Leaf) -and
             (Get-Content -LiteralPath $stamp -Raw).Trim() -eq $fingerprint -and

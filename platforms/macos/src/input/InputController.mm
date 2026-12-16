@@ -73,6 +73,7 @@
 #include "../core/CandidateBadgePolicy.h"
 #include "../core/FullWidthInput.h"
 #include "InputControllerPhysicalKeys.h"
+#include "InputControllerKeyRouting.h"
 #include "InputSchemeTraits.h"
 #include "CharacterSetOutput.h"
 #include "../core/ModifierTap.h"
@@ -1116,24 +1117,27 @@ static void MSIMEReleaseControllerOnMain(__strong id *controller) {
 // the previous content view has painted, while _view already points at the next
 // Engine generation. Falling back to _view in that window can select a different
 // word than the one the user sees.
-static NSDictionary *MSIMERenderedCandidateIdentity(NSPanel *panel, NSInteger slot) {
+static MSIMECandidateButton *MSIMERenderedCandidateButton(NSPanel *panel, NSInteger slot) {
     if (!panel || ![panel.contentView isKindOfClass:NSView.class]) return nil;
     for (NSView *subview in MSIMECandidateControlSubviews(panel.contentView)) {
         if (![subview isKindOfClass:MSIMECandidateButton.class] || subview.tag != slot) continue;
-        NSDictionary *identity = ((MSIMECandidateButton *)subview).candidateID;
-        return [identity isKindOfClass:NSDictionary.class] ? identity : nil;
+        return (MSIMECandidateButton *)subview;
     }
     return nil;
 }
 
-static NSDictionary *MSIMERenderedHighlightedCandidateIdentity(NSPanel *panel) {
+static NSDictionary *MSIMERenderedCandidateIdentity(NSPanel *panel, NSInteger slot) {
+    NSDictionary *identity = MSIMERenderedCandidateButton(panel, slot).candidateID;
+    return [identity isKindOfClass:NSDictionary.class] ? identity : nil;
+}
+
+static MSIMECandidateButton *MSIMERenderedHighlightedCandidateButton(NSPanel *panel) {
     if (!panel || ![panel.contentView isKindOfClass:NSView.class]) return nil;
     for (NSView *subview in MSIMECandidateControlSubviews(panel.contentView)) {
         if (![subview isKindOfClass:MSIMECandidateButton.class] || subview.tag < 0) continue;
         MSIMECandidateButton *button = (MSIMECandidateButton *)subview;
         if (!button.candidateHighlighted) continue;
-        NSDictionary *identity = button.candidateID;
-        return [identity isKindOfClass:NSDictionary.class] ? identity : nil;
+        return button;
     }
     return nil;
 }
@@ -1956,7 +1960,7 @@ static NSImage *MSIMECandidateLogoImage() {
     NSArray<NSString *> *_glossSenses;
     NSDictionary *_glossSenseSavedView;
     NSUInteger _glossSenseCursor;
-    // 展开的候选网格（共享偏好 `expand_candidates`，#7307）。打开时经 msime_client_all_candidates 复制当前这一代的全部候选，记下这一代和打开时的组字；选择时按复制时的一代调 msime_client_select_any_candidate。_expandedCandidates 非 nil 就是网格开着，它按显示顺序排（每一行里按本机置顶词重排，和普通候选窗那一页一致），_expandedCursor 是其中高亮的那一个，_expandedFirstRow 是可见的第一行。_expandedSourceView 是网格上一次对照过的视图：视图换了（异步结果、释义到达）就重新对照一次，组字没变时按新的一代重载，变了就收起。
+    // 展开的候选网格（共享偏好 `expand_candidates`，#7307）。打开时复制当前代的全部候选并记录组字，选择时校验拿到的原始候选行。_expandedCandidates 非 nil 就是网格开着，它按显示顺序排（每一行里按本机置顶词重排，和普通候选窗那一页一致），_expandedCursor 是其中高亮的那一个，_expandedFirstRow 是可见的第一行。_expandedSourceView 是网格上一次对照过的视图，组字没变时按新的一代重载，变了就收起。
     NSArray<NSDictionary *> *_expandedCandidates;
     // 普通英文只有显式授权后才借用引擎的英文组字；与菜单的专用英文状态分开。
     BOOL _englishOnlineCandidatesEnabled;
@@ -2641,9 +2645,7 @@ static const char *MSIMESmartPunctuationScalarClass(uint32_t scalar) {
         _japaneseConversionIndex = nil;
         _japaneseConversionReading = nil;
         if (!MSIMECurrentCandidateIdentity(identifier, _view)) return NO;
-        uint64_t generation = 0; NSUInteger index = 0;
-        if (!MSIMEStrictUnsignedInteger(identifier[@"generation"], &generation) || !MSIMEStrictUnsignedIntegerValue(identifier[@"index"], &index)) return NO;
-        NSDictionary *transition = [_session selectGeneration:generation index:index error:nil];
+        NSDictionary *transition = [_session selectDisplayedCandidate:chosen currentPageOnly:YES error:nil];
         if (!transition) return NO;
         [self apply:transition];
         return YES;
@@ -2868,7 +2870,7 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
 //
 // 「展开候选」打开时，横排候选窗按 ↓ 或点候选窗上的展开按钮，把这一代的全部候选排成多行：一行是当前每页候选数，可见几行（kExpandedGridVisibleRows），上下滚动，高亮所在的行始终可见。网格开着时它接管键盘：←/→ 在行内移动，↑/↓ 在行之间移动，翻页键一次滚过可见的几行，空格和回车选高亮的那一个，数字键选高亮那一行里的第几个，Esc 或第一行再按 ↑ 收起网格而组字保留；它不认的键先收起网格，再照常处理，免得被一个用户忘了的模式吞掉。网格外的方向键规则不变（见 handleKeyEvent:client: 里方向键那一段）。
 //
-// 网格不经 View 的分页：打开时经 msime_client_all_candidates 复制一次全部候选，选择时用 msime_client_select_any_candidate 带着复制时的一代，Engine 拒绝过期的一代。每次重画前对照一次当前视图：组字没变而候选换了一代（云候选、AI 回答、整句重排到达）就按新的一代重载，组字变了或这一面不该再有网格（偏好关掉、改成竖排、切到英文、候选列表打开、失焦）就收起，和 Android、iOS 的展开面板一样。
+// 网格打开时经 msime_client_all_candidates 复制全部候选，选择时校验原始文字、来源与代次。每次重画前对照当前视图：组字没变而代次更新就重载，组字变了或不再允许显示网格时收起。
 
 // 网格能否继续显示：偏好打开、横排、没有打开候选列表（韩文汉字、注音）或释义页；新展开入口另外要求多页。
 - (BOOL)expandedCandidatesAllowed {
@@ -3022,19 +3024,21 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     return YES;
 }
 
-// 选网格里的第 index 个。复制时的一代已经不是当前这一代时什么也不选，只收起网格；`pointer` 是鼠标点选，先开一轮（见 msime_client.h 的顺序契约）。
-- (void)selectExpandedCandidateAtIndex:(NSUInteger)index pointer:(BOOL)pointer {
+// 键盘从当前网格取行，鼠标使用按钮保留的那一行。
+- (void)selectExpandedCandidateAtIndex:(NSUInteger)index {
+    NSDictionary *candidate = index < _expandedCandidates.count ? _expandedCandidates[index] : nil;
+    [self selectExpandedCandidateRow:candidate pointer:NO];
+}
+
+- (void)selectExpandedCandidateRow:(NSDictionary *)candidate pointer:(BOOL)pointer {
     if (!_expandedCandidates || !_session) return;
-    NSDictionary *identifier = index < _expandedCandidates.count ? _expandedCandidates[index][@"id"] : nil;
-    uint64_t generation = 0; NSUInteger engineIndex = 0;
-    const BOOL current = MSIMECurrentCandidateIdentity(identifier, _view) && [identifier[@"generation"] isEqual:_expandedGeneration] &&
-        MSIMEStrictUnsignedInteger(identifier[@"generation"], &generation) &&
-        MSIMEStrictUnsignedIntegerValue(identifier[@"index"], &engineIndex);
+    NSDictionary *identifier = candidate[@"id"];
+    const BOOL current = MSIMECurrentCandidateIdentity(identifier, _view) && [identifier[@"generation"] isEqual:_expandedGeneration];
     NSNumber *sessionID = _view[@"session"];
     [self discardExpandedCandidates];
     if (!current) { [self renderCandidates]; return; }
     if (pointer) [self reportPointerToLifecycle];
-    NSDictionary *selected = [_session selectAnyCandidateGeneration:generation index:engineIndex error:nil];
+    NSDictionary *selected = [_session selectDisplayedCandidate:candidate currentPageOnly:NO error:nil];
     if (!selected) { [self renderCandidates]; return; }
     id client = _activeClient;
     id session = _session;
@@ -3081,7 +3085,7 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     const NSUInteger row = adaptive ? _adaptiveExpandedRows.rowFor(_expandedCursor) : _expandedCursor / columns;
     const NSUInteger index = (adaptive ? _adaptiveExpandedRows.starts[row] : row * columns) + slot;
     const NSUInteger end = adaptive ? _adaptiveExpandedRows.starts[row + 1] : MIN((row + 1) * columns, _expandedCandidates.count);
-    if (index < end) [self selectExpandedCandidateAtIndex:index pointer:NO];
+    if (index < end) [self selectExpandedCandidateAtIndex:index];
 }
 
 // 网格开着时的每一个键，见本节开头。返回 NO 时网格已经收起，这个键照常往下走。
@@ -3119,15 +3123,25 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
             case 49:
                 // 注音等拿空格拼写的方案里空格是输入，收起网格后照常处理。
                 if (MSIMESpellingSymbol(_view, ' ')) break;
-                [self selectExpandedCandidateAtIndex:_expandedCursor pointer:NO];
+                [self selectExpandedCandidateAtIndex:_expandedCursor];
                 return YES;
             case 36: case 76:
-                [self selectExpandedCandidateAtIndex:_expandedCursor pointer:NO];
+                [self selectExpandedCandidateAtIndex:_expandedCursor];
                 return YES;
             case 53:
                 [self closeExpandedCandidates];
                 return YES;
             default: {
+                // 展开网格时，这两个键可以收起候选。日语、拼写符号和以词定字沿用各自的路由。
+                if (msime::mac::IsCandidateExpandCollapseShortcut(
+                        event.keyCode, [_appearance navigationEnabled:@"minus_equal"], modifiers != 0,
+                        MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"]) &&
+                    !MSIMESpellingSymbolString(_view, event.charactersIgnoringModifiers) &&
+                    !([_view[@"local_mode"] isEqual:@"unicode"] && [event.charactersIgnoringModifiers isEqual:@"+"]) &&
+                    ![self wordCharacterClaimsEvent:event]) {
+                    [self closeExpandedCandidates];
+                    return YES;
+                }
                 // 字符翻页键（- =、[ ]、, .）按「翻页方式」里打开的那几组；它们是拼写输入（表达式模式）、日语的长音 -，或被以词定字占用时不算翻页，和普通候选窗的判断一致。
                 const int direction = msime::mac::PhysicalCandidatePageDirection(event.keyCode);
                 NSString *binding = event.keyCode == 27 || event.keyCode == 24 ? @"minus_equal"
@@ -8252,14 +8266,10 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
 }
 - (void)selectRenderedCandidateAtSlot:(NSInteger)slot {
     // 候选窗可能还在显示前一代的页面。依屏幕上的身份选词，过期或缺行时让组字继续。
-    NSDictionary *identifier = MSIMERenderedCandidateIdentity(_panel, slot);
-    if (!MSIMECurrentCandidateIdentity(identifier, _view)) return;
-    uint64_t generation = 0; NSUInteger index = 0;
-    if (!MSIMEStrictUnsignedInteger(identifier[@"generation"], &generation) ||
-        !MSIMEStrictUnsignedIntegerValue(identifier[@"index"], &index)) return;
-    NSDictionary *selected = [self usesPresentedCandidatePages]
-        ? [_session selectAnyCandidateGeneration:generation index:index error:nil]
-        : [_session selectGeneration:generation index:index error:nil];
+    MSIMECandidateButton *button = MSIMERenderedCandidateButton(_panel, slot);
+    if (!MSIMECurrentCandidateIdentity(button.candidateID, _view)) return;
+    NSDictionary *selected = [_session selectDisplayedCandidate:button.candidateSelection
+        currentPageOnly:![self usesPresentedCandidatePages] error:nil];
     if (selected) [self apply:selected];
 }
 
@@ -8904,6 +8914,17 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         return YES;
     }
     // Candidate paging is keyed by the physical ANSI key, matching Windows even when the current keyboard layout produces a different glyph (or no text at all). Unicode '+' is an Engine code-sequence character, the Japanese long-vowel minus remains composition input, and so does any key the Engine spells with (expression mode's '-' and '.'). 日语的 = 不在此列：开着「减号/等号翻页」时它翻到下一页，关掉时落到下面的引擎分派（#12004）。
+    // 候选窗收起时，减号和等号尝试打开网格；日语的减号和等号继续走下方原有路由。
+    if (_panel.isVisible && msime::mac::IsCandidateExpandCollapseShortcut(
+            event.keyCode, [_appearance navigationEnabled:@"minus_equal"],
+            (event.modifierFlags & (NSEventModifierFlagShift | NSEventModifierFlagControl |
+                                    NSEventModifierFlagOption | NSEventModifierFlagCommand)) != 0,
+            MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"]) &&
+        !MSIMESpellingSymbolString(_view, event.charactersIgnoringModifiers) &&
+        !([_view[@"local_mode"] isEqual:@"unicode"] && [event.charactersIgnoringModifiers isEqual:@"+"]) &&
+        ![self wordCharacterClaimsEvent:event]) {
+        if ([self openExpandedCandidates]) return YES;
+    }
     const int physicalPageDirection = msime::mac::PhysicalCandidatePageDirection(event.keyCode);
     const BOOL japaneseLongVowel = msime::mac::IsJapaneseLongVowelKey(
         MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"],
@@ -9031,13 +9052,13 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
             else [self renderCandidates];
             return YES;
         }
-        NSDictionary *identifier = MSIMERenderedHighlightedCandidateIdentity(_panel);
+        MSIMECandidateButton *button = MSIMERenderedHighlightedCandidateButton(_panel);
+        NSDictionary *identifier = button.candidateID;
         if (identifier) {
             if (!MSIMECurrentCandidateIdentity(identifier, _view)) return YES;
             if (_armedGlossColumn > 0 && [self commitHighlightedGlossColumn:_armedGlossColumn client:sender]) return YES;
-            uint64_t generation = 0; NSUInteger index = 0;
-            if (!MSIMEStrictUnsignedInteger(identifier[@"generation"], &generation) || !MSIMEStrictUnsignedIntegerValue(identifier[@"index"], &index)) return YES;
-            NSDictionary *selected = [_session selectGeneration:generation index:index error:nil];
+            NSDictionary *selected = [_session selectDisplayedCandidate:button.candidateSelection
+                currentPageOnly:![self usesPresentedCandidatePages] error:nil];
             if (selected) [self apply:selected];
             return YES;
         }
@@ -10255,7 +10276,7 @@ static const char *MSIMEMotionPresetName(msime::mac::SkinAnimationPreset preset)
     NSString *display = geometry.displays[slot];
     NSString *title = [NSString stringWithFormat:@"%@  %@", number, geometry.texts[slot]];
     MSIMECandidateButton *button = MSIMEMakeCandidateButton(MSIMECandidateButton.class, title, self, action);
-    button.candidateID = candidate[@"id"];
+    button.candidateSelection = candidate;
     button.accessibilityLabel = number.length ? [NSString stringWithFormat:@"%@  %@", number, display] : display;
     // 读屏先读候选本身，再说明后面那段是插件写的，免得把插件的文字当成输入法的释义或辅助码。
     NSString *scriptAnnotation = geometry.scriptAnnotations[slot];
@@ -11159,6 +11180,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
                 reusable = NO;
                 break;
             }
+            button.candidateSelection = candidate;
             [self configureCandidateMenu:button candidate:candidate];
             button.frame = NSMakeRect(inset + row.x, headerBottom - bodyRowGap - row.y - row.height,
                                       row.width, row.height);
@@ -11358,7 +11380,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
             button.tag = -4;
             button.bordered = NO;
             button.font = previewFont;
-            button.candidateID = onlinePreview[@"id"];
+            button.candidateSelection = onlinePreview;
             const BOOL cloud = MSIMEStrictInteger(onlinePreview[@"source"], -1) == 2;
             NSImage *icon = [NSImage imageWithSystemSymbolName:cloud ? @"cloud" : @"sparkles" accessibilityDescription:nil];
             NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:previewIconSide weight:NSFontWeightRegular];
@@ -11619,12 +11641,10 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
             msime_macos_diagnostic_writef("candidate click ignored reason=stale_identity prediction=%d", MSIMEViewPrediction(_view));
         return;
     }
-    uint64_t generation = 0; NSUInteger index = 0;
-    if (!MSIMEStrictUnsignedInteger(identifier[@"generation"], &generation) || !MSIMEStrictUnsignedIntegerValue(identifier[@"index"], &index)) return;
     // 指针点选先开一轮；上屏音和上屏特效照常来自这次派发。
     [self reportPointerToLifecycle];
-    [self apply:[self usesPresentedCandidatePages] ? [_session selectAnyCandidateGeneration:generation index:index error:nil]
-                                              : [_session selectGeneration:generation index:index error:nil]];
+    [self apply:[_session selectDisplayedCandidate:button.candidateSelection
+        currentPageOnly:![self usesPresentedCandidatePages] error:nil]];
 }
 
 // 鼠标点网格里的候选。按钮可能是上一次重画留下的，所以它记着的身份要和网格此刻同一位置上的候选一致。
@@ -11632,7 +11652,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     if (!_activeClient || !_session || !_panel.isVisible || !button.enabled || ![button isDescendantOf:MSIMECandidateControlsView(_panel.contentView)] ||
         !_expandedCandidates || button.tag < 0 || (NSUInteger)button.tag >= _expandedCandidates.count ||
         ![button.candidateID isEqual:_expandedCandidates[(NSUInteger)button.tag][@"id"]]) return;
-    [self selectExpandedCandidateAtIndex:(NSUInteger)button.tag pointer:YES];
+    [self selectExpandedCandidateRow:button.candidateSelection pointer:YES];
 }
 
 // 候选窗首行的展开按钮和网格首行的收起按钮。只读候选、不经 Engine 派发，所以不报告指针。

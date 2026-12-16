@@ -21,6 +21,7 @@ HARNESS = r'''
 #include "InputSchemeTraits.h"
 #include "WubiCommitOwner.h"
 #include "GroupedPanelKeyLease.h"
+#include "UiLessCandidateSelection.h"
 namespace Global {
 std::atomic<int> InputModeScheme{msime::windows::scheme::Quanpin};
 bool g_connected = true;
@@ -43,7 +44,7 @@ using WPARAM = std::uintptr_t;
 constexpr WPARAM VK_PACKET = 0xe7, VK_LEFT = 0x25;
 using UINT = unsigned;
 // 生产按键类型
-constexpr int FANY_IME_NO_REQUEST_ID = 0, S_OK = 0, E_INVALIDARG = -1;
+constexpr int S_OK = 0, E_INVALIDARG = -1;
 
 using WORD = unsigned short;
 using DWORD = unsigned long;

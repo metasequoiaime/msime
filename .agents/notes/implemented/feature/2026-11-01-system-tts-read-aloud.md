@@ -27,7 +27,7 @@ Status: implemented
 | 宿主 | 候选菜单 | 背单词卡片 |
 |---|---|---|
 | macOS | 输入法进程里的 `AVSpeechSynthesizer`（`InputController.mm`，AVFoundation 本来就链接着），先找 `en-US` 再找任何英文声音 | Tauri 页面（WKWebView）的 Web Speech `speechSynthesis` |
-| Windows 新宿主 | Server 里的 SAPI 5 `ISpVoice`（`src/voice/SystemSpeech.cpp`），与系统听写（`SystemAsrStream.cpp`）同样在代码里写出类 id，不链接 `sapi.lib`；先找 `Language=409`、再找 `809` 的声音，都没有时用默认声音 | Tauri 页面（WebView2）的 `speechSynthesis` |
+| Windows 新宿主 | Server 里的 SAPI 5 `ISpVoice`（`src/voice/SystemSpeech.cpp`），与系统听写（`SystemAsrStream.cpp`）同样在代码里写出类 id，不链接 `sapi.lib`；先找 `Language=409`、再找 `809` 的声音，都没有时用默认声音 | 原生背单词面板的后台工作线程调用同一份 SAPI 5 实现，见[原生背单词面板](../architecture/2026-12-15-windows-native-vocabulary.md) |
 | Linux（IBus、Fcitx5） | 系统装了 speech-dispatcher 的命令行 `spd-say` 时，`posix_spawnp` 起 `spd-say -l en <词>`（`src/candidates/ReadAloud.h`），另起线程收掉子进程；`PATH` 上没有它时没有这一项 | 设置应用经 Tauri 命令 `read_aloud` 起同一个 `spd-say`（`src-tauri/src/read_aloud.rs`） |
 | Android | IME 进程里的 `android.speech.tts.TextToSpeech`（`core/ReadAloudSpeaker.java`，挑声音的规则在 `policy/ReadAloudVoicePolicy.java`），只在装着语音引擎（`queryIntentServices(TTS_SERVICE)` 不为空）时有这一项 | 原生背单词页（`home/VocabularyReviewPage.java`），同一个类，各自一个实例 |
 | iOS | 键盘扩展里的 `AVSpeechSynthesizer`（`SharedUI/vocabulary/ReadAloud.swift`），只在开了完全访问时有这一项 | App 的原生背单词页（`VocabularyReviewSettingsView`），同一个类 |

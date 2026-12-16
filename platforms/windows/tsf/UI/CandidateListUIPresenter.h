@@ -7,6 +7,7 @@
 #include "MetasequoiaIMEBaseStructure.h"
 #include "KeyHandlerEditSession.h"
 #include "TfTextLayoutSink.h"
+#include <optional>
 #include <string>
 #include "../../../../shared/contracts/uiless_page.h"
 
@@ -91,6 +92,7 @@ class CCandidateListUIPresenter : public CTfTextLayoutSink,
     bool _ApplyUiLessPayload(const FanyImeUiLessPage::Payload &payload);
     void _NotifyUiLessHost();
     bool _ConsumeUiLessCompositionReply(uint64_t requestId);
+    std::optional<msime::tsf::UiLessCandidateSnapshot> _CaptureUiLessDigitSelection(UINT code) const;
     UINT _GetCount() const
     {
         return _candidateState.GetCount();
@@ -161,7 +163,9 @@ class CCandidateListUIPresenter : public CTfTextLayoutSink,
     BOOL _candidateWindowVisible;
 
   private:
+    std::optional<msime::tsf::UiLessCandidateSelection> _CaptureUiLessSelection(UINT row) const;
     CCandidateSessionState _candidateState;
+    std::optional<msime::tsf::UiLessCandidateSnapshot> _uiLessSelection;
     CCandidateRange *_pIndexRange;
     KEYSTROKE_CATEGORY _Category;
     DWORD _updatedFlags;
@@ -172,4 +176,6 @@ class CCandidateListUIPresenter : public CTfTextLayoutSink,
     BOOL _asyncCleanupPending;
     std::wstring _lastUiLessCandidatePage;
     std::uint64_t _lastUiLessGeneration = 0;
+    std::uint64_t _serverUiLessPage = 0;
+    std::uint64_t _serverUiLessFocus = 0;
 };

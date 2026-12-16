@@ -5,7 +5,7 @@
 static void require(bool value, const char *message) { if (!value) throw std::runtime_error(message); }
 
 int main() {
-    using namespace metasequoia::mac;
+    using namespace msime::mac;
     require(CandidatePageStart(0, 23, 9) == 0, "first page start");
     require(CandidatePageStart(8, 23, 9) == 0, "selected item stays on first page");
     require(CandidatePageStart(9, 23, 9) == 9, "second page start");
@@ -13,6 +13,16 @@ int main() {
     require(CandidatePageEnd(9, 23, 9) == 17, "second page end");
     require(CandidatePageEnd(18, 23, 9) == 22, "short final page end");
     require(CandidatePageStart(0, 0, 9) == 0 && CandidatePageEnd(0, 0, 9) == 0, "empty page");
+    require(IsCandidateExpandCollapseShortcut(kVK_ANSI_Minus, true, false, 0, false), "减号切换候选展开状态");
+    require(IsCandidateExpandCollapseShortcut(kVK_ANSI_Equal, true, false, 0, false), "等号切换候选展开状态");
+    require(!IsCandidateExpandCollapseShortcut(kVK_ANSI_Minus, false, false, 0, false), "关闭偏好时减号不切换展开状态");
+    require(!IsCandidateExpandCollapseShortcut(kVK_ANSI_Equal, true, true, 0, false), "带修饰键的等号不切换展开状态");
+    require(!IsCandidateExpandCollapseShortcut(kVK_ANSI_Minus, true, false, 3, false) &&
+                !IsCandidateExpandCollapseShortcut(kVK_ANSI_Minus, true, false, 0, true),
+            "日语方案和临时日文保留减号输入长音");
+    require(!IsCandidateExpandCollapseShortcut(kVK_ANSI_Equal, true, false, 3, false) &&
+                !IsCandidateExpandCollapseShortcut(kVK_ANSI_Equal, true, false, 0, true),
+            "日语方案和临时日文保留等号翻页");
     require(ClassifyControllerKey(kVK_PageUp, true) == ControllerKeyAction::MoveCandidatePageUp, "page up key");
     require(ClassifyControllerKey(kVK_PageDown, true) == ControllerKeyAction::MoveCandidatePageDown, "page down key");
     require(ClassifyControllerKey(kVK_ANSI_LeftBracket, true, CandidatePageShortcut::Brackets, '[', false) == ControllerKeyAction::MoveCandidatePageUp, "bracket page up");

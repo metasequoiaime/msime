@@ -349,9 +349,8 @@ assert ibus_source.count("pointer_turn(e);") == 4
 ibus_clicked = body(ibus_source, "void candidate_clicked(IBusEngine *engine, guint index, guint button,")
 ibus_click_fence = ibus_clicked.index('s.rendered_view.value("generation", uint64_t{0}) !=')
 assert ibus_click_fence < ibus_clicked.index("if (s.translation_candidates_active) {") < ibus_clicked.index("pointer_turn(engine);")
-assert ibus_click_fence < ibus_clicked.index("msime_client_select(s.session, generation, global_index)")
 ibus_click_dispatches = (
-    "apply(engine, msime_client_select(",
+    "apply_result(engine,",
     "apply(engine, msime_client_command(",
     "commit_translation_candidate(engine,",
     "render_translation_candidates(engine);",
@@ -410,11 +409,6 @@ assert (
     in source
 )
 assert "candidate_dictionary_actions_available(scheme, item.source())" in menu_actions
-assert (
-    'source_(msime::linux_host::strict_json_value(candidate, "source", uint64_t{}))'
-    in source
-)
-assert 'text_(candidate.at("text").get<std::string>())' in source
 assert (
     'fixed_position_(msime::linux_host::strict_json_value(candidate, "fixed_position", uint8_t{}))'
     in source

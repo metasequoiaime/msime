@@ -28,8 +28,33 @@ final class CandidatePanelSelectionTests: XCTestCase {
     let refused = bridge.selectCandidate(generation: generation, globalIndex: later.index)
     XCTAssertNil(refused.commitText, "the page-bounded select still refuses an off-page entry")
 
-    let selected = bridge.selectAnyCandidate(generation: generation, globalIndex: later.index)
+    let wrongText = bridge.selectDisplayedCandidate(
+      generation: generation, globalIndex: later.index, text: "合成失配候选", source: later.source, allowsOffPage: true)
+    XCTAssertNil(wrongText.commitText)
+    XCTAssertEqual(wrongText.generation, generation)
+
+    let selected = bridge.selectDisplayedCandidate(
+      generation: generation, globalIndex: later.index, text: later.text, source: later.source, allowsOffPage: true)
     XCTAssertEqual(selected.commitText, later.text)
+  }
+
+  func testDisplayedStripRejectsWrongSourceAndPreservesComposition() throws {
+    let bridge = MetasequoiaInputSessionBridge(stateRoot: state)
+    _ = bridge.cancel()
+    let typed = bridge.handleCharacter("y")
+    let identity = try XCTUnwrap(typed.candidateIdentities.first ?? nil)
+    let text = try XCTUnwrap(typed.candidates.first)
+    let source = try XCTUnwrap(typed.candidateSources.first)
+
+    let rejected = bridge.selectDisplayedCandidate(
+      generation: identity.generation, globalIndex: identity.index, text: text, source: source == 0 ? 1 : 0)
+    XCTAssertNil(rejected.commitText)
+    XCTAssertEqual(rejected.editingText, typed.editingText)
+    XCTAssertEqual(rejected.candidates, typed.candidates)
+
+    let selected = bridge.selectDisplayedCandidate(
+      generation: identity.generation, globalIndex: identity.index, text: text, source: source)
+    XCTAssertEqual(selected.commitText, text)
   }
 
   /// #9193：只选掉前面一段、组字还在时面板留着；整句上屏、组字清空或引擎拒绝时收起。
@@ -110,13 +135,16 @@ final class CandidatePanelSelectionTests: XCTestCase {
       XCTAssertTrue(annotated.accessibilityLabel?.contains("合成释义") == true)
       annotated.sendActions(for: .primaryActionTriggered)
       XCTAssertEqual(selections, [9999, 9999, 9999], "复用不能保留上一条候选的动作")
-      panel.reload(candidates: ["合成甲", "合成乙"], annotations: [], markers: [], keepingScrollPosition: true)
+      var refreshedSelections: [Int] = []
+      panel.reload(candidates: ["合成甲", "合成乙"], annotations: [], markers: [], keepingScrollPosition: true,
+                   onSelect: { refreshedSelections.append($0) })
       panel.layoutIfNeeded()
       XCTAssertEqual(collection.contentOffset.y, 0, accuracy: 0.1)
       XCTAssertEqual(collection.numberOfItems(inSection: 0), 2)
       let first = try XCTUnwrap(candidateButtons(panel).first { $0.accessibilityIdentifier == "panelCandidate-1" })
       first.sendActions(for: .primaryActionTriggered)
-      XCTAssertEqual(selections.last, 0)
+      XCTAssertEqual(selections, [9999, 9999, 9999])
+      XCTAssertEqual(refreshedSelections, [0])
     }
   }
 
@@ -130,14 +158,15 @@ final class CandidatePanelSelectionTests: XCTestCase {
     descendants(panel).compactMap { $0 as? UIButton }.filter { $0.accessibilityIdentifier?.hasPrefix("panelCandidate-") == true }
   }
 
-  private func panel(_ bridge: MetasequoiaInputSessionBridge) throws -> (UInt64, [(position: Int, index: UInt64, text: String)]) {
+  private func panel(_ bridge: MetasequoiaInputSessionBridge) throws
+    -> (UInt64, [(position: Int, index: UInt64, text: String, source: Int)]) {
     let answer = try bridge.allCandidates()
     let generation = try XCTUnwrap((answer["generation"] as? NSNumber)?.uint64Value)
     let rows = try XCTUnwrap(answer["candidates"] as? [[String: Any]])
-    let entries = rows.enumerated().compactMap { position, row -> (position: Int, index: UInt64, text: String)? in
+    let entries = rows.enumerated().compactMap { position, row -> (position: Int, index: UInt64, text: String, source: Int)? in
       guard let identity = row["id"] as? [String: Any], let index = (identity["index"] as? NSNumber)?.uint64Value,
-            let text = row["text"] as? String else { return nil }
-      return (position, index, text)
+            let text = row["text"] as? String, let source = row["source"] as? Int else { return nil }
+      return (position, index, text, source)
     }
     return (generation, entries)
   }

@@ -166,6 +166,82 @@ void resource_pack_cancellation(const std::filesystem::path& root, bool before_r
   assert(saw_first_progress);
   assert(!std::filesystem::exists(root / L"resource-packs/handwriting"));
 }
+void modern_controls(const SyntheticState& synthetic) {
+  using Json = nlohmann::json;
+  const auto instance = GetModuleHandleW(nullptr);
+  const auto recognize = [](const Json& job) {
+    if (job.at("operation") == "status")
+      return Json{{"ok", true}, {"value", {{"system_recognizer", true}}}};
+    assert(job.at("operation") == "recognize");
+    const auto count = job.at("request").at("strokes").size();
+    return Json{{"ok", true}, {"value", {{"candidates", Json::array({count == 1 ? "一" : "十"})}}}};
+  };
+  std::wstring inserted, copied;
+  bool copy_allowed = false;
+  const auto input = [&](std::wstring_view text) { inserted = text; return true; };
+  const auto clipboard = [&](HWND, std::wstring_view text) {
+    if (copy_allowed) copied = text;
+    return copy_allowed;
+  };
+  HandwritingWindow window(input, {}, HandwritingWindow::Surface::Modern, clipboard, recognize);
+  assert(window.create(instance));
+  const auto host = window.handle();
+  ShowWindow(host, SW_SHOWNOACTIVATE);
+  const auto control = [&](int id) { return GetDlgItem(host, id); };
+  const auto click = [&](int id) {
+    const auto button = control(id);
+    assert(button && IsWindowEnabled(button));
+    SendMessageW(host, WM_COMMAND, MAKEWPARAM(id, BN_CLICKED), reinterpret_cast<LPARAM>(button));
+  };
+  const auto wait_candidate = [&](std::wstring_view expected) {
+    pump_until([&] { return caption(control(handwriting_candidate)) == expected; });
+  };
+  pump_until([&] { return !busy(host); });
+  assert(SendMessageW(control(handwriting_copy_mode), BM_GETCHECK, 0, 0) == BST_CHECKED);
+  draw_cross(control(handwriting_canvas));
+  wait_candidate(L"十");
+  click(handwriting_undo);
+  wait_candidate(L"一");
+  assert(IsWindowEnabled(control(handwriting_redo)));
+  click(handwriting_redo);
+  wait_candidate(L"十");
+  click(handwriting_retry);
+  wait_candidate(L"十");
+  click(handwriting_candidate);
+  assert(inserted.empty() && copied.empty());
+  assert(caption(control(handwriting_status)).find(L"复制失败") != std::wstring::npos);
+  copy_allowed = true;
+  click(handwriting_candidate);
+  assert(inserted.empty() && copied == L"十");
+  assert(caption(control(handwriting_candidate)) == L"十" && IsWindowEnabled(control(handwriting_undo)));
+  click(handwriting_alternate_candidate);
+  assert(inserted == L"十" && caption(control(handwriting_candidate)) == L"十");
+  click(handwriting_input_mode);
+  std::ifstream mode(synthetic.path / L"handwriting-panel-activation");
+  std::string saved;
+  mode >> saved;
+  assert(saved == "input");
+  mode.close();
+  assert(caption(control(handwriting_alternate_candidate)) == L"复制");
+  click(handwriting_undo);
+  wait_candidate(L"一");
+  stroke(control(handwriting_canvas), 20, 30, 240, 60);
+  wait_candidate(L"十");
+  assert(!IsWindowEnabled(control(handwriting_redo)));
+  click(handwriting_clear);
+  assert(!IsWindowEnabled(control(handwriting_redo)) && !IsWindowEnabled(control(handwriting_clear)));
+  SendMessageW(host, WM_CLOSE, 0, 0);
+  MSG message{};
+  while (PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {}
+
+  HandwritingWindow reopened(input, {}, HandwritingWindow::Surface::Modern, clipboard, recognize);
+  assert(reopened.create(instance));
+  assert(SendMessageW(GetDlgItem(reopened.handle(), handwriting_input_mode), BM_GETCHECK, 0, 0) == BST_CHECKED);
+  SendMessageW(reopened.handle(), WM_CLOSE, 0, 0);
+  while (PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {}
+  std::puts("现代手写窗口通过重做、复制失败保留、独立输入和模式读回验证。");
+}
+
 #endif
 } // namespace
 
@@ -360,6 +436,7 @@ int main(int argc, char** argv) {
   if (editor_host) DestroyWindow(editor_host);
   MSG message{};
   while (PeekMessageW(&message, nullptr, WM_QUIT, WM_QUIT, PM_REMOVE)) {}
+  if (!desktop) modern_controls(synthetic);
   std::puts(desktop ? "真实编辑器接收合成手写候选，面板未夺取焦点。" : "原生手写画布、识别、撤销、清空、候选提交与关闭通过。");
   return 0;
 #endif

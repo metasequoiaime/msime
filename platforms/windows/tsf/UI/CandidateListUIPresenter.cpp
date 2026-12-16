@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cwchar>
 #include <string>
+#include <utility>
 #include <debugapi.h>
 #include <intsafe.h>
 #include <minwindef.h>
@@ -91,7 +92,9 @@ HRESULT CMetasequoiaIME::_HandleCandidateFinalize(TfEditCookie ec, _In_ ITfConte
         // goto NoPresenter;
     }
 
-    if (candidateLen || (hostOwnsComposition && _IsComposing()))
+    const bool checkedUiLessCommit = requestId == FANY_IME_UNSOLICITED_REQUEST_ID &&
+                                     Global::IsUiLessMode() && SupportsCheckedUiLessSelection();
+    if (candidateLen || ((hostOwnsComposition || checkedUiLessCommit) && _IsComposing()))
     {
         if (!pendingCommitCandidate.empty())
         {
@@ -273,7 +276,9 @@ HRESULT CMetasequoiaIME::_HandleCandidateFinalize(TfEditCookie ec, _In_ ITfConte
 
                 if (pCompositionProcessorEngine->GetVirtualKeyLength())
                 {
-                    _HandleCompositionInputWorker(pCompositionProcessorEngine, ec, pContext, FANY_IME_NO_REQUEST_ID);
+                    // 更新后的候选页可能已经先到达 UI 线程，重建预编辑时保留这张页。
+                    _HandleCompositionInputWorker(pCompositionProcessorEngine, ec, pContext,
+                                                  FANY_IME_NO_REQUEST_ID, checkedUiLessCommit);
                 }
                 else
                 {
@@ -520,6 +525,26 @@ HRESULT CMetasequoiaIME::_SelectHighlightedHostCandidate(TfEditCookie ec, _In_ I
     case msime::tsf::HostSelectionOutcome::Selected:
         break;
     }
+    return _ApplySelectedHostCandidate(ec, pContext, raw);
+}
+
+HRESULT CMetasequoiaIME::_SelectUiLessCandidate(TfEditCookie ec, ITfContext *pContext,
+                                               const msime::tsf::UiLessCandidateSelection &candidate)
+{
+    if (const auto *remote = std::get_if<FanyImeUiLessSelection::Request>(&candidate))
+        return SendCheckedUiLessSelection(*remote) ? S_OK : S_FALSE;
+    auto *engine = GetCompositionProcessorEngine();
+    auto *host = engine ? engine->GetHostEngineAdapter() : nullptr;
+    std::string raw;
+    if (!host || !host->select_checked(std::get<msime::tsf::EngineCandidateIdentity>(candidate), &raw, nullptr))
+        return S_FALSE;
+    return _ApplySelectedHostCandidate(ec, pContext, raw);
+}
+
+HRESULT CMetasequoiaIME::_ApplySelectedHostCandidate(TfEditCookie ec, ITfContext *pContext,
+                                                    const std::string &raw)
+{
+    std::string error;
     msime::tsf::EngineResult selected;
     if (!msime::tsf::EngineSessionAdapter::parse_result(raw, &selected, &error))
         return S_FALSE;
@@ -694,6 +719,8 @@ CCandidateListUIPresenter::CCandidateListUIPresenter(_In_ CMetasequoiaIME *pText
     _asyncCleanupPending = FALSE;
     _lastUiLessCandidatePage.clear();
     _lastUiLessGeneration = 0;
+    _serverUiLessPage = 0;
+    _serverUiLessFocus = 0;
 }
 
 //+---------------------------------------------------------------------------
@@ -996,9 +1023,48 @@ STDAPI CCandidateListUIPresenter::GetCurrentPage(UINT *puPage)
 
 STDAPI CCandidateListUIPresenter::SetSelection(UINT nIndex)
 {
+    _uiLessSelection.reset();
+    if (nIndex >= _candidateState.GetCount())
+    {
+        // 即使应用忽略错误后仍调用 Finalize，也不确认之前的高亮项。
+        if (!_isShowMode) _uiLessSelection.emplace();
+        return E_INVALIDARG;
+    }
     _candidateState.SetSelectionSilently(nIndex);
 
+    if (!_isShowMode && _pTextService)
+        _uiLessSelection = msime::tsf::UiLessCandidateSnapshot{
+            _CaptureUiLessSelection(_candidateState.GetSelection()), _pTextService->_CaptureFocusSessionToken(),
+            _pTextService->_CaptureCompositionEpoch()};
     return S_OK;
+}
+
+std::optional<msime::tsf::UiLessCandidateSelection> CCandidateListUIPresenter::_CaptureUiLessSelection(UINT row) const
+{
+    if (auto local = _candidateState.GetEngineIdentity(row))
+        return msime::tsf::UiLessCandidateSelection{std::move(*local)};
+    auto *engine = _pTextService ? _pTextService->GetCompositionProcessorEngine() : nullptr;
+    auto *host = engine ? engine->GetHostEngineAdapter() : nullptr;
+    if ((host && host->valid()) || !_serverUiLessPage || !_serverUiLessFocus ||
+        row >= _candidateState.GetCount())
+        return std::nullopt;
+    return msime::tsf::UiLessCandidateSelection{
+        FanyImeUiLessSelection::Request{_serverUiLessPage, row, _serverUiLessFocus}};
+}
+
+std::optional<msime::tsf::UiLessCandidateSnapshot>
+CCandidateListUIPresenter::_CaptureUiLessDigitSelection(UINT code) const
+{
+    if (!_pTextService || _asyncCleanupPending)
+        return std::nullopt;
+    // 断线尚未清掉已发布页时也要保留它的身份，避免重连后把原键交给新页。
+    return msime::tsf::CaptureUiLessDigit(!_isShowMode,
+        _candidateState.HoldsEnginePage() || _serverUiLessPage != 0 || SupportsCheckedUiLessSelection(), code,
+        _pTextService->_CaptureFocusSessionToken(), _pTextService->_CaptureCompositionEpoch(),
+        [&](std::size_t slot) -> std::optional<msime::tsf::UiLessCandidateSelection> {
+            const auto row = _candidateState.GetCandidateIndexInPage(static_cast<int>(slot));
+            return row ? _CaptureUiLessSelection(*row) : std::nullopt;
+        });
 }
 
 //+---------------------------------------------------------------------------
@@ -1182,6 +1248,8 @@ void CCandidateListUIPresenter::_EndCandidateList()
     _candidateWindowVisible = FALSE;
     _lastUiLessCandidatePage.clear();
     _lastUiLessGeneration = 0;
+    _serverUiLessPage = 0;
+    _serverUiLessFocus = 0;
     double clearStateElapsedMs = clearStateTimer.ElapsedMs();
 
     PerfTimer endLayoutTimer;
@@ -1226,7 +1294,7 @@ void CCandidateListUIPresenter::_SetText(_In_ CMetasequoiaImeArray<CCandidateLis
                                          BOOL isAddFindKeyCode)
 {
     PerfTimer timer;
-    if (pCandidateList && pCandidateList->Count() && pCandidateList->GetAt(0)->_EngineSession != 0)
+    if (pCandidateList && pCandidateList->Count() && pCandidateList->GetAt(0)->_EngineIdentity.session != 0)
     {
         // Render the host snapshot and its identities together, including in UIless mode.
         _candidateState.Clear();
@@ -1501,7 +1569,7 @@ VOID CCandidateListUIPresenter::_LayoutDestroyNotification()
 
 HRESULT CCandidateListUIPresenter::_CandidateChangeNotification(_In_ enum CANDWND_ACTION action)
 {
-    if (_pTextService == nullptr)
+    if (_pTextService == nullptr || _asyncCleanupPending)
     {
         return E_FAIL;
     }
@@ -1513,6 +1581,26 @@ HRESULT CCandidateListUIPresenter::_CandidateChangeNotification(_In_ enum CANDWN
     ITfDocumentMgr *pDocumentMgr = nullptr;
     ITfContext *pContext = nullptr;
     CKeyHandlerEditSession *pEditSession = nullptr;
+    const auto focus = _pTextService->_CaptureFocusSessionToken();
+    const auto epoch = _pTextService->_CaptureCompositionEpoch();
+    std::optional<msime::tsf::UiLessCandidateSelection> candidate;
+    if (!_isShowMode)
+    {
+        if (_uiLessSelection)
+        {
+            if (!_uiLessSelection->current(focus, epoch))
+                return S_FALSE;
+            // 保留已消费标记，避免第二次 Finalize 误确认后续页面的高亮项。
+            candidate = std::exchange(_uiLessSelection->candidate, std::nullopt);
+        }
+        else
+        {
+            // 宿主可以直接确认已高亮项，在取得编辑锁之前固定这一行。
+            candidate = _CaptureUiLessSelection(_candidateState.GetSelection());
+        }
+        if (!candidate)
+            return S_FALSE;
+    }
 
     _KEYSTROKE_STATE KeyState;
     KeyState.Category = _Category;
@@ -1557,7 +1645,7 @@ HRESULT CCandidateListUIPresenter::_CandidateChangeNotification(_In_ enum CANDWN
 
     pEditSession = new (std::nothrow) CKeyHandlerEditSession(
         _pTextService, pContext, 0, 0, KeyState, FANY_IME_NO_REQUEST_ID, {}, {},
-        _pTextService->_CaptureFocusSessionToken(), 0, _pTextService->_CaptureCompositionEpoch());
+        focus, 0, epoch, 0, std::nullopt, std::move(candidate));
     if (nullptr != pEditSession)
     {
         HRESULT hrSession = S_OK;
@@ -1747,6 +1835,7 @@ Exit:
 
 HRESULT CCandidateListUIPresenter::EndUIElement()
 {
+    _uiLessSelection.reset();
     HRESULT hr = S_OK;
 
     ITfThreadMgr *pThreadMgr = _pTextService->_GetThreadMgr();
@@ -1935,6 +2024,8 @@ bool CCandidateListUIPresenter::_ApplyUiLessPayload(const FanyImeUiLessPage::Pay
     if (payload.generation)
         _lastUiLessGeneration = payload.generation;
     _ApplyUiLessCandidatePage(payload.page, payload.selection);
+    _serverUiLessPage = SupportsCheckedUiLessSelection() ? payload.generation : 0;
+    _serverUiLessFocus = _serverUiLessPage ? GetNamedpipeFocusToken() : 0;
     return true;
 }
 

@@ -10,11 +10,12 @@ namespace msime::windows {
 // 后续候选来自 msime_client_all_candidates（一次复制这一代的全部候选），网格一次只排出一批：msime-windows 一次带出 300 个（event_listener_candidates.cpp 的 kExpandedCandidateLimit），滚到离底部一行半以内时再加一批。
 inline constexpr size_t candidate_expand_batch = 300;
 
-// 完整候选列表里的一项：在这一代里的下标（选它时交给 msime_client_select_any_candidate）和显示的文字（已按繁体输出换好）。
+// 完整候选列表中的下标、显示文字及点选所需的原文与来源。
 struct ExpandedCandidate {
   size_t index = 0;
   std::string text;
-  unsigned source = 0;
+  uint8_t source = 0;
+  std::string original_text{};
 };
 
 // 网格里排在当前页之后的第一项在 items 里的位置：items 按下标递增，当前页最后一个候选的下标是 last。

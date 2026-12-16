@@ -1066,6 +1066,14 @@ public final class NativeClient {
         if (index < 0) throw new IllegalArgumentException("Invalid candidate index");
         return TextPolicy.utf8(selectAnyCandidateRaw(session, generation, index));
     }
+    /** 核对画面候选的原始词面和来源。展开面板与横向候选条的全局下标不限定在当前页。 */
+    public static String selectChecked(long session, long generation, long index, String text,
+            int source, boolean currentPageOnly) {
+        if (index < 0 || source < 0 || source > 255)
+            throw new IllegalArgumentException("Invalid candidate identity");
+        return TextPolicy.utf8(selectCheckedRaw(session, generation, index, TextPolicy.utf8Bytes(text),
+            source, currentPageOnly));
+    }
     public static String pinCandidate(long session, long generation, long index) {
         if (index < 0) throw new IllegalArgumentException("Invalid candidate index");
         return TextPolicy.utf8(pinCandidateRaw(session, generation, index));
@@ -1316,6 +1324,8 @@ public final class NativeClient {
     private static native byte[] commandRaw(long session, int command);
     private static native byte[] selectRaw(long session, long generation, long index);
     private static native byte[] selectAnyCandidateRaw(long session, long generation, long index);
+    private static native byte[] selectCheckedRaw(long session, long generation, long index, byte[] text,
+        int source, boolean currentPageOnly);
     private static native byte[] pinCandidateRaw(long session, long generation, long index);
     private static native byte[] fixCandidatePositionRaw(long session, long generation, long index,
         int position);

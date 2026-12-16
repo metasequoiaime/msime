@@ -1,5 +1,7 @@
 #include "VocabularyWindow.h"
 #include "PanelContext.h"
+#include "../../src/voice/SystemSpeech.h"
+#include "../../settings/win7/PluginData.h"
 #include "../../settings/win7/VocabularyForm.h"
 #include "../../settings/win7/VocabularyData.h"
 #include "../../compat/WindowsDpi.h"
@@ -8,6 +10,7 @@
 #include <windowsx.h>
 #include <condition_variable>
 #include <mutex>
+#include <system_error>
 #include <thread>
 #include <utility>
 
@@ -15,13 +18,15 @@ namespace msime::windows::win7 {
 namespace {
 namespace shared = msime::settings::win7;
 constexpr UINT completed_message = WM_APP + 77;
+constexpr UINT speech_completed_message = WM_APP + 78;
 constexpr wchar_t window_class[] = L"MSIME.Windows7Vocabulary" MSIME_EDITION_NAME_SUFFIX;
 constexpr wchar_t body_class[] = L"MSIME.Windows7Vocabulary.Body" MSIME_EDITION_NAME_SUFFIX;
 struct Job { Json action; std::filesystem::path file; };
 struct Completion { Json response; std::string operation; };
 class Worker {
 public:
-  explicit Worker(HWND window) : window_(window), thread_([this] { run(); }) {}
+  Worker(HWND window, std::optional<std::filesystem::path> installed_root)
+      : window_(window), installed_root_(std::move(installed_root)), thread_([this] { run(); }) {}
   ~Worker() { { std::lock_guard<std::mutex> guard(mutex_); stopping_ = true; } ready_.notify_one(); thread_.join(); }
   void submit(Job job) { { std::lock_guard<std::mutex> guard(mutex_); pending_ = std::move(job); } ready_.notify_one(); }
   std::optional<Completion> take() { std::lock_guard<std::mutex> guard(mutex_); return std::exchange(completed_, std::nullopt); }
@@ -34,12 +39,15 @@ private:
       Completion result;
       try {
         const auto context = panel_context(); result.operation = job.action.value("operation", std::string{});
-        result.response = shared::vocabulary_data::call(context.directory, context.options, std::move(job.action), job.file);
+        result.response = installed_root_
+            ? shared::vocabulary_data::call_at_root(context.directory, *installed_root_, std::move(job.action), job.file)
+            : shared::vocabulary_data::call(context.directory, context.options, std::move(job.action), job.file);
       } catch (const std::exception&) { result.response = Json{{"ok", false}, {"error", "vocabulary_unavailable"}}; }
       guard.lock(); if (!stopping_) { completed_ = std::move(result); PostMessageW(window_, completed_message, 0, 0); }
     }
   }
   HWND window_;
+  std::optional<std::filesystem::path> installed_root_;
   std::mutex mutex_;
   std::condition_variable ready_;
   bool stopping_ = false;
@@ -49,17 +57,62 @@ private:
 };
 } // namespace
 struct VocabularyWindow::State {
-  struct Item { HWND handle; int top, height; };
+  struct Item { HWND handle; int id, top, height; };
   HWND host = nullptr, body = nullptr, notice = nullptr;
-  HINSTANCE instance = nullptr; HFONT font = nullptr; UINT dpi = USER_DEFAULT_SCREEN_DPI;
+  HINSTANCE instance = nullptr; HFONT font = nullptr, card_font = nullptr; UINT dpi = USER_DEFAULT_SCREEN_DPI;
   int scroll = 0, height = 0;
   bool busy = true, quit = false, com = false;
   std::vector<Item> items;
+  const Surface surface;
   shared::VocabularyForm form;
   FilePicker file_picker; Confirmation confirmation;
+  Speak speak;
   std::unique_ptr<Worker> worker;
-  State(FilePicker picker, Confirmation confirm) : file_picker(std::move(picker)), confirmation(std::move(confirm)) {}
-  ~State() { worker.reset(); if (host && IsWindow(host)) DestroyWindow(host); if (font) DeleteObject(font); if (com) CoUninitialize(); }
+  HANDLE singleton = nullptr;
+  std::thread speech_thread;
+  std::optional<std::wstring> speech_error;
+  uint64_t spoken_revision = 0;
+  State(Surface mode, FilePicker picker, Confirmation confirm, Speak read_aloud)
+      : surface(mode), form(mode == Surface::Review ? shared::VocabularyForm::Surface::Review :
+             shared::VocabularyForm::Surface::Management),
+        file_picker(std::move(picker)), confirmation(std::move(confirm)),
+        speak(read_aloud ? std::move(read_aloud) : Speak(speak_english)) {}
+  ~State() {
+    if (host && IsWindow(host)) DestroyWindow(host);
+    if (singleton) CloseHandle(singleton);
+    if (font) DeleteObject(font);
+    if (card_font) DeleteObject(card_font);
+    if (com) CoUninitialize();
+  }
+  void begin_speech() {
+    auto word = form.read_aloud_text();
+    if (word.empty() || speech_thread.joinable()) return;
+    spoken_revision = form.card_revision();
+    form.set_speech_error(L"");
+    try {
+      speech_thread = std::thread([this, target = host, word = std::move(word)] {
+        try {
+          speech_error = speak(word);
+        } catch (...) {
+          speech_error = L"无法朗读";
+        }
+        PostMessageW(target, speech_completed_message, 0, 0);
+      });
+    } catch (const std::system_error&) {
+      form.set_speech_error(L"无法朗读");
+      return;
+    }
+    form.set_speaking(true);
+  }
+  void complete_speech() {
+    if (!speech_thread.joinable()) return;
+    speech_thread.join();
+    form.set_speaking(false);
+    // 作答和移词期间允许继续读完。迟到的错误只属于发起朗读的那张卡片。
+    if (!busy && spoken_revision == form.card_revision() && speech_error)
+      form.set_speech_error(speech_error->c_str());
+    speech_error.reset();
+  }
   int px(int value) const { return MulDiv(value, static_cast<int>(dpi), USER_DEFAULT_SCREEN_DPI); }
   void submit(Job job) { if (busy) return; busy = true; form.enable(false); SetWindowTextW(notice, L"正在处理…"); worker->submit(std::move(job)); }
   void complete() {
@@ -86,6 +139,10 @@ struct VocabularyWindow::State {
   }
   void command(WPARAM event) {
     if (busy) return;
+    if (LOWORD(event) == shared::VocabularyForm::speak && HIWORD(event) == BN_CLICKED) {
+      begin_speech();
+      return;
+    }
     auto action = form.command(event); if (!action.handled || !action.request) return;
     if (!action.confirmation.empty()) {
       const bool allowed = confirmation ? confirmation(host, L"背单词", action.confirmation.c_str()) : MessageBoxW(host, action.confirmation.c_str(), L"背单词", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
@@ -102,7 +159,15 @@ struct VocabularyWindow::State {
     GetClientRect(body, &client); SCROLLINFO info{sizeof(info)};
     info.fMask = SIF_RANGE | SIF_PAGE | SIF_POS; info.nMax = px(height) - 1; info.nPage = std::max(1L, client.bottom); info.nPos = scroll;
     SetScrollInfo(body, SB_VERT, &info, TRUE); info.fMask = SIF_POS; GetScrollInfo(body, SB_VERT, &info); scroll = info.nPos;
-    GetClientRect(body, &client); for (const auto& item : items) MoveWindow(item.handle, 0, px(item.top) - scroll, std::max(1L, client.right - px(8)), px(item.height), TRUE);
+    GetClientRect(body, &client);
+    const int width = std::max(1L, client.right - px(8));
+    for (const auto& item : items) {
+      using Form = shared::VocabularyForm;
+      const bool answer = surface == Surface::Review && (item.id == Form::known || item.id == Form::unknown);
+      const int left = answer && item.id == Form::known ? (width + px(8)) / 2 : 0;
+      const int item_width = answer ? std::max(1, (width - px(8)) / 2) : width;
+      MoveWindow(item.handle, left, px(item.top) - scroll, item_width, px(item.height), TRUE);
+    }
   }
   static LRESULT CALLBACK body_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     auto* state = reinterpret_cast<State*>(GetWindowLongPtrW(window, GWLP_USERDATA));
@@ -148,38 +213,78 @@ struct VocabularyWindow::State {
     case WM_SIZE: if (state->body) state->layout(); return 0;
     case WM_COMMAND: state->command(wparam); return 0;
     case completed_message: state->complete(); return 0;
-    case WM_CLOSE: DestroyWindow(window); return 0;
-    case WM_DESTROY: state->worker.reset(); if (state->quit) PostQuitMessage(0); return 0;
+    case speech_completed_message: state->complete_speech(); return 0;
+    case WM_CLOSE: ShowWindow(window, SW_HIDE); DestroyWindow(window); return 0;
+    case WM_DESTROY:
+      state->worker.reset();
+      if (state->speech_thread.joinable()) state->speech_thread.join();
+      if (state->quit) PostQuitMessage(0);
+      return 0;
     case WM_NCDESTROY: state->host = nullptr; SetWindowLongPtrW(window, GWLP_USERDATA, 0); break;
     }
     return DefWindowProcW(window, message, wparam, lparam);
   }
 };
-VocabularyWindow::VocabularyWindow(FilePicker picker, Confirmation confirmation) : state_(std::make_unique<State>(std::move(picker), std::move(confirmation))) {}
+VocabularyWindow::VocabularyWindow(Surface surface, FilePicker picker, Confirmation confirmation, Speak speak)
+    : state_(std::make_unique<State>(surface, std::move(picker), std::move(confirmation), std::move(speak))) {}
 VocabularyWindow::~VocabularyWindow() = default;
 HWND VocabularyWindow::handle() const { return state_->host; }
-bool VocabularyWindow::create(HINSTANCE instance) {
-  auto& state = *state_; state.instance = instance; state.dpi = compat::system_dpi();
-  const auto initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); if (FAILED(initialized)) return false; state.com = true;
-  INITCOMMONCONTROLSEX common{sizeof(common), ICC_STANDARD_CLASSES}; if (!InitCommonControlsEx(&common)) return false;
+VocabularyWindow::OpenResult VocabularyWindow::create(HINSTANCE instance) {
+  auto& state = *state_;
+  state.singleton = CreateMutexW(nullptr, FALSE, L"Local\\MSIME.Windows7Vocabulary" MSIME_EDITION_NAME_SUFFIX);
+  if (!state.singleton) return OpenResult::Failed;
+  if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    if (const auto existing = FindWindowW(window_class, nullptr)) {
+      ShowWindowAsync(existing, SW_RESTORE);
+      SetForegroundWindow(existing);
+    }
+    return OpenResult::Reused;
+  }
+  state.instance = instance; state.dpi = compat::system_dpi();
+  const auto initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); if (FAILED(initialized)) return OpenResult::Failed; state.com = true;
+  INITCOMMONCONTROLSEX common{sizeof(common), ICC_STANDARD_CLASSES}; if (!InitCommonControlsEx(&common)) return OpenResult::Failed;
   WNDCLASSEXW type{sizeof(type)}; type.hInstance = instance; type.lpfnWndProc = State::proc; type.lpszClassName = window_class; type.hCursor = LoadCursorW(nullptr, IDC_ARROW); type.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
-  if (!RegisterClassExW(&type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
-  type.lpfnWndProc = State::body_proc; type.lpszClassName = body_class; if (!RegisterClassExW(&type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
-  const auto frame = panel_frame(580, 700, state.dpi);
+  if (!RegisterClassExW(&type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return OpenResult::Failed;
+  type.lpfnWndProc = State::body_proc; type.lpszClassName = body_class; if (!RegisterClassExW(&type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return OpenResult::Failed;
+  const auto frame = state.surface == Surface::Review
+      ? panel_frame(530, 480, state.dpi) : panel_frame(580, 700, state.dpi);
   state.host = CreateWindowExW(WS_EX_TOOLWINDOW, window_class, L"背单词", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr, instance, &state);
-  if (!state.host) return false;
+  if (!state.host) return OpenResult::Failed;
   state.body = CreateWindowExW(WS_EX_CONTROLPARENT, body_class, L"背单词内容", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_CLIPCHILDREN, 0, 0, 1, 1, state.host, reinterpret_cast<HMENU>(vocabulary_panel_body), instance, &state);
   state.font = CreateFontW(-state.px(14), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH, L"Segoe UI");
+  const bool review = state.surface == Surface::Review;
+  if (review) {
+    state.card_font = CreateFontW(-state.px(22), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
+        DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH, L"Segoe UI");
+  }
   bool failed = !state.body;
   state.height = state.form.create([&](const wchar_t* kind, const wchar_t* title, DWORD style, int id, int top, int height) {
     if (lstrcmpiW(kind, L"BUTTON") == 0) style |= BS_NOTIFY;
     const auto control = CreateWindowExW(0, kind, title, WS_CHILD | WS_VISIBLE | style, 0, 0, 1, 1, state.body, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), instance, nullptr);
-    if (!control) failed = true; else { SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(state.font), FALSE); state.items.push_back({control, top, height}); } return control;
+    if (!control) {
+      failed = true;
+    } else {
+      using Form = shared::VocabularyForm;
+      const auto font = id == Form::card && state.card_font ? state.card_font : state.font;
+      SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(font), FALSE);
+      state.items.push_back({control, id, top, height});
+    }
+    return control;
   });
   state.notice = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT, 0, 0, 1, 1, state.host, reinterpret_cast<HMENU>(vocabulary_panel_notice), instance, nullptr);
-  if (failed || !state.notice) return false;
+  if (failed || !state.notice) return OpenResult::Failed;
   SendMessageW(state.notice, WM_SETFONT, reinterpret_cast<WPARAM>(state.font), FALSE);
-  state.worker = std::make_unique<Worker>(state.host); state.busy = false; state.layout(); state.submit({shared::VocabularyForm::load_request(), {}}); return true;
+  std::optional<std::filesystem::path> installed_root;
+  if (state.surface == Surface::Review) {
+    // Server、WinUI 设置与独立面板共用安装根里的 wordbooks。
+    installed_root = shared::plugin_data::executable_directory();
+    if (!installed_root) return OpenResult::Failed;
+  }
+  state.worker = std::make_unique<Worker>(state.host, std::move(installed_root));
+  state.busy = false;
+  state.layout();
+  state.submit({shared::VocabularyForm::load_request(), {}});
+  return OpenResult::Created;
 }
 int VocabularyWindow::run(int show) {
   state_->quit = true; ShowWindow(state_->host, show); MSG message{}; BOOL result;

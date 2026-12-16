@@ -1515,6 +1515,33 @@ FLAG_ENTRY(SetPrivateSession, msime_client_set_private_session)
 
 CANDIDATE_ENTRY(Select, msime_client_select, "Invalid candidate index")
 
+// 校验使用画出候选时的原始 UTF-8 词面和来源，长度按字节传给共享内核。
+static napi_value selectCheckedCandidate(napi_env env, napi_callback_info info,
+                                         decltype(&msime_client_select_checked) select) {
+    std::vector<napi_value> argv;
+    uint64_t handle = 0;
+    uint64_t generation = 0;
+    size_t index = 0;
+    std::string text;
+    uint32_t source = 0;
+    if (!arguments(env, info, 5, argv) || !argumentHandle(env, argv[0], handle)
+            || !argumentHandle(env, argv[1], generation) || !argumentIndex(env, argv[2], index)
+            || !argumentText(env, argv[3], text) || !argumentUint32(env, argv[4], source)
+            || source > std::numeric_limits<uint8_t>::max()) {
+        return invalid(env, "Invalid candidate selection");
+    }
+    return response(env, select(handle, generation, index,
+        reinterpret_cast<const uint8_t *>(text.data()), text.size(), static_cast<uint8_t>(source)));
+}
+
+static napi_value SelectChecked(napi_env env, napi_callback_info info) {
+    return selectCheckedCandidate(env, info, msime_client_select_checked);
+}
+
+static napi_value SelectAnyCandidateChecked(napi_env env, napi_callback_info info) {
+    return selectCheckedCandidate(env, info, msime_client_select_any_candidate_checked);
+}
+
 static napi_value SelectEdge(napi_env env, napi_callback_info info) {
     std::vector<napi_value> argv;
     uint64_t handle = 0;
@@ -2206,8 +2233,10 @@ static napi_value Init(napi_env env, napi_value exports) {
         ENTRY("typingEffect", TypingEffect),
         ENTRY("typingEffectSettings", TypingEffectSettings),
         ENTRY("select", Select),
+        ENTRY("selectChecked", SelectChecked),
         ENTRY("selectEdge", SelectEdge),
         ENTRY("selectAnyCandidate", SelectAnyCandidate),
+        ENTRY("selectAnyCandidateChecked", SelectAnyCandidateChecked),
         ENTRY("pinCandidate", PinCandidate),
         ENTRY("fixCandidatePosition", FixCandidatePosition),
         ENTRY("clearCandidatePosition", ClearCandidatePosition),
