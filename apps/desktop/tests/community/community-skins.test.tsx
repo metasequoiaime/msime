@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 import { settingsFormReady } from "../support/settings-form";
 import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -85,6 +86,38 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
+
+test("the English desktop gallery preserves scope and category requests", async () => {
+  const entry = {
+    ...skin("10000000-0000-4000-8000-000000000001", "示例皮肤"),
+    category: "nature" as const,
+    rating_count: 0,
+  };
+  const list = vi.fn().mockImplementation(async (_offset, _search, mine) => ({
+    skins: mine ? [] : [entry],
+    has_more: false,
+  }));
+  const community = client({ list });
+  render(
+    <SettingsLanguageContext.Provider value="en">
+      <CommunitySkinsPage client={community} theme="light" initialMine contributions={false} />
+    </SettingsLanguageContext.Provider>,
+  );
+  expect(await screen.findByText("You have no published skins yet.")).toBeTruthy();
+  expect(list).toHaveBeenLastCalledWith(0, "", true, null);
+  const scope = screen.getByRole("group", { name: "Filter keyboard skins" });
+  fireEvent.click(within(scope).getByRole("button", { name: "All skins" }));
+  const card = await screen.findByRole("button", { name: "View skin 示例皮肤" });
+  expect(within(card).getByText("Nature · 示例作者")).toBeTruthy();
+  expect(within(card).getByText("☆ No ratings yet")).toBeTruthy();
+  expect(list).toHaveBeenLastCalledWith(0, "", false, null);
+
+  const categories = screen.getByRole("group", { name: "Keyboard skin categories" });
+  fireEvent.click(within(categories).getByRole("button", { name: "Nature" }));
+  await waitFor(() => expect(list).toHaveBeenLastCalledWith(0, "", false, "nature"));
+  fireEvent.click(card);
+  await waitFor(() => expect(community.detail).toHaveBeenCalledWith(entry.id));
+});
 
 test("settings expose community only with the Android capability and omit preference actions", async () => {
   const without = render(

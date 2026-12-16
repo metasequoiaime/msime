@@ -38,3 +38,13 @@ Status: implemented
 模拟器内部的 /data 同样紧：崩溃专项一步已经装过 265 MB 的 APK 并启动过应用，完整冒烟再用 `install -r` 覆盖时，包管理器要在旧 APK、它的 dex 产物和首启数据之外再腾出一份新 APK 的空间。2026-11-05 #10934 的 API 35 两次在这里报 `INSTALL_FAILED_INSUFFICIENT_STORAGE: Failed to override installation location`，验收一项没跑就停了，同一个 APK 在 API 28 和另一次重跑里都装得上。完整冒烟一步因此先卸掉 `app.msime.android` 再交给 smoke.sh，前后各记一次 `/data` 的 `df`，以后再报空间不足时有数可查。
 
 API 37 的定向运行 `42809951810` 在首次安装阶段报相同存储错误，尚未进入界面测试，因此不能用来判断 #11161 的重叠触摸。原日志只在第二次安装前记录 `/data`，现在在 Rust 设备单测前后和首次安装前记录可用空间。cargo runner 每次覆盖同一个 `core-tests` 文件，原本会把最后一个程序留在设备；现在通过退出清理只移除这个已结束的程序，成功和失败都保留原退出码，不删除测试目录或其他文件。合成 adb 用例覆盖成功、测试失败、上传失败、清理失败及拒绝非测试 AVD；是否足以解除 API 37 的安装失败仍需实际设备运行证明，不将残留程序直接认定为唯一根因。
+
+#12143 的 [API 37 定向运行](https://github.com/metasequoiaime/msime/actions/runs/49227532303/job/151443406740) 在核心单测通过并完成清理后，首次装包仍报 `INSTALL_FAILED_INSUFFICIENT_STORAGE`。安装前 `/data` 只有 719912 KiB 可用，设备日志显示 userdata 文件系统共 204800 个 4 KiB 块。API 37 专用 AVD 启动时加 [`-partition-size 4096`](https://developer.android.com/studio/run/emulator-commandline)，给 APK 暂存、安装副本和解包留出空间。常规与发布矩阵的 API 28 和 35 沿用原启动参数，崩溃专项和正式用例都继续执行。
+
+[扩大分区后的 API 37 重跑](https://github.com/metasequoiaime/msime/actions/runs/49231741977/job/151457024920) 首次安装前有 3914600 KiB 可用，三个 APK 全部装上。崩溃验收原来把设备名单限制在 API 28/35，导致后续剪贴板用例仍未开始。三个实际运行的遥测脚本在修改设备状态前，共用序列号、AVD 名与 SDK 的校验。API 37 只认 `emulator-5584`、`msime-client-test-api37` 与报告的 SDK 37。API 28 和 35 的原有覆盖范围保留。合成 adb 夹具覆盖三种正确身份和错误序列号、名称或 SDK，后者在设备状态修改前停止。
+
+[设备守卫修正后的 API 37 运行](https://github.com/metasequoiaime/msime/actions/runs/49238459266/job/151478926750)装包后进入崩溃验收，系统进程 `system_server` 随后在 `TaskSnapshotPersister` 中因虚拟图形驱动断言退出。该 runner 的[软件清单](https://github.com/actions/runner-images/blob/ubuntu24/20261129.29/images/ubuntu/Ubuntu2404-Readme.md#android)仍列 command-line tools 12.0。上游[在同类图形断言下的对照](https://github.com/actions/runner-images/issues/14484)把问题定位到旧 `avdmanager` 写出的 `target=android-0`，22.0 能正确识别 `37.0`。API 37 专用 AVD 用固定 22.0 创建并核对 `target=android-37.0` 再开机。API 28 和 35 仍用原工具路径。
+
+[固定工具后的 API 37 运行](https://github.com/metasequoiaime/msime/actions/runs/49245060391/job/151500797242)通过崩溃、系统退出和 ANR 验收。触屏打字检查随即找不到字母键：日志记录输入法窗口已显示，配置报 `qwerty/v/v`，无障碍只看到工具栏。接着实体键盘时，[Android 输入法服务](https://android.googlesource.com/platform/frameworks/base/+/HEAD/core/java/android/inputmethodservice/InputMethodService.java)按系统设置决定是否显示软键盘，水杉随系统决定收起键区。API 37 剪贴板触屏专项在装包及绑定输入法前临时打开 `show_ime_with_hard_keyboard`，退出时恢复原值。合成设备回归覆盖装包前的设置、正常退出和失败时的恢复。崩溃验收与常规设备矩阵沿用原设置。
+
+本机 ARM64 Android 17 模拟器通过字母输入后，「更多」的旧文字定位在节点重查时超时。探针读取到品牌按钮的无障碍描述「更多」，按该描述定位可点击的按钮后，在下一帧读到「更多工具」面板。保留后续繁体输出、密码直输等断言，整条输入用例通过，系统开关恢复为原来的 `0`。同一 APK 单独运行剪贴板专项，在双列中滚到第 220 条并插入编辑器。

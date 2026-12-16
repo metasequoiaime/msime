@@ -627,6 +627,27 @@ pub enum TouchNineKeySwipeDigits {
     Down,
 }
 
+/// Android 全拼九键的方向映射，默认保留上、左、右三个方向。
+#[cfg_attr(feature = "preferences-schema", derive(schemars::JsonSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum AndroidNineKeyFlickLayout {
+    /// 左、上、右、下。
+    Ios,
+    /// 三字母键为左、上、右，四字母键为左、上、下、右。
+    Gboard,
+    /// 上、左、右。未知的方向映射也按这个顺序读。
+    #[default]
+    #[serde(other)]
+    Standard,
+}
+
+impl AndroidNineKeyFlickLayout {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// 手机触屏拼音九键字母 flick 的判定距离，三端共用同一范围和默认值。
 pub const TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE: std::ops::RangeInclusive<u16> = 14..=64;
 pub const TOUCH_NINE_KEY_FLICK_THRESHOLD_STEP: u16 = 2;
@@ -2286,6 +2307,14 @@ pub struct Preferences {
         skip_serializing_if = "is_default_touch_nine_key_flick_threshold"
     )]
     pub touch_nine_key_flick_threshold: u16,
+    /// Android 全拼九键滑出字母时加入当前拼音。默认关闭，保留字面字符和组字中点按的行为。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub android_nine_key_flick_pinyin: bool,
+    /// Android 全拼九键字母的方向映射，见 [`AndroidNineKeyFlickLayout`]。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "AndroidNineKeyFlickLayout::is_default")]
+    pub android_nine_key_flick_layout: AndroidNineKeyFlickLayout,
     /// 全拼九键的精确拼写模式，默认关闭。
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
@@ -5206,6 +5235,8 @@ impl Default for Preferences {
             touch_language_key_side: TouchLanguageKeySide::default(),
             touch_nine_key_swipe_digits: TouchNineKeySwipeDigits::default(),
             touch_nine_key_flick_threshold: TOUCH_NINE_KEY_FLICK_THRESHOLD_DEFAULT,
+            android_nine_key_flick_pinyin: false,
+            android_nine_key_flick_layout: AndroidNineKeyFlickLayout::default(),
             touch_nine_key_precise: false,
             touch_space_double_tap_period: false,
             touch_eighteen_key_swipe_options: true,

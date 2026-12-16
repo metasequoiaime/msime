@@ -63,7 +63,7 @@ class LoginConsentTests(unittest.TestCase):
 
     def test_wording_matches_shared_login_consent(self):
         self.assertIn('export const LOGIN_CONSENT_PROMPT = "请先阅读并勾选同意《用户协议》和《隐私政策》";', SHARED)
-        self.assertIn('aria-label="我已阅读并同意《用户协议》和《隐私政策》"', SHARED)
+        self.assertRegex(SHARED, r'aria-label=\{text\(\s*"我已阅读并同意《用户协议》和《隐私政策》"\s*,')
         self.assertIn('static let termsTitle = "《用户协议》"', POLICY)
         self.assertIn('static let privacyTitle = "《隐私政策》"', POLICY)
         self.assertIn('static let text = "我已阅读并同意\\(termsTitle)和\\(privacyTitle)"', POLICY)

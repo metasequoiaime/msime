@@ -2939,7 +2939,7 @@ class SettingsBridge {
     this.screenCaptureBusy = true;
     try {
       if (decision === ScreenCaptureProtectionDecision.AUTHENTICATE
-        && !(await this.screenCaptureAuthentication.authenticate(next))) {
+        && !(await this.screenCaptureAuthentication.authenticate(context, next))) {
         return JSON.stringify({ ok: false, error: 'screen_capture_authentication_failed' });
       }
       const saved: ScreenCaptureProtectionState = ScreenCaptureProtectionPolicy.after(current, next);

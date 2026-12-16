@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDebouncedCallback } from "../core/use-debounced-callback";
 import { useLatestRef } from "../core/use-latest-ref";
 import { useAsyncGeneration } from "../settings/use-async-generation";
+import { useSettingsText } from "../settings/settings-language";
 import {
   normalizeCantoneseCode,
   normalizePinyinCode,
@@ -34,6 +35,7 @@ export function useBuiltinDictionaryEntries({
   const generation = useAsyncGeneration(dictionary, query, kind);
   const nextOffset = useRef(0);
   const notice = useLatestRef(onNotice);
+  const text = useLatestRef(useSettingsText());
 
   useEffect(() => {
     nextOffset.current = 0;
@@ -58,7 +60,11 @@ export function useBuiltinDictionaryEntries({
       setEntries((value) => (offset === 0 ? found : [...value, ...found]));
       setMore(page.has_more);
     } catch {
-      if (current === generation.current) notice.current?.("读取词条失败，请稍后重试。");
+      if (current === generation.current) {
+        notice.current?.(
+          text.current("读取词条失败，请稍后重试。", "Could not load entries. Try again."),
+        );
+      }
     } finally {
       if (current === generation.current) setLoading(false);
     }

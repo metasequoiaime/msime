@@ -9,6 +9,10 @@ import {
   type TypingStatisticsUploadStatus,
 } from "@msime/ui";
 import { TypingStatisticsUpload } from "../../../../packages/ui/src/settings/typing-statistics-upload";
+import {
+  SettingsLanguageContext,
+  type SettingsLanguage,
+} from "../../../../packages/ui/src/settings/settings-language";
 
 afterEach(cleanup);
 
@@ -83,6 +87,31 @@ test("a failed delete says the cloud copy is still there and rereads the switch"
   fireEvent.click(toggle);
   await screen.findByText(/云端的数据没有删掉/);
   await waitFor(() => expect(toggle.checked).toBe(false));
+});
+
+test("changing the settings language rewords the existing upload failure without repeating it", async () => {
+  const client = uploadClient({ enabled: true, signedIn: true, lastUploadMs: 1 });
+  client.setEnabled.mockRejectedValueOnce({ code: "account_unavailable" });
+  client.status.mockResolvedValue({ enabled: false, signedIn: true });
+  const panel = (language: SettingsLanguage) => (
+    <SettingsLanguageContext.Provider value={language}>
+      <TypingStatisticsUpload client={client} />
+    </SettingsLanguageContext.Provider>
+  );
+  const view = render(panel("en"));
+  const toggle = screen.getByLabelText("Upload to cloud");
+  await waitFor(() => expect(toggle).toHaveProperty("checked", true));
+  expect(screen.getByText(/^Last upload: /)).toBeTruthy();
+  fireEvent.click(toggle);
+  await screen.findByText(/^Upload is off, but the cloud copy is still there/);
+  await waitFor(() => expect(toggle).toHaveProperty("checked", false));
+
+  view.rerender(panel("zh-CN"));
+  expect(screen.getByText(/云端的数据没有删掉/)).toBeTruthy();
+  expect(screen.getByLabelText("上传到云端")).toHaveProperty("checked", false);
+  expect(client.sync).toHaveBeenCalledOnce();
+  expect(client.setEnabled).toHaveBeenCalledExactlyOnceWith(false);
+  expect(client.status).toHaveBeenCalledOnce();
 });
 
 function deferred<T>() {

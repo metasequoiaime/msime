@@ -21,6 +21,7 @@ import {
   shareSummary,
 } from "./mobile-statistics-parts";
 import type { TouchKeyLayoutStyle } from "../keyboard/touch-key-layout-styles";
+import { useSettingsText, type SettingsText } from "./settings-language";
 import { segmentTrack, segmentOn, shade, shareColour, subText } from "./mobile-statistics-style";
 import { summaryMethods } from "./typing-breakdown";
 import { accentMix, conicGradient } from "./typing-chart";
@@ -42,6 +43,27 @@ const keyShades = [6, 16, 32, 56, 88];
 /** 候选位置，从第一位到翻页之后。 */
 const positionShades = [100, 60, 40, 25];
 
+const spokenPhoneKeys: Record<string, string> = {
+  Quote: "Syllable separator",
+  SoftPunctuation: "Side punctuation (all four keys)",
+  Nine1: "Common punctuation",
+};
+
+const englishKeycaps: Record<string, string> = {
+  分词: "Split",
+  空格: "Space",
+  符: "Sym",
+  中: "ZH",
+};
+
+function keyPresses(name: string, count: number, text: SettingsText): string {
+  const formatted = formatZhNumber(count);
+  return text(
+    `${name}，${formatted} 次`,
+    `${name}, ${formatted} ${count === 1 ? "press" : "presses"}`,
+  );
+}
+
 /** 按键热力图标题旁的 26 键 | 9 键切换。 */
 function LayoutSwitch({
   value,
@@ -50,16 +72,17 @@ function LayoutSwitch({
   value: PhoneHeatmapLayout;
   onChange: (value: PhoneHeatmapLayout) => void;
 }) {
+  const text = useSettingsText();
   return (
     <div
       className={`flex rounded-[8px] p-0.5 ${segmentTrack}`}
       role="group"
-      aria-label="热力图键盘"
+      aria-label={text("热力图键盘", "Heatmap keyboard layout")}
     >
       {(
         [
-          ["full", "26 键"],
-          ["nine", "9 键"],
+          ["full", text("26 键", "26-key")],
+          ["nine", text("9 键", "9-key")],
         ] as const
       ).map(([layout, label]) => {
         const on = value === layout;
@@ -110,6 +133,7 @@ function KeyHeatmap({
   card: string;
   layoutStyle?: TouchKeyLayoutStyle;
 }) {
+  const text = useSettingsText();
   const [chosen, setChosen] = useState<PhoneHeatmapLayout | null>(null);
   const othersId = useId();
   const layout: PhoneHeatmapLayout = chosen ?? (prefersNineKey(counts) ? "nine" : "full");
@@ -118,19 +142,24 @@ function KeyHeatmap({
   const peak = phoneHeatmapPeak(counts, layout, layoutStyle);
   const leader = phoneHeatmapLeader(counts, layout, layoutStyle);
   const shared = phoneHeatmapSharedCodes(layout, layoutStyle);
-  const others = phoneHeatmapOthers(counts, layout, layoutStyle);
+  const others = phoneHeatmapOthers(counts, layout, layoutStyle, text);
+  const percentOfTotal = leader ? percentTenths(leader.count / total) : "";
   const headline = leader
-    ? `${layout === "nine" ? "最常按" : "字母键最常按"} ${leader.label} · ${percentTenths(leader.count / total)}%`
-    : "这段时间还没有按键记录";
+    ? text(
+        `${layout === "nine" ? "最常按" : "字母键最常按"} ${leader.label} · ${percentOfTotal}%`,
+        `${layout === "nine" ? "Most-used key" : "Most-used letter"}: ${leader.label} · ${percentOfTotal}%`,
+      )
+    : text("这段时间还没有按键记录", "No keystrokes recorded for this period");
+  const heatmapTitle = text("按键热力图", "Keystroke heatmap");
+  const heatmapLabel =
+    layout === "nine"
+      ? text(`9 键按键热力图，${headline}`, `9-key heatmap: ${headline}`)
+      : text(`26 键按键热力图，${headline}`, `26-key heatmap: ${headline}`);
   let order = 0;
   return (
-    <Section title="按键热力图" trailing={<LayoutSwitch value={layout} onChange={setChosen} />}>
+    <Section title={heatmapTitle} trailing={<LayoutSwitch value={layout} onChange={setChosen} />}>
       <div className={`${card} flex flex-col gap-2.5 px-1 py-2.5`}>
-        <div
-          className="flex flex-col gap-1.5"
-          role="group"
-          aria-label={`${layout === "nine" ? "9 键" : "26 键"}按键热力图，${headline}`}
-        >
+        <div className="flex flex-col gap-1.5" role="group" aria-label={heatmapLabel}>
           {rows.map((row, rowIndex) => (
             <div className="flex gap-1" key={`${layout}-${rowIndex}`}>
               {row.map((key, keyIndex) => {
@@ -146,6 +175,9 @@ function KeyHeatmap({
                 const count = phoneHeatmapCount(counts, key);
                 const level = summaryHeatLevel(count, peak);
                 const delay = order++ * 18;
+                const name = key.name
+                  ? text(key.name, spokenPhoneKeys[code] ?? key.name)
+                  : keyLabel(code, undefined, text);
                 return (
                   <span
                     className={`flex min-w-0 animate-ms-badge-in flex-col items-center justify-center gap-px overflow-hidden rounded-[6px] [animation-duration:0.4s] motion-reduce:animate-none ${layout === "nine" ? "h-[52px]" : "h-11"} ${level >= 4 ? "text-[color:var(--p-on-accent,#fff)]" : "text-[color:var(--p-text)]"}`}
@@ -157,14 +189,14 @@ function KeyHeatmap({
                     }}
                     role="img"
                     data-row-span={key.rowSpan}
-                    aria-label={`${key.name ?? keyLabel(code)}，${formatZhNumber(count)} 次`}
+                    aria-label={keyPresses(name, count, text)}
                     key={`${rowIndex}-${keyIndex}`}
                   >
                     <span
                       className={`leading-none font-semibold whitespace-nowrap ${layout === "nine" ? "text-[15px]" : "text-[14px]"}`}
                       aria-hidden="true"
                     >
-                      {key.label}
+                      {text(key.label, englishKeycaps[key.label] ?? key.label)}
                     </span>
                     {total > 0 && !shared.has(code) && (
                       <span className="text-[9px] leading-none opacity-85" aria-hidden="true">
@@ -180,7 +212,7 @@ function KeyHeatmap({
         {others.length > 0 && (
           <div className="flex flex-col gap-1.5 px-1">
             <p className={`m-0 text-[12px] ${subText}`} id={othersId}>
-              其他键
+              {text("其他键", "Other keys")}
             </p>
             <ul
               className="m-0 flex list-none flex-wrap gap-1.5 p-0 text-[12px]"
@@ -190,7 +222,7 @@ function KeyHeatmap({
                 <li
                   className="flex items-center gap-1.5 rounded-[6px] px-2 py-1"
                   style={{ background: accentMix(keyShades[0]) }}
-                  aria-label={`${key.label}，${formatZhNumber(key.count)} 次`}
+                  aria-label={keyPresses(key.label, key.count, text)}
                   key={key.code}
                 >
                   <i
@@ -230,9 +262,11 @@ export function MobileStatisticsKeys({
   /** 用户当前的按键布局样式与数字行；HarmonyOS 手机传入，热力图照它画。 */
   layoutStyle?: TouchKeyLayoutStyle;
 }) {
-  const perKeyNote = perKeyDelta(keys.per_character_keys, keys.previous_per_character_keys);
+  const text = useSettingsText();
+  const perKeyNote = perKeyDelta(keys.per_character_keys, keys.previous_per_character_keys, text);
   const run = keys.longest_run;
-  const methods = summaryMethods(habits.breakdown.sources);
+  const runDay = run ? monthDay(run.day, text) : "";
+  const methods = summaryMethods(habits.breakdown.sources, text);
   const methodsTotal = shareTotal(methods);
   const positions = keys.positions;
   return (
@@ -242,36 +276,43 @@ export function MobileStatisticsKeys({
         card={card}
         tiles={[
           {
-            label: "每字按键",
+            label: text("每字按键", "Keys per character"),
             value: decimal(keys.per_character_keys),
-            unit: "次",
-            note: perKeyNote ?? "近 7 天平均",
+            unit: text("次", ""),
+            note: perKeyNote ?? text("近 7 天平均", "7-day average"),
             highlight: perKeyNote !== null,
           },
           {
-            label: "退格占比",
+            label: text("退格占比", "Backspace rate"),
             value: percentTenths(keys.backspace_rate),
             unit: "%",
-            note: "近 7 天全部按键里",
+            note: text("近 7 天全部按键里", "Share of keystrokes in the last 7 days"),
           },
           {
-            label: "联想上屏",
+            label: text("联想上屏", "Prediction rate"),
             value: percent(keys.prediction_rate),
             unit: "%",
-            note: "不用打完就上屏的词",
+            note: text("不用打完就上屏的词", "Words entered before you finished typing them"),
           },
           {
-            label: "单次最长",
+            label: text("单次最长", "Longest typing run"),
             value: run ? String(run.characters) : "—",
-            unit: "字",
-            note: run ? `${monthDay(run.day)} · 不停顿` : "还没有记录",
+            unit: text("字", run?.characters === 1 ? "character" : "characters"),
+            note: run
+              ? text(`${runDay} · 不停顿`, `${runDay} · without a pause`)
+              : text("还没有记录", "No activity yet"),
           },
         ]}
       />
       {positions && (
-        <Section title="选词位置">
+        <Section title={text("选词位置", "Candidate positions")}>
           <div className={`${card} flex flex-col gap-3 p-4`}>
-            {(["第 1 个", "第 2 个", "第 3 个", "翻页后"] as const).map((label, index) => {
+            {[
+              text("第 1 个", "First"),
+              text("第 2 个", "Second"),
+              text("第 3 个", "Third"),
+              text("翻页后", "Later"),
+            ].map((label, index) => {
               const value = `${Math.round((positions[index] ?? 0) * 100)}%`;
               return (
                 <div
@@ -306,7 +347,7 @@ export function MobileStatisticsKeys({
         </Section>
       )}
       {methods.length > 0 && (
-        <Section title="输入方式">
+        <Section title={text("输入方式", "Input methods")}>
           <div className={`${card} flex items-center gap-[18px] p-4`}>
             <div
               className="flex size-24 flex-none items-center justify-center rounded-full"
@@ -317,7 +358,10 @@ export function MobileStatisticsKeys({
                 ),
               }}
               role="img"
-              aria-label={`输入方式：${shareSummary(methods)}`}
+              aria-label={text(
+                `输入方式：${shareSummary(methods)}`,
+                `Input methods: ${shareSummary(methods, ", ")}`,
+              )}
             >
               <div
                 className="flex size-[66px] flex-col items-center justify-center rounded-full bg-[var(--p-group-bg)]"

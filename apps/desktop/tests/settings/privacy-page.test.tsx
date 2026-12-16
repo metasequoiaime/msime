@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 import { testHost } from "../support/host";
+import { presentAccountName } from "../support/account-name";
 import { saveSettingsNow, settingsFormReady } from "../support/settings-form";
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { SettingsPage, type Snapshot } from "@msime/ui";
+import { SettingsPage, type AccountClient, type Snapshot } from "@msime/ui";
+import { cantoneseShuangpinSchemeRepository } from "../../../../packages/ui/src/settings/cantonese-shuangpin-credit-row";
 
 afterEach(() => {
   cleanup();
@@ -328,4 +330,163 @@ test("a switch refused while the last change is still running keeps its value", 
   await waitFor(() => expect(toggle.disabled).toBe(false));
   expect(toggle.checked).toBe(true);
   expect(save).toHaveBeenCalledWith(false);
+});
+
+test("英语鸿蒙隐私页保留匿名统计偏好及系统认证的开关结果", async () => {
+  const savePreferences = vi.fn(
+    async (_revision: number, preferences: Snapshot["preferences"]) => ({
+      ...initial,
+      revision: 2,
+      preferences,
+    }),
+  );
+  const saveProtection = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "screen_capture_authentication_unavailable" })
+    .mockResolvedValueOnce(true);
+  const openExternalUrl = vi.fn().mockResolvedValue(undefined);
+  render(
+    <SettingsPage
+      initialPage="privacy"
+      language="en"
+      client={{
+        load: async () => initial,
+        save: savePreferences,
+        host: testHost({ platform: "harmony" }),
+        screenCaptureProtection: { load: vi.fn().mockResolvedValue(false), save: saveProtection },
+        openExternalUrl,
+      }}
+    />,
+  );
+  await settingsFormReady();
+  const privacy = screen.getByRole("group", { name: "Privacy" });
+  const protection = within(privacy).getByRole("switch", { name: "Screen capture protection" });
+  await waitFor(() => expect(protection).toHaveProperty("disabled", false));
+  fireEvent.click(protection);
+  expect(
+    await screen.findByText(
+      "Set a screen lock password before you turn on screen capture protection.",
+    ),
+  ).toBeTruthy();
+  expect(protection).toHaveProperty("checked", false);
+  fireEvent.click(protection);
+  await waitFor(() => expect(protection).toHaveProperty("checked", true));
+  expect(saveProtection.mock.calls).toEqual([[true], [true]]);
+
+  const telemetry = within(privacy).getByRole("switch", { name: "Anonymous usage statistics" });
+  expect(telemetry).toHaveProperty("checked", true);
+  fireEvent.click(telemetry);
+  saveSettingsNow();
+  await waitFor(() =>
+    expect(savePreferences).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ usage_reporting: false }),
+    ),
+  );
+  fireEvent.click(within(privacy).getByRole("button", { name: "Full Privacy Policy" }));
+  expect(openExternalUrl).toHaveBeenCalledWith("https://msime.app/privacy/");
+  fireEvent.click(within(privacy).getByRole("button", { name: "What gets sent" }));
+  const details = await screen.findByRole("group", { name: "What gets sent" });
+  expect(within(details).getByText("Random installation ID generated on this device")).toBeTruthy();
+  expect(
+    within(details).getByText("This device holds up to 64 records for a later retry."),
+  ).toBeTruthy();
+  expect(within(details).getByText("https://api.msime.app/v1/telemetry/events")).toBeTruthy();
+});
+
+test("英语二合一许可与隐私使用原链接和屏蔽记录编号", async () => {
+  const user = { id: "synthetic-account", display_name: "Synthetic account" };
+  const account = {
+    status: vi.fn().mockResolvedValue({ user }),
+    providers: vi.fn().mockResolvedValue({ email: true, phone: false }),
+    requestCode: vi.fn(),
+    login: vi.fn(),
+    profile: vi.fn().mockResolvedValue(user),
+    namePresentation: presentAccountName,
+    rename: vi.fn(),
+    logout: vi.fn(),
+    deleteAccount: vi.fn(),
+    clearExpired: vi.fn(),
+  } as unknown as AccountClient;
+  const syntheticBlock = {
+    id: "synthetic-block",
+    name: "合成作者",
+    created_at: "2026-10-30T12:00:00Z",
+  };
+  const list = vi.fn().mockResolvedValue([syntheticBlock]);
+  const unblock = vi.fn().mockResolvedValue(undefined);
+  const openExternalUrl = vi.fn().mockResolvedValue(undefined);
+  const review = vi.fn().mockResolvedValue(undefined);
+  render(
+    <SettingsPage
+      initialPage="about"
+      language="en"
+      client={{
+        load: async () => initial,
+        save: vi.fn(),
+        host: testHost({ platform: "harmony", mobile_settings: false, panel_windows: true }),
+        account,
+        communityBlocks: { block: vi.fn(), list, unblock },
+        privacyConsent: { granted: true, review },
+        openExternalUrl,
+      }}
+    />,
+  );
+  await settingsFormReady();
+  const about = screen.getByRole("group", { name: "About" });
+  fireEvent.click(within(about).getByRole("tab", { name: "Licenses & Privacy" }));
+  const legal = within(about).getByRole("region", { name: "Legal information" });
+  fireEvent.click(within(legal).getByRole("button", { name: "View privacy policy" }));
+  fireEvent.click(within(legal).getByRole("button", { name: "View open-source licenses" }));
+  fireEvent.click(
+    within(legal).getByRole("button", { name: "Review or withdraw privacy consent" }),
+  );
+  await waitFor(() => expect(review).toHaveBeenCalledOnce());
+  fireEvent.click(
+    within(legal).getByRole("button", { name: "View Cantonese Double Pinyin credits" }),
+  );
+  const credits = await screen.findByRole("alertdialog", {
+    name: "Cantonese Double Pinyin layout",
+  });
+  expect(credits.textContent).toContain("swithinchan");
+  expect(credits.textContent).toContain("#9799");
+  fireEvent.click(within(credits).getByRole("button", { name: "View layout repository" }));
+  await waitFor(() => expect(openExternalUrl).toHaveBeenCalledTimes(3));
+  expect(openExternalUrl.mock.calls[0][0]).toBe("https://msime.app/privacy/");
+  expect(openExternalUrl.mock.calls[1][0]).toMatch(/^https:\/\//);
+  expect(openExternalUrl.mock.calls[2][0]).toBe(cantoneseShuangpinSchemeRepository);
+
+  const blockedAuthors = within(about).getByRole("button", { name: "Blocked Authors" });
+  await waitFor(() =>
+    expect(blockedAuthors.textContent).toContain("Posts by these authors are hidden in Community."),
+  );
+  fireEvent.click(blockedAuthors);
+  const blocks = await screen.findByRole("group", { name: "Blocked Authors" });
+  fireEvent.click(await within(blocks).findByRole("button", { name: "Unblock 合成作者" }));
+  await within(blocks).findByText(
+    "No blocked authors. You can block authors from their posts in Community.",
+  );
+  expect(unblock).toHaveBeenCalledExactlyOnceWith(syntheticBlock.id);
+});
+
+test("英语鸿蒙手机拒绝授权后仍从我的页打开隐私", async () => {
+  const review = vi.fn().mockResolvedValue(undefined);
+  render(
+    <SettingsPage
+      initialPage="account"
+      language="en"
+      client={{
+        load: async () => initial,
+        save: vi.fn(),
+        host: testHost({ platform: "harmony" }),
+        privacyConsent: { granted: false, review },
+      }}
+    />,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: /^Privacy/ }));
+  const privacy = await screen.findByRole("group", { name: "Privacy" });
+  fireEvent.click(
+    within(privacy).getByRole("button", { name: "Review and agree to the Privacy Policy" }),
+  );
+  await waitFor(() => expect(review).toHaveBeenCalledOnce());
 });

@@ -1,14 +1,20 @@
 import { useState } from "react";
 import { ActionButton } from "../core/action-button";
 import { useConfirm } from "../core/confirm";
+import { useLatestRef } from "../core/use-latest-ref";
+import { useSettingsText } from "../settings/settings-language";
 import { useToast } from "../core/toast";
 import { useTemporaryFlag } from "../core/use-temporary-flag";
 import { AccountAvatar } from "./account-avatar";
-import { AccountConfirmation, accountConfirmationDetails } from "./account-confirmation";
+import { AccountConfirmation, accountConfirmationDetail } from "./account-confirmation";
 import { copyAccountId as copyAccountIdToClipboard } from "./account-id-copy";
-import { AccountIdentityDetails, AccountIdentityRows } from "./account-identity-details";
+import {
+  AccountIdentityDetails,
+  AccountIdentityRows,
+  accountProviderLabel,
+} from "./account-identity-details";
 import type { AccountClient, AccountProfile, AccountUser } from "./account-model";
-import { AccountNicknameEditor, accountNicknameHelpText } from "./account-nickname-editor";
+import { AccountNicknameEditor, accountNicknameHelp } from "./account-nickname-editor";
 import { useAccountAction } from "./account-operation";
 import { AccountProfileActions, type HarmonyProfileAction } from "./account-profile-actions";
 import { AccountStatusMessages } from "./account-status-messages";
@@ -173,10 +179,10 @@ export function MobileAccountProfilePage({
 }
 
 /** 鸿蒙「个人资料」页确认弹窗的标题，与触发它的那一行同名。 */
-const harmonyActionTitles: Record<HarmonyProfileAction, string> = {
-  logout: "退出登录",
-  "logout-all": "退出所有设备",
-  delete: "注销账号",
+const harmonyActionTitles: Record<HarmonyProfileAction, readonly [string, string]> = {
+  logout: ["退出登录", "Sign out"],
+  "logout-all": ["退出所有设备", "Sign out of all devices"],
+  delete: ["注销账号", "Delete account"],
 };
 
 /**
@@ -192,6 +198,8 @@ export function HarmonyProfilePage({
   onSignedOut,
   onProfileUpdated,
 }: HarmonyProfilePageProps) {
+  const text = useSettingsText();
+  const currentText = useLatestRef(text);
   const [name, setName] = useState(user.displayName);
   const [renaming, setRenaming] = useState(false);
   const [error, setError] = useState("");
@@ -210,9 +218,21 @@ export function HarmonyProfilePage({
     mounted,
     clientGeneration,
     perform,
-    onSignedOut: (all) => onSignedOut(all ? "已退出所有设备" : "已退出登录"),
+    onSignedOut: (all) =>
+      onSignedOut(
+        all
+          ? currentText.current("已退出所有设备", "Signed out of all devices")
+          : currentText.current("已退出登录", "Signed out"),
+      ),
     onDeleted: (voiceSamplesKept) =>
-      onSignedOut(voiceSamplesKept ? ACCOUNT_DELETED_VOICE_SAMPLES_KEPT : "账号已注销"),
+      onSignedOut(
+        voiceSamplesKept
+          ? currentText.current(
+              ACCOUNT_DELETED_VOICE_SAMPLES_KEPT,
+              "Your account was deleted. Anonymous voice samples for this device could not be removed.",
+            )
+          : currentText.current("账号已注销", "Account deleted"),
+      ),
   });
   const { normalizedName, validName, rename, editorState } = useAccountRename({
     client,
@@ -224,17 +244,21 @@ export function HarmonyProfilePage({
       onProfileUpdated(updated);
       setName(updated.user.displayName);
       setRenaming(false);
-      showToast("昵称已更新");
+      showToast(currentText.current("昵称已更新", "Nickname updated"));
     },
   });
   const shownName = user.preferredName;
   const provider = profile?.providers[0];
+  const providerLabel = provider
+    ? accountProviderLabel(provider, profile?.providerNames[provider], text)
+    : "";
   const confirmAction = async (action: HarmonyProfileAction) => {
-    const detail = accountConfirmationDetails[action];
+    const detail = accountConfirmationDetail(action, text);
     const confirmed = await confirm({
-      title: harmonyActionTitles[action],
+      title: text(...harmonyActionTitles[action]),
       message: detail.message,
       confirmLabel: detail.label,
+      cancelLabel: text("取消", "Cancel"),
       danger: true,
     });
     if (confirmed) runAccountSessionAction(action, { signOut, deleteAccount });
@@ -243,13 +267,14 @@ export function HarmonyProfilePage({
     copyAccountIdToClipboard({
       id: user.id,
       isMounted: () => mounted.current,
-      onCopied: () => showToast("已复制"),
+      onCopied: () => showToast(currentText.current("已复制", "Copied")),
       setError,
+      text: (chinese, english) => currentText.current(chinese, english),
     });
 
   return (
     <div className={account.subpage}>
-      <MeSubpageHeader title="个人资料" onBack={onBack} backDisabled={busy} />
+      <MeSubpageHeader title={text("个人资料", "Profile")} onBack={onBack} backDisabled={busy} />
       <AccountStatusMessages error={error} />
       <div className={account.profileHero}>
         <AccountAvatar user={user} load={client.avatar} size="hero" />
@@ -257,7 +282,7 @@ export function HarmonyProfilePage({
         {user.email && <span className={account.profileHeroEmail}>{user.email}</span>}
         {provider && (
           <span className={account.profileHeroPill}>
-            通过 {profile?.providerNames[provider] ?? provider} 登录
+            {text(`通过 ${providerLabel} 登录`, `Signed in with ${providerLabel}`)}
           </span>
         )}
       </div>
@@ -281,8 +306,8 @@ export function HarmonyProfilePage({
       {confirmation}
       {renaming && (
         <BottomSheet
-          title="昵称"
-          subtitle={accountNicknameHelpText}
+          title={text("昵称", "Nickname")}
+          subtitle={accountNicknameHelp(text)}
           closeDisabled={busy}
           onClose={() => setRenaming(false)}
         >
@@ -303,7 +328,7 @@ export function HarmonyProfilePage({
             disabled={busy || !validName || normalizedName === user.displayName}
             onClick={rename}
           >
-            保存
+            {text("保存", "Save")}
           </button>
         </BottomSheet>
       )}

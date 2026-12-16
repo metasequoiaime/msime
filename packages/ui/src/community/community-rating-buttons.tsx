@@ -1,4 +1,5 @@
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "../settings/settings-language";
 import * as style from "./community-style";
 
 export interface CommunityRatingButtonsProps {
@@ -12,10 +13,11 @@ export function CommunityRatingButtons({
   disabled,
   onRate,
 }: CommunityRatingButtonsProps) {
+  const text = useSettingsText();
   return (
     <div
       className={`${style.divided} [&>p]:mt-0 [&>p]:mb-2.5 [&>p]:text-xs [&>p]:text-secondary`}
-      aria-label="我的评分"
+      aria-label={text("我的评分", "Your rating")}
     >
       <p>{description}</p>
       <div className="grid grid-cols-5 gap-1.5">
@@ -25,8 +27,8 @@ export function CommunityRatingButtons({
             action={() => onRate(stars)}
             className="secondary min-w-0 px-[5px]"
             disabled={disabled}
-            ariaLabel={`评 ${stars} 星`}
-            label={`${stars} 星`}
+            ariaLabel={text(`评 ${stars} 星`, stars === 1 ? "Rate 1 star" : `Rate ${stars} stars`)}
+            label={text(`${stars} 星`, stars === 1 ? "1 star" : `${stars} stars`)}
           />
         ))}
       </div>

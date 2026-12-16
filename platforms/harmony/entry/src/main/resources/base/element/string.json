@@ -1,6 +1,18 @@
 {
   "string": [
     {
+      "name": "settings_view_typing_statistics",
+      "value": "查看打字统计"
+    },
+    {
+      "name": "settings_enable_screen_capture_protection",
+      "value": "打开防止截屏"
+    },
+    {
+      "name": "settings_disable_screen_capture_protection",
+      "value": "关闭防止截屏"
+    },
+    {
       "name": "module_desc",
       "value": "水杉输入法"
     },

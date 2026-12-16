@@ -13,6 +13,7 @@ import { SettingsManagerActions } from "./settings-manager-actions";
 import { SettingsPhraseForm } from "./settings-phrase-form";
 import { SettingsManagerBlock } from "./settings-manager-block";
 import { SettingsWarning } from "./settings-warning";
+import { useSettingsText, type SettingsText } from "./settings-language";
 
 /** `client-services::plugins::mentions::MAX_ENTRIES`. */
 export const MAX_MENTIONS = 1000;
@@ -22,28 +23,39 @@ const MAX_MENTION_TEXT_UTF16 = 199;
 const MAX_MENTION_KEY_BYTES = 64;
 const MENTION_KEY = /^[a-z]+(?:'[a-z]+)*$/;
 
-/**
- * Why the list cannot be saved as it stands, in the words the page shows, or null when it can. The rules are `mentions::validate_entry`'s, checked here so the user sees which row to fix before anything is sent; the host checks again.
- */
-export function mentionListIssue(entries: readonly MentionEntry[]): string | null {
-  if (entries.length > MAX_MENTIONS) return `名单最多 ${MAX_MENTIONS} 条。`;
+/** 在发送前按 `mentions::validate_entry` 指出要修正的行，宿主保存时还会校验。 */
+export function mentionListIssue(
+  entries: readonly MentionEntry[],
+  text: SettingsText = (chinese) => chinese,
+): string | null {
+  if (entries.length > MAX_MENTIONS)
+    return text(
+      `名单最多 ${MAX_MENTIONS} 条。`,
+      `The list can contain up to ${MAX_MENTIONS} entries.`,
+    );
   const seen = new Set<string>();
   for (const [index, entry] of entries.entries()) {
-    const row = `第 ${index + 1} 行`;
-    if (entry.text.trim().length === 0) return `${row}还没有填写名字或地点。`;
-    // UTF-16 code units, which is what String.length counts.
-    if (entry.text.length > MAX_MENTION_TEXT_UTF16) return `${row}太长了。`;
-    if (/\p{Cc}/u.test(entry.text)) return `${row}含有控制字符。`;
+    const row = text(`第 ${index + 1} 行`, `Row ${index + 1}`);
+    const name = entry.text.trim();
+    if (name.length === 0)
+      return text(`${row}还没有填写名字或地点。`, `${row} needs a name or place.`);
+    // String.length 按 UTF-16 代码单元计数。
+    if (entry.text.length > MAX_MENTION_TEXT_UTF16)
+      return text(`${row}太长了。`, `${row} is too long.`);
+    if (/\p{Cc}/u.test(entry.text))
+      return text(`${row}含有控制字符。`, `${row} contains a control character.`);
     if (
       entry.key.length > 0 &&
       (entry.key.length > MAX_MENTION_KEY_BYTES || !MENTION_KEY.test(entry.key))
     ) {
-      return `${row}的拼音只能是小写字母，音节之间用 ' 分隔，例如 zhang'san。`;
+      return text(
+        `${row}的拼音只能是小写字母，音节之间用 ' 分隔，例如 zhang'san。`,
+        `${row} needs lowercase Pinyin. Separate syllables with an apostrophe, as in zhang'san.`,
+      );
     }
-    // Compared as saved: `saveMentions` trims each name before the host checks for duplicates.
-    const text = entry.text.trim();
-    if (seen.has(text)) return `「${text}」重复了。`;
-    seen.add(text);
+    // 按保存后的内容比较，`saveMentions` 会去掉首尾空白。
+    if (seen.has(name)) return text(`「${name}」重复了。`, `“${name}” appears more than once.`);
+    seen.add(name);
   }
   return null;
 }
@@ -77,6 +89,7 @@ export function PluginMentionsView({
   onSave: () => void;
   onBack: () => void;
 }) {
+  const text = useSettingsText();
   const schemeNote = schemeTableModeNote(scheme, "名字与地点（@ 模式）");
   const updateMention = (index: number, patch: Partial<MentionEntry>) =>
     setMentions((current) =>
@@ -84,22 +97,31 @@ export function PluginMentionsView({
     );
   return (
     <>
-      <PluginViewHeader title="@ 名单" onBack={onBack} />
+      <PluginViewHeader title={text("@ 名单", "Mention list")} onBack={onBack} />
       {(!mode || schemeNote) && (
         <GroupList>
           {!mode && (
             <SettingsManagerBlock>
               <SettingsManagerNote>
-                @ 名字与地点（「输入 → 快捷模式」里的开关）已关闭，名单里的名字不会出候选。
+                {text(
+                  "@ 名字与地点（「输入 → 快捷模式」里的开关）已关闭，名单里的名字不会出候选。",
+                  "Enable @ mode under Input → Quick Modes to show these names and places as candidates.",
+                )}
               </SettingsManagerNote>
               {onEnableMode ? (
                 <SettingsManagerActions>
-                  <ActionButton action={onEnableMode} label="打开 @ 模式" />
+                  <ActionButton
+                    action={onEnableMode}
+                    label={text("打开 @ 模式", "Enable @ mode")}
+                  />
                 </SettingsManagerActions>
               ) : (
                 onOpenPage && (
                   <SettingsManagerActions>
-                    <ActionButton action={() => onOpenPage("input")} label="前往输入设置" />
+                    <ActionButton
+                      action={() => onOpenPage("input")}
+                      label={text("前往输入设置", "Open input settings")}
+                    />
                   </SettingsManagerActions>
                 )
               )}
@@ -107,30 +129,34 @@ export function PluginMentionsView({
           )}
           {schemeNote && (
             <SettingsManagerBlock>
-              <SettingsManagerNote>{schemeNote}</SettingsManagerNote>
+              <SettingsManagerNote>
+                {text(schemeNote, "Switch to Full Pinyin, Double Pinyin, or Wubi to use @ mode.")}
+              </SettingsManagerNote>
             </SettingsManagerBlock>
           )}
         </GroupList>
       )}
-      <GroupList title="名单">
+      <GroupList title={text("名单", "Names and places")}>
         {/* 名单怎么用、存在哪里：收进组名旁的「?」，不常驻在名单上方。 */}
         <SettingsGroupNote>
-          在「输入 → 快捷模式」打开 @ 名字与地点后，按 @
-          再输入拼音或首字母，就会从这份名单里出候选。名单只保存在本机，不随账号同步，也不会读取通讯录或位置。拼音可以留空，中文名字会自动取读音。
+          {text(
+            "在「输入 → 快捷模式」打开 @ 名字与地点后，按 @ 再输入拼音或首字母，就会从这份名单里出候选。名单只保存在本机，不随账号同步，也不会读取通讯录或位置。拼音可以留空，中文名字会自动取读音。",
+            "Enable @ mode under Input → Quick Modes, then press @ and type Pinyin or initials to search this list. The list stays on this device and does not read contacts or location. Leave Pinyin blank to use the automatic pronunciation for Chinese names.",
+          )}
         </SettingsGroupNote>
         <SettingsManagerBlock>
           {mentions.map((entry, index) => (
             <SettingsPhraseForm key={index}>
               <SettingsInputField
-                label="名字或地点"
-                ariaLabel="名字或地点"
+                label={text("名字或地点", "Name or place")}
+                ariaLabel={text("名字或地点", "Name or place")}
                 value={entry.text}
                 maxLength={MAX_MENTION_TEXT_UTF16}
                 onChange={(value) => updateMention(index, { text: value })}
               />
               <SettingsInputField
-                label="拼音"
-                ariaLabel="拼音"
+                label={text("拼音", "Pinyin")}
+                ariaLabel={text("拼音", "Pinyin")}
                 value={entry.key}
                 placeholder="zhang'san"
                 maxLength={MAX_MENTION_KEY_BYTES}
@@ -142,8 +168,8 @@ export function PluginMentionsView({
                 action={() =>
                   setMentions((current) => current.filter((_, position) => position !== index))
                 }
-                ariaLabel={`删除第 ${index + 1} 行`}
-                label="删除"
+                ariaLabel={text(`删除第 ${index + 1} 行`, `Remove row ${index + 1}`)}
+                label={text("删除", "Remove")}
               />
             </SettingsPhraseForm>
           ))}
@@ -152,13 +178,13 @@ export function PluginMentionsView({
             <ActionButton
               action={() => setMentions((current) => [...current, { text: "", key: "" }])}
               disabled={mentions.length >= MAX_MENTIONS}
-              label="添加"
+              label={text("添加", "Add")}
             />
             <ActionButton
               action={onSave}
               className="primary"
               disabled={working || !dirty || issue !== null}
-              label="保存名单"
+              label={text("保存名单", "Save list")}
             />
           </SettingsManagerActions>
         </SettingsManagerBlock>
