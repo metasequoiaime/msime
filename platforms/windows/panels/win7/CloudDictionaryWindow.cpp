@@ -166,19 +166,27 @@ struct CloudDictionaryWindow::State {
 CloudDictionaryWindow::CloudDictionaryWindow(FilePicker picker, Confirmation confirmation, shared::CloudDictionaryServices services) : state_(std::make_unique<State>(std::move(picker), std::move(confirmation), std::move(services))) {}
 CloudDictionaryWindow::~CloudDictionaryWindow() = default;
 HWND CloudDictionaryWindow::handle() const { return state_->host; }
-bool CloudDictionaryWindow::create(HINSTANCE instance) {
+CloudDictionaryWindow::OpenResult CloudDictionaryWindow::create(HINSTANCE instance) {
   auto& state = *state_;
   state.singleton = CreateMutexW(nullptr, FALSE, L"Local\\MSIME.Windows7CloudDictionary" MSIME_EDITION_NAME_SUFFIX);
-  if (!state.singleton || GetLastError() == ERROR_ALREADY_EXISTS) return false;
+  if (!state.singleton) return OpenResult::Failed;
+  if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    // 并发启动时首个实例可能还在建窗口，仍由它负责显示面板。
+    if (const auto existing = FindWindowW(window_class, nullptr)) {
+      ShowWindowAsync(existing, SW_RESTORE);
+      SetForegroundWindow(existing);
+    }
+    return OpenResult::Reused;
+  }
   state.instance = instance; state.dpi = compat::system_dpi();
-  const auto initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); if (FAILED(initialized)) return false; state.com = true;
-  INITCOMMONCONTROLSEX common{sizeof(common), ICC_STANDARD_CLASSES}; if (!InitCommonControlsEx(&common)) return false;
+  const auto initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED); if (FAILED(initialized)) return OpenResult::Failed; state.com = true;
+  INITCOMMONCONTROLSEX common{sizeof(common), ICC_STANDARD_CLASSES}; if (!InitCommonControlsEx(&common)) return OpenResult::Failed;
   WNDCLASSEXW type{sizeof(type)}; type.hInstance = instance; type.lpfnWndProc = State::proc; type.lpszClassName = window_class; type.hCursor = LoadCursorW(nullptr, IDC_ARROW); type.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
-  if (!RegisterClassExW(&type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
-  type.lpfnWndProc = State::body_proc; type.lpszClassName = body_class; if (!RegisterClassExW(&type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
+  if (!RegisterClassExW(&type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return OpenResult::Failed;
+  type.lpfnWndProc = State::body_proc; type.lpszClassName = body_class; if (!RegisterClassExW(&type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return OpenResult::Failed;
   const auto frame = panel_frame(580, 700, state.dpi);
   state.host = CreateWindowExW(WS_EX_TOOLWINDOW, window_class, L"云词库", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN, frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top, nullptr, nullptr, instance, &state);
-  if (!state.host) return false;
+  if (!state.host) return OpenResult::Failed;
   state.body = CreateWindowExW(WS_EX_CONTROLPARENT, body_class, L"云词库内容", WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_CLIPCHILDREN, 0, 0, 1, 1, state.host, reinterpret_cast<HMENU>(cloud_dictionary_panel_body), instance, &state);
   state.font = CreateFontW(-state.px(14), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH, L"Segoe UI");
   bool failed = !state.body;
@@ -188,9 +196,9 @@ bool CloudDictionaryWindow::create(HINSTANCE instance) {
     if (!control) failed = true; else { SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(state.font), FALSE); state.items.push_back({control, top, height}); } return control;
   });
   state.notice = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT, 0, 0, 1, 1, state.host, reinterpret_cast<HMENU>(cloud_dictionary_panel_notice), instance, nullptr);
-  if (failed || !state.notice) return false;
+  if (failed || !state.notice) return OpenResult::Failed;
   SendMessageW(state.notice, WM_SETFONT, reinterpret_cast<WPARAM>(state.font), FALSE);
-  state.worker = std::make_unique<Worker>(state.host, state.services); state.busy = false; state.layout(); SetTimer(state.host, 1, 2000, nullptr); state.submit({state.form.query_request(), {}}); return true;
+  state.worker = std::make_unique<Worker>(state.host, state.services); state.busy = false; state.layout(); SetTimer(state.host, 1, 2000, nullptr); state.submit({state.form.query_request(), {}}); return OpenResult::Created;
 }
 int CloudDictionaryWindow::run(int show) {
   state_->quit = true; ShowWindow(state_->host, show); MSG message{}; BOOL result;

@@ -1,5 +1,5 @@
 #pragma once
-#include "windows_ipc.h"
+#include "uiless_selection.h"
 
 namespace msime::windows {
 // Established Main stream only. Registration/negotiation remains separate.
@@ -31,6 +31,8 @@ inline bool valid_main_frame(const FanyImeNamedpipeData &packet,
   case OpenCloudClipboard:
     // 没有载荷：TIP 不带按键本身，免得 Server 把它当成输入。
     return packet.keycode == 0 && packet.pinyin_length == 0;
+  case UiLessSelect:
+    return FanyImeUiLessSelection::Decode(packet).has_value();
   case HideCandidateWnd:
   case ShowCandidateWnd:
   case MoveCandidateWnd:

@@ -1,4 +1,5 @@
 #include "VoiceWindow.h"
+#include "PanelClipboard.h"
 #include "PanelContext.h"
 #include "../../settings/win7/PreferencesStore.h"
 #include "../../settings/win7/StatisticsData.h"
@@ -18,6 +19,7 @@ namespace msime::windows::win7 {
 namespace {
 namespace shared = msime::settings::win7;
 constexpr UINT updated_message = WM_APP + 81;
+constexpr UINT reopened_message = WM_APP + 82;
 constexpr wchar_t window_class[] = L"MSIME.Windows7Voice" MSIME_EDITION_NAME_SUFFIX;
 Json parse(std::string_view bytes) {
   return bytes.size() <= 128 * 1024 ? Json::parse(bytes,nullptr,false) : Json();
@@ -42,8 +44,19 @@ VoiceSessionApi default_api() {
     }
   };
 }
+std::optional<std::string> configured_language(const std::filesystem::path& directory) {
+  const auto loaded = shared::PreferencesStore(directory.u8string()).load();
+  if (!loaded.snapshot) return std::nullopt;
+  return loaded.snapshot->preferences().at("voice_input").value("language", std::string("zh-CN"));
+}
+bool valid_language(std::string_view language) {
+  // 与 Windows 语音会话 C ABI 的语言码边界一致。
+  return !language.empty() && language.size() <= 64 &&
+      language.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-") == std::string_view::npos;
+}
+
 struct Completion { Json answer; bool statistics = false; };
-struct Job { uint64_t handle = 0; std::optional<std::string> text; };
+struct Job { uint64_t handle = 0; std::optional<std::string> text; std::optional<std::string> language; };
 class Worker {
 public:
   Worker(HWND host, VoiceSessionApi api) : host_(host), api_(std::move(api)), thread_([this] { run(); }) {}
@@ -51,14 +64,14 @@ public:
     { std::lock_guard<std::mutex> lock(mutex_); closing_ = true; close(); }
     ready_.notify_one(); thread_.join();
   }
-  bool start() {
+  bool start(std::optional<std::string> language) {
     std::lock_guard<std::mutex> lock(mutex_);
     try {
       const auto answer = parse(api_.create());
       const auto value = shared::theme_data::value(answer);
       if (!value || !value->is_object() || !value->contains("handle") || !value->at("handle").is_number_unsigned()) return false;
       handle_ = value->at("handle").get<uint64_t>(); if (!handle_) return false;
-      job_ = Job{handle_,std::nullopt}; progress_.reset(); completed_.reset(); ready_.notify_one(); return true;
+      job_ = Job{handle_,std::nullopt,std::move(language)}; progress_.reset(); completed_.reset(); ready_.notify_one(); return true;
     } catch (...) { close(); return false; }
   }
   bool control(unsigned operation) {
@@ -67,7 +80,7 @@ public:
     catch (...) { return false; }
   }
   void record(std::string text) {
-    { std::lock_guard<std::mutex> lock(mutex_); job_ = Job{0,std::move(text)}; }
+    { std::lock_guard<std::mutex> lock(mutex_); job_ = Job{0,std::move(text),std::nullopt}; }
     ready_.notify_one();
   }
   std::pair<std::optional<Json>,std::optional<Completion>> take() {
@@ -96,12 +109,9 @@ private:
       shared::theme_data::call(msime_client_typing_statistics,{{"directory",context.directory.u8string()},{"action",{{"operation","flush"}}}});
       return {std::move(recorded),true};
     }
-    const auto loaded = shared::PreferencesStore(context.directory.u8string()).load();
-    if (!loaded.snapshot) return {Json{{"error","voice_preferences_unavailable"}},false};
-    const auto& preferences = loaded.snapshot->preferences();
-    const auto& voice = preferences.at("voice_input");
-    const auto language = voice.value("language",std::string("zh-CN"));
-    return {parse(api_.recognize(job.handle,language,[this](std::string_view bytes) { progress(bytes); })),false};
+    const auto language = job.language ? job.language : configured_language(context.directory);
+    if (!language) return {Json{{"error","voice_preferences_unavailable"}},false};
+    return {parse(api_.recognize(job.handle,*language,[this](std::string_view bytes) { progress(bytes); })),false};
   }
   void run() {
     for (;;) {
@@ -117,14 +127,6 @@ private:
   bool closing_ = false; uint64_t handle_ = 0;
   std::optional<Job> job_; std::optional<Json> progress_; std::optional<Completion> completed_; std::thread thread_;
 };
-bool copy_text(HWND owner, std::wstring_view text) {
-  const auto memory = GlobalAlloc(GMEM_MOVEABLE,(text.size() + 1) * sizeof(wchar_t)); if (!memory) return false;
-  auto* bytes = static_cast<wchar_t*>(GlobalLock(memory)); if (!bytes) { GlobalFree(memory); return false; }
-  std::copy(text.begin(),text.end(),bytes); bytes[text.size()] = L'\0'; GlobalUnlock(memory);
-  if (!OpenClipboard(owner)) { GlobalFree(memory); return false; }
-  const bool copied = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT,memory); CloseClipboard();
-  if (!copied) GlobalFree(memory); return copied;
-}
 const wchar_t* error_text(const Json& answer) {
   if (!answer.is_object()) return L"未收到有效的识别结果，请重试。";
   const auto error = answer.contains("error") && answer.at("error").is_string() ? answer.at("error").get<std::string>() : std::string{};
@@ -140,13 +142,25 @@ struct VoiceWindow::State {
   bool quit = false, busy = false, recognizing = false, cancelled = false, stopping = false;
   msimeui::NativeTextInputTarget target = msimeui::NativeTextInputTarget::Capture();
   InsertText insert; CopyText copy; VoiceSessionApi api; OpenSettings settings; std::unique_ptr<Worker> worker;
-  State(InsertText sink, CopyText clipboard, VoiceSessionApi protocol, OpenSettings open) : insert(std::move(sink)),copy(std::move(clipboard)),api(std::move(protocol)),settings(std::move(open)) {}
+  const Surface surface;
+  State(InsertText sink, CopyText clipboard, VoiceSessionApi protocol, OpenSettings open, Surface mode)
+      : insert(std::move(sink)), copy(std::move(clipboard)), api(std::move(protocol)),
+        settings(std::move(open)), surface(mode) {}
   ~State() { worker.reset(); if (host && IsWindow(host)) DestroyWindow(host); if (font) DeleteObject(font); }
   int px(int value) const { return MulDiv(value,static_cast<int>(dpi),USER_DEFAULT_SCREEN_DPI); }
   HWND get(int id) const { return GetDlgItem(host,id); }
   void notice(const wchar_t* text) { SetWindowTextW(get(voice_panel_status),text); }
+  bool modern() const { return surface == Surface::Modern; }
+  bool cancel_with_escape() {
+    if (!modern() || !recognizing || cancelled) return false;
+    for (const int key : {VK_CONTROL, VK_MENU, VK_SHIFT, VK_LWIN, VK_RWIN})
+      if ((GetKeyState(key) & 0x8000) != 0) return false;
+    command(voice_panel_cancel, BN_CLICKED);
+    return true;
+  }
   void enable() {
     EnableWindow(get(voice_panel_start),!busy); EnableWindow(get(voice_panel_settings),!busy);
+    if (modern()) EnableWindow(get(voice_panel_language), !busy);
     EnableWindow(get(voice_panel_stop),recognizing && !stopping && !cancelled);
     EnableWindow(get(voice_panel_cancel),recognizing && !cancelled);
     EnableWindow(get(voice_panel_result),!busy); SendMessageW(get(voice_panel_result),EM_SETREADONLY,busy,0);
@@ -196,7 +210,15 @@ struct VoiceWindow::State {
     if (id == voice_panel_result && notification == EN_CHANGE) { enable(); return; }
     if (notification != BN_CLICKED || !IsWindowEnabled(get(id))) return;
     if (id == voice_panel_start) {
-      if (!worker->start()) { notice(L"无法创建语音会话，请关闭多余的语音面板后重试。"); return; }
+      std::optional<std::string> language;
+      if (modern()) {
+        language = shared::control_text::read(get(voice_panel_language), 64);
+        if (!language || !valid_language(*language)) {
+          notice(L"请输入有效的识别语言码，如 zh-CN 或 en-US。");
+          return;
+        }
+      }
+      if (!worker->start(std::move(language))) { notice(L"无法创建语音会话，请关闭多余的语音面板后重试。"); return; }
       busy = true; recognizing = true; cancelled = false; stopping = false;
       SetWindowTextW(get(voice_panel_result),L""); notice(L"正在连接输入法语音服务…"); enable(); return;
     }
@@ -217,9 +239,12 @@ struct VoiceWindow::State {
     const auto text = shared::control_text::read(get(voice_panel_result),65536); if (!text || text->empty()) return;
     const auto wide = shared::control_text::wide(*text);
     if (id == voice_panel_copy) {
-      notice((copy ? copy(host,wide) : copy_text(host,wide)) ? L"已复制。" : L"复制失败，请稍后重试。"); return;
+      notice((copy ? copy(host,wide) : copy_panel_text(host,wide)) ? L"已复制。" : L"复制失败，请稍后重试。"); return;
     }
-    if (wide.size() > 4000) { notice(L"文字超过单次输入上限，请分段输入或复制。" ); return; }
+    if (wide.size() > 4000 || (modern() && text->size() > 4096)) {
+      notice(L"文字超过单次输入上限，请分段输入或复制。");
+      return;
+    }
     if (!(insert ? insert(wide) : target.InsertFromPanel(wide,host,PanelTextSendInputExtraInfo))) {
       notice(L"未能输入：请保持原编辑器或本面板在前台后重试。" ); return;
     }
@@ -230,12 +255,17 @@ struct VoiceWindow::State {
     RECT area{}; GetClientRect(host,&area); const int width = std::max(px(100),static_cast<int>(area.right) - px(24));
     for (const auto& pair : std::vector<std::pair<int,int>>{{voice_panel_start,12},{voice_panel_stop,140},{voice_panel_cancel,268},{voice_panel_settings,396}})
       MoveWindow(get(pair.first),px(pair.second),px(12),px(116),px(32),TRUE);
-    MoveWindow(get(voice_panel_level),px(12),px(56),width,px(14),TRUE);
-    const auto height = std::max(px(60),static_cast<int>(area.bottom) - px(206));
-    MoveWindow(get(voice_panel_result),px(12),px(82),width,height,TRUE);
-    MoveWindow(get(voice_panel_insert),px(12),px(94) + height,px(148),px(32),TRUE);
-    MoveWindow(get(voice_panel_copy),px(172),px(94) + height,px(116),px(32),TRUE);
-    MoveWindow(get(voice_panel_status),px(12),px(138) + height,width,px(56),TRUE);
+    const int language_row = modern() ? px(36) : 0;
+    if (modern()) {
+      MoveWindow(get(voice_panel_language_label), px(12), px(59), px(94), px(24), TRUE);
+      MoveWindow(get(voice_panel_language), px(108), px(54), px(146), px(26), TRUE);
+    }
+    MoveWindow(get(voice_panel_level),px(12),px(56) + language_row,width,px(14),TRUE);
+    const auto height = std::max(px(60),static_cast<int>(area.bottom) - px(206) - language_row);
+    MoveWindow(get(voice_panel_result),px(12),px(82) + language_row,width,height,TRUE);
+    MoveWindow(get(voice_panel_insert),px(12),px(94) + language_row + height,px(148),px(32),TRUE);
+    MoveWindow(get(voice_panel_copy),px(172),px(94) + language_row + height,px(116),px(32),TRUE);
+    MoveWindow(get(voice_panel_status),px(12),px(138) + language_row + height,width,px(56),TRUE);
   }
   static LRESULT CALLBACK button_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     const auto previous = reinterpret_cast<WNDPROC>(GetPropW(window,L"MSIME.Win7.Voice.ButtonProc"));
@@ -262,6 +292,17 @@ struct VoiceWindow::State {
     switch (message) {
     case WM_MOUSEACTIVATE: if (state->recognizing) return MA_NOACTIVATE; break;
     case WM_SIZE: state->layout(); return 0;
+    case WM_KEYDOWN: if (wparam == VK_ESCAPE && state->cancel_with_escape()) return 0; break;
+    case reopened_message:
+      if (state->modern()) {
+        if (!state->busy && GetWindowTextLengthW(state->get(voice_panel_result)) == 0) {
+          const auto target = msimeui::NativeTextInputTarget::Capture(window);
+          if (target.valid()) state->target = target;
+        }
+        if (IsIconic(window)) ShowWindow(window, SW_SHOWNOACTIVATE);
+        SetWindowPos(window, HWND_TOP, 0, 0, 0, 0, SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW);
+      }
+      return 0;
     case WM_COMMAND: state->command(LOWORD(wparam),HIWORD(wparam)); return 0;
     case updated_message: if (state->worker) state->update(); return 0;
     case WM_CLOSE: DestroyWindow(window); return 0;
@@ -271,9 +312,25 @@ struct VoiceWindow::State {
     return DefWindowProcW(window,message,wparam,lparam);
   }
 };
-VoiceWindow::VoiceWindow(InsertText insert, CopyText copy, VoiceSessionApi api, OpenSettings settings) : state_(std::make_unique<State>(std::move(insert),std::move(copy),std::move(api),std::move(settings))) {}
+VoiceWindow::VoiceWindow(InsertText insert, CopyText copy, VoiceSessionApi api, OpenSettings settings, Surface surface)
+    : state_(std::make_unique<State>(std::move(insert), std::move(copy), std::move(api), std::move(settings), surface)) {}
 VoiceWindow::~VoiceWindow() = default;
 HWND VoiceWindow::handle() const { return state_->host; }
+int VoiceWindow::run_modern(HINSTANCE instance, int show) {
+  const std::unique_ptr<void, decltype(&CloseHandle)> singleton(
+      CreateMutexW(nullptr, FALSE, L"Local\\MSIME.WindowsVoice" MSIME_EDITION_NAME_SUFFIX), CloseHandle);
+  if (!singleton) return 1;
+  if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    if (const auto existing = FindWindowW(window_class, nullptr)) {
+      DWORD_PTR result = 0;
+      SendMessageTimeoutW(existing, reopened_message, 0, 0, SMTO_ABORTIFHUNG, 500, &result);
+    }
+    return 0;
+  }
+  VoiceWindow window({}, {}, {}, {}, Surface::Modern);
+  if (!window.create(instance)) return 1;
+  return window.run(show);
+}
 bool VoiceWindow::create(HINSTANCE instance) {
   auto& state = *state_; state.instance = instance; state.target = msimeui::NativeTextInputTarget::Capture(); state.dpi = compat::system_dpi();
   const bool any_api = state.api.create || state.api.control || state.api.recognize;
@@ -303,12 +360,37 @@ bool VoiceWindow::create(HINSTANCE instance) {
       if (!SetWindowLongPtrW(control,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(State::button_proc))) { RemovePropW(control,L"MSIME.Win7.Voice.ButtonProc"); return false; }
     }
   }
+  if (state.modern()) {
+    std::string language = "zh-CN";
+    try {
+      const auto configured = configured_language(panel_context().directory);
+      if (configured && valid_language(*configured)) language = *configured;
+    } catch (const std::exception&) {
+      // 配置暂不可用时仍允许从窗口选择此次识别语言。
+    }
+    const auto add = [&](int id, const wchar_t* type, const wchar_t* title, DWORD style) {
+      const auto control = CreateWindowExW(0, type, title, WS_CHILD | WS_VISIBLE | style, 0, 0, 1, 1,
+          state.host, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), instance, nullptr);
+      if (control) SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(state.font), FALSE);
+      return control;
+    };
+    const auto label = add(voice_panel_language_label, L"STATIC", L"识别语言", SS_LEFT);
+    const auto edit = add(voice_panel_language, L"EDIT", shared::control_text::wide(language).c_str(),
+        WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL);
+    if (!label || !edit) return false;
+    SendMessageW(edit, EM_SETLIMITTEXT, 64, 0);
+  }
   SendMessageW(state.get(voice_panel_result),EM_SETLIMITTEXT,65536,0);
   state.worker = std::make_unique<Worker>(state.host,std::move(state.api)); state.layout(); state.enable(); return true;
 }
 int VoiceWindow::run(int show) {
   state_->quit = true; ShowWindow(state_->host,show == SW_HIDE ? show : SW_SHOWNOACTIVATE); MSG message{}; BOOL result;
-  while ((result = GetMessageW(&message,nullptr,0,0)) > 0) { if (!IsDialogMessageW(state_->host,&message)) { TranslateMessage(&message); DispatchMessageW(&message); } }
+  while ((result = GetMessageW(&message,nullptr,0,0)) > 0) {
+    if (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE &&
+        (message.hwnd == state_->host || IsChild(state_->host, message.hwnd)) &&
+        state_->cancel_with_escape()) continue;
+    if (!IsDialogMessageW(state_->host,&message)) { TranslateMessage(&message); DispatchMessageW(&message); }
+  }
   return result == -1 ? 1 : static_cast<int>(message.wParam);
 }
 }

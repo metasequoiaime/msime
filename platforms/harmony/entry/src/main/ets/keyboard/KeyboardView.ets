@@ -205,6 +205,10 @@ import {
  * would still read 换行 while candidates were on screen. Passing a single object through $$ is what
  * makes ArkUI re-render the subtree when the state behind it moves.
  */
+interface ExpandedCandidateDrawingCell extends ExpandedCandidateCell {
+  readonly candidate: ExpandedCandidate;
+}
+
 interface KeyOptions {
   face: string;
   /**
@@ -3194,9 +3198,9 @@ struct KeyboardView {
   /**
    * 展开面板里点中一个候选。只选掉前面一段、组字还在时面板留着：选词的回报经 onChanged 同步走到 refreshExpanded，换上剩下组字的全部候选，用户接着在面板里往下选（#9193，规则在 `CandidatePanelSelectionPolicy`）。整句上屏、组字清空或引擎拒绝了这次选择就收起，组字还在的话 leaveNineKeyPanel 照旧清掉筛选。九键面板开着笔画筛选时顺带清掉笔画：它比的是刚被选掉的那个字。
    */
-  private chooseExpanded(index: number): void {
+  private chooseExpanded(candidate: ExpandedCandidate): void {
     const nineKeyPanel: boolean = this.nineKeyPanel();
-    const handled: boolean = KeyboardSession.shared.chooseAny(index);
+    const handled: boolean = KeyboardSession.shared.chooseAny(candidate);
     if (!CandidatePanelSelectionPolicy.keepsOpen(handled, KeyboardSession.shared.composing())) {
       if (this.surface === SURFACE_EXPANDED) {
         this.show(SURFACE_NONE);
@@ -4884,7 +4888,7 @@ struct KeyboardView {
       .backgroundColor(index === this.hoveredCandidate ? this.candidateColors().hover
         : candidate.highlighted ? this.candidateColors().selected : TRANSPARENT)
       .borderRadius(KeyboardFormFactor.isDesktop() ? this.candidateItemRadius() : this.settings.candidateSkinLayout?.itemRadius ?? 0)
-      .onClick(() => KeyboardSession.shared.choose(index))
+      .onClick(() => KeyboardSession.shared.chooseDrawnCandidate(candidate, index))
       .onHover((isHover: boolean): void => { this.hoveredCandidate = isHover ? index : -1; })
       .gesture(LongPressGesture().onAction(() => this.openTouchCandidateMenu(index)))
       // The source opens this menu with a right click on the candidate window; it has no touch
@@ -5431,7 +5435,7 @@ struct KeyboardView {
       }
     })
     .accessibilityText(this.candidateLabel(candidate, index))
-    .onClick(() => KeyboardSession.shared.choose(index))
+    .onClick(() => KeyboardSession.shared.chooseDrawnCandidate(candidate, index))
     .gesture(LongPressGesture().onAction(() => this.openTouchCandidateMenu(index)))
   }
 
@@ -10259,7 +10263,7 @@ struct KeyboardView {
   /** 一个格子跨几列：普通词一列，长的（如整句或日文转换结果）多列，这样能完整读到，而不是只截到开头几个字。 */
   private expandedSpan(index: number): number {
     if (index < 0 || index >= this.expanded.length) return 1;
-    const natural: number = ExpandedCandidateLayout.width(this.expandedCandidateText(index), this.expandedFontSize(),
+    const natural: number = ExpandedCandidateLayout.width(this.expandedCandidateText(this.expanded[index]), this.expandedFontSize(),
       EXPANDED_CELL_PADDING_VP, this.expandedInnerWidth());
     return ExpandedCandidateLayout.span(natural, this.expandedColumnWidth(), EXPANDED_GAP_VP, this.expandedColumns());
   }
@@ -10270,22 +10274,27 @@ struct KeyboardView {
   }
 
   /** 按行排列的绘制格子：`ExpandedCandidateLayout.rows` 把每格的跨度按 `expandedColumns()` 列装进各行，长候选另起一行而不是溢出，换行前那一格拉宽到行尾。 */
-  private expandedRows(): ExpandedCandidateCell[][] {
+  private expandedRows(): ExpandedCandidateDrawingCell[][] {
     const indices: number[] = this.expandedIndices();
     const spans: number[] = [];
     for (let position: number = 0; position < indices.length; position++) {
       spans.push(this.expandedSpan(indices[position]));
     }
-    return ExpandedCandidateLayout.rows(indices, spans, this.expandedColumns());
+    return ExpandedCandidateLayout.rows(indices, spans, this.expandedColumns()).map(
+      (row: ExpandedCandidateCell[]): ExpandedCandidateDrawingCell[] => row.map(
+        (cell: ExpandedCandidateCell): ExpandedCandidateDrawingCell => ({
+          index: cell.index, span: cell.span, candidate: this.expanded[cell.index]
+        })));
   }
 
-  /** 供 `ForEach` 标识一个展开格的内容：它的位置、文字、是否高亮、是否标成首选纠错以及占几列（行尾那格的宽度会随后面的候选变）。 */
-  private expandedCellKey(cell: ExpandedCandidateCell): string {
-    return `${cell.index}:${this.expandedCandidateText(cell.index)}:${this.expandedHighlighted(cell.index)}:${this.expanded[cell.index].confidentCorrection}:${cell.span}`;
+  /** 同一座位换到另一代或另一来源时，重建格子并绑定新候选的点选身份。 */
+  private expandedCellKey(cell: ExpandedCandidateDrawingCell): string {
+    return `${cell.index}:${this.expandedCandidateText(cell.candidate)}:${this.expandedHighlighted(cell.index)}:`
+      + `${cell.candidate.confidentCorrection}:${cell.span}:${JSON.stringify(cell.candidate.id)}:`
+      + JSON.stringify(cell.candidate.subject);
   }
 
-  private expandedCandidateText(index: number): string {
-    const candidate: ExpandedCandidate = this.expanded[index];
+  private expandedCandidateText(candidate: ExpandedCandidate): string {
     return candidate.text + (candidate.correctionMarker === true ? ' *' : '');
   }
 
@@ -10353,10 +10362,10 @@ struct KeyboardView {
       onPanelReady: (key: string, ready: boolean): void => this.canvasReady('expanded', key, ready) }) {
     Scroll(this.expandedScroller) {
       Column({ space: EXPANDED_GAP_VP }) {
-        ForEach(this.expandedRows(), (row: ExpandedCandidateCell[]) => {
+        ForEach(this.expandedRows(), (row: ExpandedCandidateDrawingCell[]) => {
           Row({ space: EXPANDED_GAP_VP }) {
-            ForEach(row, (cell: ExpandedCandidateCell) => {
-              Text(this.expandedCandidateText(cell.index))
+            ForEach(row, (cell: ExpandedCandidateDrawingCell) => {
+              Text(this.expandedCandidateText(cell.candidate))
                 .width(this.expandedCandidateWidth(cell.span))
                 .height(this.expandedCellHeight())
                 .padding({ left: EXPANDED_CELL_PADDING_VP, right: EXPANDED_CELL_PADDING_VP })
@@ -10366,7 +10375,7 @@ struct KeyboardView {
                   : this.expandedHighlighted(cell.index) ? this.skin.toggleBackground : this.skin.keyBackground)
                 .fontSize(this.expandedFontSize())
                 .fontWeight(this.expandedHighlighted(cell.index) ? 600 : 400)
-                .fontColor(CorrectionMarkPolicy.cellTextColor(this.expanded[cell.index].confidentCorrection,
+                .fontColor(CorrectionMarkPolicy.cellTextColor(cell.candidate.confidentCorrection,
                   this.expandedHighlighted(cell.index), this.expandedSurfaceColors()))
                 .fontFamily(this.candidateFontFamily())
                 .textAlign(TextAlign.Center)
@@ -10382,7 +10391,7 @@ struct KeyboardView {
                 })
                 .accessibilityText(this.expandedLabel(cell.index))
                 .onClick(() => {
-                  this.chooseExpanded(cell.index);
+                  this.chooseExpanded(cell.candidate);
                 })
                 // 原版对这里的长按给出与工具条上相同的注释。只给注释：管理操作按页面而不是按这个列表编号，所以这里没有对它们有意义的序号。
                 .gesture(LongPressGesture().onAction(() => {
@@ -10393,11 +10402,11 @@ struct KeyboardView {
                     this.expandedGloss = cell.index;
                   }
                 }))
-            }, (cell: ExpandedCandidateCell) => this.expandedCellKey(cell))
+            }, (cell: ExpandedCandidateDrawingCell) => this.expandedCellKey(cell))
           }
           .width('100%')
           .justifyContent(FlexAlign.Start)
-        }, (row: ExpandedCandidateCell[]) => row.map((cell: ExpandedCandidateCell): string => this.expandedCellKey(cell)).join('|'))
+        }, (row: ExpandedCandidateDrawingCell[]) => row.map((cell: ExpandedCandidateDrawingCell): string => this.expandedCellKey(cell)).join('|'))
       }
       .width('100%')
       .padding(EXPANDED_PADDING_VP)
