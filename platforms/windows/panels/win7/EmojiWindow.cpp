@@ -1,4 +1,7 @@
 #include "EmojiWindow.h"
+#include "ClipboardWindow.h"
+#include "PanelClipboard.h"
+#include "../../settings/win7/PluginData.h"
 #include "EmojiRecent.h"
 #include "../../common/Windows7EmojiFont.h"
 #include "../../src/input/NativeTextInput.h"
@@ -17,23 +20,33 @@ namespace msime::windows::win7 {
 namespace {
 namespace shared = msime::settings::win7;
 constexpr UINT completed_message = WM_APP + 79;
+constexpr UINT reopened_message = WM_APP + 82;
 constexpr wchar_t window_class[] = L"MSIME.Windows7Emoji" MSIME_EDITION_NAME_SUFFIX;
 struct Job { std::optional<emoji::Item> item; bool count = false; };
 struct Completion { std::optional<emoji::Catalog> catalog; emoji::Recent recent; bool recorded = false; };
 class Worker {
 public:
-  Worker(HWND window, emoji::Transport transport) : window_(window), transport_(std::move(transport)), thread_([this] { run(); }) {}
+  Worker(HWND window, emoji::Transport transport, bool modern)
+      : window_(window), transport_(std::move(transport)), modern_(modern), thread_([this] { run(); }) {}
   ~Worker() { { std::lock_guard<std::mutex> lock(mutex_); stopping_ = true; } ready_.notify_one(); thread_.join(); }
   void submit(Job job) { { std::lock_guard<std::mutex> lock(mutex_); pending_ = std::move(job); } ready_.notify_one(); }
   std::optional<Completion> take() { std::lock_guard<std::mutex> lock(mutex_); return std::exchange(completed_,std::nullopt); }
 private:
   Completion execute(const Job& job) {
-    const auto context = panel_context(); Completion result; result.recorded = job.item.has_value();
-    if (!job.item) { result.catalog = emoji::load(context,transport_); result.recent = emoji::read_recent(context.directory); return result; }
+    auto context = panel_context(); Completion result; result.recorded = job.item.has_value();
+    if (!job.item) {
+      if (modern_ && (!context.options.is_object() || !context.options.contains("resources"))) {
+        if (const auto root = shared::plugin_data::executable_directory())
+          context.options = {{"resources", (*root / L"resources").u8string()}};
+      }
+      result.catalog = emoji::load(context,transport_);
+      result.recent = emoji::read_recent(context.directory);
+      return result;
+    }
     if (job.count) {
       SYSTEMTIME now{}; GetLocalTime(&now);
       shared::theme_data::call(msime_client_typing_statistics, {{"directory",context.directory.u8string()}, {"action",{
-        {"operation","record"},{"text",job.item->text},{"source","unknown"}, {"hour",now.wHour},
+        {"operation","record"},{"text",job.item->text},{"source",modern_ ? "local" : "unknown"}, {"hour",now.wHour},
         {"day",shared::statistics_data::model::day_key(shared::statistics_data::local_day())}}}});
       // record 只把上屏攒在本进程里，面板进程退出时没有收尾去写，记完就 flush，和攒批之前一样当场落盘。
       shared::theme_data::call(msime_client_typing_statistics,{{"directory",context.directory.u8string()},{"action",{{"operation","flush"}}}});
@@ -54,16 +67,9 @@ private:
       lock.lock(); if (!stopping_) { completed_ = std::move(result); PostMessageW(window_,completed_message,0,0); }
     }
   }
-  HWND window_; emoji::Transport transport_; std::mutex mutex_; std::condition_variable ready_;
+  HWND window_; emoji::Transport transport_; const bool modern_; std::mutex mutex_; std::condition_variable ready_;
   bool stopping_ = false; std::optional<Job> pending_; std::optional<Completion> completed_; std::thread thread_;
 };
-bool copy_text(HWND owner, std::wstring_view text) {
-  const auto memory = GlobalAlloc(GMEM_MOVEABLE,(text.size() + 1) * sizeof(wchar_t)); if (!memory) return false;
-  const auto bytes = static_cast<wchar_t*>(GlobalLock(memory)); if (!bytes) { GlobalFree(memory); return false; }
-  std::copy(text.begin(),text.end(),bytes); bytes[text.size()] = L'\0'; GlobalUnlock(memory);
-  if (!OpenClipboard(owner)) { GlobalFree(memory); return false; }
-  const bool copied = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT,memory); CloseClipboard(); if (!copied) GlobalFree(memory); return copied;
-}
 bool open_clipboard_panel() {
   std::wstring path(32768,L'\0'); const auto length = GetModuleFileNameW(nullptr,path.data(),static_cast<DWORD>(path.size()));
   if (!length || length >= path.size()) return false; path.resize(length);
@@ -82,14 +88,35 @@ bool contains(std::wstring_view haystack, std::wstring_view needle) {
 }
 struct EmojiWindow::State {
   HWND host = nullptr; HINSTANCE instance = nullptr; HFONT font = nullptr; UINT dpi = USER_DEFAULT_SCREEN_DPI;
-  std::map<int,HWND> controls; bool busy = true, quit = false, updating = false;
+  std::map<int,HWND> controls; bool busy = true, quit = false, updating = false, first_load = true;
   emoji::Catalog catalog; emoji::Recent recent; std::vector<emoji::Item> filtered; std::vector<std::string> group_ids;
   size_t offset = 0; static constexpr size_t page_size = 48;
   msimeui::NativeTextInputTarget target = msimeui::NativeTextInputTarget::Capture();
   InsertText insert; CopyText copy; emoji::Transport transport; OpenClipboard clipboard;
+  const Surface surface;
+  std::unique_ptr<ClipboardWindow> clipboard_window;
   std::unique_ptr<Worker> worker;
-  State(InsertText sink, CopyText receiver, emoji::Transport api, OpenClipboard open) : insert(std::move(sink)), copy(std::move(receiver)), transport(std::move(api)), clipboard(std::move(open)) {}
-  ~State() { worker.reset(); if (host && IsWindow(host)) DestroyWindow(host); if (font) DeleteObject(font); }
+  State(InsertText sink, CopyText receiver, emoji::Transport api, OpenClipboard open, Surface mode)
+      : insert(std::move(sink)), copy(std::move(receiver)), transport(std::move(api)), clipboard(std::move(open)), surface(mode) {}
+  ~State() { clipboard_window.reset(); worker.reset(); if (host && IsWindow(host)) DestroyWindow(host); if (font) DeleteObject(font); }
+  bool modern() const { return surface == Surface::Modern; }
+  int activation_action() const {
+    return modern() && SendMessageW(get(emoji_panel_action), CB_GETCURSEL, 0, 0) != 1 ? emoji_panel_copy : emoji_panel_insert;
+  }
+  bool open_history() {
+    if (clipboard) return clipboard();
+    if (!modern()) return open_clipboard_panel();
+    if (!clipboard_window || !clipboard_window->handle()) {
+      clipboard_window = std::make_unique<ClipboardWindow>(ClipboardWindow::InsertText{}, ClipboardWindow::CopyText{},
+          ClipboardWindow::Transport{}, ClipboardWindow::Surface::Modern);
+      if (!clipboard_window->create(instance, host, target)) { clipboard_window.reset(); return false; }
+    }
+    const auto window = clipboard_window->handle();
+    ShowWindow(window, SW_SHOWNORMAL);
+    SetForegroundWindow(window);
+    SetFocus(GetDlgItem(window, clipboard_panel_search));
+    return true;
+  }
   int px(int value) const { return MulDiv(value,static_cast<int>(dpi),USER_DEFAULT_SCREEN_DPI); }
   HWND get(int id) const { const auto it = controls.find(id); return it == controls.end() ? nullptr : it->second; }
   void notice(const wchar_t* text) { SetWindowTextW(get(emoji_panel_status),text); }
@@ -144,25 +171,39 @@ struct EmojiWindow::State {
   void submit(Job job) { if (busy) return; busy = true; update(); worker->submit(std::move(job)); }
   void complete() {
     auto result = worker->take(); if (!result) return; busy = false;
-    const auto previous = group(); if (result->catalog) catalog = std::move(*result->catalog); recent = std::move(result->recent);
-    render_groups(previous);
-    std::wstring message = result->recorded ? L"操作已完成。" : L"选择条目后可复制或输入原编辑器。";
+    const auto previous = group();
+    if (result->catalog) catalog = std::move(*result->catalog);
+    recent = std::move(result->recent);
+    render_groups(modern() && first_load && !recent.items.empty() &&
+        std::any_of(recent.items.begin(), recent.items.end(), [](const auto& item) { return item.tab != "symbols"; }) ?
+        "recent" : previous);
+    first_load = false;
+    std::wstring message = result->recorded ? L"操作已完成。" : modern() ? L"" : L"选择条目后可复制或输入原编辑器。";
     for (const auto& error : catalog.errors) message += L" " + error;
     if (!recent.readable) message += L" 最近使用记录无法读写，原文件保留。";
     notice(message.c_str());
   }
   void command(int id, int notification) {
     if (busy || updating || !IsWindowEnabled(get(id))) return;
-    if (id == emoji_panel_tab && notification == CBN_SELCHANGE) { render_groups(); return; }
+    if (id == emoji_panel_tab && notification == CBN_SELCHANGE) {
+      if (modern()) {
+        updating = true;
+        SetWindowTextW(get(emoji_panel_search), L"");
+        if (tab() == "symbols") SendMessageW(get(emoji_panel_action), CB_SETCURSEL, 1, 0);
+        updating = false;
+      }
+      render_groups();
+      return;
+    }
     if ((id == emoji_panel_group && notification == CBN_SELCHANGE) || (id == emoji_panel_search && notification == EN_CHANGE)) { filter(); return; }
     if (id == emoji_panel_entries && notification == LBN_SELCHANGE) { update(); return; }
-    if (id == emoji_panel_entries && notification == LBN_DBLCLK) id = emoji_panel_insert; else if (notification != BN_CLICKED) return;
+    if (id == emoji_panel_entries && notification == LBN_DBLCLK) id = activation_action(); else if (notification != BN_CLICKED) return;
     if (id == emoji_panel_refresh) { submit({}); notice(L"正在读取目录…"); return; }
-    if (id == emoji_panel_clipboard) { const bool opened = clipboard ? clipboard() : open_clipboard_panel(); notice(opened ? L"已打开剪贴板历史。" : L"剪贴板历史无法打开，请重试。"); return; }
+    if (id == emoji_panel_clipboard) { notice(open_history() ? L"" : L"剪贴板历史无法打开，请重试。"); return; }
     if (id == emoji_panel_previous || id == emoji_panel_next) { offset = id == emoji_panel_previous ? offset - page_size : offset + page_size; render_items(); return; }
     const auto* chosen = selected(); if (!chosen) return; const auto item = *chosen; const auto text = shared::control_text::wide(item.text);
     if (id == emoji_panel_copy) {
-      if (!(copy ? copy(host,text) : copy_text(host,text))) { notice(L"复制失败，请稍后重试。"); return; }
+      if (!(copy ? copy(host,text) : copy_panel_text(host,text))) { notice(L"复制失败，请稍后重试。"); return; }
       submit({item,false});
     } else if (id == emoji_panel_insert) {
       if (!(insert ? insert(text) : target.InsertFromPanel(text,host,PanelTextSendInputExtraInfo))) { notice(L"未能输入：请保持原编辑器或本面板在前台后重试。"); return; }
@@ -172,7 +213,9 @@ struct EmojiWindow::State {
   void layout() {
     RECT bounds{}; GetClientRect(host,&bounds); const int width = std::max(1,static_cast<int>(bounds.right) - px(24));
     MoveWindow(get(emoji_panel_tab),px(12),px(12),px(130),px(260),TRUE);
-    MoveWindow(get(emoji_panel_group),px(154),px(12),std::max(1,width - px(142)),px(300),TRUE);
+    const auto reserved = modern() ? px(160) : 0;
+    MoveWindow(get(emoji_panel_group),px(154),px(12),std::max(1,width - px(142) - reserved),px(300),TRUE);
+    if (modern()) MoveWindow(get(emoji_panel_action), px(24) + width - reserved, px(12), reserved - px(12), px(260), TRUE);
     MoveWindow(get(emoji_panel_search),px(12),px(54),width,px(30),TRUE);
     const int list_height = std::max(px(90),static_cast<int>(bounds.bottom) - px(360));
     MoveWindow(get(emoji_panel_entries),px(12),px(96),width,list_height,TRUE);
@@ -206,13 +249,30 @@ struct EmojiWindow::State {
         std::wstring text(static_cast<size_t>(length) + 1,L'\0');
         SendMessageW(list,LB_GETTEXT,item->itemID,reinterpret_cast<LPARAM>(text.data())); text.resize(static_cast<size_t>(length));
         const bool highlighted = (item->itemState & ODS_SELECTED) != 0;
-        compat::DrawWindows7EmojiToDC(item->hDC,item->rcItem,text,static_cast<float>(state->px(17)),GetSysColor(highlighted ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT),GetSysColor(highlighted ? COLOR_HIGHLIGHT : COLOR_WINDOW));
+        const auto foreground = GetSysColor(highlighted ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT);
+        const auto background = GetSysColor(highlighted ? COLOR_HIGHLIGHT : COLOR_WINDOW);
+        const size_t index = state->offset + item->itemID;
+        if (state->modern() && index < state->filtered.size() && state->filtered[index].tab == "emoji") {
+          const auto& entry = state->filtered[index];
+          RECT symbol = item->rcItem, label = item->rcItem;
+          symbol.right = std::min(symbol.right, symbol.left + state->px(52));
+          label.left = symbol.right;
+          compat::DrawWindows7EmojiToDC(item->hDC, symbol, shared::control_text::wide(entry.text),
+              static_cast<float>(state->px(22)), foreground, background, L"Segoe UI Emoji");
+          if (label.right > label.left) compat::DrawWindows7EmojiToDC(item->hDC, label,
+              shared::control_text::wide(entry.annotation), static_cast<float>(state->px(17)), foreground, background);
+        } else {
+          compat::DrawWindows7EmojiToDC(item->hDC, item->rcItem, text,
+              static_cast<float>(state->px(17)), foreground, background);
+        }
         if (item->itemState & ODS_FOCUS) DrawFocusRect(item->hDC,&item->rcItem);
         return TRUE;
       }
       if (item->CtlID == emoji_panel_preview) {
         const auto* chosen = state->selected();
-        compat::DrawWindows7EmojiToDC(item->hDC,item->rcItem,chosen ? shared::control_text::wide(chosen->text) : L"",static_cast<float>(state->px(32)),GetSysColor(COLOR_WINDOWTEXT),GetSysColor(COLOR_WINDOW));
+        compat::DrawWindows7EmojiToDC(item->hDC, item->rcItem, chosen ? shared::control_text::wide(chosen->text) : L"",
+            static_cast<float>(state->px(32)), GetSysColor(COLOR_WINDOWTEXT), GetSysColor(COLOR_WINDOW),
+            state->modern() && chosen && chosen->tab == "emoji" ? L"Segoe UI Emoji" : L"Microsoft YaHei");
         return TRUE;
       }
       break;
@@ -220,6 +280,20 @@ struct EmojiWindow::State {
     case WM_SIZE: state->layout(); return 0;
     case WM_COMMAND: state->command(LOWORD(wparam),HIWORD(wparam)); return 0;
     case completed_message: state->complete(); return 0;
+    case reopened_message:
+      if (state->modern()) {
+        const auto foreground = GetForegroundWindow();
+        if (foreground && GetWindowThreadProcessId(foreground, nullptr) != GetCurrentThreadId()) {
+          const auto editor = msimeui::NativeTextInputTarget::Capture(window);
+          if (editor.valid()) {
+            state->clipboard_window.reset();
+            state->target = editor;
+          }
+        }
+        ShowWindow(window, SW_RESTORE);
+        SetForegroundWindow(window);
+      }
+      return 0;
     case WM_CLOSE: DestroyWindow(window); return 0;
     case WM_DESTROY: state->worker.reset(); if (state->quit) PostQuitMessage(0); return 0;
     case WM_NCDESTROY: state->host = nullptr; SetWindowLongPtrW(window,GWLP_USERDATA,0); break;
@@ -227,23 +301,42 @@ struct EmojiWindow::State {
     return DefWindowProcW(window,message,wparam,lparam);
   }
 };
-EmojiWindow::EmojiWindow(InsertText insert, CopyText copy, emoji::Transport transport, OpenClipboard clipboard) : state_(std::make_unique<State>(std::move(insert),std::move(copy),std::move(transport),std::move(clipboard))) {}
+EmojiWindow::EmojiWindow(InsertText insert, CopyText copy, emoji::Transport transport, OpenClipboard clipboard, Surface surface)
+    : state_(std::make_unique<State>(std::move(insert),std::move(copy),std::move(transport),std::move(clipboard),surface)) {}
 EmojiWindow::~EmojiWindow() = default;
 HWND EmojiWindow::handle() const { return state_->host; }
+int EmojiWindow::run_modern(HINSTANCE instance, int show) {
+  const std::unique_ptr<void, decltype(&CloseHandle)> singleton(
+      CreateMutexW(nullptr, FALSE, L"Local\\MSIME.WindowsEmoji" MSIME_EDITION_NAME_SUFFIX), CloseHandle);
+  if (!singleton) return 1;
+  if (GetLastError() == ERROR_ALREADY_EXISTS) {
+    if (const auto existing = FindWindowW(window_class, nullptr)) {
+      DWORD process = 0;
+      if (GetWindowThreadProcessId(existing, &process)) AllowSetForegroundWindow(process);
+      PostMessageW(existing, reopened_message, 0, 0);
+    }
+    return 0;
+  }
+  EmojiWindow window({}, {}, {}, {}, Surface::Modern);
+  if (!window.create(instance)) return 1;
+  return window.run(show);
+}
 bool EmojiWindow::create(HINSTANCE instance) {
   auto& state = *state_; state.instance = instance; state.target = msimeui::NativeTextInputTarget::Capture(); state.dpi = compat::system_dpi();
   INITCOMMONCONTROLSEX common{sizeof(common),ICC_STANDARD_CLASSES}; if (!InitCommonControlsEx(&common)) return false;
   WNDCLASSEXW type{sizeof(type)}; type.hInstance = instance; type.lpfnWndProc = State::proc; type.lpszClassName = window_class;
   type.hCursor = LoadCursorW(nullptr,IDC_ARROW); type.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
   if (!RegisterClassExW(&type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
-  const auto frame = panel_frame(560,680,state.dpi);
-  state.host = CreateWindowExW(WS_EX_TOOLWINDOW,window_class,L"表情、颜文字与符号",WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
+  const auto frame = panel_frame(state.modern() ? 600 : 560,680,state.dpi);
+  state.host = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_CONTROLPARENT,window_class,L"表情、颜文字与符号",WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
     frame.left,frame.top,frame.right - frame.left,frame.bottom - frame.top,nullptr,nullptr,instance,&state);
   if (!state.host) return false;
   state.font = CreateFontW(-state.px(14),0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH,L"Segoe UI");
-  for (const auto& field : std::vector<std::pair<int,const wchar_t*>>{{emoji_panel_tab,L"目录类型"},{emoji_panel_group,L"分类"},{emoji_panel_search,L""},{emoji_panel_entries,L"目录条目"},{emoji_panel_detail,L""},
-      {emoji_panel_previous,L"上一页"},{emoji_panel_next,L"下一页"},{emoji_panel_page,L""},{emoji_panel_insert,L"输入原编辑器"},{emoji_panel_copy,L"复制"},{emoji_panel_refresh,L"刷新目录"},{emoji_panel_clipboard,L"剪贴板历史"},{emoji_panel_status,L"正在读取目录…"},{emoji_panel_preview,L""}}) {
-    const auto kind = field.first == emoji_panel_tab || field.first == emoji_panel_group ? WC_COMBOBOXW : field.first == emoji_panel_search || field.first == emoji_panel_detail ? L"EDIT" :
+  std::vector<std::pair<int,const wchar_t*>> fields{{emoji_panel_tab,L"目录类型"},{emoji_panel_group,L"分类"},{emoji_panel_search,L""},{emoji_panel_entries,L"目录条目"},{emoji_panel_detail,L""},
+      {emoji_panel_previous,L"上一页"},{emoji_panel_next,L"下一页"},{emoji_panel_page,L""},{emoji_panel_insert,L"输入原编辑器"},{emoji_panel_copy,L"复制"},{emoji_panel_refresh,L"刷新目录"},{emoji_panel_clipboard,L"剪贴板历史"},{emoji_panel_status,L"正在读取目录…"},{emoji_panel_preview,L""}};
+  if (state.modern()) fields.insert(fields.begin() + 2, {emoji_panel_action, L"条目操作"});
+  for (const auto& field : fields) {
+    const auto kind = field.first == emoji_panel_tab || field.first == emoji_panel_group || field.first == emoji_panel_action ? WC_COMBOBOXW : field.first == emoji_panel_search || field.first == emoji_panel_detail ? L"EDIT" :
       field.first == emoji_panel_entries ? L"LISTBOX" : field.first == emoji_panel_page || field.first == emoji_panel_status || field.first == emoji_panel_preview ? L"STATIC" : L"BUTTON";
     DWORD style = WS_CHILD | WS_VISIBLE;
     if (std::wstring_view(kind) == WC_COMBOBOXW) style |= WS_TABSTOP | CBS_DROPDOWNLIST | WS_VSCROLL;
@@ -258,11 +351,31 @@ bool EmojiWindow::create(HINSTANCE instance) {
   for (const auto* title : {L"表情",L"颜文字",L"符号"}) SendMessageW(state.get(emoji_panel_tab),CB_ADDSTRING,0,reinterpret_cast<LPARAM>(title));
   SendMessageW(state.get(emoji_panel_tab),CB_SETCURSEL,0,0); SendMessageW(state.get(emoji_panel_search),EM_SETLIMITTEXT,1024,0);
   SendMessageW(state.get(emoji_panel_search),EM_SETCUEBANNER,TRUE,reinterpret_cast<LPARAM>(L"搜索文字或关键词"));
-  state.worker = std::make_unique<Worker>(state.host,state.transport); state.busy = false; state.render_groups(); state.layout(); state.submit({}); return true;
+  if (state.modern()) {
+    const auto action = state.get(emoji_panel_action);
+    for (const auto* title : {L"激活时复制", L"激活时输入"}) SendMessageW(action, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(title));
+    SendMessageW(action, CB_SETCURSEL, 0, 0);
+  }
+  state.worker = std::make_unique<Worker>(state.host,state.transport,state.modern());
+  state.busy = false; state.render_groups(); state.layout(); state.submit({}); return true;
 }
 int EmojiWindow::run(int show) {
   state_->quit = true; ShowWindow(state_->host,show); MSG message{}; BOOL result;
-  while ((result = GetMessageW(&message,nullptr,0,0)) > 0) { if (!IsDialogMessageW(state_->host,&message)) { TranslateMessage(&message); DispatchMessageW(&message); } }
+  while ((result = GetMessageW(&message,nullptr,0,0)) > 0) {
+    if (state_->clipboard_window && state_->clipboard_window->translate(message)) continue;
+    if (state_->modern() && message.message == WM_KEYDOWN && message.hwnd &&
+        GetAncestor(message.hwnd, GA_ROOT) == state_->host) {
+      if (message.wParam == VK_ESCAPE && !SendMessageW(GetFocus(), CB_GETDROPPEDSTATE, 0, 0)) {
+        DestroyWindow(state_->host);
+        continue;
+      }
+      if (message.wParam == VK_RETURN && message.hwnd == state_->get(emoji_panel_entries)) {
+        state_->command(state_->activation_action(), BN_CLICKED);
+        continue;
+      }
+    }
+    if (!IsDialogMessageW(state_->host,&message)) { TranslateMessage(&message); DispatchMessageW(&message); }
+  }
   return result == -1 ? 1 : static_cast<int>(message.wParam);
 }
 }

@@ -8,11 +8,15 @@ class VocabularyWindow final {
 public:
   using FilePicker = msime::settings::win7::SettingsWindow::FilePicker;
   using Confirmation = msime::settings::win7::SettingsWindow::Confirmation;
-  explicit VocabularyWindow(FilePicker file_picker = {}, Confirmation confirmation = {});
+  using Speak = std::function<std::optional<std::wstring>(const std::string&)>;
+  enum class Surface { Management, Review };
+  enum class OpenResult { Created, Reused, Failed };
+  explicit VocabularyWindow(Surface surface, FilePicker file_picker = {},
+                            Confirmation confirmation = {}, Speak speak = {});
   ~VocabularyWindow();
   VocabularyWindow(const VocabularyWindow&) = delete;
   VocabularyWindow& operator=(const VocabularyWindow&) = delete;
-  bool create(HINSTANCE instance);
+  OpenResult create(HINSTANCE instance);
   int run(int show);
   HWND handle() const;
 private:

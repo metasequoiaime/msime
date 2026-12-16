@@ -1,5 +1,6 @@
 #include "CloudClipboardWindow.h"
 #include "PanelContext.h"
+#include "../../common/CloudClipboardPanelLaunch.h"
 #include "../../settings/win7/CloudClipboardForm.h"
 #include "../../settings/win7/CloudClipboardWorker.h"
 #include "../../settings/win7/StatisticsData.h"
@@ -19,6 +20,11 @@ namespace shared = msime::settings::win7;
 constexpr UINT completed_message = WM_APP + 76;
 constexpr wchar_t window_class[] = L"MSIME.Windows7CloudClipboard" MSIME_EDITION_NAME_SUFFIX;
 constexpr wchar_t body_class[] = L"MSIME.Windows7CloudClipboard.Body" MSIME_EDITION_NAME_SUFFIX;
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+constexpr bool history_first = true;
+#else
+constexpr bool history_first = false;
+#endif
 struct Job { std::optional<Json> request; std::vector<shared::Change> changes; std::string transfer; };
 struct Completion { shared::Result preferences; std::optional<Json> response; Job job; };
 class Worker {
@@ -99,7 +105,7 @@ struct CloudClipboardWindow::State {
   HWND host = nullptr, body = nullptr, insert_button = nullptr, notice = nullptr;
   HINSTANCE instance = nullptr; HFONT font = nullptr; UINT dpi = USER_DEFAULT_SCREEN_DPI;
   int scroll = 0, height = 0;
-  bool busy = true, quit = false;
+  bool busy = true, quit = false, copy_only = false;
   std::vector<Item> items;
   shared::CloudClipboardForm form;
   InsertText insert; CopyText copy; Services services; Transport migration; Confirmation confirmation;
@@ -108,7 +114,11 @@ struct CloudClipboardWindow::State {
   State(InsertText sink, CopyText clipboard, Services api, Transport account, Confirmation confirm) : insert(std::move(sink)), copy(std::move(clipboard)), services(std::move(api)), migration(std::move(account)), confirmation(std::move(confirm)) {}
   ~State() { worker.reset(); if (host && IsWindow(host)) DestroyWindow(host); if (font) DeleteObject(font); }
   int px(int value) const { return MulDiv(value, static_cast<int>(dpi), USER_DEFAULT_SCREEN_DPI); }
-  void enabled(bool enabled) { form.enable(enabled); EnableWindow(insert_button, enabled && form.transfer_request().has_value()); }
+  bool can_insert() const { return !copy_only && (insert || target.valid()); }
+  void enabled(bool enabled) {
+    form.enable(enabled);
+    EnableWindow(insert_button, enabled && can_insert() && form.transfer_request().has_value());
+  }
   void submit(Job job) { if (busy) return; busy = true; enabled(false); SetWindowTextW(notice, L"正在处理…"); worker->submit(std::move(job)); }
   void complete() {
     auto result = worker->take(); if (!result) return; busy = false;
@@ -130,7 +140,12 @@ struct CloudClipboardWindow::State {
   }
   void command(WPARAM event) {
     if (busy) return;
-    if (LOWORD(event) == cloud_clipboard_panel_insert && HIWORD(event) == BN_CLICKED) { if (const auto request = form.transfer_request()) submit({request, {}, "insert"}); return; }
+    if (LOWORD(event) == cloud_clipboard_panel_insert && HIWORD(event) == BN_CLICKED) {
+      if (can_insert()) {
+        if (const auto request = form.transfer_request()) submit({request, {}, "insert"});
+      }
+      return;
+    }
     auto action = form.command(event); if (!action.handled) return;
     if (!action.confirmation.empty()) {
       const bool allowed = confirmation ? confirmation(host, L"云剪贴板", action.confirmation.c_str()) : MessageBoxW(host, action.confirmation.c_str(), L"云剪贴板", MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
@@ -208,6 +223,9 @@ CloudClipboardWindow::~CloudClipboardWindow() = default;
 HWND CloudClipboardWindow::handle() const { return state_->host; }
 bool CloudClipboardWindow::create(HINSTANCE instance) {
   auto& state = *state_; state.instance = instance; state.dpi = compat::system_dpi(); state.target = msimeui::NativeTextInputTarget::Capture();
+  wchar_t copy_only[2]{};
+  state.copy_only = GetEnvironmentVariableW(cloud_clipboard_copy_only_variable,
+                                            copy_only, 2) == 1 && copy_only[0] == L'1';
   INITCOMMONCONTROLSEX common{sizeof(common), ICC_STANDARD_CLASSES}; if (!InitCommonControlsEx(&common)) return false;
   WNDCLASSEXW type{sizeof(type)}; type.hInstance = instance; type.lpfnWndProc = State::proc; type.lpszClassName = window_class; type.hCursor = LoadCursorW(nullptr, IDC_ARROW); type.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
   if (!RegisterClassExW(&type) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return false;
@@ -222,7 +240,7 @@ bool CloudClipboardWindow::create(HINSTANCE instance) {
     if (lstrcmpiW(kind, L"BUTTON") == 0) style |= BS_NOTIFY;
     const auto control = CreateWindowExW(0, kind, title, WS_CHILD | WS_VISIBLE | style, 0, 0, 1, 1, state.body, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), instance, nullptr);
     if (!control) failed = true; else { SendMessageW(control, WM_SETFONT, reinterpret_cast<WPARAM>(state.font), FALSE); state.items.push_back({control, top, height}); } return control;
-  });
+  }, history_first);
   state.insert_button = CreateWindowExW(0, L"BUTTON", L"输入所选内容到原编辑器", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 0, 0, 1, 1, state.host, reinterpret_cast<HMENU>(cloud_clipboard_panel_insert), instance, nullptr);
   state.notice = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT, 0, 0, 1, 1, state.host, reinterpret_cast<HMENU>(cloud_clipboard_panel_notice), instance, nullptr);
   if (failed || !state.insert_button || !state.notice) return false;

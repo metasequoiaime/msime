@@ -219,16 +219,38 @@ inline void DrawTextWithWindows7Emoji(IDWriteFactory* factory, ID2D1RenderTarget
 }
 
 // 原生表情列表共用同一排版路径，GDI 只提供目标 DC，字形仍由 DirectWrite 选取。
-inline bool DrawWindows7EmojiToDC(HDC dc, RECT rectangle, const std::wstring& text, float size, COLORREF foreground, COLORREF background) {
+inline bool DrawWindows7EmojiToDC(HDC dc, RECT rectangle, const std::wstring& text, float size, COLORREF foreground, COLORREF background,
+                                 const wchar_t* family = L"Microsoft YaHei") {
   using Microsoft::WRL::ComPtr;
   auto& emoji = emoji_font_detail::bundled();
   if (!emoji.factory) return false;
+  const auto width = rectangle.right - rectangle.left;
+  const auto height = rectangle.bottom - rectangle.top;
+  if (width <= 0 || height <= 0) return false;
+  // 每次只画一行。中间位图使 Direct2D 的 Clear 无法覆盖相邻列表项。
+  struct RowBitmap {
+    HDC dc = nullptr;
+    HBITMAP bitmap = nullptr;
+    HGDIOBJ previous = nullptr;
+    ~RowBitmap() {
+      if (previous && previous != HGDI_ERROR) SelectObject(dc, previous);
+      if (bitmap) DeleteObject(bitmap);
+      if (dc) DeleteDC(dc);
+    }
+  } row;
+  row.dc = CreateCompatibleDC(dc);
+  if (!row.dc) return false;
+  row.bitmap = CreateCompatibleBitmap(dc, width, height);
+  if (!row.bitmap) return false;
+  row.previous = SelectObject(row.dc, row.bitmap);
+  if (!row.previous || row.previous == HGDI_ERROR) return false;
+  const RECT surface{0, 0, width, height};
   ComPtr<ID2D1Factory> factory; ComPtr<ID2D1DCRenderTarget> target;
   if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, factory.GetAddressOf()))) return false;
   const auto properties = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT, D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE));
-  if (FAILED(factory->CreateDCRenderTarget(&properties, &target)) || FAILED(target->BindDC(dc, &rectangle))) return false;
+  if (FAILED(factory->CreateDCRenderTarget(&properties, &target)) || FAILED(target->BindDC(row.dc, &surface))) return false;
   ComPtr<IDWriteTextFormat> format;
-  if (FAILED(emoji.factory->CreateTextFormat(L"Microsoft YaHei", nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"zh-CN", &format))) return false;
+  if (FAILED(emoji.factory->CreateTextFormat(family, nullptr, DWRITE_FONT_WEIGHT_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, L"zh-CN", &format))) return false;
   format->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
   format->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
   const auto color = [](COLORREF value) { return D2D1::ColorF(GetRValue(value) / 255.0f, GetGValue(value) / 255.0f, GetBValue(value) / 255.0f); };
@@ -236,8 +258,8 @@ inline bool DrawWindows7EmojiToDC(HDC dc, RECT rectangle, const std::wstring& te
   if (FAILED(target->CreateSolidColorBrush(color(foreground), &brush))) return false;
   target->BeginDraw(); target->Clear(color(background));
   DrawTextWithWindows7Emoji(emoji.factory.Get(), target.Get(), text.c_str(), static_cast<UINT32>(text.size()), format.Get(),
-      D2D1::RectF(6, 0, static_cast<FLOAT>(rectangle.right - rectangle.left - 6), static_cast<FLOAT>(rectangle.bottom - rectangle.top)), brush.Get());
-  return SUCCEEDED(target->EndDraw());
+      D2D1::RectF(6, 0, static_cast<FLOAT>(std::max<LONG>(6, width - 6)), static_cast<FLOAT>(height)), brush.Get());
+  return SUCCEEDED(target->EndDraw()) && BitBlt(dc, rectangle.left, rectangle.top, width, height, row.dc, 0, 0, SRCCOPY);
 }
 
 } // namespace msime::windows::compat

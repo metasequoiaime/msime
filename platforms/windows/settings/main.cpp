@@ -6101,8 +6101,8 @@ private:
 
   // ---- Launching ----
 
-  // 本程序自己的路径。面板宿主（MSIME.exe 或 msime-client-panels.exe）和随包资源都装在它旁边。
-  static std::filesystem::path shell_executable() {
+  // 原生面板宿主和随包资源与设置程序装在同一目录。
+  static std::filesystem::path settings_executable() {
     std::wstring buffer(MAX_PATH, L'\0');
     for (;;) {
       const DWORD length = GetModuleFileNameW(
@@ -6115,10 +6115,10 @@ private:
       }
       buffer.resize(buffer.size() * 2);
     }
-    return std::filesystem::path(buffer).parent_path() / L"MSIME.exe";
+    return std::filesystem::path(buffer);
   }
 
-  // The shared app must read the same store as this window; the context is passed only when both paths are known.
+  // 面板使用与设置窗口相同的状态根和宿主配置。
   static std::optional<msime::windows::ShellLaunchContext> launch_context() {
     const auto state_root = state_directory();
     const auto options = runtime_options_file();
@@ -6128,19 +6128,21 @@ private:
     return msime::windows::ShellLaunchContext{state_root, *options};
   }
 
-  // Starting the shared app waits for it to become idle, so it runs off the UI thread; only a failure comes back.
+  // 在后台等待面板完成启动，失败后回到设置窗口提示。
   fire_and_forget open_shell(nav::ShellTarget target) {
     auto weak = get_weak();
     auto queue = DispatcherQueue();
     const msime::windows::ShellSurfaceRequest request{
-        std::string(target.panel), std::string(target.page)};
-    const auto panel_host = msime::windows::configured_panel_host();
-    const auto directory = shell_executable().parent_path();
-    const auto file = msime::windows::shell_executable_names(request, panel_host).front();
+        std::string(target.panel), std::string(target.page),
+        target.panel == nav::shell_links::cloud_clipboard.panel};
+    const auto directory = settings_executable().parent_path();
+    const auto names = msime::windows::shell_executable_names(request);
+    if (names.empty()) co_return;
+    const auto file = names.front();
     const auto context = launch_context();
     co_await resume_background();
     const auto executable =
-        msime::windows::shell_executable(directory, {}, request, panel_host);
+        msime::windows::shell_executable(directory, {}, request);
     const bool started =
         executable &&
         (context ? msime::windows::launch_shell_surface(*executable, request,
@@ -6212,7 +6214,7 @@ private:
 
   // 安装器随包装入的第三方组件许可声明，用系统关联的程序（通常是记事本）打开。
   void open_third_party_notices() {
-    const auto notices = msime::settings::third_party_notices_path(shell_executable());
+    const auto notices = msime::settings::third_party_notices_path(settings_executable());
     std::error_code error;
     if (notices.empty() || !std::filesystem::is_regular_file(notices, error)) {
       show_notice(L"找不到第三方组件许可声明。请重新安装输入法后再试。");
@@ -17565,13 +17567,13 @@ private:
 
   // ---- 背单词 ----
 
-  // One 背单词 request body for msime_client_vocabulary_review, against the same directories the shared app's review uses: the user's state directory, the installed resources beside MSIME.exe and the plugins under the state directory.
+  // 背单词使用当前状态目录、设置程序同级的随包资源和本机插件。
   static std::string vocabulary_body(JsonObject const &action) {
     const auto directory = state_directory();
     JsonObject request;
     request.SetNamedValue(L"directory", JsonValue::CreateStringValue(hstring(directory.wstring())));
     request.SetNamedValue(L"resources",
-                          JsonValue::CreateStringValue(hstring(shell_executable().parent_path().wstring())));
+                          JsonValue::CreateStringValue(hstring(settings_executable().parent_path().wstring())));
     request.SetNamedValue(L"plugins",
                           JsonValue::CreateStringValue(hstring((directory / L"plugins").wstring())));
     request.SetNamedValue(L"day", JsonValue::CreateStringValue(hstring(local_day())));
@@ -18274,7 +18276,7 @@ private:
     queue_refresh();
   }
 
-  // 背单词子页，照共享页的 VocabularyReviewPage 在能开面板的宿主上的样子（`openPanel` 那一支）：头上回到「词库」，然后是「背单词」组（今日待复习、已完成、未开始三格指标、一句说明和「开始复习」），词书一组（词书、每日新词、导入词表、删除词表），最后是清空复习进度。设置里不发卡片，复习在背单词面板里进行：「开始复习」经 `vocabulary` 路由让 MSIME.exe 打开面板（`shell_links::vocabulary_panel`），没选词书或正在读写时不可用。
+  // 背单词子页，照共享页的 VocabularyReviewPage 在能开面板的宿主上的样子（`openPanel` 那一支）：头上回到「词库」，然后是「背单词」组（今日待复习、已完成、未开始三格指标、一句说明和「开始复习」），词书一组（词书、每日新词、导入词表、删除词表），最后是清空复习进度。设置里不发卡片，复习在背单词面板里进行：「开始复习」经 `vocabulary` 路由打开独立原生面板（`shell_links::vocabulary_panel`），没选词书或正在读写时不可用。
   void build_vocabulary_view(StackPanel const &page) {
     StackPanel label;
     label.Orientation(Orientation::Horizontal);

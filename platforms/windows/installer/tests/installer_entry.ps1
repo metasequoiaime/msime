@@ -135,7 +135,7 @@ if ($global:InstallerProbeCalls.Count -eq $global:InstallerProbeFailAt) {
     function global:cargo { 'cargo 0.0.0 (synthetic)' }
     try {
         foreach ($arch in 'x64', 'x86') {
-            foreach ($name in @('msime_host_api.dll', 'msime_host_api.dll.lib', 'msime_host_api_tip.dll') + @($(if ($arch -eq 'x64') { 'msime-mcp.exe', 'MSIME.exe' }))) {
+            foreach ($name in @('msime_host_api.dll', 'msime_host_api.dll.lib', 'msime_host_api_tip.dll') + @($(if ($arch -eq 'x64') { 'msime-mcp.exe' }))) {
                 $path = Join-Path $root "target/windows-rust/$arch/$name"
                 New-Item -ItemType Directory -Force (Split-Path -Parent $path) | Out-Null
                 [IO.File]::WriteAllText($path, 'synthetic')

@@ -98,27 +98,24 @@ int main() {
       require(launchable(target));
       require(target.page.empty() && !target.panel.empty());
     }
-    // 这些面板在开关缺省时由共享应用 MSIME.exe 打开，MSIME_WINDOWS_PANEL_HOST=native 时由原生面板宿主 msime-client-panels.exe 打开（main.cpp 的 open_shell 按 shell_executable_names 找程序）；原生宿主必须认每一个路由。
     for (const auto &target : shell_links::all) {
       const auto request = request_for(target);
-      require(msime::windows::shell_executable_names(request, msime::windows::PanelHost::Shared) ==
-              std::vector<std::wstring>{L"MSIME.exe"});
-      require(msime::windows::shell_executable_names(request, msime::windows::PanelHost::Native) ==
+      require(msime::windows::shell_executable_names(request) ==
               std::vector<std::wstring>{L"msime-client-panels.exe"});
       require(msime::windows::win7::panel_route(target.panel));
     }
-    // 剪贴板页在本窗口里原生绘制，只有云剪贴板面板仍由共享应用打开。
+    // 剪贴板页留在本窗口，云剪贴板按钮打开独立面板。
     require(msime::windows::shell_route_argument(
                 request_for(shell_links::cloud_clipboard)) == L"cloud-clipboard");
     require(msime::windows::shell_route_argument(
                 request_for(shell_links::keyboard_panel)) == L"keyboard");
     require(msime::windows::shell_route_argument(request_for(
                 shell_links::handwriting_panel)) == L"handwriting");
-    // 语音页的识别服务与润色在本窗口里原生绘制，只有语音面板仍由共享应用打开，路由与托盘的「语音输入」相同。
+    // 语音页的「打开」启动原生语音面板，录音使用 Server 的现有会话。
     require(msime::windows::shell_route_argument(request_for(shell_links::voice_panel)) == L"voice");
     require(msime::windows::shell_route_argument(
                 request_for(shell_links::cloud_dictionary)) == L"cloud-dictionary");
-    // 背单词子页的「开始复习」打开共享应用的背单词面板；设置类别 vocabulary 仍落到词库页。
+    // 背单词子页的「开始复习」打开原生背单词面板；设置类别 vocabulary 仍落到词库页。
     require(msime::windows::shell_route_argument(
                 request_for(shell_links::vocabulary_panel)) == L"vocabulary");
 
