@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
@@ -294,14 +295,14 @@ public final class TypingPage extends ReloadingDetailPage {
             if (language == Language.SHUANGPIN && SHUANGPIN.stream().anyMatch(offered::contains)) {
                 String profile = ShuangpinCustomKeypad.normalizedProfile(
                     InputViewValuePolicy.textOr(preferences, "shuangpin_profile", ShuangpinCustomKeypad.DEFAULT_PROFILE));
-                languages.nav("双拼方案与自定义", null, ShuangpinCustomKeypad.profileTitle(profile),
+                languages.nav(UiText.label("双拼方案与自定义"), null, ShuangpinCustomKeypad.profileTitle(profile),
                     () -> SettingsNavigator.open(context, PageId.SHUANGPIN_CUSTOM, null));
             }
             if (language == Language.SHUANGPIN && offered.contains(KeyboardScheme.NINE_KEY_SHUANGPIN)) {
                 // 九键双拼是一种键盘加一张表：面板里只选中这个键盘，表在这一页里选、编辑、导入和导出，与 iOS 的「九键双拼方案与自定义」相同。
                 String table = NineKeyShuangpinKeypad.normalizedProfile(InputViewValuePolicy.textOr(preferences,
                     "nine_key_shuangpin_profile", NineKeyShuangpinKeypad.DEFAULT_PROFILE));
-                languages.nav("九键双拼方案与自定义", null, NineKeyShuangpinKeypad.profileTitle(table),
+                languages.nav(UiText.label("九键双拼方案与自定义"), null, NineKeyShuangpinKeypad.profileTitle(table),
                     () -> SettingsNavigator.open(context, PageId.NINE_KEY_SHUANGPIN, null));
             }
             if (language == Language.SHUANGPIN && ShuangpinLayoutEntryPolicy.available(applied)) {
@@ -335,15 +336,15 @@ public final class TypingPage extends ReloadingDetailPage {
                 }
             }
         }
-        languages.nav("联系人", null, null,
-            () -> SettingsNavigator.open(context, PageId.CONTACTS, null)).help("导入姓名和手机号，输入姓名时优先显示");
+        languages.nav(UiText.label("联系人"), null, null,
+            () -> SettingsNavigator.open(context, PageId.CONTACTS, null)).help(UiText.label("导入姓名和手机号，输入姓名时优先显示"));
 
         // 五笔查码（#6789）：本版本的方案列表里启用了五笔、五笔码表也在本机时才列出，与共享设置页「五笔查码」一组出现的条件一致。瘦包还没下载码表时查不出任何编码，五笔那一行给出下载入口。
         if (enabled.contains(KeyboardScheme.WUBI)
                 && KeyboardScheme.WUBI.installed(state.languageDictionaries(), state.packs())) {
             GroupCard wubi = GroupCard.add(sectionColumn(target, "中文"), "五笔");
             wubi.nav(PageId.WUBI_LOOKUP.title(), null, null,
-                () -> SettingsNavigator.open(context, PageId.WUBI_LOOKUP, null)).help("查汉字的 86、98 五笔编码");
+                () -> SettingsNavigator.open(context, PageId.WUBI_LOOKUP, null)).help(UiText.label("查汉字的 86、98 五笔编码"));
             // 混输、编码提示、顶字和四码唯一自动上屏（#10830）：都是共享文档的顶层布尔值，键盘把同一份文档交给 host-api，引擎和宿主状态从它读，这里只读写，不补写默认值。
             for (InputFeatureToggle toggle : InputFeatureToggle.of(InputFeatureToggle.Group.WUBI)) {
                 wubi.toggle(toggle.title(), null, preferences.optBoolean(toggle.key(), toggle.enabledByDefault()),
@@ -355,9 +356,9 @@ public final class TypingPage extends ReloadingDetailPage {
         InputFeatureToggle traditional = InputFeatureToggle.TRADITIONAL_OUTPUT;
         boolean traditionalOn = preferences.optBoolean(traditional.key(), traditional.enabledByDefault());
         String traditionalVariant = InputViewValuePolicy.textOr(preferences, "traditional_chinese_variant", "s2t");
-        chinese.nav("中文字符集", null, traditionalCharsetTitle(traditionalOn, traditionalVariant),
+        chinese.nav(UiText.label("中文字符集"), null, traditionalCharsetTitle(traditionalOn, traditionalVariant),
             () -> pickCharset(traditionalOn, traditionalVariant))
-            .help("选择简体、标准繁体、台湾正体或台湾用词；繁体变体只影响显示和上屏");
+            .help(UiText.label("选择简体、标准繁体、台湾正体或台湾用词；繁体变体只影响显示和上屏"));
         InputFeatureToggle spacing = InputFeatureToggle.CHINESE_ENGLISH_SPACING;
         chinese.toggle(spacing.title(), null,
             preferences.optBoolean(spacing.key(), spacing.enabledByDefault()),
@@ -365,12 +366,12 @@ public final class TypingPage extends ReloadingDetailPage {
         JSONObject quanpin = preferences.optJSONObject("quanpin");
         boolean autocorrect = quanpin == null || (quanpin.optBoolean("autocorrect_transposition", true)
             && quanpin.optBoolean("autocorrect_neighbor", true));
-        chinese.toggle("拼音纠错", null, autocorrect, this::saveAutocorrect).help("纠正相邻键误触和字母顺序颠倒");
+        chinese.toggle(UiText.label("拼音纠错"), null, autocorrect, this::saveAutocorrect).help(UiText.label("纠正相邻键误触和字母顺序颠倒"));
         JSONObject fuzzy = preferences.optJSONObject("fuzzy_pinyin");
-        chinese.toggle("模糊音", null, fuzzy != null && fuzzy.optBoolean("enabled", false),
-            checked -> savePreferences(values -> KeyboardSheets.child(values, "fuzzy_pinyin").put("enabled", checked))).help("如 z/zh、an/ang 不分");
-        chinese.nav("模糊音规则", null, null,
-            () -> SettingsNavigator.open(context, PageId.FUZZY_PINYIN, null)).help("逐项选择需要的声母和韵母");
+        chinese.toggle(UiText.label("模糊音"), null, fuzzy != null && fuzzy.optBoolean("enabled", false),
+            checked -> savePreferences(values -> KeyboardSheets.child(values, "fuzzy_pinyin").put("enabled", checked))).help(UiText.label("如 z/zh、an/ang 不分"));
+        chinese.nav(UiText.label("模糊音规则"), null, null,
+            () -> SettingsNavigator.open(context, PageId.FUZZY_PINYIN, null)).help(UiText.label("逐项选择需要的声母和韵母"));
         InputFeatureToggle single = InputFeatureToggle.SINGLE_CHARACTER_ONLY;
         chinese.toggle(single.title(), null,
             preferences.optBoolean(single.key(), single.enabledByDefault()),
@@ -381,11 +382,11 @@ public final class TypingPage extends ReloadingDetailPage {
             on -> savePreferences(values -> values.put(backspace.key(), on))).help(backspace.description());
         InputFeatureToggle cloud = InputFeatureToggle.CLOUD_CANDIDATES;
         chinese.toggle(cloud.title(), null, preferences.optBoolean(cloud.key(), cloud.enabledByDefault()),
-            checked -> savePreferences(values -> values.put(cloud.key(), checked))).help("联网获取当前拼写的候选");
+            checked -> savePreferences(values -> values.put(cloud.key(), checked))).help(UiText.label("联网获取当前拼写的候选"));
         // 共享偏好 `candidate_cloud_badge`，与 Windows「显示云候选来源角标」同一个字段，缺值按开。
-        chinese.toggle("显示云候选标记", null, preferences.optBoolean(CandidateSourceMark.CLOUD_PREFERENCE, true),
+        chinese.toggle(UiText.label("显示云候选标记"), null, preferences.optBoolean(CandidateSourceMark.CLOUD_PREFERENCE, true),
             checked -> savePreferences(values -> values.put(CandidateSourceMark.CLOUD_PREFERENCE, checked)))
-            .help("关闭后只隐藏云候选后面的标记，候选和选词不变");
+            .help(UiText.label("关闭后只隐藏云候选后面的标记，候选和选词不变"));
         cloudProviderSettings(target, preferences);
         // 临时日语读日文词典；词典没在本机时 host-api 会关掉它，键盘菜单里也置灰，这里给出下载入口。和桌面一样，不会因为它自己去下载。
         if (edition.temporaryJapanese() && !state.packs().contains(KeyboardScheme.JAPANESE_PACK)) {
@@ -398,51 +399,51 @@ public final class TypingPage extends ReloadingDetailPage {
         String schema = helpcode == null ? (shuangpin ? "lantian" : "ziranma") : helpcode.optString("schema", "ziranma");
         boolean helpcodeOn = helpcode == null || helpcode.optBoolean("enabled", true);
         GroupCard aux = GroupCard.add(sectionColumn(target, "辅助码"), "辅助码");
-        aux.toggle("启用辅助码", null,
+        aux.toggle(UiText.label("启用辅助码"), null,
             helpcodeOn, checked -> saveHelpcode(family, shuangpin, "enabled", checked)).help((shuangpin ? "双拼" : "全拼") + "组字时，先按 Shift 再输入的字母用来缩小候选");
         if (helpcodeOn) {
             JSONObject plugins = preferences.optJSONObject("plugins");
             String selectedPack = plugins == null ? "" : plugins.optString(HelpcodeChoicePolicy.packKey(shuangpin), "");
-            aux.nav("辅助码方案", shuangpin ? "双拼" : "全拼",
+            aux.nav(UiText.label("辅助码方案"), shuangpin ? "双拼" : "全拼",
                 HelpcodeChoicePolicy.rowValue(state.helpcodePacks(), selectedPack, labelOf(state.helpcodeSchemas(), schema)),
                 () -> pickHelpcode(family, shuangpin, state, schema, selectedPack));
             // 共享设置页的同一个开关（#6997）：只关显示，Shift 筛选照常可用。缺整个对象时按各自默认（双拼显示、全拼不显示），对象里缺这一项时按 serde 的默认显示。
             boolean shownInCandidates = helpcode == null ? shuangpin : helpcode.optBoolean("show_in_candidate_window", true);
             aux.toggle(shuangpin ? "在候选栏中显示双拼辅助码" : "在候选栏中显示全拼辅助码", null, shownInCandidates,
-                checked -> saveHelpcode(family, shuangpin, "show_in_candidate_window", checked)).help("关掉后候选旁不再标注辅助码，Shift 筛选照常可用");
+                checked -> saveHelpcode(family, shuangpin, "show_in_candidate_window", checked)).help(UiText.label("关掉后候选旁不再标注辅助码，Shift 筛选照常可用"));
             boolean strictFilter = helpcode != null && helpcode.optBoolean("strict_filter", false);
             aux.toggle(shuangpin ? "双拼一码严格筛选" : "全拼一码严格筛选", null,
-                strictFilter, checked -> saveHelpcode(family, shuangpin, "strict_filter", checked)).help("关闭时一码只把匹配项前移；打开后排除辅助码不匹配的候选，两码始终严格筛选");
+                strictFilter, checked -> saveHelpcode(family, shuangpin, "strict_filter", checked)).help(UiText.label("关闭时一码只把匹配项前移；打开后排除辅助码不匹配的候选，两码始终严格筛选"));
             // 原首选后移（偏好 `demote_first`，默认关）：缺字段读作关。
             boolean demoteFirst = helpcode != null && helpcode.optBoolean("demote_first", false);
             aux.toggle((shuangpin ? "双拼" : "全拼") + "辅助码命中时原首选后移", null,
-                demoteFirst, checked -> saveHelpcode(family, shuangpin, "demote_first", checked)).help("打开后，输入辅助码前的首选也命中时，退到其他命中的候选之后；关闭时保持原有顺序");
+                demoteFirst, checked -> saveHelpcode(family, shuangpin, "demote_first", checked)).help(UiText.label("打开后，输入辅助码前的首选也命中时，退到其他命中的候选之后；关闭时保持原有顺序"));
             // 十四／十八键的网格辅助码（偏好 `grid`，默认关）：入口是上滑分词键，和下面只管 26 键的触发方式无关，所以排在共用的几行之后、触发方式之前。方案、候选栏显示和一码严格筛选对它同样生效。
             boolean grid = helpcode != null && helpcode.optBoolean("grid", false);
             aux.toggle(shuangpin ? "双拼 14/18 键辅助码" : "全拼 14/18 键辅助码", null,
-                grid, checked -> saveHelpcode(family, shuangpin, "grid", checked)).help("14 键、18 键组字后上滑「分词」键，再按字母键输入辅助码；不影响 26 键和九键");
+                grid, checked -> saveHelpcode(family, shuangpin, "grid", checked)).help(UiText.label("14 键、18 键组字后上滑「分词」键，再按字母键输入辅助码；不影响 26 键和九键"));
             if (shuangpin) helpcodeModeRows(aux, helpcode);
         }
 
         GroupCard translation = GroupCard.add(sectionColumn(target, "翻译"), "翻译");
         InputFeatureToggle translations = InputFeatureToggle.CANDIDATE_TRANSLATIONS;
         boolean translationsOn = preferences.optBoolean(translations.key(), translations.enabledByDefault());
-        translation.toggle("候选词翻译", null,
-            translationsOn, checked -> savePreferences(values -> values.put(translations.key(), checked))).help("为候选词附上译文；联网翻译用哪个服务在下面的「翻译服务」里选");
+        translation.toggle(UiText.label("候选词翻译"), null,
+            translationsOn, checked -> savePreferences(values -> values.put(translations.key(), checked))).help(UiText.label("为候选词附上译文；联网翻译用哪个服务在下面的「翻译服务」里选"));
         // 「翻译范围」紧跟在「候选词翻译」下面，与共享设置页相同；候选词翻译关着时置灰，存的值不动。
         CandidateTranslationPolicy.Scope scope =
             CandidateTranslationPolicy.Scope.from(preferences.opt(CandidateTranslationPolicy.Scope.KEY));
         translation.nav(CandidateTranslationPolicy.Scope.TITLE, null,
             scope.title(), translationsOn ? () -> pickTranslationScope(scope) : null).help(CandidateTranslationPolicy.Scope.DESCRIPTION);
-        translation.nav("翻译服务", null, null,
-            () -> SettingsNavigator.open(requireContext(), PageId.TRANSLATION_SERVICE, null)).help("离线释义查不到的词用它补上译文");
+        translation.nav(UiText.label("翻译服务"), null, null,
+            () -> SettingsNavigator.open(requireContext(), PageId.TRANSLATION_SERVICE, null)).help(UiText.label("离线释义查不到的词用它补上译文"));
         InputFeatureToggle gloss = InputFeatureToggle.CANDIDATE_ENGLISH_GLOSS;
         boolean glossOn = preferences.optBoolean(gloss.key(), gloss.enabledByDefault());
         String targetLanguage = InputViewValuePolicy.textOr(preferences, "translation_target_language", "en");
         // 开关管所有目标语言的离线释义，不只英语；名字与隐私页同一行共用 InputFeatureToggle 的标题。
         translation.toggle(gloss.title(), null,
             glossOn, checked -> savePreferences(values -> values.put(gloss.key(), checked),
-                () -> { if (checked) ensureGlosses(targetLanguage, state); })).help("给候选词标注离线释义；英语释义随应用自带，其他目标语言要下载离线释义词典");
+                () -> { if (checked) ensureGlosses(targetLanguage, state); })).help(UiText.label("给候选词标注离线释义；英语释义随应用自带，其他目标语言要下载离线释义词典"));
         InputFeatureToggle pronunciation = InputFeatureToggle.CANDIDATE_PRONUNCIATION;
         boolean pronunciationOn = preferences.optBoolean(pronunciation.key(), pronunciation.enabledByDefault());
         java.io.File phonetics = new java.io.File(requireContext().getFilesDir(),
@@ -464,7 +465,7 @@ public final class TypingPage extends ReloadingDetailPage {
         if (pronunciationOn && targetReadings && !targetReadingsReady)
             packRow(translation, state, "离线外语读音词典", "仅供本机候选显示法、日、西、俄、德、韩语释义的读音",
                 ResourcePacks.TARGET_PRONUNCIATIONS);
-        translation.nav("翻译目标语言", null, labelOf(List.of(TARGET_LANGUAGES), targetLanguage),
+        translation.nav(UiText.label("翻译目标语言"), null, labelOf(List.of(TARGET_LANGUAGES), targetLanguage),
             () -> pickTargetLanguage(targetLanguage, glossOn, state));
         if (glossOn && needsGlosses(targetLanguage, state)) {
             packRow(translation, state, "离线释义词典", "日、韩、法、德、西、俄语的离线释义", ResourcePacks.OFFLINE_GLOSSES);
@@ -682,7 +683,7 @@ public final class TypingPage extends ReloadingDetailPage {
         GroupCard group = GroupCard.add(sectionColumn(target, "中文"), "云候选服务")
             .withDividers(Ui.ROW_PADDING_H);
         String source = provider.optString("source", "google");
-        group.nav("来源", null, cloudSourceLabel(source), () -> {
+        group.nav(UiText.label("来源"), null, cloudSourceLabel(source), () -> {
             OptionSheet sheet = new OptionSheet(requireContext(), "云候选来源", null);
             sheet.option("Google 输入工具", "google".equals(source),
                 () -> savePreferences(values -> KeyboardSheets.child(values, "cloud_candidate_provider").put("source", "google")));
@@ -693,27 +694,27 @@ public final class TypingPage extends ReloadingDetailPage {
             sheet.show();
         });
         if (!"custom".equals(source)) {
-            group.nav("自定义接口设置", null, editingCloudCustom ? "收起" : null, () -> {
+            group.nav(UiText.label("自定义接口设置"), null, editingCloudCustom ? "收起" : null, () -> {
                 editingCloudCustom = !editingCloudCustom;
                 if (lastState != null) render(lastState);
             });
         }
         if ("custom".equals(source) || editingCloudCustom) {
-            group.nav("接口地址", null, cloudEndpointLabel(provider),
+            group.nav(UiText.label("接口地址"), null, cloudEndpointLabel(provider),
                 () -> editCloudField(provider, "endpoint", "接口地址", false));
-            group.nav("请求方法", null, provider.optString("method", "GET"), () -> {
+            group.nav(UiText.label("请求方法"), null, provider.optString("method", "GET"), () -> {
                 OptionSheet sheet = new OptionSheet(requireContext(), "请求方法", null);
                 for (String method : List.of("GET", "POST")) sheet.option(method, method.equals(provider.optString("method")),
                     () -> savePreferences(values -> KeyboardSheets.child(values, "cloud_candidate_provider").put("method", method)));
                 sheet.show();
             });
-            group.nav("请求头", null, cloudConfiguredLabel(provider.optString("headers_json")),
+            group.nav(UiText.label("请求头"), null, cloudConfiguredLabel(provider.optString("headers_json")),
                 () -> editCloudField(provider, "headers_json", "请求头（JSON）", false));
             if ("POST".equals(provider.optString("method"))) {
-                group.nav("请求体模板", null, cloudConfiguredLabel(provider.optString("body_template")),
+                group.nav(UiText.label("请求体模板"), null, cloudConfiguredLabel(provider.optString("body_template")),
                     () -> editCloudField(provider, "body_template", "请求体模板（JSON）", false));
             }
-            group.nav("响应格式", null, cloudResponseFormatLabel(provider.optString("response_format")), () -> {
+            group.nav(UiText.label("响应格式"), null, cloudResponseFormatLabel(provider.optString("response_format")), () -> {
                 OptionSheet sheet = new OptionSheet(requireContext(), "响应格式", null);
                 String[][] formats = {{"candidates", "标准候选数组"}, {"google", "Google 格式"}, {"json_path", "JSON 路径"}};
                 for (String[] format : formats) sheet.option(format[1], format[0].equals(provider.optString("response_format")),
@@ -721,14 +722,14 @@ public final class TypingPage extends ReloadingDetailPage {
                 sheet.show();
             });
             if ("json_path".equals(provider.optString("response_format"))) {
-                group.nav("JSON 路径", null, provider.optString("response_path", "data.0"),
+                group.nav(UiText.label("JSON 路径"), null, provider.optString("response_path", "data.0"),
                     () -> editCloudField(provider, "response_path", "JSON 路径", false));
             }
         }
-        group.nav("超时", null, provider.optInt("timeout_ms", 2000) + " 毫秒",
+        group.nav(UiText.label("超时"), null, provider.optInt("timeout_ms", 2000) + " 毫秒",
             () -> editCloudField(provider, "timeout_ms", "超时（毫秒）", false));
-        group.toggle("缓存云候选", null, provider.optBoolean("cache_enabled"),
-            enabled -> savePreferences(values -> KeyboardSheets.child(values, "cloud_candidate_provider").put("cache_enabled", enabled))).help("仅保存在本机内存，无结果缓存 60 秒");
+        group.toggle(UiText.label("缓存云候选"), null, provider.optBoolean("cache_enabled"),
+            enabled -> savePreferences(values -> KeyboardSheets.child(values, "cloud_candidate_provider").put("cache_enabled", enabled))).help(UiText.label("仅保存在本机内存，无结果缓存 60 秒"));
         group.help("当前拼写发送至 " + cloudRecipient(provider) + "；不发送已上屏内容、词库或历史。");
     }
 

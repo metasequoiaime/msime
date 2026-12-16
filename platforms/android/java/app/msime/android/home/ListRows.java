@@ -30,7 +30,7 @@ final class ListRows {
             .inflate(R.layout.item_setting_row, parent, false);
         ShapeableImageView badge = row.findViewById(R.id.row_badge);
         badge.setImageResource(icon);
-        ((TextView) row.findViewById(R.id.row_title)).setText(title);
+        ViewPolicy.setDisplayText(row.findViewById(R.id.row_title), title);
         TextView detail = row.findViewById(R.id.row_value);
         ViewPolicy.setTextAndVisibility(detail, value);
         ViewPolicy.setEnabledWithAlpha(row, action != null, 0.5f);

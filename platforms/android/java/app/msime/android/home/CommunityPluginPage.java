@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import android.os.Bundle;
 import android.widget.LinearLayout;
@@ -86,7 +87,7 @@ public final class CommunityPluginPage extends ReloadingDetailPage {
         if (current == null) {
             GroupCard status = GroupCard.add(target, null);
             status.note(loading ? "正在读取插件详情…" : error);
-            if (!loading && signIn) status.button("登录水杉账号", null, "登录", this::signIn);
+            if (!loading && signIn) status.button(UiText.label("登录水杉账号"), null, "登录", this::signIn);
             return;
         }
         setTitle(current.name());
@@ -109,7 +110,7 @@ public final class CommunityPluginPage extends ReloadingDetailPage {
             GroupCard message = GroupCard.add(target, null);
             if (!notice.isEmpty()) message.note(notice);
             if (!error.isEmpty()) message.note(error);
-            if (signIn) message.button("登录水杉账号", null, "登录", this::signIn);
+            if (signIn) message.button(UiText.label("登录水杉账号"), null, "登录", this::signIn);
         }
 
         GroupCard install = GroupCard.add(target, null);
@@ -119,28 +120,28 @@ public final class CommunityPluginPage extends ReloadingDetailPage {
                 : "已安装到插件目录，可在「我的插件」中选用。");
         } else {
             // 会替换本机同 id 的插件是后果，留在副标题；安装做什么收进「?」。
-            GroupCard.Row row = install.button("安装", installedLocally
+            GroupCard.Row row = install.button(UiText.label("安装"), installedLocally
                 ? "已安装同 id 的" + PluginCatalogPolicy.kindLabel(current.kind()) + "“" + current.pluginId() + "”，安装会整体替换它。"
                 : null, installedLocally ? "替换安装" : "安装", this::install)
-                .help("下载后装进本机，在「我的插件」中选用；要登录水杉账号。");
+                .help(UiText.label("下载后装进本机，在「我的插件」中选用；要登录水杉账号。"));
             if (row.button() != null) row.button().setEnabled(!busy);
         }
 
         GroupCard moderation = GroupCard.add(target, null);
         if (current.owned()) {
-            GroupCard.Row row = moderation.button("下架这个插件", "下架后其他用户无法再下载，下载数和评分会清空；已安装的插件会保留。", "下架",
+            GroupCard.Row row = moderation.button(UiText.label("下架这个插件"), UiText.label("下架后其他用户无法再下载，下载数和评分会清空；已安装的插件会保留。"), "下架",
                 this::confirmUnpublish);
             if (row.button() != null) row.button().setEnabled(!busy);
         } else {
-            GroupCard.Row rate = moderation.button("我的评分", null,
-                current.myRating() > 0 ? stars(current.myRating()) : "评分", this::pickRating).help("安装后可评，可重新选择");
+            GroupCard.Row rate = moderation.button(UiText.label("我的评分"), null,
+                current.myRating() > 0 ? stars(current.myRating()) : "评分", this::pickRating).help(UiText.label("安装后可评，可重新选择"));
             if (rate.button() != null) rate.button().setEnabled(!busy);
-            moderation.button("举报", null, "举报", () -> CommunityReportDialog.show(this, current.name(),
+            moderation.button(UiText.label("举报"), null, "举报", () -> CommunityReportDialog.show(this, current.name(),
                 (worker, reason, detail) -> {
                     PluginStore.Result<Boolean> result = PluginStore.communityReport(worker, current.id(), reason, detail);
                     return result.succeeded() ? "" : PluginCatalogPolicy.communityMessage(result.code(), result.detail(), false);
-                })).help("内容违规或侵权时告诉管理员");
-            moderation.button("屏蔽作者", null, "屏蔽", () -> CommunityBlockDialog.show(this, current.author(),
+                })).help(UiText.label("内容违规或侵权时告诉管理员"));
+            moderation.button(UiText.label("屏蔽作者"), null, "屏蔽", () -> CommunityBlockDialog.show(this, current.author(),
                 "plugins", current.id(), this::blocked));
         }
     }
@@ -163,7 +164,7 @@ public final class CommunityPluginPage extends ReloadingDetailPage {
         PluginStore.CommunityPlugin current = plugin;
         if (current == null || busy) return;
         if (installedLocally) {
-            MessageDialog.confirm(requireContext(), "替换已安装的插件",
+            MessageDialog.confirm(requireContext(), UiText.label("替换已安装的插件"),
                 "已安装同 id 的" + PluginCatalogPolicy.kindLabel(current.kind()) + "“" + current.pluginId() + "”，安装会整体替换它。",
                 "替换", () -> runInstall(current));
         } else {
@@ -225,7 +226,7 @@ public final class CommunityPluginPage extends ReloadingDetailPage {
     private void confirmUnpublish() {
         PluginStore.CommunityPlugin current = plugin;
         if (current == null) return;
-        MessageDialog.confirm(requireContext(), "下架这个插件",
+        MessageDialog.confirm(requireContext(), UiText.label("下架这个插件"),
             "下架后其他用户无法再下载，下载数和评分会清空；已安装的插件会保留。确定下架“" + current.name() + "”吗？", "确认下架插件", () -> {
                 busy = true;
                 render();

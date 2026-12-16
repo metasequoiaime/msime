@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.PinyinSymbolLayout;
 import app.msime.android.ClipboardExport;
 import app.msime.android.LetterKeyFacePolicy;
@@ -130,53 +131,53 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         KeyboardScheme current = SchemePreferences.storedScheme(preferences, edition);
 
         GroupCard layout = GroupCard.add(sectionColumn(target, "布局"), "布局");
-        layout.toggle("英文自动大写", null,
+        layout.toggle(UiText.label("英文自动大写"), null,
             settings.bool(AndroidLocalSettings.AUTO_CAPITALIZATION),
-            checked -> saveLocalSetting(AndroidLocalSettings.AUTO_CAPITALIZATION, checked)).help("按输入框要求自动大写句首、单词首字母或全部字母；默认关闭，需要大写时按 Shift");
-        layout.toggle("交换语言键与数字键", null,
+            checked -> saveLocalSetting(AndroidLocalSettings.AUTO_CAPITALIZATION, checked)).help(UiText.label("按输入框要求自动大写句首、单词首字母或全部字母；默认关闭，需要大写时按 Shift"));
+        layout.toggle(UiText.label("交换语言键与数字键"), null,
             settings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS),
-            checked -> saveLocalSetting(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS, checked)).help("语言键放到左侧，数字键移到原语言键位置；英文和外语键盘一起调整");
+            checked -> saveLocalSetting(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS, checked)).help(UiText.label("语言键放到左侧，数字键移到原语言键位置；英文和外语键盘一起调整"));
         if (current.shuangpinProfile() != null) {
             // 双拼的排法单独存在 `touch_shuangpin_layout` 里，换排法不换双拼方案。它原先在输入页双拼面板的第四层；这里与 iOS、鸿蒙一样放在键盘页。
             String shuangpinLayout = InputViewValuePolicy.textOr(preferences, "touch_shuangpin_layout", "twenty_six_key");
-            layout.nav("中文键盘", null, shuangpinLayoutLabel(shuangpinLayout),
-                () -> pickShuangpinLayout(shuangpinLayout)).help("保留当前双拼方案，只换键盘排法");
+            layout.nav(UiText.label("中文键盘"), null, shuangpinLayoutLabel(shuangpinLayout),
+                () -> pickShuangpinLayout(shuangpinLayout)).help(UiText.label("保留当前双拼方案，只换键盘排法"));
         } else if (current == KeyboardScheme.WUBI) {
             // 五笔的排法单独存在 `touch_wubi_layout` 里，与双拼的做法相同：换排法不换五笔方案，也不动 86/98（`wubi_profile`）。行名与 iOS、鸿蒙的「五笔键盘」一致。
             String wubiLayout = InputViewValuePolicy.textOr(preferences, "touch_wubi_layout", "twenty_six_key");
-            layout.nav("五笔键盘", null, wubiLayoutLabel(wubiLayout),
-                () -> pickWubiLayout(wubiLayout)).help("保留当前五笔版本，只换键盘排法，86 和 98 五笔共用");
+            layout.nav(UiText.label("五笔键盘"), null, wubiLayoutLabel(wubiLayout),
+                () -> pickWubiLayout(wubiLayout)).help(UiText.label("保留当前五笔版本，只换键盘排法，86 和 98 五笔共用"));
         } else {
             KeyboardScheme[] pair = layoutPair(current);
             boolean pairOffered = pair != null;
             if (pair != null) for (KeyboardScheme choice : pair) pairOffered &= choice.offeredBy(edition);
             String note = pairOffered ? null
                 : pair == null ? "当前方案只有一种键盘，在「输入」里换方案" : "本版本只有一种键盘";
-            layout.nav("中文键盘", note, layoutLabel(current),
+            layout.nav(UiText.label("中文键盘"), note, layoutLabel(current),
                 pairOffered ? () -> pickLayout(current, pair) : null);
         }
         // 底行样式与顶部数字行在共享偏好里，三端相同；子页按本版本提供的键面列出几组，一组都没有（例如日语版）时不列这个入口，与鸿蒙同一条规则。说明三端相同。
         if (TouchKeyStyle.Groups.offeredBy(edition).any())
-            layout.nav("按键布局", null, null,
-                () -> SettingsNavigator.open(requireContext(), PageId.KEY_LAYOUT_STYLES, null)).help("各类键盘的底行样式、键位和顶部数字行");
+            layout.nav(UiText.label("按键布局"), null, null,
+                () -> SettingsNavigator.open(requireContext(), PageId.KEY_LAYOUT_STYLES, null)).help(UiText.label("各类键盘的底行样式、键位和顶部数字行"));
         String keyCase = settings.choice(AndroidLocalSettings.CHINESE_KEY_CASE);
-        layout.nav("键帽大小写", null, keyCaseLabel(keyCase),
-            () -> pickKeyCase(keyCase)).help("仅改变中文 26 键的字母外观，不改变实际输入");
+        layout.nav(UiText.label("键帽大小写"), null, keyCaseLabel(keyCase),
+            () -> pickKeyCase(keyCase)).help(UiText.label("仅改变中文 26 键的字母外观，不改变实际输入"));
         String spellingPosition = CandidatePreeditStylePolicy.normalize(
             InputViewValuePolicy.textOr(preferences, "touch_spelling_position", null));
         boolean spellingEditor = preferences.optBoolean("touch_spelling_editor", true);
         boolean aboveKeyboard = preferences.optBoolean("touch_spelling_editor_above_keyboard", false);
         if (!spellingEditor || !aboveKeyboard) {
-            layout.nav("拼音显示位置", null, spellingPositionLabel(spellingPosition),
-                () -> pickSpellingPosition(spellingPosition)).help("全拼、双拼、五笔和粤拼可以把正在输入的拼音放在输入框或候选栏");
+            layout.nav(UiText.label("拼音显示位置"), null, spellingPositionLabel(spellingPosition),
+                () -> pickSpellingPosition(spellingPosition)).help(UiText.label("全拼、双拼、五笔和粤拼可以把正在输入的拼音放在输入框或候选栏"));
         }
-        layout.toggle("拼写编辑", null, spellingEditor,
+        layout.toggle(UiText.label("拼写编辑"), null, spellingEditor,
             checked -> savePreference("touch_spelling_editor", checked))
-            .help("点击拼写可调整组字光标；关闭后隐藏编辑入口");
+            .help(UiText.label("点击拼写可调整组字光标；关闭后隐藏编辑入口"));
         if (spellingEditor) {
-            layout.toggle("键盘外拼写条", null, aboveKeyboard,
+            layout.toggle(UiText.label("键盘外拼写条"), null, aboveKeyboard,
                 checked -> savePreference("touch_spelling_editor_above_keyboard", checked))
-                .help("停靠键盘组字时在左上方显示可编辑的拼写，空间不足时放回候选栏");
+                .help(UiText.label("停靠键盘组字时在左上方显示可编辑的拼写，空间不足时放回候选栏"));
         }
         // 写进输入框的拼写是 Engine 的 `preedit`（CandidatePreeditStylePolicy.inlineSpelling）：关掉这一项后，双拼写展开的拼音，粤语双拼写展开的粤拼（#10557）。共享偏好 `shuangpin_preedit_uses_raw`，缺省为开，与 client-core 一致；标题与 iOS 候选栏页相同。候选栏画的是读音，不受这一项影响，所以说明只讲输入框。本版本两种双拼都没有时不列。
         app.msime.android.ShuangpinPreeditSettings.addRows(edition,
@@ -184,25 +185,25 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             (title, checked, changed, help) -> layout.toggle(title, null, checked, changed).help(help));
         // 本版本没有任何其他语言键盘（五笔版、拼音版）时不列这一项。
         if (offersOtherLanguage(edition)) {
-            layout.toggle("中英键轮换其他语言", null,
+            layout.toggle(UiText.label("中英键轮换其他语言"), null,
                 settings.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE),
-                checked -> saveLocalSetting(AndroidLocalSettings.LANGUAGE_KEY_CYCLE, checked)).help("中英键依次切换中文、英文和已添加的日语、韩语等键盘，再回到中文；没有添加其他语言时仍只切中英");
+                checked -> saveLocalSetting(AndroidLocalSettings.LANGUAGE_KEY_CYCLE, checked)).help(UiText.label("中英键依次切换中文、英文和已添加的日语、韩语等键盘，再回到中文；没有添加其他语言时仍只切中英"));
         }
-        layout.nav("文本编辑按键顺序", null,
-            null, () -> new TextEditOrderSheet(this, preferences, this::reload).show()).help("调整文本编辑面板两侧的七个功能键，方向键与换行位置固定");
-        layout.nav("符号分类顺序", null,
-            null, () -> new SymbolCategoryOrderSheet(this, settings, this::reload).show()).help("调整符号面板底部分类的排列顺序");
-        layout.toggle("符号面板返回栏插图", null, settings.bool(AndroidLocalSettings.SYMBOL_RETURN_MASCOTS),
-            checked -> saveLocalSetting(AndroidLocalSettings.SYMBOL_RETURN_MASCOTS, checked)).help("在「返回上一界面」两侧显示水杉娘");
+        layout.nav(UiText.label("文本编辑按键顺序"), null,
+            null, () -> new TextEditOrderSheet(this, preferences, this::reload).show()).help(UiText.label("调整文本编辑面板两侧的七个功能键，方向键与换行位置固定"));
+        layout.nav(UiText.label("符号分类顺序"), null,
+            null, () -> new SymbolCategoryOrderSheet(this, settings, this::reload).show()).help(UiText.label("调整符号面板底部分类的排列顺序"));
+        layout.toggle(UiText.label("符号面板返回栏插图"), null, settings.bool(AndroidLocalSettings.SYMBOL_RETURN_MASCOTS),
+            checked -> saveLocalSetting(AndroidLocalSettings.SYMBOL_RETURN_MASCOTS, checked)).help(UiText.label("在「返回上一界面」两侧显示水杉娘"));
         // 只有双拼方案和粤语双拼的 26 键画键位提示；本版本两者都没有时不列这一行。粤语双拼与粤拼共用引擎方案和词典，有粤拼就有粤语双拼。缺省为关，与键盘和 client-core 一致。
         if (KeyboardScheme.XIAOHE.offeredBy(edition) || KeyboardScheme.CANTONESE.offeredBy(edition)) {
-            layout.toggle("双拼键位提示", null,
+            layout.toggle(UiText.label("双拼键位提示"), null,
                 preferences.optBoolean(ShuangpinKeyHintPolicy.PREFERENCE_KEY, false),
-                checked -> savePreference(ShuangpinKeyHintPolicy.PREFERENCE_KEY, checked)).help("双拼方案和粤语双拼的 26 键键盘在字母键底部显示这个键代表的声母和韵母；关闭后键面只留字母");
+                checked -> savePreference(ShuangpinKeyHintPolicy.PREFERENCE_KEY, checked)).help(UiText.label("双拼方案和粤语双拼的 26 键键盘在字母键底部显示这个键代表的声母和韵母；关闭后键面只留字母"));
         }
-        layout.toggle("组字时保留 Shift", null,
+        layout.toggle(UiText.label("组字时保留 Shift"), null,
             preferences.optBoolean(QuanpinSeparatorPolicy.PREFERENCE_KEY, true),
-            checked -> savePreference(QuanpinSeparatorPolicy.PREFERENCE_KEY, checked)).help("全拼 26 键组字时左下角保留 ⇧，点一下再输字母即辅助码；默认开启，关闭后这一键改为「分词」，用来断开音节");
+            checked -> savePreference(QuanpinSeparatorPolicy.PREFERENCE_KEY, checked)).help(UiText.label("全拼 26 键组字时左下角保留 ⇧，点一下再输字母即辅助码；默认开启，关闭后这一键改为「分词」，用来断开音节"));
         int smallestWidthDp = requireContext().getResources().getConfiguration().smallestScreenWidthDp;
         int height = KeyboardHeightPolicy.heightAdjustmentToPercent(KeyboardHeightSettingPolicy.adjustment(
             settings, smallestWidthDp,
@@ -212,28 +213,28 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             KeyboardHeightPolicy::displayPercent,
             percent -> saveLocalSetting(KeyboardHeightSettingPolicy.keyFor(smallestWidthDp),
                 KeyboardHeightPolicy.heightPercentToAdjustment(percent)));
-        layout.slider("按键间距", KeyboardSpacingPolicy.MIN_KEY_SPACING_TENTHS, KeyboardSpacingPolicy.MAX_KEY_SPACING_TENTHS, 1,
+        layout.slider(UiText.label("按键间距"), KeyboardSpacingPolicy.MIN_KEY_SPACING_TENTHS, KeyboardSpacingPolicy.MAX_KEY_SPACING_TENTHS, 1,
             KeyboardSpacingPolicy.keySpacing(NumberPolicy.strictInt(preferences, "touch_key_spacing_tenths", -1)),
             KeyboardSpacingPolicy::display, value -> savePreference("touch_key_spacing_tenths", value));
-        layout.slider("行间距", KeyboardSpacingPolicy.MIN_ROW_SPACING_TENTHS, KeyboardSpacingPolicy.MAX_ROW_SPACING_TENTHS, 1,
+        layout.slider(UiText.label("行间距"), KeyboardSpacingPolicy.MIN_ROW_SPACING_TENTHS, KeyboardSpacingPolicy.MAX_ROW_SPACING_TENTHS, 1,
             KeyboardSpacingPolicy.rowSpacing(NumberPolicy.strictInt(preferences, "touch_row_spacing_tenths", -1)),
             KeyboardSpacingPolicy::display, value -> savePreference("touch_row_spacing_tenths", value));
         boolean showLargeScreenOptions = KeyboardFormFactorPolicy.showLargeScreenOptions(
             requireContext().getResources().getConfiguration().smallestScreenWidthDp);
         if (showLargeScreenOptions) {
-            layout.toggle("分离式键盘", null,
+            layout.toggle(UiText.label("分离式键盘"), null,
                 settings.bool(AndroidLocalSettings.SPLIT_KEYBOARD),
-                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD, checked)).help("默认仅在大屏横屏时生效。26 键和韩文键盘分成两半，右侧也有 G 和 V；数字页左侧保留符号栏、右侧放数字键；中文九键左侧显示数字键盘，右侧保留完整九键");
-            layout.toggle("竖屏也分离", null,
+                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD, checked)).help(UiText.label("默认仅在大屏横屏时生效。26 键和韩文键盘分成两半，右侧也有 G 和 V；数字页左侧保留符号栏、右侧放数字键；中文九键左侧显示数字键盘，右侧保留完整九键"));
+            layout.toggle(UiText.label("竖屏也分离"), null,
                 preferences.optBoolean(SplitKeyboardPolicy.PORTRAIT_PREFERENCE, false),
-                checked -> savePreference(SplitKeyboardPolicy.PORTRAIT_PREFERENCE, checked)).help("平板或折叠屏内屏竖放时也分离；回到窄外屏后自动使用完整键盘")
+                checked -> savePreference(SplitKeyboardPolicy.PORTRAIT_PREFERENCE, checked)).help(UiText.label("平板或折叠屏内屏竖放时也分离；回到窄外屏后自动使用完整键盘"))
                 .setEnabled(settings.bool(AndroidLocalSettings.SPLIT_KEYBOARD));
             boolean splitEnabled = settings.bool(AndroidLocalSettings.SPLIT_KEYBOARD);
-            layout.slider("分离启用宽度", SplitKeyboardPolicy.MIN_THRESHOLD_DP, SplitKeyboardPolicy.MAX_THRESHOLD_DP,
+            layout.slider(UiText.label("分离启用宽度"), SplitKeyboardPolicy.MIN_THRESHOLD_DP, SplitKeyboardPolicy.MAX_THRESHOLD_DP,
                 SplitKeyboardPolicy.THRESHOLD_STEP_DP, settings.integer(AndroidLocalSettings.SPLIT_KEYBOARD_THRESHOLD),
                 value -> value + " dp", value -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD_THRESHOLD, value))
                 .setEnabled(splitEnabled);
-            layout.slider("分离中间空隙", SplitKeyboardPolicy.MIN_GAP_PERCENT, SplitKeyboardPolicy.MAX_GAP_PERCENT,
+            layout.slider(UiText.label("分离中间空隙"), SplitKeyboardPolicy.MIN_GAP_PERCENT, SplitKeyboardPolicy.MAX_GAP_PERCENT,
                 SplitKeyboardPolicy.GAP_PERCENT_STEP, settings.integer(AndroidLocalSettings.SPLIT_KEYBOARD_GAP),
                 value -> value + "%", value -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD_GAP, value))
                 .help("超过 40% 时，窄窗口会自动缩小空隙，避免按键过窄；窗口变宽后恢复所选比例")
@@ -241,29 +242,29 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             // #10203：大屏单手模式空出来的一侧放数字键盘。写共享偏好（随账号同步），三端标题和说明逐字相同；不认识的取值（以后的文本编辑面板）按关显示。
             boolean sidePad = OneHandSidePadPolicy.parse(JsonPolicy.strictString(
                 preferences.opt(OneHandSidePadPolicy.PREFERENCE_KEY))) == OneHandSidePadPolicy.Panel.NUMBER_PAD;
-            layout.toggle("大屏单手时侧边显示数字键盘", null,
+            layout.toggle(UiText.label("大屏单手时侧边显示数字键盘"), null,
                 sidePad, checked -> savePreference(OneHandSidePadPolicy.PREFERENCE_KEY,
-                    (checked ? OneHandSidePadPolicy.Panel.NUMBER_PAD : OneHandSidePadPolicy.Panel.OFF).wire)).help("单手模式下用九键打字时，空出来的一侧显示数字键盘。只在平板、折叠屏展开和 iPad 全宽键盘上生效，分离式和浮动键盘不变。");
+                    (checked ? OneHandSidePadPolicy.Panel.NUMBER_PAD : OneHandSidePadPolicy.Panel.OFF).wire)).help(UiText.label("单手模式下用九键打字时，空出来的一侧显示数字键盘。只在平板、折叠屏展开和 iPad 全宽键盘上生效，分离式和浮动键盘不变。"));
         } else {
             // #10440：手机用独立的本机开关，不随账号同步，免得继承平板上的分离主开关。
-            layout.toggle("手机横屏分离式键盘", null,
+            layout.toggle(UiText.label("手机横屏分离式键盘"), null,
                 settings.bool(AndroidLocalSettings.SPLIT_KEYBOARD_PHONE_LANDSCAPE),
-                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD_PHONE_LANDSCAPE, checked)).help("开启后仅在横屏时生效：26 键和韩文键盘分成左右两半，数字页左侧保留符号栏、右侧放数字键，方便双手握持时用拇指输入；按键盘实际可用宽度判断，分开后按键太窄时（例如分屏）仍用完整键盘");
+                checked -> saveLocalSetting(AndroidLocalSettings.SPLIT_KEYBOARD_PHONE_LANDSCAPE, checked)).help(UiText.label("开启后仅在横屏时生效：26 键和韩文键盘分成左右两半，数字页左侧保留符号栏、右侧放数字键，方便双手握持时用拇指输入；按键盘实际可用宽度判断，分开后按键太窄时（例如分屏）仍用完整键盘"));
         }
         boolean perApp = settings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_PER_APP);
         GroupCard.Row[] bottomHeight = new GroupCard.Row[1];
         GroupCard.Row[] floatingRow = new GroupCard.Row[1];
-        floatingRow[0] = layout.toggle("浮动键盘", null,
+        floatingRow[0] = layout.toggle(UiText.label("浮动键盘"), null,
             settings.bool(AndroidLocalSettings.FLOATING_KEYBOARD),
             checked -> {
                 saveLocalSetting(AndroidLocalSettings.FLOATING_KEYBOARD, checked);
                 if (bottomHeight[0] != null) bottomHeight[0].setEnabled(perApp || !checked);
-            }).help("键盘缩小成一块面板悬在应用上面，按住顶部横条拖动位置；也可以在功能面板或工具栏按钮里切换");
+            }).help(UiText.label("键盘缩小成一块面板悬在应用上面，按住顶部横条拖动位置；也可以在功能面板或工具栏按钮里切换"));
         boolean autoLandscape = settings.bool(AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE);
-        layout.toggle("横屏自动浮动键盘", null, autoLandscape,
+        layout.toggle(UiText.label("横屏自动浮动键盘"), null, autoLandscape,
             checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.FLOATING_KEYBOARD_AUTO_LANDSCAPE,
                 checked, this::reload, this::reload))
-            .help("横屏时自动使用浮动面板，竖屏恢复停靠；打开后忽略上面的手动浮动开关，外接键盘候选栏仍停在底部");
+            .help(UiText.label("横屏时自动使用浮动面板，竖屏恢复停靠；打开后忽略上面的手动浮动开关，外接键盘候选栏仍停在底部"));
         floatingRow[0].setEnabled(!autoLandscape);
         layout.toggle("按应用记住浮动状态", null, perApp,
             checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.FLOATING_KEYBOARD_PER_APP,
@@ -271,34 +272,34 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             .help("在键盘上切换浮动或停靠，只影响当前应用。未切换过的应用沿用上面的浮动键盘设置。横屏自动浮动开启时暂停记忆")
             .setEnabled(!autoLandscape);
         if (showLargeScreenOptions) {
-            layout.toggle("物理键盘时候选栏跟随光标", null,
+            layout.toggle(UiText.label("物理键盘时候选栏跟随光标"), null,
                 settings.bool(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES),
-                checked -> saveLocalSetting(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES, checked)).help("接实体键盘打字时，候选栏显示在输入光标旁，靠近屏幕底部时显示在光标上方；不打字时不显示工具栏。应用不提供光标位置时仍停在屏幕底部");
+                checked -> saveLocalSetting(AndroidLocalSettings.HARDWARE_CARET_CANDIDATES, checked)).help(UiText.label("接实体键盘打字时，候选栏显示在输入光标旁，靠近屏幕底部时显示在光标上方；不打字时不显示工具栏。应用不提供光标位置时仍停在屏幕底部"));
         }
         boolean bottomBar = settings.bool(AndroidLocalSettings.BOTTOM_BAR);
         GroupCard.Row[] phraseRow = new GroupCard.Row[1];
-        layout.toggle("键盘底栏", null, bottomBar, checked -> {
+        layout.toggle(UiText.label("键盘底栏"), null, bottomBar, checked -> {
             saveLocalSetting(AndroidLocalSettings.BOTTOM_BAR, checked);
             phraseRow[0].setEnabled(checked);
-        }).help("默认在系统没有输入法按钮的手势导航下显示。左侧切换输入法，右侧打开剪贴板，中间左右滑动移动光标");
-        phraseRow[0] = layout.toggle("底栏常用语和剪贴板", null,
+        }).help(UiText.label("默认在系统没有输入法按钮的手势导航下显示。左侧切换输入法，右侧打开剪贴板，中间左右滑动移动光标"));
+        phraseRow[0] = layout.toggle(UiText.label("底栏常用语和剪贴板"), null,
             settings.bool(AndroidLocalSettings.BOTTOM_BAR_PHRASE),
             checked -> saveLocalSetting(AndroidLocalSettings.BOTTOM_BAR_PHRASE, checked))
-            .help("左下角点按打开常用语，长按切换输入法。右下角打开剪贴板。有系统输入法按钮或使用三键导航时也显示，手机横屏、浮动和收起键区时隐藏");
+            .help(UiText.label("左下角点按打开常用语，长按切换输入法。右下角打开剪贴板。有系统输入法按钮或使用三键导航时也显示，手机横屏、浮动和收起键区时隐藏"));
         phraseRow[0].setEnabled(bottomBar);
         // #10447：只有一个「目标总距离」滑块，底栏画着时它的 40 dp 计在里面；沿用 bottom_padding 和 bottom_padding_height 两个旧字段，拖到 0 只关开关、保留原高度。
         // 浮动键盘时运行时不垫高（extraPaddingDp），滑块置灰；手机横屏和外接键盘收起键区是键盘当时的状态，设置页判断不了，写进说明。
-        bottomHeight[0] = layout.slider("键盘底部高度", null,
+        bottomHeight[0] = layout.slider(UiText.label("键盘底部高度"), null,
             KeyboardBottomBarPolicy.MIN_PADDING_DP, KeyboardBottomBarPolicy.MAX_PADDING_DP, KeyboardBottomBarPolicy.PADDING_STEP_DP,
             AndroidLocalSettings.bottomHeightDp(settings), value -> value + " dp",
-            value -> saveLocalSettings(AndroidLocalSettings.bottomHeightEdits(value))).help("抬高整块键盘，按键大小不变。底栏显示时，40 dp 以内由底栏占用；浮动键盘、手机横屏和接实体键盘收起键区时不生效。");
+            value -> saveLocalSettings(AndroidLocalSettings.bottomHeightEdits(value))).help(UiText.label("抬高整块键盘，按键大小不变。底栏显示时，40 dp 以内由底栏占用；浮动键盘、手机横屏和接实体键盘收起键区时不生效。"));
         bottomHeight[0].setEnabled(perApp || FloatingKeyboardPolicy.canAdjustDockedBottomHeight(
             settings.bool(AndroidLocalSettings.FLOATING_KEYBOARD), autoLandscape));
 
         GroupCard feedback = GroupCard.add(sectionColumn(target, "反馈"), "按键反馈");
         KeyboardFeedbackStore.Settings local = state.feedback();
         GroupCard.Row[] soundPackRow = new GroupCard.Row[1];
-        feedback.toggle("按键音", null, local.soundEnabled(), checked -> {
+        feedback.toggle(UiText.label("按键音"), null, local.soundEnabled(), checked -> {
             saveFeedback(checked, null);
             soundPackRow[0].setEnabled(checked);
         });
@@ -308,107 +309,107 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         String soundPack = KeySoundPackPolicy.selected(keySound == null ? null
             : JsonPolicy.strictStringOrEmpty(keySound.opt("pack")));
         java.util.List<KeySoundPackPolicy.Pack> soundPacks = state.soundPacks();
-        soundPackRow[0] = feedback.nav("音效", null, KeySoundPackPolicy.label(soundPacks, soundPack),
+        soundPackRow[0] = feedback.nav(UiText.label("音效"), null, KeySoundPackPolicy.label(soundPacks, soundPack),
             () -> pickSoundPack(soundPacks, soundPackRow[0]));
         soundPackRow[0].setEnabled(local.soundEnabled());
-        feedback.toggle("按键振动", null, local.hapticsEnabled(), checked -> saveFeedback(null, checked));
-        feedback.toggle("按键弹出预览", null,
-            settings.bool(AndroidLocalSettings.KEY_POPUP), checked -> saveLocalSetting(AndroidLocalSettings.KEY_POPUP, checked)).help("按下时在键上方显示放大的字符");
-        feedback.toggle("按下时缩小", null,
+        feedback.toggle(UiText.label("按键振动"), null, local.hapticsEnabled(), checked -> saveFeedback(null, checked));
+        feedback.toggle(UiText.label("按键弹出预览"), null,
+            settings.bool(AndroidLocalSettings.KEY_POPUP), checked -> saveLocalSetting(AndroidLocalSettings.KEY_POPUP, checked)).help(UiText.label("按下时在键上方显示放大的字符"));
+        feedback.toggle(UiText.label("按下时缩小"), null,
             settings.bool(AndroidLocalSettings.PRESS_FEEDBACK), checked -> saveLocalSetting(AndroidLocalSettings.PRESS_FEEDBACK, checked))
-            .help("按下键时缩小并下移 1 dp；关闭后按键动画、按键音、按键振动和按键弹出预览仍可用");
+            .help(UiText.label("按下键时缩小并下移 1 dp；关闭后按键动画、按键音、按键振动和按键弹出预览仍可用"));
         String animation = settings.choice(AndroidLocalSettings.KEY_ANIMATION);
         GroupCard.Row[] animationRow = new GroupCard.Row[1];
-        animationRow[0] = feedback.nav("按键动画", null, animationLabel(animation),
+        animationRow[0] = feedback.nav(UiText.label("按键动画"), null, animationLabel(animation),
             () -> pickAnimation(animationRow[0]));
 
         GroupCard gestures = GroupCard.add(sectionColumn(target, "手势"), "手势");
         boolean swipeSymbols = settings.bool(AndroidLocalSettings.SWIPE_DOWN_SYMBOLS);
-        gestures.toggle("滑动输入符号", null, swipeSymbols,
+        gestures.toggle(UiText.label("滑动输入符号"), null, swipeSymbols,
             checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.SWIPE_DOWN_SYMBOLS, checked,
-                this::reload, this::reload)).help("沿设定方向滑动输入角标，中文时反方向默认打开字母与符号选项；关闭后仍可长按");
-        gestures.nav("自定义英文键盘滑动符号", null, null,
+                this::reload, this::reload)).help(UiText.label("沿设定方向滑动输入角标，中文时反方向默认打开字母与符号选项；关闭后仍可长按"));
+        gestures.nav(UiText.label("自定义英文键盘滑动符号"), null, null,
             () -> new EnglishSwipeSymbolsSheet(this, preferences, this::reload).show())
-            .help("英文 26 键的角标、滑动输入和长按候选共用这张表，留空时滑动不输入");
+            .help(UiText.label("英文 26 键的角标、滑动输入和长按候选共用这张表，留空时滑动不输入"));
         String swipeDirection = settings.choice(AndroidLocalSettings.SWIPE_SYMBOLS_DIRECTION);
         GroupCard.Row[] directionRow = new GroupCard.Row[1];
-        directionRow[0] = gestures.nav("滑动方向", null,
-            swipeDirectionLabel(swipeDirection), () -> pickSwipeDirection(swipeDirection, directionRow[0])).help("该方向直接输入角标，中文时反方向默认打开选项；关闭滑动输入符号后两种滑动都不生效");
+        directionRow[0] = gestures.nav(UiText.label("滑动方向"), null,
+            swipeDirectionLabel(swipeDirection), () -> pickSwipeDirection(swipeDirection, directionRow[0])).help(UiText.label("该方向直接输入角标，中文时反方向默认打开选项；关闭滑动输入符号后两种滑动都不生效"));
         directionRow[0].setEnabled(swipeSymbols);
         if (KeyboardScheme.QUANPIN_EIGHTEEN_KEY.offeredBy(edition)) {
             String key = GridKeyGesturePolicy.EIGHTEEN_SWIPE_OPTIONS;
-            gestures.toggle("18 键反向滑动弹出选项", null,
+            gestures.toggle(UiText.label("18 键反向滑动弹出选项"), null,
                 GridKeyGesturePolicy.oppositeOptions(true, preferences.opt(key)),
                 checked -> savePreference(key, checked))
-                .help("向输入符号的反方向滑动时展开字母和符号。关闭后反向滑动按点按处理，仍可长按打开选项")
+                .help(UiText.label("向输入符号的反方向滑动时展开字母和符号。关闭后反向滑动按点按处理，仍可长按打开选项"))
                 .setEnabled(swipeSymbols);
         }
-        gestures.slider("滑动距离", null, SwipeHintPolicy.MIN_THRESHOLD_DP, SwipeHintPolicy.MAX_THRESHOLD_DP,
+        gestures.slider(UiText.label("滑动距离"), null, SwipeHintPolicy.MIN_THRESHOLD_DP, SwipeHintPolicy.MAX_THRESHOLD_DP,
             SwipeHintPolicy.THRESHOLD_STEP_DP, settings.integer(AndroidLocalSettings.SWIPE_SYMBOLS_DISTANCE),
             value -> value + " dp", value -> saveLocalSetting(AndroidLocalSettings.SWIPE_SYMBOLS_DISTANCE, value))
-            .help("26 键和 14/18 键字母键移动超过这个距离才算滑动；快速打字时常误出符号可以调大")
+            .help(UiText.label("26 键和 14/18 键字母键移动超过这个距离才算滑动；快速打字时常误出符号可以调大"))
             .setEnabled(swipeSymbols);
         // 只管画不画，不跟着「滑动输入符号」置灰：关掉滑动后长按仍输入角标，键面上的角标仍有用（#10587）。
-        gestures.toggle("显示字母键角标", null, settings.bool(AndroidLocalSettings.LETTER_CORNER_HINTS),
-            checked -> saveLocalSetting(AndroidLocalSettings.LETTER_CORNER_HINTS, checked)).help("26 键和 14/18 键字母键右上角显示长按或滑动输入的符号；关闭后只是不显示，长按和滑动照样输入");
+        gestures.toggle(UiText.label("显示字母键角标"), null, settings.bool(AndroidLocalSettings.LETTER_CORNER_HINTS),
+            checked -> saveLocalSetting(AndroidLocalSettings.LETTER_CORNER_HINTS, checked)).help(UiText.label("26 键和 14/18 键字母键右上角显示长按或滑动输入的符号；关闭后只是不显示，长按和滑动照样输入"));
         if (KeyboardScheme.QUANPIN.offeredBy(edition) || KeyboardScheme.XIAOHE.offeredBy(edition)) {
-            gestures.toggle("拼音 26 键备用标点布局", null,
+            gestures.toggle(UiText.label("拼音 26 键备用标点布局"), null,
                 preferences.optBoolean(PinyinSymbolLayout.PREFERENCE, false),
                 checked -> savePreference(PinyinSymbolLayout.PREFERENCE, checked))
-                .help("A、S、D 改为 ~、！、@，H、J 分别输入左右双引号，Z、X 输入括号。底行的逗号、句号及符号键顺序可在「按键布局」调整");
+                .help(UiText.label("A、S、D 改为 ~、！、@，H、J 分别输入左右双引号，Z、X 输入括号。底行的逗号、句号及符号键顺序可在「按键布局」调整"));
         }
         // 九键字母 flick 只在拼音九键可用；阈值三端共用，数字由长按输入。
         boolean quanpinNineKey = KeyboardScheme.QUANPIN_NINE_KEY.offeredBy(edition);
         if (quanpinNineKey) {
-            gestures.toggle("九键精确拼写", null, preferences.optBoolean("touch_nine_key_precise"),
+            gestures.toggle(UiText.label("九键精确拼写"), null, preferences.optBoolean("touch_nine_key_precise"),
                 enabled -> savePreference("touch_nine_key_precise", enabled))
-                .help("全拼九键左列只显示已输入的拼写和首键字母；点字母锁定一键，精确读法排在尾段补全之前。");
+                .help(UiText.label("全拼九键左列只显示已输入的拼写和首键字母；点字母锁定一键，精确读法排在尾段补全之前。"));
             boolean flickLetters = settings.bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS);
-            gestures.toggle("九键滑动输入字母", null, flickLetters,
+            gestures.toggle(UiText.label("九键滑动输入字母"), null, flickLetters,
                 checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.NINE_KEY_FLICK_LETTERS,
                     checked, this::reload, this::reload))
-                .help("空闲时按所选方向滑动输入字母。关闭后滑动按点按处理，长按仍可选数字或字母");
+                .help(UiText.label("空闲时按所选方向滑动输入字母。关闭后滑动按点按处理，长按仍可选数字或字母"));
             // 与键盘同一套读法（NineKeyFlickPolicy.threshold），设置页显示的就是键盘实际用的阈值。
             int threshold = NineKeyFlickPolicy.threshold(preferences.opt(NineKeyFlickPolicy.PREFERENCE));
-            gestures.slider("九键 flick 阈值", null,
+            gestures.slider(UiText.label("九键 flick 阈值"), null,
                 NineKeyFlickPolicy.MIN_THRESHOLD_DP, NineKeyFlickPolicy.MAX_THRESHOLD_DP,
                 NineKeyFlickPolicy.THRESHOLD_STEP_DP, threshold,
                 value -> value + " dp", value -> savePreference(NineKeyFlickPolicy.PREFERENCE, value))
-                .help("手指移动超过这个距离才按所选方向输入字母；数字请长按输入")
+                .help(UiText.label("手指移动超过这个距离才按所选方向输入字母；数字请长按输入"))
                 .setEnabled(flickLetters);
-            gestures.toggle("九键滑动拼音", null,
+            gestures.toggle(UiText.label("九键滑动拼音"), null,
                 preferences.optBoolean(NineKeyFlickPolicy.PINYIN_PREFERENCE),
                 enabled -> savePreference(NineKeyFlickPolicy.PINYIN_PREFERENCE, enabled))
-                .help("在中文九键滑出的字母加入当前拼音。关闭时，空闲滑动直接输入字母，组字中滑动按点按处理。")
+                .help(UiText.label("在中文九键滑出的字母加入当前拼音。关闭时，空闲滑动直接输入字母，组字中滑动按点按处理。"))
                 .setEnabled(flickLetters);
             NineKeyFlickPolicy.Layout flickLayout = NineKeyFlickPolicy.Layout.from(
                 preferences.optString(NineKeyFlickPolicy.LAYOUT_PREFERENCE));
-            gestures.nav("九键滑动方向", null, flickLayout.label(), () -> pickNineKeyFlickLayout(flickLayout))
-                .help("默认按上、左、右取字母。iOS 风格按左、上、右、下取字母；Gboard 风格在四字母键把下、右交换。")
+            gestures.nav(UiText.label("九键滑动方向"), null, flickLayout.label(), () -> pickNineKeyFlickLayout(flickLayout))
+                .help(UiText.label("默认按上、左、右取字母。iOS 风格按左、上、右、下取字母；Gboard 风格在四字母键把下、右交换。"))
                 .setEnabled(flickLetters);
             String compositionAction = settings.choice(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION);
             GroupCard.Row[] compositionActionRow = new GroupCard.Row[1];
-            compositionActionRow[0] = gestures.nav("九键组字按钮", null,
+            compositionActionRow[0] = gestures.nav(UiText.label("九键组字按钮"), null,
                 NineKeyCompositionActionPolicy.label(compositionAction),
                 () -> pickNineKeyCompositionAction(compositionAction, compositionActionRow[0]))
-                .help("组字时 1 键显示并执行分词或重输；空闲时仍是常用标点。");
+                .help(UiText.label("组字时 1 键显示并执行分词或重输；空闲时仍是常用标点。"));
         }
         String quickDeleteScope = settings.choice(AndroidLocalSettings.QUICK_DELETE_SCOPE);
         GroupCard.Row[] quickDeleteRow = new GroupCard.Row[1];
-        quickDeleteRow[0] = gestures.nav("快速删除范围", null,
-            quickDeleteScopeLabel(quickDeleteScope), () -> pickQuickDeleteScope(quickDeleteScope, quickDeleteRow[0])).help("上滑退格松手时删除的范围；普通退格和左滑连续删除不受影响");
-        gestures.toggle("滑行输入", null,
+        quickDeleteRow[0] = gestures.nav(UiText.label("快速删除范围"), null,
+            quickDeleteScopeLabel(quickDeleteScope), () -> pickQuickDeleteScope(quickDeleteScope, quickDeleteRow[0])).help(UiText.label("上滑退格松手时删除的范围；普通退格和左滑连续删除不受影响"));
+        gestures.toggle(UiText.label("滑行输入"), null,
             settings.bool(AndroidLocalSettings.GLIDE_TYPING),
-            checked -> saveLocalSetting(AndroidLocalSettings.GLIDE_TYPING, checked)).help("在全拼、普通话双拼或粤语双拼的 26 键上连续滑过按键，抬手出候选。在键上稍作停留可确认经过的键。");
-        gestures.toggle("空格键滑动移动光标", null, settings.bool(AndroidLocalSettings.SPACE_CURSOR),
+            checked -> saveLocalSetting(AndroidLocalSettings.GLIDE_TYPING, checked)).help(UiText.label("在全拼、普通话双拼或粤语双拼的 26 键上连续滑过按键，抬手出候选。在键上稍作停留可确认经过的键。"));
+        gestures.toggle(UiText.label("空格键滑动移动光标"), null, settings.bool(AndroidLocalSettings.SPACE_CURSOR),
             checked -> saveLocalSetting(AndroidLocalSettings.SPACE_CURSOR, checked));
-        gestures.toggle("长按空格语音输入", null, settings.bool(AndroidLocalSettings.SPACE_VOICE),
+        gestures.toggle(UiText.label("长按空格语音输入"), null, settings.bool(AndroidLocalSettings.SPACE_VOICE),
             checked -> saveLocalSetting(AndroidLocalSettings.SPACE_VOICE, checked));
-        gestures.toggle("双击空格输入句号", null, settings.bool(AndroidLocalSettings.SPACE_DOUBLE_TAP_PERIOD),
+        gestures.toggle(UiText.label("双击空格输入句号"), null, settings.bool(AndroidLocalSettings.SPACE_DOUBLE_TAP_PERIOD),
             checked -> saveLocalSetting(AndroidLocalSettings.SPACE_DOUBLE_TAP_PERIOD, checked))
-            .help("中文输入「。」；英文输入「. 」；双击时会替换刚输入的普通空格");
-        gestures.help("退格键左滑可连续删除，保持按住再右滑可逐步恢复，松手后无法恢复；密码、无痕和禁止学习的输入框不支持此手势。上滑仍可快速删除，有备份时长按下滑可撤回。");
-        gestures.help("空格键上滑后松手可复制当前输入框的全文，滑回可取消；复制预览遵守下方剪贴板设置。长按语音开始后，上滑仍用于取消语音。");
+            .help(UiText.label("中文输入「。」；英文输入「. 」；双击时会替换刚输入的普通空格"));
+        gestures.help(UiText.label("退格键左滑可连续删除，保持按住再右滑可逐步恢复，松手后无法恢复；密码、无痕和禁止学习的输入框不支持此手势。上滑仍可快速删除，有备份时长按下滑可撤回。"));
+        gestures.help(UiText.label("空格键上滑后松手可复制当前输入框的全文，滑回可取消；复制预览遵守下方剪贴板设置。长按语音开始后，上滑仍用于取消语音。"));
         renderTrackpad(sectionColumn(target, "手势"), preferences, state.trackpadOptions());
 
         boolean hidden = settings.bool(AndroidLocalSettings.TOOLBAR_HIDDEN);
@@ -418,39 +419,39 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         bar.addView(toolbarPreview(requireContext(), preferences, settings, state.skin(),
             settings.bool(AndroidLocalSettings.TOOLBAR_SYMBOL) && TouchKeyStyle.Row.LONG_SPACE.wire.equals(
                 JsonPolicy.strictString(preferences.opt(TouchKeyStyle.TWENTY_SIX_KEY_PREFERENCE))), candidateScale));
-        bar.nav("显示方式", null, hidden ? "隐藏" : "输入时显示", () -> pickToolbarMode(hidden));
+        bar.nav(UiText.label("显示方式"), null, hidden ? "隐藏" : "输入时显示", () -> pickToolbarMode(hidden));
         // 共享偏好 `candidate_font_size` 和 `candidate_preedit_font_size`，与 iOS「候选栏」页的「候选字号」「编码字号」、桌面「候选窗口」页的字号是同一对字段。键盘一直按这两个值画候选和读音行（ReadingRowPolicy），之前只是设置页没有入口（#11002）。范围取键盘实际接受的 12–32，滑块显示的就是键盘画出来的字号；再乘上下面的「候选栏大小」。
-        bar.slider("候选字号", null, CandidateAppearance.MIN_FONT_SIZE, CandidateAppearance.MAX_FONT_SIZE, 1,
+        bar.slider(UiText.label("候选字号"), null, CandidateAppearance.MIN_FONT_SIZE, CandidateAppearance.MAX_FONT_SIZE, 1,
             CandidateAppearance.fontSize(NumberPolicy.strictInt(preferences, "candidate_font_size",
                 CandidateScalePolicy.DEFAULT_CANDIDATE_FONT_SIZE)),
-            value -> String.valueOf(value), value -> savePreference("candidate_font_size", value)).help("候选字的大小，按键大小不变");
-        bar.slider("编码字号", null, CandidateAppearance.MIN_FONT_SIZE, CandidateAppearance.MAX_FONT_SIZE, 1,
+            value -> String.valueOf(value), value -> savePreference("candidate_font_size", value)).help(UiText.label("候选字的大小，按键大小不变"));
+        bar.slider(UiText.label("编码字号"), null, CandidateAppearance.MIN_FONT_SIZE, CandidateAppearance.MAX_FONT_SIZE, 1,
             CandidateAppearance.fontSize(NumberPolicy.strictInt(preferences, "candidate_preedit_font_size",
                 ReadingRowPolicy.DEFAULT_PREEDIT_FONT_SIZE)),
-            value -> String.valueOf(value), value -> savePreference("candidate_preedit_font_size", value)).help("候选栏上方拼音或编码那一行的字号");
+            value -> String.valueOf(value), value -> savePreference("candidate_preedit_font_size", value)).help(UiText.label("候选栏上方拼音或编码那一行的字号"));
         // 共享偏好 `candidate_scale_percent`，与 iOS、鸿蒙同一范围和说法（#10137）：候选栏和跟随它的空闲工具栏一起变矮或变高，按键不动。工具栏隐藏时候选栏照样缩放，所以这一行不跟着置灰。
-        bar.slider("候选栏大小", null,
+        bar.slider(UiText.label("候选栏大小"), null,
             CandidateScalePolicy.MIN_PERCENT, CandidateScalePolicy.MAX_PERCENT, CandidateScalePolicy.STEP_PERCENT,
-            candidateScale, value -> value + "%", this::saveCandidateScale).help("候选字和工具栏一起缩放，按键大小不变");
+            candidateScale, value -> value + "%", this::saveCandidateScale).help(UiText.label("候选字和工具栏一起缩放，按键大小不变"));
         // 共享偏好 `show_candidate_page_number`，与桌面「候选窗口」页的页码开关是同一个字段，缺值按开（#10709）。候选栏读音行右侧的「1/3」跟着它显示或隐藏；工具栏隐藏时候选栏照常显示页码，所以这一行不跟着置灰。
-        bar.toggle("显示页码", null,
+        bar.toggle(UiText.label("显示页码"), null,
             CandidatePageLabelPolicy.shown(preferences.opt(CandidatePageLabelPolicy.PREFERENCE)),
-            checked -> savePreference(CandidatePageLabelPolicy.PREFERENCE, checked)).help("候选多于一页时在读音行右侧显示当前页与总页数；关闭后仍可滑动候选栏或展开面板翻看");
+            checked -> savePreference(CandidatePageLabelPolicy.PREFERENCE, checked)).help(UiText.label("候选多于一页时在读音行右侧显示当前页与总页数；关闭后仍可滑动候选栏或展开面板翻看"));
         // 共享偏好 `custom_theme.candidate_colors.selected_text`（#10740），规则和写法在 CandidateSelectedTextRow。
         CandidateSelectedTextRow.add(bar, this, preferences, this::reload);
         boolean customToolbarSize = settings.has(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT);
         int toolbarSize = settings.integer(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT);
-        bar.nav("工具栏尺寸", null,
+        bar.nav(UiText.label("工具栏尺寸"), null,
             customToolbarSize ? toolbarSize + "%" : "跟随候选栏",
-            hidden ? null : () -> pickToolbarSize(customToolbarSize, toolbarSize)).help("跟随候选栏时随「候选栏大小」缩放；单独设定后只调整工具栏的图标和按钮，较矮的一侧在上方留白，按键不跳动");
-        bar.nav("按钮顺序", null, null,
-            hidden ? null : () -> new ToolbarOrderSheet(this, settings, this::reload).show()).help("调整工具按钮的排列；品牌键固定在左端，右侧常驻按钮单独设置");
+            hidden ? null : () -> pickToolbarSize(customToolbarSize, toolbarSize)).help(UiText.label("跟随候选栏时随「候选栏大小」缩放；单独设定后只调整工具栏的图标和按钮，较矮的一侧在上方留白，按键不跳动"));
+        bar.nav(UiText.label("按钮顺序"), null, null,
+            hidden ? null : () -> new ToolbarOrderSheet(this, settings, this::reload).show()).help(UiText.label("调整工具按钮的排列；品牌键固定在左端，右侧常驻按钮单独设置"));
         String pinned = settings.choice(AndroidLocalSettings.TOOLBAR_PINNED);
-        bar.nav("右侧常驻按钮", null, ToolbarPinnedPolicy.label(pinned),
-            hidden ? null : () -> pickToolbarPinned(pinned)).help("选择键盘顶部右侧一直保留的工具；最近复制出现时也保留在最右侧");
+        bar.nav(UiText.label("右侧常驻按钮"), null, ToolbarPinnedPolicy.label(pinned),
+            hidden ? null : () -> pickToolbarPinned(pinned)).help(UiText.label("选择键盘顶部右侧一直保留的工具；最近复制出现时也保留在最右侧"));
         // 长空格样式下，即使隐藏普通工具按钮也可单独保留「符」。
-        bar.toggle("符号键", null, settings.bool(AndroidLocalSettings.TOOLBAR_SYMBOL),
-            checked -> saveToolbar(AndroidLocalSettings.TOOLBAR_SYMBOL, checked)).help("中文 26 键长空格布局下在工具栏显示「符」；关闭后仍可长按 123 打开符号面板");
+        bar.toggle(UiText.label("符号键"), null, settings.bool(AndroidLocalSettings.TOOLBAR_SYMBOL),
+            checked -> saveToolbar(AndroidLocalSettings.TOOLBAR_SYMBOL, checked)).help(UiText.label("中文 26 键长空格布局下在工具栏显示「符」；关闭后仍可长按 123 打开符号面板"));
         for (ToolbarOrderPolicy.Item button : toolbarOrder(settings)) {
             String member = button.preferenceKey;
             String description = button == ToolbarOrderPolicy.Item.UNDO || button == ToolbarOrderPolicy.Item.REDO
@@ -467,7 +468,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         // 剪贴板面板从工具栏打开，它的设置和键盘工具栏放在同一个分页，页面最多四个分页。
         GroupCard clipboard = GroupCard.add(sectionColumn(target, "工具栏"), "剪贴板");
         clipboard.headerAction(clipboardExport.button());
-        clipboard.nav("导出文件夹", null, state.exportDirectory(), clipboardExport::choose).help("全文保存为 TXT；自选目录只在本机生效");
+        clipboard.nav(UiText.label("导出文件夹"), null, state.exportDirectory(), clipboardExport::choose).help(UiText.label("全文保存为 TXT；自选目录只在本机生效"));
         // 剪贴板历史关着时键盘不显示最近复制，也不为它读剪贴板（RecentClipboardSuggestion.enabled），这一项跟着置灰。
         boolean clipboardHistory = preferences.optBoolean("clipboard_history", false);
         // 复制后快捷键（#10079）挂在最近复制那一行上：最近复制关着时置灰，快捷键总开关关着时功能单选也置灰。开关切换后保存成功不重画页面，所以由这里直接更新两行的置灰状态。
@@ -479,55 +480,55 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             if (quickActionRows[1] != null)
                 quickActionRows[1].setEnabled(clipboardHistory && quickActionState[0] && quickActionState[1]);
         };
-        GroupCard.Row recentClipRow = clipboard.toggle("工具栏显示最近复制", null,
+        GroupCard.Row recentClipRow = clipboard.toggle(UiText.label("工具栏显示最近复制"), null,
             quickActionState[0],
             checked -> {
                 quickActionState[0] = checked;
                 syncQuickActionRows.run();
                 saveLocalSetting(AndroidLocalSettings.CLIPBOARD_SUGGESTION, checked);
-            }).help("复制文字或图片后一分钟内，键盘顶部显示这条内容：文字点按即可粘贴，图片在支持收图片的输入框里点按即可发送；需先在「隐私」里打开剪贴板历史。隐私模式、密码框和系统标为敏感的内容不显示");
+            }).help(UiText.label("复制文字或图片后一分钟内，键盘顶部显示这条内容：文字点按即可粘贴，图片在支持收图片的输入框里点按即可发送；需先在「隐私」里打开剪贴板历史。隐私模式、密码框和系统标为敏感的内容不显示"));
         recentClipRow.setEnabled(clipboardHistory);
-        quickActionRows[0] = clipboard.toggle("复制后自动显示快捷键", null,
+        quickActionRows[0] = clipboard.toggle(UiText.label("复制后自动显示快捷键"), null,
             quickActionState[1],
             checked -> {
                 quickActionState[1] = checked;
                 syncQuickActionRows.run();
                 saveLocalSetting(AndroidLocalSettings.CLIPBOARD_SUGGESTION_ACTION, checked);
-            }).help("最近复制那一行的预览右边多一个快捷键，点按直接进入这条内容的分词或移动分类；复制的是图片时不显示");
+            }).help(UiText.label("最近复制那一行的预览右边多一个快捷键，点按直接进入这条内容的分词或移动分类；复制的是图片时不显示"));
         String quickActionKind = settings.choice(AndroidLocalSettings.CLIPBOARD_SUGGESTION_ACTION_KIND);
-        quickActionRows[1] = clipboard.nav("快捷键功能", null,
+        quickActionRows[1] = clipboard.nav(UiText.label("快捷键功能"), null,
             RecentClipboardSuggestion.quickActionLabel(quickActionKind),
-            () -> pickClipboardQuickAction(quickActionKind, quickActionRows[1])).help("点按快捷键时进入分词点选，还是移动到分类");
+            () -> pickClipboardQuickAction(quickActionKind, quickActionRows[1])).help(UiText.label("点按快捷键时进入分词点选，还是移动到分类"));
         syncQuickActionRows.run();
         String columns = settings.choice(AndroidLocalSettings.CLIPBOARD_COLUMNS);
-        clipboard.nav("排列", null, clipboardColumnsLabel(columns),
-            () -> pickClipboardColumns(columns)).help("剪贴板面板里一行显示几条记录");
+        clipboard.nav(UiText.label("排列"), null, clipboardColumnsLabel(columns),
+            () -> pickClipboardColumns(columns)).help(UiText.label("剪贴板面板里一行显示几条记录"));
         String detailActionAlignment = settings.choice(AndroidLocalSettings.CLIPBOARD_DETAIL_ACTION_ALIGNMENT);
-        clipboard.nav("详情操作按键", null, ClipboardDetailActionPolicy.label(detailActionAlignment),
+        clipboard.nav(UiText.label("详情操作按键"), null, ClipboardDetailActionPolicy.label(detailActionAlignment),
             () -> pickClipboardDetailActionAlignment(detailActionAlignment))
-            .help("剪贴板详情底部的「插入」和「返回」按键靠左或靠右排列");
+            .help(UiText.label("剪贴板详情底部的「插入」和「返回」按键靠左或靠右排列"));
         // 删除剪贴板记录（单条或多选）后可撤销的秒数（#10073、#10080），只影响之后的删除；键盘每次删除时读这一项。
         boolean undo = settings.bool(AndroidLocalSettings.CLIPBOARD_UNDO_ENABLED);
         clipboard.toggle("删除后可撤销", null, undo,
             checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.CLIPBOARD_UNDO_ENABLED, checked,
                 this::reload, this::reload)).help("关闭后，删除单条或多条记录立即生效，无法恢复");
         int undoSeconds = settings.integer(AndroidLocalSettings.CLIPBOARD_UNDO_SECONDS);
-        clipboard.nav("撤销时长", null, ClipboardUndoPolicy.settingLabel(undoSeconds),
-            undo ? () -> pickClipboardUndoSeconds(undoSeconds) : null).help("删除记录后，剪贴板面板右下角的「撤销」按钮保留几秒");
+        clipboard.nav(UiText.label("撤销时长"), null, ClipboardUndoPolicy.settingLabel(undoSeconds),
+            undo ? () -> pickClipboardUndoSeconds(undoSeconds) : null).help(UiText.label("删除记录后，剪贴板面板右下角的「撤销」按钮保留几秒"));
         boolean deleteAuthentication = settings.bool(AndroidLocalSettings.CLIPBOARD_DELETE_AUTHENTICATION);
         GroupCard.Row[] deleteAuthenticationRow = new GroupCard.Row[1];
-        deleteAuthenticationRow[0] = clipboard.toggle("剪贴板删除数据验证", null,
+        deleteAuthenticationRow[0] = clipboard.toggle(UiText.label("剪贴板删除数据验证"), null,
             deleteAuthentication,
-            checked -> requestClipboardDeleteAuthentication(deleteAuthenticationRow[0], deleteAuthentication, checked)).help("单条或多选删除前要求指纹、图案或密码等系统认证；访客剪贴板始终要求认证，撤销删除不再认证");
-        clipboard.toggle("在键盘显示剪贴板分类", null,
+            checked -> requestClipboardDeleteAuthentication(deleteAuthenticationRow[0], deleteAuthentication, checked)).help(UiText.label("单条或多选删除前要求指纹、图案或密码等系统认证；访客剪贴板始终要求认证，撤销删除不再认证"));
+        clipboard.toggle(UiText.label("在键盘显示剪贴板分类"), null,
             settings.bool(AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE),
             checked -> saveLocalSetting(AndroidLocalSettings.CLIPBOARD_CATEGORIES_VISIBLE, checked))
-            .help("隐藏分类入口和记录上的分类名，已有分类仍可在设置中管理");
-        clipboard.nav("剪贴板分类", null, "管理",
-            () -> SettingsNavigator.open(requireContext(), PageId.CLIPBOARD_CATEGORIES, null)).help("自定义分类名称，在键盘中手动移动记录");
+            .help(UiText.label("隐藏分类入口和记录上的分类名，已有分类仍可在设置中管理"));
+        clipboard.nav(UiText.label("剪贴板分类"), null, "管理",
+            () -> SettingsNavigator.open(requireContext(), PageId.CLIPBOARD_CATEGORIES, null)).help(UiText.label("自定义分类名称，在键盘中手动移动记录"));
         int historyLimit = ClipboardHistoryPolicy.limit(preferences);
-        clipboard.nav("历史记录上限", null,
-            historyLimit + " 条", () -> pickClipboardLimit(historyLimit)).help("可选 50 至 1000 条，满时替换最旧的未固定记录。单条超过 10000 个字符（按字素簇计）或 100000 个 UTF-8 字节时不保存");
+        clipboard.nav(UiText.label("历史记录上限"), null,
+            historyLimit + " 条", () -> pickClipboardLimit(historyLimit)).help(UiText.label("可选 50 至 1000 条，满时替换最旧的未固定记录。单条超过 10000 个字符（按字素簇计）或 100000 个 UTF-8 字节时不保存"));
 
     }
 
@@ -962,31 +963,31 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
     }
 
     private void renderTrackpad(LinearLayout column, JSONObject preferences, JSONObject options) {
-        GroupCard group = GroupCard.add(column, "文本编辑触控板");
+        GroupCard group = GroupCard.add(column, UiText.label("文本编辑触控板"));
         TextTrackpadSettings value = TextTrackpadSettings.from(preferences);
         JSONObject horizontal = options == null ? null : options.optJSONObject("horizontal_dp");
         JSONObject vertical = options == null ? null : options.optJSONObject("vertical_dp");
         if (value == null || horizontal == null || vertical == null) {
-            group.note("触控板设置尚未就绪，请返回后重试。");
+            group.note(UiText.label("触控板设置尚未就绪，请返回后重试。"));
             return;
         }
-        group.toggle("优先使用触控板", null,
-            value.enabled(), checked -> saveTrackpad("enabled", checked)).help("打开文本编辑时显示触控板，可在面板中切回方向键");
-        group.toggle("按住工具临时打开", null,
-            value.holdToOpen(), checked -> saveTrackpad("hold_to_open", checked)).help("按住工具栏的文本编辑按钮打开触控板，松手返回之前的面板");
-        group.slider("水平移动距离", null,
+        group.toggle(UiText.label("优先使用触控板"), null,
+            value.enabled(), checked -> saveTrackpad("enabled", checked)).help(UiText.label("打开文本编辑时显示触控板，可在面板中切回方向键"));
+        group.toggle(UiText.label("按住工具临时打开"), null,
+            value.holdToOpen(), checked -> saveTrackpad("hold_to_open", checked)).help(UiText.label("按住工具栏的文本编辑按钮打开触控板，松手返回之前的面板"));
+        group.slider(UiText.label("水平移动距离"), null,
             NumberPolicy.strictInt(horizontal, "minimum", -1), NumberPolicy.strictInt(horizontal, "maximum", -1),
-            1, value.horizontalDp(), number -> number + " dp", number -> saveTrackpadDistance("horizontal_dp", number)).help("距离越小，左右移动字符越快");
-        group.slider("垂直移动距离", null,
+            1, value.horizontalDp(), number -> number + " dp", number -> saveTrackpadDistance("horizontal_dp", number)).help(UiText.label("距离越小，左右移动字符越快"));
+        group.slider(UiText.label("垂直移动距离"), null,
             NumberPolicy.strictInt(vertical, "minimum", -1), NumberPolicy.strictInt(vertical, "maximum", -1),
-            1, value.verticalDp(), number -> number + " dp", number -> saveTrackpadDistance("vertical_dp", number)).help("距离越小，上下移动行越快");
-        group.toggle("双击选词与三击选行", null,
-            value.tapSelection(), checked -> saveTrackpad("tap_selection", checked)).help("编辑器提供足够文字时生效；长按后拖动也可延伸选区");
-        group.toggle("逐步振动", null, value.haptics(),
-            checked -> saveTrackpad("haptics", checked)).help("跟随键盘振动开关和强度");
-        group.toggle("显示移动轨迹", null, value.trail(), checked -> saveTrackpad("trail", checked));
-        group.toggle("光标文字放大镜", null,
-            value.magnifier(), checked -> saveTrackpad("magnifier", checked)).help("显示光标附近文字；密码使用掩码，编辑器不提供文字时显示提示");
+            1, value.verticalDp(), number -> number + " dp", number -> saveTrackpadDistance("vertical_dp", number)).help(UiText.label("距离越小，上下移动行越快"));
+        group.toggle(UiText.label("双击选词与三击选行"), null,
+            value.tapSelection(), checked -> saveTrackpad("tap_selection", checked)).help(UiText.label("编辑器提供足够文字时生效；长按后拖动也可延伸选区"));
+        group.toggle(UiText.label("逐步振动"), null, value.haptics(),
+            checked -> saveTrackpad("haptics", checked)).help(UiText.label("跟随键盘振动开关和强度"));
+        group.toggle(UiText.label("显示移动轨迹"), null, value.trail(), checked -> saveTrackpad("trail", checked));
+        group.toggle(UiText.label("光标文字放大镜"), null,
+            value.magnifier(), checked -> saveTrackpad("magnifier", checked)).help(UiText.label("显示光标附近文字；密码使用掩码，编辑器不提供文字时显示提示"));
     }
 
     private void saveTrackpad(String key, Object value) {

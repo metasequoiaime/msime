@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.DimensionPolicy;
 
 import app.msime.android.DrawablePolicy;
@@ -113,11 +114,11 @@ public final class ClipboardEditPage extends ColumnDetailPage {
         Context context = requireContext();
         target.removeAllViews();
         save = null;
-        GroupCard card = GroupCard.add(target, "剪贴板记录");
+        GroupCard card = GroupCard.add(target, UiText.label("剪贴板记录"));
         switch (draft.state) {
-            case LOADING -> card.note("正在读取…");
+            case LOADING -> card.note(UiText.label("正在读取…"));
             case MISSING -> card.note(ClipboardHistoryPolicy.editMessage(ClipboardHistoryPolicy.EditResult.NOT_FOUND));
-            case FAILED -> card.note("剪贴板历史读取失败，请稍后重试");
+            case FAILED -> card.note(UiText.label("剪贴板历史读取失败，请稍后重试"));
             case READY -> {
                 EditText input = ViewPolicy.styledInput(context, Ui.TEXT_ROW_TITLE, 400, ThemeColorPolicy.text(context));
                 input.setHint("剪贴板记录的文字");
@@ -134,7 +135,7 @@ public final class ClipboardEditPage extends ColumnDetailPage {
                     draft.text = text.toString();
                     refresh();
                 });
-                card.footer("保存后替换原来那一条，位置和固定状态不变；改成已有的文字时两条合并成一条。");
+                card.footer(UiText.label("保存后替换原来那一条，位置和固定状态不变；改成已有的文字时两条合并成一条。"));
                 // 只 requestFocus 不会弹键盘：从剪贴板历史页点「编辑」是在同一个窗口里压页，系统不会替新输入框弹键盘，SettingsNavigator.push 还会先收起历史页搜索框的键盘（#10074），所以这里自己弹，进页就能改。
                 input.requestFocus();
                 input.setSelection(input.length());

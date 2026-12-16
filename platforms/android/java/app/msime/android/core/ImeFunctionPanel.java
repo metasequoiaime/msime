@@ -280,11 +280,11 @@ final class ImeFunctionPanel {
     private void renderEasterEgg() {
         if (easterEgg.getParent() == s.moreToolsPanel) return;
         s.moreToolsPanel.removeAllViews();
-        s.moreToolsPanel.setContentDescription("水杉的小秘密");
+        ViewPolicy.setUiDescription(s.moreToolsPanel, "水杉的小秘密");
         KeyboardIconKey back = new KeyboardIconKey(s, KeyboardIconKey.Kind.CURSOR_LEFT);
         back.setKeyboardRole(KeyboardKeyRole.PLAIN);
         back.setText("返回工具");
-        back.setContentDescription("返回工具");
+        ViewPolicy.setUiDescription(back, "返回工具");
         ViewPolicy.bindClick(back, () -> {
             close();
             renderMoreTools();
@@ -487,7 +487,7 @@ final class ImeFunctionPanel {
         KeyboardIconKey back = new KeyboardIconKey(s, KeyboardIconKey.Kind.CURSOR_LEFT);
         back.setKeyboardRole(KeyboardKeyRole.PLAIN);
         back.setText("返回工具");
-        back.setContentDescription("返回工具");
+        ViewPolicy.setUiDescription(back, "返回工具");
         ViewPolicy.bindClick(back, played(() -> {
             s.localInputToolsOpen = false;
             s.aiAssistChooserOpen = false;

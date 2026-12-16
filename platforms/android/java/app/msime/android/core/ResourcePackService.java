@@ -651,14 +651,17 @@ public final class ResourcePackService extends Service {
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder builder = new Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_ms_download)
-            .setContentTitle(titles.isEmpty() ? "正在准备下载"
-                : (IMPORTS.containsAll(running) ? "正在导入" : "正在下载") + String.join("、", titles))
-            .setContentText(verifying ? "正在校验文件" : total <= 0 ? "正在连接" : percent + "%")
+            .setContentTitle(titles.isEmpty() ? UiText.translate(this, "正在准备下载")
+                : UiText.translate(this, IMPORTS.containsAll(running) ? "正在导入" : "正在下载")
+                    + String.join("、", titles))
+            .setContentText(UiText.translate(this,
+                verifying ? "正在校验文件" : total <= 0 ? "正在连接" : percent + "%"))
             .setProgress(100, percent, total <= 0 || verifying)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .addAction(new Notification.Action.Builder(
-                Icon.createWithResource(this, R.drawable.ic_ms_delete), "取消", cancel).build());
+                Icon.createWithResource(this, R.drawable.ic_ms_delete),
+                UiText.translate(this, "取消"), cancel).build());
         PendingIntent open = openApp();
         if (open != null) builder.setContentIntent(open);
         return builder.build();
