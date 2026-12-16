@@ -8,12 +8,21 @@ import org.json.JSONObject;
 /** 签名夹具只作用于预览产品 UID，不暴露写偏好的接口。 */
 public final class PreferencesDeviceSmoke extends DeviceSmoke {
     private boolean backupLayout;
+    private boolean quanpinAutocorrect;
     @Override public void onCreate(android.os.Bundle arguments) {
         backupLayout = arguments != null && "true".equals(arguments.getString("backup-layout"));
+        quanpinAutocorrect = arguments != null && "true".equals(arguments.getString("quanpin-autocorrect"));
         super.onCreate(arguments);
     }
-    @Override protected String successDescription() { return backupLayout ? "synthetic layout backup restore and undo" : "live preferences deferral, page size, punctuation, malformed-file preservation and recovery"; }
+    @Override protected String successDescription() {
+        if (quanpinAutocorrect) return "全拼四类纠错独立保存、旧偏好兼容与页面重建读回";
+        return backupLayout ? "synthetic layout backup restore and undo" : "live preferences deferral, page size, punctuation, malformed-file preservation and recovery";
+    }
     @Override protected void runChecks() throws Exception {
+        if (quanpinAutocorrect) {
+            new QuanpinAutocorrectDeviceChecks(this).run();
+            return;
+        }
         if (backupLayout) {
             stage = "synthetic layout backup restore and undo";
             KeyLayoutBackupDeviceChecks.run(getTargetContext());
@@ -21,6 +30,7 @@ public final class PreferencesDeviceSmoke extends DeviceSmoke {
         }
         livePreferences(false);
         livePreferences(true);
+        new QuanpinAutocorrectDeviceChecks(this).run();
     }
 
     /** 默认行内拼写仍跑完整热更新；页数只在确实显示读音行的设置下验收。 */

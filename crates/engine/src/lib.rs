@@ -84,7 +84,8 @@ pub use punctuation::{
 };
 pub use session::{Clock, HelpcodeTrigger, Session, SessionOptions, SessionSnapshot};
 pub use types::{
-    autocorrect_type, fuzzy_rule, request_autocorrect_mask, CandidateEdge, CandidateSource,
+    autocorrect_type, fuzzy_rule, request_autocorrect_mask,
+    request_autocorrect_mask_with_missing_extra, CandidateEdge, CandidateSource,
     ClipboardCommandQuery, ClipboardCommandRow, Command, CommandTableEntry,
     CommandTranslationQuery, EnglishInputOptions, FirstPageRows, FrequencyAdjustmentMode,
     FrequencyAdjustmentOptions, FuzzyPinyinOptions, KeyResult, LocalInputMode, LocalModeOptions,

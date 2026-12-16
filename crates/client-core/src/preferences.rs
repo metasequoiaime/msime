@@ -19,6 +19,7 @@ mod clipboard_retention;
 pub mod controls;
 mod document;
 mod patch;
+pub mod quanpin_autocorrect;
 mod reporting_authority;
 #[cfg(feature = "preferences-schema")]
 pub mod schema;
@@ -5456,6 +5457,24 @@ pub struct QuanpinPreferences {
     pub autocorrect_transposition: bool,
     #[serde(default = "enabled_by_default")]
     pub autocorrect_neighbor: bool,
+    /// 缺字段时沿用旧两个开关对漏打的联动。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autocorrect_missing: Option<bool>,
+    /// 缺字段时沿用旧两个开关对多打的联动。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autocorrect_extra: Option<bool>,
+}
+
+impl QuanpinPreferences {
+    pub fn autocorrect_missing_enabled(&self) -> bool {
+        self.autocorrect_missing
+            .unwrap_or(self.autocorrect_transposition || self.autocorrect_neighbor)
+    }
+
+    pub fn autocorrect_extra_enabled(&self) -> bool {
+        self.autocorrect_extra
+            .unwrap_or(self.autocorrect_transposition || self.autocorrect_neighbor)
+    }
 }
 
 impl Default for QuanpinPreferences {
@@ -5463,6 +5482,8 @@ impl Default for QuanpinPreferences {
         Self {
             autocorrect_transposition: true,
             autocorrect_neighbor: true,
+            autocorrect_missing: None,
+            autocorrect_extra: None,
         }
     }
 }

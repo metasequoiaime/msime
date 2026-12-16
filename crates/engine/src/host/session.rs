@@ -230,8 +230,19 @@ impl Session {
     }
 
     pub fn new(options: &EngineOptions) -> Result<Session> {
-        // The C++ ran `options_for` a second time only to read the profile name back (bridge.cpp:430); that rerun recopied the same sidecar, so one mapping is enough. The bridge also loaded a second copy of the helpcode table only to annotate (bridge.cpp:431-435); the annotation now reads the table the core session filters with.
-        let inner = crate::session::Session::new(session_options(options)?)?;
+        Self::new_with_quanpin_autocorrect_types(options, None)
+    }
+
+    /// 创建会话时传入全拼的独立纠错位；缺省保留原有的两个开关读法。
+    pub fn new_with_quanpin_autocorrect_types(
+        options: &EngineOptions,
+        quanpin_autocorrect_types: Option<u32>,
+    ) -> Result<Session> {
+        // 只转换一次选项和辅助码表，候选注释读取核心会话实际用于筛选的同一份表。
+        let inner = crate::session::Session::new_with_quanpin_autocorrect_types(
+            &session_options(options)?,
+            quanpin_autocorrect_types,
+        )?;
         Ok(Session {
             inner,
             options: options.clone(),

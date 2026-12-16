@@ -1257,7 +1257,9 @@ struct SettingsWindow::State {
     advanced_height = advanced_form.create([this](const wchar_t* type, const wchar_t* text, DWORD style,
                                                  int id, int top, int height) {
       return surface_row(Surface::advanced, type, text, style, id, top, height);
-    });
+    }, [this](int id, const wchar_t* title, const wchar_t* text) {
+      row_help(id, title, text);
+    }, SchemeForm::offers("quanpin"));
     scheme_form.create([this](const wchar_t* type, const wchar_t* text, DWORD style,
                                               int id, int top, int height) {
       return surface_row(Surface::scheme, type, text, style, id, top, height);

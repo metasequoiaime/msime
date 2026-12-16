@@ -103,6 +103,11 @@ RUST_ONLY: dict[str, set[str]] = {
         # 自定义皮肤的间距只由 iOS 原生「布局」页编辑，其他宿主仍使用各自的布局偏好。
         "iosLayout",
     },
+    "QuanpinPreferences": {
+        # #12346 的独立纠错字段已由共享运行时读取，控件随各平台原生设置接入，冻结的 React 页不新增入口。
+        "autocorrect_missing",
+        "autocorrect_extra",
+    },
     "NavigationPreferences": {
         # Windows 原生「输入 › 选词与翻页」提供 Tab 移动候选（#12089），共享 React 页保留原来的设置入口。
         "tab_moves_candidate",

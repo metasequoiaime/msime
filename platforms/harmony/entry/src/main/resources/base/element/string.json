@@ -61,6 +61,46 @@
       "value": "自定义双拼"
     },
     {
+      "name": "settings_quanpin_autocorrect",
+      "value": "全拼纠错"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_neighbor",
+      "value": "邻键误触"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_neighbor_help",
+      "value": "纠正按到相邻键的错误，例如 kia → jia。"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_transposition",
+      "value": "字母换位"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_transposition_help",
+      "value": "纠正相邻字母顺序颠倒，例如 agn → ang。"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_missing",
+      "value": "漏打字母"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_missing_help",
+      "value": "补上漏打的字母，包括音节末尾，例如 shng → shang 或 on → ong。"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_extra",
+      "value": "多打字母"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_extra_help",
+      "value": "去掉多打的字母，例如 shangg → shang。"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_conflict",
+      "value": "设置已在其他位置更新，已重新读取。请重新选择。"
+    },
+    {
       "name": "settings_nine_key_swipes",
       "value": "九键四向滑动"
     },

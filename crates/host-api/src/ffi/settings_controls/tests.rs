@@ -257,7 +257,7 @@ fn controls_read_the_edition_recorded_in_the_directory() {
     let directory = directory_of(&root);
     let full = controls_for(&directory, "macos", json!(["quanpin", "wubi"]));
     assert_eq!(full["revision"], json!(0));
-    assert_eq!(full["controls"].as_array().unwrap().len(), 10);
+    assert_eq!(full["controls"].as_array().unwrap().len(), 14);
     assert_eq!(full["preserve_english_keys"].as_array().unwrap().len(), 21);
     assert_eq!(
         row(&full, "quanpin_helpcode.component_filter_backtick")["offered"],
@@ -320,6 +320,98 @@ fn controls_follow_the_stored_preferences() {
     }
 }
 
+fn independent_patch(directory: &str, revision: u64, patch: Value) -> Value {
+    call(
+        msime_client_preferences_patch,
+        &json!({
+            "preferences_directory": directory, "expected_revision": revision,
+            "patch": patch, "preserve_quanpin_autocorrect": true
+        }),
+    )
+}
+
+#[test]
+fn quanpin_toggle_replays_against_the_latest_legacy_and_explicit_values() {
+    let root = tempfile::tempdir().unwrap();
+    let directory = directory_of(&root);
+    let original = ok(apply(
+        &directory,
+        0,
+        json!({"quanpin": {
+            "autocorrect_neighbor": false, "autocorrect_transposition": false
+        }}),
+    ));
+    let revision = original["revision"].as_u64().unwrap();
+    let legacy = &original["preferences"]["quanpin"];
+    assert!(legacy.get("autocorrect_missing").is_none());
+    assert!(legacy.get("autocorrect_extra").is_none());
+    let view = controls_for(&directory, "macos", json!([]));
+    assert_eq!(
+        row(&view, "quanpin.autocorrect_missing")["effective_value"],
+        json!(false)
+    );
+    assert_eq!(
+        row(&view, "quanpin.autocorrect_extra")["effective_value"],
+        json!(false)
+    );
+
+    // 另一个进程显式设了漏打，多打仍继承。重试只补多打，保留它写下的漏打。
+    let concurrent = ok(apply(
+        &directory,
+        revision,
+        json!({"quanpin": {"autocorrect_missing": true}, "learning": false}),
+    ));
+    let before_retry = on_disk(&directory);
+    let change = json!({"quanpin": {"autocorrect_neighbor": true}});
+    assert_eq!(
+        error(independent_patch(&directory, revision, change.clone())),
+        "conflict"
+    );
+    assert_eq!(on_disk(&directory), before_retry);
+    let rebased = ok(independent_patch(
+        &directory,
+        concurrent["revision"].as_u64().unwrap(),
+        change,
+    ));
+    assert_eq!(rebased["preferences"]["learning"], json!(false));
+    let quanpin = &rebased["preferences"]["quanpin"];
+    assert_eq!(quanpin["autocorrect_neighbor"], json!(true));
+    assert_eq!(quanpin["autocorrect_transposition"], json!(false));
+    assert_eq!(quanpin["autocorrect_missing"], json!(true));
+    assert_eq!(quanpin["autocorrect_extra"], json!(false));
+
+    let only_extra = ok(independent_patch(
+        &directory,
+        rebased["revision"].as_u64().unwrap(),
+        json!({"quanpin": {"autocorrect_extra": true}}),
+    ));
+    assert_eq!(load(&directory), only_extra);
+    assert_eq!(
+        only_extra["preferences"]["quanpin"]["autocorrect_missing"],
+        json!(true)
+    );
+    assert_eq!(
+        only_extra["preferences"]["quanpin"]["autocorrect_extra"],
+        json!(true)
+    );
+    let latest = controls_for(&directory, "macos", json!([]));
+    assert_eq!(
+        row(&latest, "quanpin.autocorrect_extra")["effective_value"],
+        json!(true)
+    );
+
+    let latest_revision = only_extra["revision"].as_u64().unwrap();
+    let stored = on_disk(&directory);
+    for invalid in [
+        json!({"learning": false}),
+        json!({"quanpin": {"autocorrect_missing": null}}),
+        json!({"quanpin": {"autocorrect_neighbor": false, "autocorrect_extra": false}}),
+    ] {
+        assert!(!error(independent_patch(&directory, latest_revision, invalid)).is_empty());
+        assert_eq!(on_disk(&directory), stored);
+    }
+}
+
 #[test]
 fn controls_reject_malformed_requests() {
     let root = tempfile::tempdir().unwrap();
@@ -333,4 +425,60 @@ fn controls_reject_malformed_requests() {
     ] {
         assert!(!error(call(msime_client_settings_controls, &request)).is_empty());
     }
+}
+
+#[test]
+fn quanpin_autocorrect_preview_keeps_inherited_and_explicit_values() {
+    let legacy = json!({
+        "autocorrect_neighbor": false,
+        "autocorrect_transposition": false,
+    });
+    let preview = ok(call(
+        msime_client_quanpin_autocorrect,
+        &json!({"quanpin": legacy}),
+    ));
+    assert_eq!(
+        preview["effective"],
+        json!({
+            "autocorrect_neighbor": false, "autocorrect_transposition": false,
+            "autocorrect_missing": false, "autocorrect_extra": false,
+        })
+    );
+    assert_eq!(preview["patch"], json!({}));
+    let edited = ok(call(
+        msime_client_quanpin_autocorrect,
+        &json!({"quanpin": legacy, "edit": {"key": "autocorrect_neighbor", "enabled": true}}),
+    ));
+    assert_eq!(
+        edited["patch"],
+        json!({
+            "autocorrect_neighbor": true, "autocorrect_missing": false, "autocorrect_extra": false,
+        })
+    );
+
+    let mixed = json!({
+        "autocorrect_neighbor": false,
+        "autocorrect_transposition": true,
+        "autocorrect_missing": false,
+    });
+    let edited = ok(call(
+        msime_client_quanpin_autocorrect,
+        &json!({"quanpin": mixed, "edit": {"key": "autocorrect_transposition", "enabled": false}}),
+    ));
+    assert_eq!(edited["effective"]["autocorrect_missing"], false);
+    assert_eq!(edited["effective"]["autocorrect_extra"], true);
+    assert_eq!(
+        edited["patch"],
+        json!({"autocorrect_transposition": false, "autocorrect_extra": true})
+    );
+    let edited = ok(call(
+        msime_client_quanpin_autocorrect,
+        &json!({"quanpin": mixed, "edit": {"key": "autocorrect_missing", "enabled": true}}),
+    ));
+    assert_eq!(edited["patch"], json!({"autocorrect_missing": true}));
+    assert!(!error(call(
+        msime_client_quanpin_autocorrect,
+        &json!({"quanpin": mixed, "edit": {"key": "autocorrect_unknown", "enabled": true}}),
+    ))
+    .is_empty());
 }

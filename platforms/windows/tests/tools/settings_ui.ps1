@@ -511,14 +511,14 @@ function Assert-CommandLineCandidates($window) {
     }
     Write-Host '命令行查询候选 default, save and retained diagnostic log switches passed'
 }
-function Assert-PinyinAutocorrect($window, [string]$scheme) {
-    # 「高级选项」的全拼纠错 / 双拼纠错组（#10210）照共享页：只在全拼、双拼方案下出现，标题和说明按方案写，两个开关都写 quanpin 下的字段、默认开。全拼、双拼方案下都经实际开关各关一次再打开，每次只改自己的字段，quanpin 下其他字段保持原值；关着时整页重画一次，开关要读回关；其他方案下这一组不画。
+function Assert-PinyinAutocorrect($window, [string]$scheme, [string]$theme) {
+    # 全拼四项和双拼两项都用真实开关验证保存和切页读回。旧全拼文档首次修改旧项时，两个尚缺的字段各自保留当前有效值。
     $titles = @{
-        quanpin = @('全拼纠错', '全拼邻键纠错', '全拼乱序纠错')
+        quanpin = @('全拼纠错', '全拼邻键纠错', '全拼乱序纠错', '漏打字母', '多打字母')
         shuangpin = @('双拼纠错', '双拼邻键纠错', '双拼乱序纠错')
     }
     $descriptions = @{
-        quanpin = '把前后颠倒的两个字母纠回来，例如 hsang → shang、gau → gua。关闭后不再按乱序猜测拼写。两个开关都关闭时，漏打、多打字母的纠错（shng → shang）也一起关闭。'
+        quanpin = '把前后颠倒的两个字母纠回来，例如 hsang → shang、gau → gua。关闭后不再按乱序猜测拼写。'
         shuangpin = '把两键编码前后颠倒的音节纠回来，同样只用于三个音节以上的整句。关闭后不再按乱序猜测编码。'
     }
     Select-PageTab $window 'input-tab-advanced' '启用模糊音'
@@ -526,22 +526,29 @@ function Assert-PinyinAutocorrect($window, [string]$scheme) {
     foreach ($family in @('quanpin', 'shuangpin')) {
         foreach ($name in $titles[$family]) {
             $shown = [bool](Find-ByName $content $name)
+            if (-not $shown -and $family -eq $scheme -and $name -ne $titles[$family][0]) {
+                $shown = [bool](Find-ScrolledNamedToggle $window $name)
+            }
             if ($shown -ne ($family -eq $scheme)) { throw "Autocorrect row $name shown=$shown under scheme $scheme" }
         }
     }
-    if ($titles.ContainsKey($scheme) -and -not (Find-InfoTip $content $titles[$scheme][2] $descriptions[$scheme])) { throw "Autocorrect transposition description does not follow the shared page under $scheme" }
+    if ($titles.ContainsKey($scheme) -and -not (Find-InfoTip $content $titles[$scheme][2] $descriptions[$scheme])) { throw "Autocorrect transposition description was missing or stale under $scheme" }
     if ($titles.ContainsKey($scheme)) {
         $path = Join-Path $state 'preferences.json'
-        $toggleable = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::IsTogglePatternAvailableProperty, $true)
-        foreach ($row in @(@($titles[$scheme][1], 'autocorrect_neighbor'), @($titles[$scheme][2], 'autocorrect_transposition'))) {
-            $name = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $row[0])
-            $condition = New-Object System.Windows.Automation.AndCondition($name, $toggleable)
-            $toggle = (Find-ById $window 'settings-content').FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        $rows = @(@($titles[$scheme][1], 'autocorrect_neighbor'), @($titles[$scheme][2], 'autocorrect_transposition'))
+        if ($scheme -eq 'quanpin') {
+            $rows += ,@($titles[$scheme][3], 'autocorrect_missing')
+            $rows += ,@($titles[$scheme][4], 'autocorrect_extra')
+        }
+        foreach ($row in $rows) {
+            $toggle = Find-ScrolledNamedToggle $window $row[0]
             if (-not $toggle -or -not $toggle.Current.IsEnabled) { throw "Advanced tab is missing the $($row[0]) switch" }
             $pattern = $toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
             if ($pattern.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::On) { throw "$($row[0]) must default to on" }
             $before = ((Read-SettingsSnapshotText $path) | ConvertFrom-Json).preferences.quanpin
-            if ($before.($row[1]) -ne $true) { throw "Synthetic preferences do not start with quanpin.$($row[1]) on" }
+            if ($before.PSObject.Properties[$row[1]] -and $before.($row[1]) -ne $true) {
+                throw "Synthetic preferences do not start with quanpin.$($row[1]) on"
+            }
             foreach ($expected in @($false, $true)) {
                 $pattern.Toggle()
                 $deadline = [DateTime]::UtcNow.AddSeconds(10)
@@ -553,16 +560,37 @@ function Assert-PinyinAutocorrect($window, [string]$scheme) {
                 foreach ($field in $before.PSObject.Properties) {
                     if ($field.Name -ne $row[1] -and $quanpin.($field.Name) -ne $field.Value) { throw "Saving $($row[0]) changed quanpin.$($field.Name)" }
                 }
+                if ($scheme -eq 'quanpin' -and $row[1] -in @('autocorrect_neighbor', 'autocorrect_transposition')) {
+                    foreach ($field in @('autocorrect_missing', 'autocorrect_extra')) {
+                        if (-not $before.PSObject.Properties[$field] -and $quanpin.$field -ne $true) {
+                            throw "Saving $($row[0]) changed inherited quanpin.$field"
+                        }
+                    }
+                }
                 if (-not $expected) {
                     # 存着的值与回退值（开）不同时整页重画，开关必须读回关，证明它读的是 quanpin 下这个字段而不是只显示回退值。
                     Select-PageTab $window 'input-tab-scheme' '中文方案'
                     Select-PageTab $window 'input-tab-advanced' '启用模糊音'
-                    $toggle = (Find-ById $window 'settings-content').FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+                    $toggle = Find-ScrolledNamedToggle $window $row[0]
                     if (-not $toggle) { throw "Advanced tab lost the $($row[0]) switch after a redraw" }
                     $pattern = $toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
                     if ($pattern.Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) { throw "$($row[0]) does not read back quanpin.$($row[1]) = false after a redraw" }
                 }
             }
+        }
+        if ($scheme -eq 'quanpin') {
+            $content = Find-ById $window 'settings-content'
+            $scroll = $content.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern)
+            if ($scroll.Current.VerticallyScrollable) {
+                foreach ($percent in @(20, 30, 40, 50, 60, 70, 80)) {
+                    $scroll.SetScrollPercent(-1, $percent)
+                    Start-Sleep -Milliseconds 250
+                    $first = Find-ByName $content '全拼纠错'
+                    $last = Find-ByName $content $titles.quanpin[4]
+                    if ($first -and $last -and -not $first.Current.IsOffscreen -and -not $last.Current.IsOffscreen) { break }
+                }
+            }
+            Save-Window $window "$theme-quanpin-autocorrect.png"
         }
         Write-Host "$scheme autocorrect switches default on, read back and save their own quanpin fields and keep the rest"
     }
@@ -1860,7 +1888,7 @@ try {
                 if (-not $badge -or $badge.Current.IsOffscreen) { throw "Toolbar preview does not reflect scheme: $scheme" }
                 Open-Page $window 'typing'
             }
-            Assert-PinyinAutocorrect $window $scheme
+            Assert-PinyinAutocorrect $window $scheme $theme
         }
         Assert-CanvasPreview $window $theme
         # 「?」气泡的收起交互只在第一轮走一次：每轮要十几次真实鼠标点击，重复两轮只会拖长冒烟测试。

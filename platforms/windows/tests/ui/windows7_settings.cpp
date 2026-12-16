@@ -1043,6 +1043,38 @@ int main() {
   assert(advanced_seed.outcome == Outcome::saved);
   SendMessageW(host, WM_COMMAND, MAKEWPARAM(reload_settings, BN_CLICKED), 0);
   pump_until([&] { return IsWindowEnabled(GetDlgItem(body, shift_letter_modes)) != FALSE; });
+  // 兼容窗口经真实复选框保存四项，旧文档第一次修改邻键后仍保留漏打、多打。
+  const std::initializer_list<std::string_view> edition_schemes{MSIME_EDITION_INPUT_SCHEMES};
+  const bool offers_quanpin = std::find(edition_schemes.begin(), edition_schemes.end(), "quanpin") != edition_schemes.end();
+  assert((GetDlgItem(body, quanpin_autocorrect_first) != nullptr) == offers_quanpin);
+  if (offers_quanpin) {
+    const auto checked = [&](int offset) {
+      const auto control = GetDlgItem(body, quanpin_autocorrect_first + offset);
+      assert(control && IsWindowEnabled(control));
+      return SendMessageW(control, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    };
+    const auto initial = store.load().snapshot->preferences().at("quanpin");
+    assert(!initial.contains("autocorrect_missing") && !initial.contains("autocorrect_extra"));
+    for (int index = 0; index < 4; ++index) assert(checked(index));
+    click(quanpin_autocorrect_first);
+    const auto after_neighbor = store.load().snapshot->preferences().at("quanpin");
+    assert(after_neighbor.at("autocorrect_neighbor") == false);
+    assert(after_neighbor.at("autocorrect_transposition") == true);
+    assert(after_neighbor.at("autocorrect_missing") == true && after_neighbor.at("autocorrect_extra") == true);
+    click(quanpin_autocorrect_first + 1);
+    click(quanpin_autocorrect_first + 3);
+    click(quanpin_autocorrect_first + 2);
+    const auto disabled = store.load().snapshot->preferences().at("quanpin");
+    assert(disabled.at("autocorrect_neighbor") == false && disabled.at("autocorrect_transposition") == false);
+    assert(disabled.at("autocorrect_missing") == false && disabled.at("autocorrect_extra") == false);
+    click(quanpin_autocorrect_first + 2);
+    SendMessageW(host, WM_COMMAND, MAKEWPARAM(reload_settings, BN_CLICKED), 0);
+    pump_until([&] { return IsWindowEnabled(GetDlgItem(body, quanpin_autocorrect_first)) != FALSE; });
+    assert(!checked(0) && !checked(1) && checked(2) && !checked(3));
+    const auto reloaded = store.load().snapshot->preferences().at("quanpin");
+    assert(reloaded.at("autocorrect_neighbor") == false && reloaded.at("autocorrect_transposition") == false);
+    assert(reloaded.at("autocorrect_missing") == true && reloaded.at("autocorrect_extra") == false);
+  }
   const auto local_control = [&](std::wstring_view key) {
     for (size_t index = 0; index < msime::settings::input::local_modes.size(); ++index)
       if (msime::settings::input::local_modes[index].id == key) return local_mode_first + static_cast<int>(index);

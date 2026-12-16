@@ -44,7 +44,7 @@ docker run --rm --init \
   "$image_tag" bash -euo pipefail -c '
     cargo build -p msime-host-api --locked
     # 读取实际生成的目标图，关闭测试时不得再编译 tests/ 下的源码。
-    for configuration in cmake cmake-wubi; do
+    for configuration in cmake cmake-no-tests cmake-wubi; do
       mkdir -p "/build/$configuration/.cmake/api/v1/query"
       touch "/build/$configuration/.cmake/api/v1/query/codemodel-v2"
     done
@@ -74,14 +74,21 @@ for name in ("fcitx5-candidate-theme-priority", "fcitx5-candidate-theme-hint", "
     assert len(tests) == 1, f"{name}: missing from Linux gate"
     assert tests[0].get("status") == "run" and tests[0].find("skipped") is None, f"{name}: skipped"
 PY
-    # 不是 full 的版本只差 LinuxEdition.h 里的名字和按版本改写的脚本，但那条配置与编译路径（cmake/Edition.cmake、改写规则、系统目录下带版本名的文件）只有打包时才会走到。这里用五笔版按打包的前缀配置并编译一遍，不跑单测；再把它与 full 各自装进暂存目录，两边不能有同一个路径的文件，否则两个包装不到一起。
+    # 固定产品版本再比较 BUILD_TESTING，避免把全拼版本专用窗口算成测试开关的差异。
+    cmake -S platforms/linux -B /build/cmake-no-tests -G Ninja \
+      -DMSIME_EDITION=full \
+      -DBUILD_TESTING=OFF \
+      -DMSIME_ENABLE_FCITX5=ON \
+      -DMSIME_PLUGIN_PACKS="$plugin_packs" \
+      -DMSIME_HOST_LIBRARY=/build/cargo/debug/libmsime_host_api.so
+    # 五笔版按打包前缀编译。分别暂存 full 和五笔版后检查安装路径没有交集。
     cmake -S platforms/linux -B /build/cmake-wubi -G Ninja \
       -DMSIME_EDITION=wubi \
       -DCMAKE_INSTALL_PREFIX=/opt/msime-linux-wubi \
       -DBUILD_TESTING=OFF \
       -DMSIME_ENABLE_FCITX5=ON \
       -DMSIME_HOST_LIBRARY=/build/cargo/debug/libmsime_host_api.so
-    python3 platforms/linux/tests/core/build_testing.py /build/cmake /build/cmake-wubi
+    python3 platforms/linux/tests/core/build_testing.py /build/cmake /build/cmake-no-tests /build/cmake-wubi
     cmake --build /build/cmake-wubi
     rm -rf /build/stage-full /build/stage-wubi
     DESTDIR=/build/stage-full cmake --install /build/cmake --prefix /usr >/dev/null

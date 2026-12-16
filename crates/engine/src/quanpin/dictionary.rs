@@ -111,11 +111,33 @@ struct CachedResolution {
     resolution: SeriesResolution,
 }
 
-/// 自动切分按纠错开关隔离缓存：掩码为零保存字面切分，非零保存纠错别名切分，避免同一输入在两种开关间互相污染。
+/// 同一输入按可用的别名类型复用自动切分，常见的全开和全关路径无需分配额外槽位。
 #[derive(Clone, Default)]
 struct CachedSegments {
     literal: Option<Vec<String>>,
     correction: Option<Vec<String>>,
+    partial: Vec<(u32, Vec<String>)>,
+}
+
+impl CachedSegments {
+    fn get(&self, mode: CutMode) -> Option<&Vec<String>> {
+        match mode {
+            CutMode::Greedy => self.literal.as_ref(),
+            CutMode::Correction => self.correction.as_ref(),
+            CutMode::CorrectionTypes(types) => self
+                .partial
+                .iter()
+                .find_map(|(key, segments)| (*key == types).then_some(segments)),
+        }
+    }
+
+    fn remember(&mut self, mode: CutMode, segments: Vec<String>) {
+        match mode {
+            CutMode::Greedy => self.literal = Some(segments),
+            CutMode::Correction => self.correction = Some(segments),
+            CutMode::CorrectionTypes(types) => self.partial.push((types, segments)),
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -2616,14 +2638,6 @@ fn path_cache_key<'a>(raw: &'a str, segmentation: &'a str) -> &'a str {
     }
 }
 
-fn auto_cut_mode(autocorrect_types: u32) -> CutMode {
-    if autocorrect_types == 0 {
-        CutMode::Greedy
-    } else {
-        CutMode::Correction
-    }
-}
-
 /// 自动切分的冷副本先写入备忘，别名规范化只修改返回值，保留原有缓存容量与内容。
 fn resolve_cached_segments(
     cache: &mut FifoCache<String, CachedSegments>,
@@ -2631,23 +2645,17 @@ fn resolve_cached_segments(
     segmentation: &str,
     types: u32,
 ) -> Vec<String> {
-    let mode = auto_cut_mode(types);
+    let mode = CutMode::for_autocorrect_types(types);
     let mut segments = if segmentation.is_empty() {
         if let Some(cached) = lookup_cached_segments(cache, raw, mode) {
             cached
         } else {
             let segments = first_cut_by_mode(raw, mode).unwrap_or_default();
             if let Some(entry) = cache.get_mut_by(raw) {
-                match mode {
-                    CutMode::Greedy => entry.literal = Some(segments.clone()),
-                    CutMode::Correction => entry.correction = Some(segments.clone()),
-                }
+                entry.remember(mode, segments.clone());
             } else {
                 let mut entry = CachedSegments::default();
-                match mode {
-                    CutMode::Greedy => entry.literal = Some(segments.clone()),
-                    CutMode::Correction => entry.correction = Some(segments.clone()),
-                }
+                entry.remember(mode, segments.clone());
                 cache.insert(raw.to_owned(), entry);
             }
             segments
@@ -2664,11 +2672,7 @@ fn lookup_cached_segments(
     key: &str,
     mode: CutMode,
 ) -> Option<Vec<String>> {
-    let entry = cache.get_ref_by(key)?;
-    match mode {
-        CutMode::Greedy => entry.literal.clone(),
-        CutMode::Correction => entry.correction.clone(),
-    }
+    cache.get_ref_by(key)?.get(mode).cloned()
 }
 
 fn resolution_cache_hash(types: u32, raw: &str, segmentation: &str) -> u64 {
@@ -2729,7 +2733,7 @@ fn alternative_segmentations(
         for cut in &resolution.alternative_corrected_cuts {
             append(cut.to_vec());
         }
-        for cut in cut_pinyin_by_mode(raw, CutMode::Correction) {
+        for cut in cut_pinyin_by_mode(raw, CutMode::for_autocorrect_types(types)) {
             append(cut);
         }
     }

@@ -1490,8 +1490,42 @@ int candidateRuntimeFontUnits() {
   return 0;
 }
 
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+#include "../../tests/core/QuanpinSettingsLauncherFixture.h"
+
+int quanpinSettingsLauncher() {
+  QuanpinSettingsLauncherFixture launcher;
+  for (const auto *name : {"XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_RUNTIME_DIR"})
+    setenv(name, launcher.root.c_str(), 1);
+  char program[] = "msime-quanpin-test";
+  char disabled[] = "--disable=all";
+  char *arguments[] = {program, disabled, nullptr};
+  fcitx::Instance instance(2, arguments);
+  instance.initialize();
+  FcitxEngine engine(&instance);
+  FixtureContext context(instance.inputContextManager());
+  context.focusIn();
+  auto *state = context.propertyFor(&engine.factory_);
+  const auto tools = engine.desktop_tools_menu_.actions();
+  auto *action = &engine.quanpin_autocorrect_action_;
+  require(std::find(tools.begin(), tools.end(), action) != tools.end() && !action->name().empty(),
+          "Fcitx5 桌面工具菜单没有注册全拼纠错入口");
+  state->options_path_ = "relative";
+  action->activate(&context);
+  std::this_thread::sleep_for(std::chrono::milliseconds(60));
+  require(launcher.read_arguments().empty(), "相对偏好目录不应启动 Fcitx5 设置窗口");
+  state->options_path_ = (launcher.root / "偏好 目录").string();
+  action->activate(&context);
+  require(launcher.reached_expected_directory(), "Fcitx5 全拼纠错入口未传入宿主偏好目录");
+  return 0;
+}
+#endif
+
 int main(int argc, char **argv) {
   try {
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+    if (argc == 2 && std::string(argv[1]) == "--quanpin-settings") return quanpinSettingsLauncher();
+#endif
     if (argc == 2 && std::string(argv[1]) == "--font-runtime") return candidateRuntimeFontUnits();
     if (argc == 2 && std::string(argv[1]) == "--cloud-clipboard") return cloudClipboardResultFencing();
     if (argc == 2 && std::string(argv[1]) == "--async-poll") return asyncPollFiresWhileRescheduled();
@@ -3398,12 +3432,14 @@ int main(int argc, char **argv) {
             "clipboard history management menu attached");
     require(engine.cloud_clipboard_menu_.actions().size() == 5,
             "cloud clipboard menu attached");
-    require(engine.desktop_tools_menu_.actions().size() ==
+    std::size_t desktop_tool_count = 7;
 #ifdef MSIME_HAS_QUICK_PHRASE_CLEAR_SETTINGS
-                8,
-#else
-                7,
+    ++desktop_tool_count;
 #endif
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+    ++desktop_tool_count;
+#endif
+    require(engine.desktop_tools_menu_.actions().size() == desktop_tool_count,
             "desktop tools menu attached");
     // 状态区按 macOS 输入法菜单的顺序：中文输入、英文候选模式；繁体、全角、标点、译文；输入方案、主题；显示工具栏与工具栏子菜单、表情面板、云剪贴板、云词库、屏幕键盘、手写、语音；设置、关于；之后才是 Linux 独有的词库…。
     {

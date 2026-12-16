@@ -918,7 +918,7 @@ impl FuzzyPinyinOptions {
     }
 }
 
-/// Quanpin autocorrect type bits (`SessionOptions::autocorrect_types`). Either of the first two also enables deletion and insertion, see `request_autocorrect_mask`.
+/// 全拼纠错类型位（`SessionOptions::autocorrect_types`）。四个位可以独立组合，旧的两个布尔开关映射见 `request_autocorrect_mask`。
 pub mod autocorrect_type {
     pub const TRANSPOSITION: u32 = 1 << 0;
     pub const NEIGHBOR: u32 = 1 << 1;
@@ -927,22 +927,44 @@ pub mod autocorrect_type {
     pub const MISSING_OR_EXTRA: u32 = DELETION | INSERTION;
 }
 
-/// The mask the quanpin dictionary runs with for a request: the two user switches, and when either is on, also missing and extra letters.
+/// 兼容旧偏好字段的掩码映射。任一旧开关打开时，漏打和多打仍按历史行为一起打开。
 pub fn request_autocorrect_mask(transposition: bool, neighbor: bool) -> u32 {
-    let legacy = if transposition {
+    let missing_or_extra = transposition || neighbor;
+    request_autocorrect_mask_with_missing_extra(
+        transposition,
+        neighbor,
+        missing_or_extra,
+        missing_or_extra,
+    )
+}
+
+/// 将四类独立偏好映射为引擎掩码。
+///
+/// 新偏好契约接入时使用此入口，旧的两个字段继续通过
+/// [`request_autocorrect_mask`] 保持原有默认和兼容行为。
+pub fn request_autocorrect_mask_with_missing_extra(
+    transposition: bool,
+    neighbor: bool,
+    missing: bool,
+    extra: bool,
+) -> u32 {
+    (if transposition {
         autocorrect_type::TRANSPOSITION
     } else {
         0
-    } | if neighbor {
+    }) | (if neighbor {
         autocorrect_type::NEIGHBOR
     } else {
         0
-    };
-    if legacy == 0 {
-        0
+    }) | (if missing {
+        autocorrect_type::DELETION
     } else {
-        legacy | autocorrect_type::MISSING_OR_EXTRA
-    }
+        0
+    }) | (if extra {
+        autocorrect_type::INSERTION
+    } else {
+        0
+    })
 }
 
 /// Neural sentence association switches. The desktop-model switch is not among them: that model runs only as the input runtime's settled reranker, which the host gates on the preference.
@@ -1091,6 +1113,8 @@ pub struct QueryRequest {
     /// 会话的「拼音纠错」开关。名字带 quanpin 是历史原因：双拼也按它决定是否给纠错整句。
     pub enable_quanpin_autocorrect_transposition: bool,
     pub enable_quanpin_autocorrect_neighbor: bool,
+    /// 宿主给全拼的精确掩码；缺省按上述两个开关维持原有漏打和多打联动。
+    pub quanpin_autocorrect_types: Option<u32>,
     pub fuzzy_pinyin: FuzzyPinyinOptions,
     /// Hand back every whole-sentence reading rather than only the best.
     pub sentence_alternatives: bool,
@@ -1117,6 +1141,17 @@ pub struct QueryRequest {
     pub touch_tuning: crate::touch::TouchTuning,
     /// False means no query at all.
     pub valid: bool,
+}
+
+impl QueryRequest {
+    pub(crate) fn quanpin_autocorrect_mask(&self) -> u32 {
+        self.quanpin_autocorrect_types.unwrap_or_else(|| {
+            request_autocorrect_mask(
+                self.enable_quanpin_autocorrect_transposition,
+                self.enable_quanpin_autocorrect_neighbor,
+            )
+        })
+    }
 }
 
 /// A key a scheme can consume. The session maps host characters onto these, so schemes never see virtual-key codes.
@@ -1783,7 +1818,43 @@ impl Default for PersonalDictionaryEntry {
 
 #[cfg(test)]
 mod tests {
-    use super::{CandidateSource, SchemeSet, SchemeType, WordItem};
+    use super::{
+        autocorrect_type, request_autocorrect_mask, request_autocorrect_mask_with_missing_extra,
+        CandidateSource, SchemeSet, SchemeType, WordItem,
+    };
+
+    #[test]
+    fn autocorrect_mask_supports_independent_missing_and_extra_bits() {
+        assert_eq!(
+            request_autocorrect_mask_with_missing_extra(false, false, true, false),
+            autocorrect_type::DELETION
+        );
+        assert_eq!(
+            request_autocorrect_mask_with_missing_extra(false, false, false, true),
+            autocorrect_type::INSERTION
+        );
+        assert_eq!(
+            request_autocorrect_mask_with_missing_extra(true, false, false, false),
+            autocorrect_type::TRANSPOSITION
+        );
+        assert_eq!(
+            request_autocorrect_mask_with_missing_extra(false, true, false, false),
+            autocorrect_type::NEIGHBOR
+        );
+    }
+
+    #[test]
+    fn legacy_autocorrect_mask_keeps_missing_and_extra_compatibility() {
+        assert_eq!(request_autocorrect_mask(false, false), 0);
+        assert_eq!(
+            request_autocorrect_mask(true, false),
+            autocorrect_type::TRANSPOSITION | autocorrect_type::MISSING_OR_EXTRA
+        );
+        assert_eq!(
+            request_autocorrect_mask(false, true),
+            autocorrect_type::NEIGHBOR | autocorrect_type::MISSING_OR_EXTRA
+        );
+    }
 
     /// 线上的来源编号按值往返；10 空着（原 `NeuralDesktop`，未发布就删了）。日文混输行（13）不属于任何谓词：上屏走整段结束组字的路，不学习，不坐在线座位。
     #[test]

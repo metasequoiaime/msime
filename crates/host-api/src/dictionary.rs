@@ -2271,7 +2271,7 @@ fn parse_hans_import(
 }
 
 /// Host options for a caller that manages the dictionary in-process rather than through the C ABI, such as the MCP server. Built from the same runtime-options document a host passes to `msime_client_create`.
-pub struct DictionaryOptions(msime_engine::host::EngineOptions);
+pub struct DictionaryOptions(msime_engine::host::EngineOptions, Option<u32>);
 
 impl DictionaryOptions {
     /// Parse a runtime-options document. The Linux desktop publishes the candidate skin catalog into the same file, and the Host API refuses that field, so it is dropped here the way the IBus and Fcitx5 hosts drop it.
@@ -2288,7 +2288,8 @@ impl DictionaryOptions {
             .preferences
             .validate()
             .map_err(|_| "invalid host options".to_owned())?;
-        Ok(Self(options.into_engine_options()))
+        let correction = crate::quanpin_autocorrect_types(&options.preferences);
+        Ok(Self(options.into_engine_options(), correction))
     }
 
     /// The Engine's user data directory, where the quiesce lease is published.
@@ -2840,7 +2841,8 @@ pub fn lookup_candidates(
             "limit must be between 1 and {MAX_LOOKUP_CANDIDATES}"
         ));
     }
-    let mut options = options.0.clone();
+    let DictionaryOptions(engine_options, correction) = options;
+    let mut options = engine_options.clone();
     if let Some(scheme) = scheme {
         options.scheme = match scheme {
             LookupScheme::Quanpin => 0,
@@ -2886,7 +2888,8 @@ pub fn lookup_candidates(
     .map_err(|_| "dictionary access unavailable")?
     .ok_or("dictionary maintenance busy")?;
     let session =
-        msime_engine::host::Session::new(&options).map_err(|_| "cannot open the dictionaries")?;
+        msime_engine::host::Session::new_with_quanpin_autocorrect_types(&options, *correction)
+            .map_err(|_| "cannot open the dictionaries")?;
     // 每页候选数用会话选项里那一份（用户偏好的每页候选数，`into_engine_options` 已经交给引擎作首屏门槛）：runtime 建立时会把自己的每页候选数交给引擎，两边要是同一个数，查到的才是用户打这串键时看到的那张表。
     let page_size =
         u8::try_from(options.first_page_rows).map_err(|_| "invalid candidate page size")?;

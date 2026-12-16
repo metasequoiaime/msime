@@ -751,7 +751,11 @@ int main(int argc, char **argv) {
               "IBus 菜单应注册默认关闭的读音开关");
       if (gnome_cantonese)
         require(seen.registered_keys == std::vector<std::string>{
-                    "InputMode", "DesktopTools/Settings", "CantoneseReading", "DesktopTools/Vocabulary"},
+                    "InputMode", "DesktopTools/Settings",
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+                    "DesktopTools/QuanpinAutocorrect",
+#endif
+                    "CantoneseReading", "DesktopTools/Vocabulary"},
                 "GNOME 紧凑菜单应把粤拼读音直接列在顶层");
       const auto compose = [&] {
         seen.candidates.clear();

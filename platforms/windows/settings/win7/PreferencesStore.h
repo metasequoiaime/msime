@@ -82,6 +82,9 @@ public:
            change.path == std::vector<std::string>{"local_modes", "symbol"} ||
            change.path == std::vector<std::string>{"local_modes", "super_jianpin_slash"} ||
            change.path == std::vector<std::string>{"fuzzy_pinyin", "seeded"} ||
+           // 旧文档缺少独立的漏打、多打开关，首次显式选择补写各自的布尔值。
+           change.path == std::vector<std::string>{"quanpin", "autocorrect_missing"} ||
+           change.path == std::vector<std::string>{"quanpin", "autocorrect_extra"} ||
            change.path == std::vector<std::string>{"quanpin_helpcode", "strict_filter"} ||
            change.path == std::vector<std::string>{"shuangpin_helpcode", "strict_filter"} ||
            change.path == std::vector<std::string>{"quanpin_helpcode", "demote_first"} ||

@@ -43,6 +43,7 @@ fn segmentation_cache_lookup_borrows_query_key() {
         CachedSegments {
             literal: Some(vec!["ni".to_owned()]),
             correction: Some(vec!["ni".to_owned()]),
+            ..CachedSegments::default()
         },
     );
     assert_eq!(
@@ -53,6 +54,23 @@ fn segmentation_cache_lookup_borrows_query_key() {
         lookup_cached_segments(&cache, "ni", CutMode::Greedy),
         Some(vec!["ni".to_owned()])
     );
+}
+
+#[test]
+fn segmentation_cache_separates_alias_correction_types() {
+    let mut cache = FifoCache::new(2);
+    for (types, reading) in [
+        (TRANSPOSITION, "hang"),
+        (autocorrect_type::INSERTION, "ang"),
+        (ALL_FOUR, "hang"),
+        (TRANSPOSITION, "hang"),
+        (autocorrect_type::INSERTION, "ang"),
+    ] {
+        assert_eq!(
+            resolve_cached_segments(&mut cache, "ahng", "", types),
+            [reading]
+        );
+    }
 }
 
 #[test]
@@ -451,21 +469,31 @@ fn correction_aliases_are_disabled_with_all_autocorrect_switches_off() {
         .insert("shang", "上", 200);
     let mut dictionary = QuanpinDictionary::new(&fixture.paths);
 
-    // 纠错开启时，自动切分别名（on->ong、ahng->hang）照旧生效并打标。
-    let enabled = query(&mut dictionary, "siton", "", BOTH);
+    // 出厂选项同时启用四类。直接给词典传 BOTH 时只允许乱序和邻键。
+    let product = crate::types::request_autocorrect_mask(true, true);
+    let enabled = query(&mut dictionary, "siton", "", product);
     assert_eq!(enabled[0].word, "斯通");
     assert_eq!(enabled[0].pinyin, "si'tong");
     assert_eq!(enabled[0].corrected_from, "siton");
-    let enabled = query(&mut dictionary, "xiton", "", BOTH);
+    let enabled = query(&mut dictionary, "xiton", "", product);
     assert_eq!(enabled[0].word, "系统");
     assert_eq!(enabled[0].pinyin, "xi'tong");
     assert_eq!(enabled[0].corrected_from, "xiton");
-    let enabled = query(&mut dictionary, "zhonguo", "", BOTH);
+    let enabled = query(&mut dictionary, "zhonguo", "", product);
     assert_eq!(enabled[0].word, "中国");
     assert_eq!(enabled[0].corrected_from, "zhonguo");
-    let enabled = query(&mut dictionary, "sahng", "", BOTH);
+    let enabled = query(&mut dictionary, "sahng", "", product);
     assert_eq!(enabled[0].word, "上");
     assert_eq!(enabled[0].corrected_from, "sahng");
+
+    let transposition_and_neighbor = query(&mut dictionary, "siton", "", BOTH);
+    assert_eq!(dictionary.pinyin_segmentation, "si'ton");
+    assert!(transposition_and_neighbor
+        .iter()
+        .all(|item| item.corrected_from.is_empty()));
+    let transposition_and_neighbor = query(&mut dictionary, "zhonguo", "", BOTH);
+    assert!(!contains(&transposition_and_neighbor, "中国"));
+    assert_eq!(dictionary.pinyin_segmentation, "zhon'guo");
 
     // 纠错全关时，自动切分改为字面切分：siton/xiton 仅按字面前缀 si'ton/xi'ton 匹配且不标纠错，zhonguo/sahng 不再命中纠错别名。
     for fuzzy in [
@@ -512,7 +540,7 @@ fn correction_aliases_are_disabled_with_all_autocorrect_switches_off() {
     let disabled_first = query(&mut fresh_dictionary, "zhonguo", "", NONE);
     assert!(!contains(&disabled_first, "中国"));
     assert_eq!(fresh_dictionary.pinyin_segmentation, "zhon'guo");
-    let enabled_after = query(&mut fresh_dictionary, "zhonguo", "", BOTH);
+    let enabled_after = query(&mut fresh_dictionary, "zhonguo", "", product);
     assert_eq!(enabled_after[0].word, "中国");
     assert_eq!(enabled_after[0].corrected_from, "zhonguo");
     assert_eq!(fresh_dictionary.pinyin_segmentation, "zhong'guo");
