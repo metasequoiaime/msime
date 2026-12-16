@@ -2,7 +2,25 @@ import { useId, type ReactNode } from "react";
 import * as account from "./account-style";
 import { ActionButton } from "../core/action-button";
 import { ChevronGlyph } from "../core/chevron-glyph";
-import { formatZhDate } from "../core/format-date";
+import { useSettingsText, type SettingsText } from "../settings/settings-language";
+
+const englishProviderNames = new Map([
+  ["apple", "Apple"],
+  ["google", "Google"],
+  ["huawei", "HUAWEI ID"],
+  ["email", "Email"],
+  ["phone", "Phone"],
+  ["sms", "Phone"],
+]);
+
+export function accountProviderLabel(
+  provider: string,
+  label: string | undefined,
+  text: SettingsText,
+): string {
+  const name = label ?? provider;
+  return text(name, englishProviderNames.get(provider) ?? name);
+}
 
 export interface AccountIdentityDetailsProps {
   user: {
@@ -24,34 +42,40 @@ export function AccountIdentityDetails({
   copied = false,
   onCopy,
 }: AccountIdentityDetailsProps) {
+  const text = useSettingsText();
+  const createdAt = new Date(user.createdAt);
+  const joined = Number.isNaN(createdAt.getTime())
+    ? ""
+    : createdAt.toLocaleDateString(text("zh-CN", "en"));
   return (
     <dl className={account.details}>
       <div>
-        <dt>账号 ID</dt>
+        <dt>{text("账号 ID", "Account ID")}</dt>
         <dd>
           <ActionButton
             action={onCopy}
             className={account.copyId}
-            label={copied ? "已复制" : `#${user.id.slice(0, 6).toUpperCase()}`}
+            label={copied ? text("已复制", "Copied") : `#${user.id.slice(0, 6).toUpperCase()}`}
           />
         </dd>
       </div>
       {user.email && (
         <div>
-          <dt>邮箱</dt>
+          <dt>{text("邮箱", "Email")}</dt>
           <dd>{user.email}</dd>
         </div>
       )}
       <div>
-        <dt>登录方式</dt>
+        <dt>{text("登录方式", "Sign-in methods")}</dt>
         <dd>
-          {providers.map((provider) => providerNames[provider] ?? provider).join("、") ||
-            "正在读取"}
+          {providers
+            .map((provider) => accountProviderLabel(provider, providerNames[provider], text))
+            .join(text("、", ", ")) || text("正在读取", "Loading")}
         </dd>
       </div>
       <div>
-        <dt>加入水杉</dt>
-        <dd>{formatZhDate(user.createdAt)}</dd>
+        <dt>{text("加入水杉", "Joined Metasequoia")}</dt>
+        <dd>{joined}</dd>
       </div>
     </dl>
   );
@@ -141,28 +165,39 @@ export function AccountIdentityRows({
   onRename,
   onCopyId,
 }: AccountIdentityRowsProps) {
+  const text = useSettingsText();
   return (
     <>
-      <ProfileGroup title="账号">
+      <ProfileGroup title={text("账号", "Account")}>
         <ProfileRow
-          label="昵称"
+          label={text("昵称", "Nickname")}
           value={name}
-          ariaLabel={`昵称，${name}`}
+          ariaLabel={text(`昵称，${name}`, `Nickname, ${name}`)}
           disabled={disabled}
           onClick={onRename}
         />
         <ProfileRow
-          label="水杉 ID"
+          label={text("水杉 ID", "Metasequoia ID")}
           value={user.id}
-          ariaLabel={`复制水杉 ID，${user.id}`}
+          ariaLabel={text(`复制水杉 ID，${user.id}`, `Copy Metasequoia ID, ${user.id}`)}
           onClick={onCopyId}
         />
-        {user.email && <ProfileRow label="邮箱" value={user.email} />}
+        {user.email && <ProfileRow label={text("邮箱", "Email")} value={user.email} />}
       </ProfileGroup>
       {providers && providers.length > 0 && (
-        <ProfileGroup title="登录方式" footer="关联后可以用任意一种方式登录同一个账号">
+        <ProfileGroup
+          title={text("登录方式", "Sign-in methods")}
+          footer={text(
+            "关联后可以用任意一种方式登录同一个账号",
+            "Use any linked method to sign in to this account.",
+          )}
+        >
           {providers.map((provider) => (
-            <ProfileRow key={provider} label={providerNames[provider] ?? provider} value="已关联" />
+            <ProfileRow
+              key={provider}
+              label={accountProviderLabel(provider, providerNames[provider], text)}
+              value={text("已关联", "Linked")}
+            />
           ))}
         </ProfileGroup>
       )}

@@ -2,6 +2,9 @@ import { utf8ByteLength } from "../core/text";
 import { bytesToBase64 } from "../core/base64";
 export { bytesToBase64 } from "../core/base64";
 import { dictionaryFileSizeLabel } from "./dictionary-size";
+import type { SettingsText } from "../settings/settings-language";
+
+const chineseText: SettingsText = (chinese) => chinese;
 
 // Dictionary exports in the wild are not all UTF-8: Windows tools still write
 // UTF-16 with a BOM and GB18030. Ported from the shipped settings page so an
@@ -46,9 +49,15 @@ export const UNBATCHED_DICTIONARY_FILE_BYTES = 1_048_576;
 export async function readDictionaryFile(
   file: File,
   maxBytes: number = MAX_DICTIONARY_FILE_BYTES,
+  text: SettingsText = chineseText,
 ): Promise<string> {
   if (file.size > maxBytes)
-    throw new Error(`文件不能超过 ${dictionaryFileSizeLabel(maxBytes)}，请拆分后分别导入。`);
+    throw new Error(
+      text(
+        `文件不能超过 ${dictionaryFileSizeLabel(maxBytes)}，请拆分后分别导入。`,
+        `The file must be at most ${dictionaryFileSizeLabel(maxBytes)}. Split it and import each part separately.`,
+      ),
+    );
   return decodeDictionaryBytes(new Uint8Array(await file.arrayBuffer()));
 }
 
@@ -97,9 +106,15 @@ export function leadingImportRows(text: string): { text: string; cut: boolean } 
 export async function readScelFile(
   file: Blob,
   maxBytes: number = MAX_SCEL_FILE_BYTES,
+  text: SettingsText = chineseText,
 ): Promise<string> {
   if (file.size > maxBytes)
-    throw new Error(`细胞词库不能超过 ${dictionaryFileSizeLabel(maxBytes)}。`);
+    throw new Error(
+      text(
+        `细胞词库不能超过 ${dictionaryFileSizeLabel(maxBytes)}。`,
+        `The .scel file must be at most ${dictionaryFileSizeLabel(maxBytes)}.`,
+      ),
+    );
   return bytesToBase64(new Uint8Array(await file.arrayBuffer()));
 }
 
@@ -124,32 +139,47 @@ function personalEntryIdentity(entry: PersonalDictionaryImportEntry): string {
   return `${entry.kind}:${utf8ByteLength(entry.key)}:${entry.key}${entry.value}`;
 }
 
-/** Parse the Apple-compatible bounded personal dictionary envelope before previewing it. */
-export function parsePersonalDictionaryImport(text: string): PersonalDictionaryImportEntry[] {
-  if (utf8ByteLength(text) > 1_048_576) throw new Error("文件不能超过 1 MB。");
+/** 校验 Apple 兼容词库的 JSON 内容，再交给设置页预览。 */
+export function parsePersonalDictionaryImport(
+  contents: string,
+  text: SettingsText = chineseText,
+): PersonalDictionaryImportEntry[] {
+  if (utf8ByteLength(contents) > 1_048_576)
+    throw new Error(text("文件不能超过 1 MB。", "The file must be at most 1 MB."));
+  const formatError = text(
+    "文件格式不支持，请按示例 JSON 文件填写。",
+    "Unsupported file format. Follow the example JSON file.",
+  );
   let file: unknown;
   try {
-    file = JSON.parse(text);
+    file = JSON.parse(contents);
   } catch {
-    throw new Error("文件格式不支持，请按示例 JSON 文件填写。");
+    throw new Error(formatError);
   }
-  if (!file || typeof file !== "object" || Array.isArray(file))
-    throw new Error("文件格式不支持，请按示例 JSON 文件填写。");
+  if (!file || typeof file !== "object" || Array.isArray(file)) throw new Error(formatError);
   const envelope = file as { format?: unknown; version?: unknown; entries?: unknown };
   if (
     envelope.format !== "msime-personal-dictionary" ||
     envelope.version !== 1 ||
     !Array.isArray(envelope.entries)
   ) {
-    throw new Error("文件格式不支持，请按示例 JSON 文件填写。");
+    throw new Error(formatError);
   }
   if (envelope.entries.length < 1 || envelope.entries.length > 128) {
-    throw new Error("每次导入需要 1–128 条词条，请将较大的词库拆分后导入。");
+    throw new Error(
+      text(
+        "每次导入需要 1–128 条词条，请将较大的词库拆分后导入。",
+        "Import 1–128 entries at a time. Split larger dictionaries before importing.",
+      ),
+    );
   }
   const identities = new Set<string>();
   const entries = envelope.entries.map((raw, index): PersonalDictionaryImportEntry => {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw))
-      throw new Error(`第 ${index + 1} 条：词条格式无效。`);
+    const entryFormatError = text(
+      `第 ${index + 1} 条：词条格式无效。`,
+      `Entry ${index + 1} has an invalid format.`,
+    );
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(entryFormatError);
     const value = raw as Record<string, unknown>;
     const kind = value.kind;
     const key = value.key;
@@ -163,7 +193,7 @@ export function parsePersonalDictionaryImport(text: string): PersonalDictionaryI
       !Number.isSafeInteger(weight) ||
       (weight as number) < 0
     ) {
-      throw new Error(`第 ${index + 1} 条：词条格式无效。`);
+      throw new Error(entryFormatError);
     }
     const normalizedKey =
       kind === "pinyin"
@@ -198,11 +228,21 @@ export function parsePersonalDictionaryImport(text: string): PersonalDictionaryI
       (weight as number) < 1 ||
       (weight as number) > 100_000_000
     ) {
-      throw new Error(`第 ${index + 1} 条：词条内容不符合输入引擎规则。`);
+      throw new Error(
+        text(
+          `第 ${index + 1} 条：词条内容不符合输入引擎规则。`,
+          `Entry ${index + 1} does not meet the dictionary rules.`,
+        ),
+      );
     }
     const identity = personalEntryIdentity(entry);
     if (identities.has(identity))
-      throw new Error(`第 ${index + 1} 条与前面的词条重复，请删除重复项后重试。`);
+      throw new Error(
+        text(
+          `第 ${index + 1} 条与前面的词条重复，请删除重复项后重试。`,
+          `Entry ${index + 1} duplicates an earlier entry. Remove the duplicate and try again.`,
+        ),
+      );
     identities.add(identity);
     return entry;
   });
@@ -265,7 +305,20 @@ export type DictionaryEntry = {
 };
 
 /// 查询结果分页状态；首屏空结果与翻页到末尾分别说明。
-export function dictionaryPageStatus(offset: number, count: number, hasMore: boolean): string {
-  if (!count) return offset === 0 ? "未找到匹配词条" : "没有更多结果";
-  return `第 ${offset + 1}–${offset + count} 条${hasMore ? "，后面还有结果" : ""}`;
+export function dictionaryPageStatus(
+  offset: number,
+  count: number,
+  hasMore: boolean,
+  text: SettingsText = chineseText,
+): string {
+  if (!count)
+    return offset === 0
+      ? text("未找到匹配词条", "No matching entries")
+      : text("没有更多结果", "No more results");
+  const range = `${offset + 1}–${offset + count}`;
+  const englishRange = count === 1 ? `Entry ${offset + 1}` : `Entries ${range}`;
+  return text(
+    `第 ${range} 条${hasMore ? "，后面还有结果" : ""}`,
+    `${englishRange}${hasMore ? " · More results available" : ""}`,
+  );
 }

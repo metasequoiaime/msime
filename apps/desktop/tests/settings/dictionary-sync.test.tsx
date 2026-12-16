@@ -703,6 +703,78 @@ test("waiting devices are listed once and approved after comparing codes", async
   );
 });
 
+test.each([true, false])("鸿蒙词库同步翻译连接和审批（手机=%s）", async (mobile) => {
+  const endpoint = "https://updated.example.test/dav";
+  let rejectProbe: (reason: unknown) => void = () => {};
+  const host = syncHost({
+    probe: () =>
+      new Promise((_resolve, reject) => {
+        rejectProbe = reject;
+      }),
+  });
+  const client: SettingsClient = {
+    host: testHost({ platform: "harmony", mobile_settings: mobile }),
+    load: vi.fn().mockResolvedValue(snapshot({ ...base, dictionary_sync_webdav: WEBDAV })),
+    save: vi.fn(),
+    dictionary: {
+      list: vi.fn().mockResolvedValue({ entries: [], has_more: false }),
+      edit: vi.fn(),
+    },
+    dictionarySync: host,
+  };
+  const view = (language: "zh-CN" | "en") => (
+    <SettingsPage initialPage="dictionary" client={client} language={language} />
+  );
+  const { rerender } = render(view("en"));
+  await settingsFormReady();
+  if (!mobile) {
+    const tabs = screen.getByRole("tablist", { name: "Dictionary settings categories" });
+    fireEvent.click(within(tabs).getByRole("tab", { name: "Manage dictionaries" }));
+  }
+  expect(await screen.findByRole("heading", { name: "Dictionary sync" })).toBeDefined();
+  const address = screen.getByRole("textbox", { name: "Dictionary sync server URL" });
+  fireEvent.change(address, { target: { value: "http://updated.example.test/dav" } });
+  expect(screen.getByText(/The server must use HTTPS/)).toBeDefined();
+  fireEvent.change(address, { target: { value: endpoint } });
+  fireEvent.click(screen.getByRole("button", { name: "Test dictionary sync connection" }));
+  await screen.findByText("Testing connection…");
+  await waitFor(() =>
+    expect(host.request).toHaveBeenCalledWith({
+      operation: "probe",
+      ...WEBDAV,
+      url: endpoint,
+    }),
+  );
+
+  const initialLoads = vi.mocked(client.load).mock.calls.length;
+  rerender(view("zh-CN"));
+  expect(screen.getByText("正在测试连接……")).toBeDefined();
+  await act(async () => rejectProbe({ code: "dictionary_sync_unsupported" }));
+  expect(await screen.findByText(/不支持词库同步需要的文件操作/)).toBeDefined();
+  rerender(view("en"));
+  expect(screen.getByText(/does not support exclusive file creation/)).toBeDefined();
+  expect(
+    (screen.getByRole("textbox", { name: "Dictionary sync server URL" }) as HTMLInputElement).value,
+  ).toBe(endpoint);
+  expect((screen.getByLabelText("Dictionary sync app password") as HTMLInputElement).value).toBe(
+    "",
+  );
+  expect(vi.mocked(client.load)).toHaveBeenCalledTimes(initialLoads);
+  expect(client.save).not.toHaveBeenCalled();
+  expect(operations(host.request).filter((op) => op === "probe")).toHaveLength(1);
+
+  expect(screen.getByLabelText("Verification code for 客厅的平板").textContent).toBe(OTHER_CODE);
+  fireEvent.click(screen.getByRole("button", { name: "Approve 客厅的平板" }));
+  await waitFor(() =>
+    expect(host.request).toHaveBeenCalledWith({ operation: "approve", device_id: OTHER_ID }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Stop sync" }));
+  const confirm = await screen.findByRole("alertdialog", { name: "Stop dictionary sync" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(client.save).not.toHaveBeenCalled();
+});
+
 test("removing a device asks first and rewrites the shared dictionary", async () => {
   const approved = {
     ...DEVICES,

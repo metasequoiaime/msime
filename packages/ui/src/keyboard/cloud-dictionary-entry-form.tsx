@@ -1,5 +1,6 @@
 import * as cloud from "./cloud-panel-style";
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "../settings/settings-language";
 
 export interface CloudDictionaryEntryFormValue {
   code: string;
@@ -23,10 +24,11 @@ export function CloudDictionaryEntryForm({
   onSave,
   onCancel,
 }: CloudDictionaryEntryFormProps) {
+  const text = useSettingsText();
   return (
     <div className={cloud.dictionaryForm}>
       <label className={cloud.dictionaryField}>
-        编码
+        {text("编码", "Code")}
         <input
           className={cloud.dictionaryInput}
           disabled={busy}
@@ -35,7 +37,7 @@ export function CloudDictionaryEntryForm({
         />
       </label>
       <label className={cloud.dictionaryWordField}>
-        词条
+        {text("词条", "Entry")}
         <input
           className={cloud.dictionaryInput}
           disabled={busy}
@@ -44,7 +46,7 @@ export function CloudDictionaryEntryForm({
         />
       </label>
       <label className={cloud.dictionaryField}>
-        权重
+        {text("权重", "Weight")}
         <input
           className={cloud.dictionaryInput}
           disabled={busy}
@@ -54,8 +56,13 @@ export function CloudDictionaryEntryForm({
           onChange={(event) => onChange({ weight: Number(event.target.value) })}
         />
       </label>
-      <ActionButton action={onSave} disabled={busy} label="保存" />
-      <ActionButton action={onCancel} className="secondary" disabled={busy} label="取消" />
+      <ActionButton action={onSave} disabled={busy} label={text("保存", "Save")} />
+      <ActionButton
+        action={onCancel}
+        className="secondary"
+        disabled={busy}
+        label={text("取消", "Cancel")}
+      />
     </div>
   );
 }

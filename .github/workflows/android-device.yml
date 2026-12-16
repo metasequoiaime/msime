@@ -232,6 +232,19 @@ jobs:
           name: android-device-api${{ matrix.api }}-clipboard-selection
           path: target/android/clipboard-selection/
           if-no-files-found: ignore
+      - name: Collect synthetic clipboard history frames
+        if: always() && matrix.smoke == '--clipboard-large-history' && env.SERIAL != ''
+        run: |
+          mkdir -p target/android/clipboard-large-history
+          for frame in first last; do
+            "$ANDROID_SDK_ROOT/platform-tools/adb" -s "$SERIAL" pull "/data/local/tmp/msime-clipboard-large-history-$frame.png" "target/android/clipboard-large-history/$frame.png" || true
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.smoke == '--clipboard-large-history'
+        with:
+          name: android-device-api${{ matrix.api }}-clipboard-large-history
+          path: target/android/clipboard-large-history/
+          if-no-files-found: ignore
 
       - name: Collect synthetic theme result
         if: always() && (matrix.smoke == '--theme' || matrix.smoke == '--release') && env.SERIAL != ''

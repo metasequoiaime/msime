@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAsyncActionRunner } from "../core/use-async-action";
+import { useLatestRef } from "../core/use-latest-ref";
 import { useAsyncGeneration } from "../settings/use-async-generation";
+import { useSettingsText } from "../settings/settings-language";
 import type { DictionaryClient } from "./dictionary-contracts";
 import {
   collectionFailureMessage,
@@ -26,9 +28,11 @@ export function useDictionaryCollectionsState({
   onNotice,
 }: UseDictionaryCollectionsStateOptions) {
   const [view, setView] = useState<DictionaryCollectionsView | null>(null);
-  const [loadFailure, setLoadFailure] = useState("");
+  const [loadError, setLoadError] = useState<{ error: unknown } | null>(null);
   const [builtinCount, setBuiltinCount] = useState<number | null>(null);
   const [cantoneseCount, setCantoneseCount] = useState<number | null>(null);
+  const text = useSettingsText();
+  const currentText = useLatestRef(text);
   const reportFailure = useCallback(
     (message: string) => {
       if (message) onNotice(message);
@@ -63,10 +67,9 @@ export function useDictionaryCollectionsState({
       const next = flush ? await collections.flush() : await collections.load();
       if (!mounted.current || current !== reloadGeneration.current) return;
       setView(next);
-      setLoadFailure("");
+      setLoadError(null);
     } catch (error) {
-      if (mounted.current && current === reloadGeneration.current)
-        setLoadFailure(collectionFailureMessage(error));
+      if (mounted.current && current === reloadGeneration.current) setLoadError({ error });
     }
   };
   // 关闭社区图库后读回新安装的词库，图库打开期间不自动刷新列表。
@@ -97,7 +100,7 @@ export function useDictionaryCollectionsState({
         if (done) onNotice(typeof done === "function" ? done() : done);
       },
       {
-        formatError: collectionFailureMessage,
+        formatError: (error) => collectionFailureMessage(error, currentText.current),
         onError: () => {
           if (collections) void reload(false);
         },
@@ -106,6 +109,7 @@ export function useDictionaryCollectionsState({
     return isCurrentOwner() ? next : undefined;
   };
 
+  const loadFailure = loadError ? collectionFailureMessage(loadError.error, text) : "";
   return { view, loadFailure, builtinCount, cantoneseCount, busy, run, captureOwner };
 }
 

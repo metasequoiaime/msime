@@ -207,7 +207,7 @@ impl KeyGrid {
         }
     }
 
-    /// 字母所在键的组码；14／18 键的全拼和双拼另收大写字母，标记精确输入（见 `takes_exact_letters`）。字母双拼网格的分号归入 L，九键双拼不按字母归组。
+    /// 字母所在键的组码；全拼九键、14／18 键的全拼和双拼另收大写字母，标记精确输入（见 `takes_exact_letters`）。字母双拼网格的分号归入 L，九键双拼不按字母归组。
     pub fn code_of(self, letter: u8) -> Option<u8> {
         if self.takes_exact_letters() && letter.is_ascii_uppercase() {
             return Some(letter);
@@ -232,7 +232,8 @@ impl KeyGrid {
     pub(crate) fn takes_exact_letters(self) -> bool {
         matches!(
             self,
-            Self::FourteenKey
+            Self::NineKey
+                | Self::FourteenKey
                 | Self::EighteenKey
                 | Self::FourteenKeyShuangpin(_)
                 | Self::EighteenKeyShuangpin(_)
@@ -1204,7 +1205,7 @@ impl NineKeySession {
                     return self.finish(0);
                 }
                 let mut raw = std::mem::take(&mut self.digits);
-                // 精确字母的大写只是字母双拼网格的内部标记，兜底上屏仍是小写字母。
+                // 精确字母的大写只是网格的内部标记，兜底上屏仍是小写字母。
                 if self.grid.takes_exact_letters() {
                     raw.make_ascii_lowercase();
                 }
@@ -2311,7 +2312,10 @@ impl NineKeySession {
         };
         let table = self.grid.spelling_table();
         let letters = self.grid.letters(digit);
-        let raw_key = !self.precise() && self.locked.is_empty() && self.grid.offers_raw_key();
+        let raw_key = digit.is_ascii_digit()
+            && !self.precise()
+            && self.locked.is_empty()
+            && self.grid.offers_raw_key();
         self.spellings.reserve(letters.len() + usize::from(raw_key));
         for letter in letters
             .bytes()
@@ -2338,7 +2342,7 @@ impl NineKeySession {
             .filter(|&letter| table.starts_syllable(letter))
             .map(|letter| char::from(letter.to_ascii_uppercase()).to_string())
             .collect();
-        if self.locked.is_empty() && self.grid.offers_raw_key() {
+        if digit.is_ascii_digit() && self.locked.is_empty() && self.grid.offers_raw_key() {
             choices.push(char::from(digit).to_string());
         }
         choices
@@ -9553,10 +9557,9 @@ CREATE TABLE tbl_2_y(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl
                 let code = grid.code_of(letter).unwrap();
                 assert!(grid.letters(code).as_bytes().contains(&letter));
             }
-            // 九键不收大写；14／18 键全拼的大写是精确字母，见 `grid_exact`。
-            let exact = grid != KeyGrid::NineKey;
-            assert_eq!(grid.code_of(b'A'), exact.then_some(b'A'));
-            assert_eq!(grid.is_code(b'A'), exact);
+            // 全拼网格的大写是精确字母，见 `grid_exact`。
+            assert_eq!(grid.code_of(b'A'), Some(b'A'));
+            assert!(grid.is_code(b'A'));
             assert_eq!(grid.code_of(b'\''), None);
             assert!(!grid.is_code(b'\'') && !grid.is_code(b'1'));
         }

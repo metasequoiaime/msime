@@ -16,6 +16,10 @@ import {
   type PluginPreferences,
 } from "@msime/ui";
 import { draftFromPack } from "../../../../packages/ui/src/settings/plugin-editor-model";
+import {
+  SettingsLanguageContext,
+  type SettingsLanguage,
+} from "../../../../packages/ui/src/settings/settings-language";
 
 afterEach(() => {
   cleanup();
@@ -115,11 +119,13 @@ function mount(
   client: PluginClient,
   {
     platform,
+    language = "zh-CN",
     preferences = defaultPluginPreferences,
     confirm = vi.fn(async () => true),
     quickPhraseMode = true,
   }: {
     platform?: string;
+    language?: SettingsLanguage;
     preferences?: PluginPreferences;
     confirm?: (request: unknown) => Promise<boolean>;
     quickPhraseMode?: boolean;
@@ -127,22 +133,24 @@ function mount(
 ) {
   const onError = vi.fn();
   render(
-    <PluginsSection
-      platform={platform}
-      client={client}
-      preferences={preferences}
-      keySound
-      music
-      triggers
-      quickPhraseMode={quickPhraseMode}
-      commandMode
-      wordbookPacks
-      symbolSetPacks
-      active
-      onChange={vi.fn()}
-      onError={onError}
-      confirm={confirm}
-    />,
+    <SettingsLanguageContext.Provider value={language}>
+      <PluginsSection
+        platform={platform}
+        client={client}
+        preferences={preferences}
+        keySound
+        music
+        triggers
+        quickPhraseMode={quickPhraseMode}
+        commandMode
+        wordbookPacks
+        symbolSetPacks
+        active
+        onChange={vi.fn()}
+        onError={onError}
+        confirm={confirm}
+      />
+    </SettingsLanguageContext.Provider>,
   );
   return { onError, confirm };
 }
@@ -157,6 +165,49 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
 const saveButton = () => screen.getByRole("button", { name: /^(保存并安装|保存修改)$/ });
+
+test("英语词书编辑器保留批量校验和保存重试的原始内容", async () => {
+  const client = editorClient();
+  const save = vi.mocked(client.saveAuthoredPack!);
+  save.mockRejectedValueOnce({ code: "plugin_storage" });
+  mount(client, { language: "en", platform: "harmony" });
+  fireEvent.click(await screen.findByRole("button", { name: "New plugin" }));
+  fireEvent.click(screen.getByRole("button", { name: "Vocabulary book" }));
+  type("Plugin name", " Example vocabulary ");
+  type("Entries to add", "one");
+  const add = screen.getByRole("button", { name: "Add to list" });
+  fireEvent.click(add);
+  expect(screen.getByText(/On line 1, enter the word/)).toBeTruthy();
+  expect(save).not.toHaveBeenCalled();
+
+  type("Entries to add", "one\t/wʌn/\texample number");
+  fireEvent.click(add);
+  const submit = screen.getByRole("button", { name: "Save and install" });
+  fireEvent.click(submit);
+  await screen.findByText(
+    "The plugin folder is unavailable. Check permissions for the data folder.",
+  );
+  expect(screen.getByLabelText("Word 1")).toHaveProperty("value", "one");
+  fireEvent.click(submit);
+  await screen.findByRole("heading", { name: "Example vocabulary" });
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(save).toHaveBeenLastCalledWith(
+    {
+      kind: "wordbook",
+      id: null,
+      name: "Example vocabulary",
+      version: "1.0.0",
+      license: "CC0-1.0",
+      author: null,
+      description: null,
+      words: [{ word: "one", phonetic: "/wʌn/", gloss: "example number" }],
+    },
+    false,
+  );
+  expect(screen.getByRole("status").textContent).toContain(
+    "This book is available in Vocabulary Practice.",
+  );
+});
 
 test("新建短语表：填好后保存并安装，打开它的详情并提醒还要启用和打开 K 模式", async () => {
   const client = editorClient();

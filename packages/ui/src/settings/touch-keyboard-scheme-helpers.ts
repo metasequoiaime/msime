@@ -81,9 +81,19 @@ const wubiProfileTitles: Record<WubiProfile, string> = {
   wubixsj: "新世纪五笔",
 };
 
+const englishWubiProfileTitles: Record<WubiProfile, string> = {
+  wubi86: "Wubi 86",
+  wubi98: "Wubi 98",
+  wubixsj: "New Century Wubi",
+};
+
 /** 五笔触屏方案的标题：只有一个五笔键盘，标题跟随 `wubi_profile`；不认识的值按 86。 */
-export function wubiProfileTitle(profile: Preferences["wubi_profile"]): string {
-  return wubiProfileTitles[knownWubiProfile(profile)];
+export function wubiProfileTitle(
+  profile: Preferences["wubi_profile"],
+  language: SettingsLanguage = "zh-CN",
+): string {
+  const known = knownWubiProfile(profile);
+  return language === "en" ? englishWubiProfileTitles[known] : wubiProfileTitles[known];
 }
 
 export function touchKeyboardSchemeOptionTitle(
@@ -129,12 +139,7 @@ export function touchKeyboardSchemeTitle(
   language: SettingsLanguage = "zh-CN",
 ): string {
   const title = (scheme: TouchKeyboardScheme) => touchKeyboardSchemeOptionTitle(scheme, language);
-  const wubi = () =>
-    language === "en"
-      ? { wubi86: "Wubi 86", wubi98: "Wubi 98", wubixsj: "New Century Wubi" }[
-          knownWubiProfile(preferences.wubi_profile)
-        ]
-      : wubiProfileTitle(preferences.wubi_profile);
+  const wubi = () => wubiProfileTitle(preferences.wubi_profile, language);
   const selected = preferences.touch_keyboard_schemes?.selected;
   if (selected === "wubi") return wubi();
   if (selected) return title(selected);

@@ -76,6 +76,86 @@ describe("describeImportResult", () => {
   });
 });
 
+test("英语鸿蒙二合一导入导出使用原文件内容、格式和个人队列", async () => {
+  const pinyinRow = { kind: "pinyin" as const, key: "he'cheng", value: "合成", weight: 9 };
+  const rows = `${pinyinRow.value}\t${pinyinRow.key}\t${pinyinRow.weight}\n`;
+  const importFile = vi.fn().mockResolvedValue({
+    applied: 1,
+    failed: 1,
+    first_failures: [{ line: 2, issue: "rejected" }],
+  });
+  const importPersonal = vi.fn().mockResolvedValue({ queued: true, pending_count: 1 });
+  const exportFile = vi.fn().mockResolvedValue({ text: rows, has_more: false });
+  const saveExport = vi.fn().mockResolvedValueOnce(null).mockResolvedValue("/synthetic/book.txt");
+  const list = vi.fn(async (_offset: number, _limit: number, kind?: string) => ({
+    entries: kind === "pinyin" ? [pinyinRow] : [],
+    has_more: false,
+  }));
+  const client = {
+    host: testHost({ platform: "harmony", mobile_settings: false, panel_windows: true }),
+    load: async () => snapshot,
+    save: vi.fn(),
+    saveExport,
+    dictionary: { list, edit: vi.fn(), import: importFile, importPersonal, export: exportFile },
+  };
+  render(<SettingsPage client={client} initialPage="dictionary" language="en" />);
+  fireEvent.click(await screen.findByRole("tab", { name: "Manage dictionaries" }));
+  const transfer = within(screen.getByRole("region", { name: "Import and export" }));
+  fireEvent.change(transfer.getByRole("combobox", { name: "Personal dictionary type" }), {
+    target: { value: "pinyin" },
+  });
+  const file = new File([rows], "sample.dict.yaml", { type: "text/yaml" });
+  fireEvent.change(transfer.getByLabelText("Import", { exact: true }), {
+    target: { files: [file] },
+  });
+  expect(
+    await screen.findByText(/Imported into Pinyin\. Entries applied: 1.*First affected rows: 2\./),
+  ).toBeTruthy();
+  expect(importFile).toHaveBeenCalledExactlyOnceWith(
+    "pinyin",
+    "rime",
+    rows,
+    expect.stringMatching(/^ui-import/),
+  );
+  expect(transfer.getByRole("combobox", { name: "Local dictionary file format" })).toHaveProperty(
+    "value",
+    "rime",
+  );
+
+  const selectedExport = transfer.getByRole("button", { name: "Export selected dictionary" });
+  fireEvent.click(selectedExport);
+  await screen.findByText("Export canceled.");
+  expect(exportFile).toHaveBeenCalledWith("pinyin", "standard", 0, 1000);
+  expect(saveExport).toHaveBeenNthCalledWith(
+    1,
+    "metasequoia-pinyin-personal-dictionary.txt",
+    `\ufeff${rows}`,
+  );
+  fireEvent.click(transfer.getByRole("button", { name: "Export all" }));
+  await screen.findByText("Exported all personal entries: 1. Saved to /synthetic/book.txt.");
+  expect(saveExport).toHaveBeenNthCalledWith(
+    2,
+    "metasequoia-personal-dictionaries.txt",
+    `# 类别\t编码\t词条\t权重\n拼音\t${pinyinRow.key}\t${pinyinRow.value}\t9\n`,
+  );
+
+  const personal = within(transfer.getByRole("group", { name: "Personal dictionary file" }));
+  const input = personal.getByLabelText("Choose personal dictionary JSON file");
+  fireEvent.change(input, { target: { files: [new File(["{"], "invalid.json")] } });
+  await personal.findByText("Unsupported file format. Follow the example JSON file.");
+  const payload = { format: "msime-personal-dictionary", version: 1, entries: [pinyinRow] };
+  fireEvent.change(input, {
+    target: { files: [new File([JSON.stringify(payload)], "personal.json")] },
+  });
+  await personal.findByText("Validated entries: 1 (Pinyin 1). Confirm to queue them for sync.");
+  fireEvent.click(personal.getByRole("button", { name: "Confirm import" }));
+  await personal.findByText("Queued entries: 1. Total pending sync: 1.");
+  expect(importPersonal).toHaveBeenCalledExactlyOnceWith(
+    JSON.stringify(payload),
+    expect.stringMatching(/^ui-personal-import-/),
+  );
+});
+
 async function openDictionaryPage(dictionary: Record<string, unknown>, kind?: string) {
   render(
     <SettingsPage
