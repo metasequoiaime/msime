@@ -147,6 +147,35 @@ pub unsafe extern "C" fn msime_client_convert_to_traditional(
     CString::new(converted).map_or(std::ptr::null_mut(), CString::into_raw)
 }
 
+/// 按明确的界面地区转换简体文案：0 简体、1 台湾、2 香港。
+/// # Safety
+/// `text` 指向 `length` 个可读字节。调用方以 `msime_client_string_free` 释放结果。
+#[no_mangle]
+pub unsafe extern "C" fn msime_client_convert_ui_chinese(
+    text: *const u8,
+    length: usize,
+    variant: u32,
+) -> *mut c_char {
+    use msime_client_core::chinese_conversion::{convert_ui_chinese, UiChineseVariant};
+
+    if text.is_null() || length > MAX_TRADITIONAL_CONVERSION_BYTES {
+        return std::ptr::null_mut();
+    }
+    let variant = match variant {
+        0 => UiChineseVariant::Simplified,
+        1 => UiChineseVariant::Taiwan,
+        2 => UiChineseVariant::HongKong,
+        _ => return std::ptr::null_mut(),
+    };
+    // 安全性：由调用方遵守的接口契约保证。
+    let bytes = unsafe { std::slice::from_raw_parts(text, length) };
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return std::ptr::null_mut();
+    };
+    CString::new(convert_ui_chinese(text, variant).as_bytes())
+        .map_or(std::ptr::null_mut(), CString::into_raw)
+}
+
 /// Resolve display font families using the same adapter as the shared preview.
 /// # Safety
 /// `value` points to `length` readable bytes containing a JSON string array.

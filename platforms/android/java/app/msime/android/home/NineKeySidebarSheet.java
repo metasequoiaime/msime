@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import android.text.InputType;
 import android.view.Gravity;
@@ -69,13 +70,13 @@ final class NineKeySidebarSheet {
         ViewPolicy.setPaddingDp(context, empty, 16, 12, 16, 12);
         orderCard.card().addView(empty, LayoutPolicy.matchWidthWrapParams());
         GroupCard actions = GroupCard.add(sheet.content(), null);
-        resetRow = actions.button("恢复默认符号", null, "恢复默认", () -> setSymbols(this.defaults));
-        addRow = actions.button("添加符号", null,
+        resetRow = actions.button(UiText.label("恢复默认符号"), null, "恢复默认", () -> setSymbols(this.defaults));
+        addRow = actions.button(UiText.label("添加符号"), null,
             "添加", this::addSymbol).help("从常用符号中选择，最多 " + NineKeySidebarPolicy.MAX_SYMBOLS + " 个");
-        typeRow = actions.button("输入符号", null,
+        typeRow = actions.button(UiText.label("输入符号"), null,
             "输入", this::typeSymbol).help("一项最多 " + NineKeySidebarPolicy.MAX_SYMBOL_CODE_POINTS + " 个字符，如 …… 或 :-)");
-        saveRow = actions.button("保存符号栏", null, "保存", this::save);
-        actions.button("放弃本次调整", null, "取消", sheet::dismiss);
+        saveRow = actions.button(UiText.label("保存符号栏"), null, "保存", this::save);
+        actions.button(UiText.label("放弃本次调整"), null, "取消", sheet::dismiss);
         refreshActions();
     }
 
@@ -186,7 +187,7 @@ final class NineKeySidebarSheet {
         }
         choices.add(grid);
         GroupCard actions = GroupCard.add(choices.content(), null);
-        actions.button("关闭选择", null, "取消", choices::dismiss);
+        actions.button(UiText.label("关闭选择"), null, "取消", choices::dismiss);
         choices.show();
     }
 

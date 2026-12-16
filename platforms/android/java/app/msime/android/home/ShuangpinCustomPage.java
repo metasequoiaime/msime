@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import android.net.Uri;
 import android.text.InputType;
@@ -97,16 +98,16 @@ public final class ShuangpinCustomPage extends ReloadingDetailPage {
             .equals("shuangpin");
         GroupCard choice = GroupCard.add(sectionColumn(target, "方案"), "方案");
         if (!applied && KeyboardScheme.XIAOHE.offeredBy(edition)) {
-            choice.button("使用双拼键盘", null, "切换", this::useKeyboard).help("键盘切换到双拼，按下面选的表打字");
+            choice.button(UiText.label("使用双拼键盘"), null, "切换", this::useKeyboard).help(UiText.label("键盘切换到双拼，按下面选的表打字"));
         }
         for (String option : ShuangpinCustomKeypad.BUILTIN_PROFILES) {
             choice.nav(ShuangpinCustomKeypad.profileTitle(option), null, option.equals(profile) ? "使用中" : null,
                 () -> chooseProfile(option));
         }
         // 还没有能用的自定义表是这一行点不了的原因，留在副标题；能用时的说明收进「?」。
-        choice.nav("自定义", savedUsable ? null : "先在下面编辑并保存一张自定义表",
+        choice.nav(UiText.label("自定义"), savedUsable ? null : "先在下面编辑并保存一张自定义表",
             ShuangpinCustomKeypad.CUSTOM_PROFILE.equals(profile) ? "使用中" : null,
-            savedUsable ? () -> chooseProfile(ShuangpinCustomKeypad.CUSTOM_PROFILE) : null).help("用下面保存的自定义表");
+            savedUsable ? () -> chooseProfile(ShuangpinCustomKeypad.CUSTOM_PROFILE) : null).help(UiText.label("用下面保存的自定义表"));
 
         JSONObject current = layout(profile, savedTable);
         GroupCard keys = GroupCard.add(sectionColumn(target, "键位"), "键位（" + ShuangpinCustomKeypad.profileTitle(
@@ -117,20 +118,20 @@ public final class ShuangpinCustomPage extends ReloadingDetailPage {
         }
 
         GroupCard editor = GroupCard.add(sectionColumn(target, "自定义"), "自定义表");
-        editor.help("每个音节两位字母：先按声母所在的键，再按韵母所在的键；零声母音节直接给两位字母。分号可以作为韵母或第二个键。");
-        editor.button("从内置方案开始", null, "选择", this::startFromBuiltin).help("用一张内置的表替换正在编辑的表");
-        editor.button("导入", null, "导入", () -> openDocument.launch(
-            new String[] {"application/json", "text/plain", "application/octet-stream"})).help("从 JSON 文件读入一张表");
-        editor.button("导出", null, "导出",
-            () -> createDocument.launch("双拼键位.json")).help("把正在编辑的表存成 JSON 文件");
+        editor.help(UiText.label("每个音节两位字母：先按声母所在的键，再按韵母所在的键；零声母音节直接给两位字母。分号可以作为韵母或第二个键。"));
+        editor.button(UiText.label("从内置方案开始"), null, "选择", this::startFromBuiltin).help(UiText.label("用一张内置的表替换正在编辑的表"));
+        editor.button(UiText.label("导入"), null, "导入", () -> openDocument.launch(
+            new String[] {"application/json", "text/plain", "application/octet-stream"})).help(UiText.label("从 JSON 文件读入一张表"));
+        editor.button(UiText.label("导出"), null, "导出",
+            () -> createDocument.launch("双拼键位.json")).help(UiText.label("把正在编辑的表存成 JSON 文件"));
         if (savedTable != null && savedTable.length() > 0) {
-            editor.button("删除自定义方案", null, "删除", this::confirmDelete);
+            editor.button(UiText.label("删除自定义方案"), null, "删除", this::confirmDelete);
         }
         JSONObject draftLayout = layout(ShuangpinCustomKeypad.CUSTOM_PROFILE, draft);
         JSONObject problem = draftLayout == null ? null : draftLayout.optJSONObject("problem");
         String saveSubtitle = problem != null ? problemText(problem)
             : draftChanged ? "表可以用，还没有保存" : "表可以用";
-        GroupCard.Row save = editor.button("保存并使用", saveSubtitle, "保存", this::saveDraft);
+        GroupCard.Row save = editor.button(UiText.label("保存并使用"), saveSubtitle, "保存", this::saveDraft);
         save.setEnabled(problem == null);
         // 每张双拼表的单位都一样，以内置表的单位为准：导入的表缺了的单位也列出来（空着，点进去补上），表里多出来的单位点进去删除，不然缺单位、多单位的表在本页改不好。
         JSONObject builtin = layout(ShuangpinCustomKeypad.DEFAULT_PROFILE, null);
@@ -160,7 +161,7 @@ public final class ShuangpinCustomPage extends ReloadingDetailPage {
     private static void renderKeys(GroupCard keys, @Nullable JSONObject layout) {
         org.json.JSONArray faces = layout == null ? null : layout.optJSONArray("keys");
         if (faces == null || faces.length() == 0) {
-            keys.note("取不到这张表的键位。");
+            keys.note(UiText.label("取不到这张表的键位。"));
             return;
         }
         for (int index = 0; index < faces.length(); index++) {
@@ -206,7 +207,7 @@ public final class ShuangpinCustomPage extends ReloadingDetailPage {
 
     /** 表里多出来、双拼不认识的单位只能删掉。 */
     private void confirmRemoveUnit(String part, String unit) {
-        MessageDialog.confirm(requireContext(), "删除多余项？",
+        MessageDialog.confirm(requireContext(), UiText.label("删除多余项？"),
             ShuangpinCustomKeypad.partTitle(part) + "「" + ShuangpinCustomKeypad.unitLabel(unit) + "」不是双拼表里的单位", "删除", () -> {
                 JSONObject entries = draft == null ? null : draft.optJSONObject(part);
                 if (entries == null) return;
@@ -252,8 +253,8 @@ public final class ShuangpinCustomPage extends ReloadingDetailPage {
     }
 
     private void confirmDelete() {
-        MessageDialog.confirm(requireContext(), "删除自定义方案？",
-            "保存的自定义表会删除；正在使用时改用小鹤双拼。内置方案和词库保留。", "删除", () ->
+        MessageDialog.confirm(requireContext(), UiText.label("删除自定义方案？"),
+            UiText.label("保存的自定义表会删除；正在使用时改用小鹤双拼。内置方案和词库保留。"), "删除", () ->
                 HostTask.run(this, context -> {
                     JSONObject pending = ShuangpinCustomSelection.remove(HostStore.loadPreferences(context));
                     return pending == null ? null : HostStore.savePreferences(context, pending);

@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.ClipboardExport;
 
 import app.msime.android.LayoutPolicy;
@@ -249,12 +250,12 @@ public final class ClipboardSearchPage extends ReloadingDetailPage {
         Context context = card.card().getContext();
         card.card().removeAllViews();
         switch (state) {
-            case LOADING -> card.note("正在读取…");
-            case OFF -> card.note("剪贴板历史未开启，可在「隐私」里开启。开启后，用水杉键盘时复制的文字会记在这里。");
-            case FAILED -> card.note("剪贴板历史读取失败，请稍后重试");
+            case LOADING -> card.note(UiText.label("正在读取…"));
+            case OFF -> card.note(UiText.label("剪贴板历史未开启，可在「隐私」里开启。开启后，用水杉键盘时复制的文字会记在这里。"));
+            case FAILED -> card.note(UiText.label("剪贴板历史读取失败，请稍后重试"));
             case READY -> {
                 if (items.isEmpty()) {
-                    card.note("剪贴板历史里还没有记录。用水杉键盘时复制的文字会记在这里。");
+                    card.note(UiText.label("剪贴板历史里还没有记录。用水杉键盘时复制的文字会记在这里。"));
                     return;
                 }
                 List<ClipboardHistory.Item> shown = ClipboardSearchPolicy.filter(items, query.text);

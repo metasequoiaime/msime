@@ -967,6 +967,12 @@ public final class NativeClient {
         return converted == null ? null : TextPolicy.utf8(converted);
     }
 
+    /** 转换选定地区的界面文案，失败时返回 null。 */
+    static String convertUiChinese(String text, int variant) {
+        byte[] converted = convertUiChineseRaw(text.getBytes(StandardCharsets.UTF_8), variant);
+        return converted == null ? null : TextPolicy.utf8(converted);
+    }
+
     /** 按共享偏好的 OpenCC 变体转换文本；未知编号由 host-api 拒绝，调用方保留原文。 */
     public static String convertToTraditional(String text, int variant) {
         if (text == null || text.isEmpty()) return text;
@@ -1304,6 +1310,7 @@ public final class NativeClient {
     private static native byte[] voiceProviderUpdateRaw(byte[] request);
     private static native byte[] simplifiedToTraditionalRaw(byte[] text);
     private static native byte[] traditionalToSimplifiedRaw(byte[] text);
+    private static native byte[] convertUiChineseRaw(byte[] text, int variant);
     private static native byte[] convertToTraditionalRaw(byte[] text, int variant);
     private static native byte[] resetCacheRaw(long session);
     private static native byte[] startSettledRerankRaw(long session);

@@ -234,6 +234,8 @@ msime 用 `msime-dict-build languages` 把它们构建成 `msime-cantonese.db`�
 
 ## msime 构建时另加的输入
 
+当前客户端的香港界面转换也内嵌 `HKVariants.txt`，从 `resources/opencc.lock.json` 固定的 msime-dictionary 提交 `64b18d44e2f5a07c8f616e80af8669616f9b2d2e` 读取。该文件来自上文同一 OpenCC 提交，沿用 Apache-2.0。前文描述的是随锁定词库发布的原始来源。
+
 下面几项不在 msime-dictionary 的 `NOTICE.md` 里：它们由 msime 仓库（`resources/dictionary-sources/`）或 msime 的 `resources/dictionary-sources.lock.json` 提供，构建器 `crates/dict-builder` 在同一次 `dict-v*` 构建里读入。
 
 | 文件 | 上游 | 上游许可 |

@@ -17,6 +17,10 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+mod ui;
+
+pub use ui::{convert_ui_chinese, UiChineseVariant};
+
 const CJK_COMPATIBILITY_IDEOGRAPHS: &str = include_str!(concat!(
     env!("MSIME_OPENCC_DIR"),
     "/CJK_Compatibility_Ideographs.txt"

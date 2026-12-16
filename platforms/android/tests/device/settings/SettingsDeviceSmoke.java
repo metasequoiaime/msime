@@ -69,8 +69,12 @@ public final class SettingsDeviceSmoke extends DeviceSmoke {
     private boolean voiceTriggers;
     private boolean localVoicePause;
     private boolean shuangpinCustom;
+    private boolean uiLocaleResources;
+    private String uiLocaleDisplay;
 
     @Override public void onCreate(Bundle arguments) {
+        uiLocaleResources = arguments != null && "true".equals(arguments.getString("ui-locale-resources"));
+        uiLocaleDisplay = arguments == null ? null : arguments.getString("ui-locale-display");
         shuangpinCustom = arguments != null && "true".equals(arguments.getString("shuangpin-custom"));
         settingsSearchAnchor = arguments != null && "true".equals(arguments.getString("settings-search-anchor"));
         skinRefresh = arguments != null && "true".equals(arguments.getString("skin-refresh"));
@@ -86,6 +90,8 @@ public final class SettingsDeviceSmoke extends DeviceSmoke {
     }
 
     @Override protected String successDescription() {
+        if (uiLocaleResources) return "Android 界面资源按系统语言和地区选择，应用名、清单标题和格式参数一致";
+        if (uiLocaleDisplay != null) return "Android 地区设置页、搜索定位、输入法键面与独立的候选输出";
         if (shuangpinCustom) return "自定义双拼文件边界、原生保存并使用、独立键盘进程提示和实际输入";
         if (settingsSearchAnchor) return "native settings search opens the matched row and section from both result groups";
         if (voiceTriggers) return "voice trigger combinations, existing settings and independent toolbar switches";
@@ -100,6 +106,14 @@ public final class SettingsDeviceSmoke extends DeviceSmoke {
         return "React community entry, save, named custom skin CRUD, Apple custom keyboard design, keyboard geometry reset, scheme visibility fallback, persistence and cross-process IME application";
     }
     @Override protected void runChecks() throws Exception {
+        if (uiLocaleResources) {
+            UiLocaleResourceDeviceChecks.run(getTargetContext());
+            return;
+        }
+        if (uiLocaleDisplay != null) {
+            new UiLocaleDisplayDeviceChecks(this).run(uiLocaleDisplay);
+            return;
+        }
         if (shuangpinCustom) {
             new ShuangpinCustomDeviceChecks(this).run();
             return;

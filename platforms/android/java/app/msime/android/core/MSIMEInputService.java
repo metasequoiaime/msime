@@ -171,6 +171,7 @@ public final class MSIMEInputService extends InputMethodService {
     private boolean editorCompositionSuppressed;
     JSONObject view;
     FrameLayout keyboardRoot;
+    private int keyboardUiVariant = -1;
     /** 同一个根容器，交给编辑器的退格确认前按住新开始的触摸（{@link ImeEditorDelete}）。 */
     TouchHoldLayout touchHold;
     FrameLayout keyboardSurface;
@@ -783,6 +784,10 @@ public final class MSIMEInputService extends InputMethodService {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
     }
 
+    void noticeUi(String source) {
+        notice(UiText.translate(this, source));
+    }
+
     /** 空语音结果显示在手机屏幕顶部，不参与键盘测量或抢走编辑焦点。 */
     void showVoiceEmptyNotice(String text) {
         long request = voiceEmptyNotice.begin();
@@ -861,7 +866,7 @@ public final class MSIMEInputService extends InputMethodService {
             try {
                 ClipboardManager clipboard = getSystemService(ClipboardManager.class);
                 if (clipboard == null) {
-                    notice("无法复制设备信息");
+                    noticeUi("无法复制设备信息");
                     return;
                 }
                 clipboard.setPrimaryClip(ClipData.newPlainText("设备信息",
@@ -869,9 +874,9 @@ public final class MSIMEInputService extends InputMethodService {
                 // 剪贴板监听会把刚复制的内容放进键盘顶部预览；预览可用时不要再用诊断行盖住它。
                 offerRecentClip(true);
                 if (recentClipRow == null || !recentClipRow.isShown())
-                    notice("已复制设备信息");
+                    noticeUi("已复制设备信息");
             } catch (RuntimeException unavailable) {
-                notice("无法复制设备信息");
+                noticeUi("无法复制设备信息");
             }
         }, () -> notice("无法复制设备信息"));
     }
@@ -888,11 +893,11 @@ public final class MSIMEInputService extends InputMethodService {
      */
     void insertDeviceInfo(DeviceInfoReport.Field field, DeviceInfoReport.Language language) {
         if (connection == null) {
-            notice("没有可插入的输入框");
+            noticeUi("没有可插入的输入框");
             return;
         }
         if (!deviceInfoInsertable()) {
-            notice("密码框里不插入设备信息");
+            noticeUi("密码框里不插入设备信息");
             return;
         }
         InputConnection target = connection;
@@ -907,7 +912,7 @@ public final class MSIMEInputService extends InputMethodService {
             boolean multiLine = (editorInputType & android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;
             String inserted = DeviceInfoReport.afterText(
                 InputConnectionGuard.textBeforeCursor(target, 1), multiLine, text);
-            if (!commitText(inserted, TypingSource.LOCAL)) notice("无法插入设备信息");
+            if (!commitText(inserted, TypingSource.LOCAL)) noticeUi("无法插入设备信息");
             render();
         }, () -> notice("无法插入设备信息"));
     }
@@ -2167,6 +2172,7 @@ public final class MSIMEInputService extends InputMethodService {
     // One reporting session per keyboard process: a crash here is recorded against it, and a session that ends through onDestroy counts as a normal one.
     @Override public void onCreate() {
         long createStartedAt = SystemClock.uptimeMillis();
+        UiText.refreshImeVariant(this);
         // 拆出去的构建与渲染类持有本服务；在 onCreate 里创建，构造期间不把 this 交出去。
         imeToolbar = new ImeToolbar(this);
         imeCompositionEditor = new ImeCompositionEditor(this);
@@ -2443,6 +2449,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     @Override public void onConfigurationChanged(Configuration configuration) {
+        UiText.refreshImeVariant(this);
         int previousSmallestWidthDp = keyboardSmallestScreenWidthDp == Integer.MIN_VALUE
             ? getResources().getConfiguration().smallestScreenWidthDp : keyboardSmallestScreenWidthDp;
         boolean heightFormFactorChanged = KeyboardFormFactorPolicy.expanded(previousSmallestWidthDp)
@@ -2455,6 +2462,7 @@ public final class MSIMEInputService extends InputMethodService {
         // 先记下新屏幕宽度再交给系统：super 可能同步重启输入，那时 applyEditorPreferences 按 keyboardSmallestWidthDp() 选键高，必须已经是新屏幕的那一键。
         keyboardSmallestScreenWidthDp = configuration.smallestScreenWidthDp;
         super.onConfigurationChanged(configuration);
+        refreshImeLocaleView();
         boolean attached = hardwareKeyboardAttached(configuration);
         hardwareKeyboardMode = HardwareKeyboardModePolicy.afterConfiguration(
             hardwareKeyboardMode, hardwareKeyboardAttached, attached);
@@ -6077,6 +6085,16 @@ public final class MSIMEInputService extends InputMethodService {
         return view != null && "custom".equals(view.optString("shuangpin_profile")) && shuangpinHints.containsKey(";");
     }
 
+    boolean microsoftShiftActsAsFinal() {
+        String localMode = view == null ? "none" : InputViewValuePolicy.textOr(view, "local_mode", "none");
+        boolean chineseSession = session != 0 && view != null && !dedicatedEnglish
+            && !EditorPolicy.password(editorInputType);
+        return view != null && displayedTouchLayout(view) == STANDARD_TOUCH_LAYOUT
+            && chineseSession && keyboardLayer != KeyboardLayout.Layer.SYMBOLS
+            && MicrosoftShuangpinKeyPolicy.shiftActsAsFinal(dedicatedEnglish, selectedScheme,
+                localMode, hasEngineComposition(), customShuangpinSemicolon());
+    }
+
     private static final String SHUANGPIN_PROFILE_HINT_KEY = "shuangpin_profile";
     private String shuangpinProfileHint;
 
@@ -6752,10 +6770,11 @@ public final class MSIMEInputService extends InputMethodService {
             // because that is what the key does then: it commits the reading instead of a newline.
             // 写「确认」（日语「確定」）还是画 ↵、角标「译」「换行」由回车的键面规格定（KeyFaceSpecs.RETURN）；先设键面，画图标时节点文字是动作名（读屏、统计）。
             imeKeyFaces.show(enterButton, KeyFaceSpecs.RETURN);
-            if (!composing) enterButton.setText(title);
+            if (!composing) ViewPolicy.setUiText(enterButton, title);
             String shownTitle = String.valueOf(enterButton.getText());
-            enterButton.setContentDescription(translationHold ? shownTitle + "；长按上屏译文"
-                : newlineHold ? shownTitle + "；长按换行" : shownTitle);
+            enterButton.setContentDescription(translationHold
+                ? shownTitle + UiText.translate(this, "；长按上屏译文")
+                : newlineHold ? shownTitle + UiText.translate(this, "；长按换行") : shownTitle);
             KeyboardKeyRole role = imeBottomRow.returnKeyRole();
             if (enterButton instanceof KeyboardPressButton press && press.keyboardRole() != role) {
                 press.setKeyboardRole(role);
@@ -6774,7 +6793,7 @@ public final class MSIMEInputService extends InputMethodService {
         }
         if (japaneseSpaceKey != null) {
             imeKeyFaces.show(japaneseSpaceKey, KeyFaceSpecs.JAPANESE_SPACE);
-            japaneseSpaceKey.setContentDescription(spaceKeyDescription());
+            ViewPolicy.setUiDescription(japaneseSpaceKey, spaceKeyDescription());
         }
         if (japaneseLanguageKey != null) {
             // 要切到哪里取决于已启用的方案、轮换设置和最近的中文入口。换输入框时这些先回到出厂副本、再由后台读到的偏好补上；只在建键盘时写一次的话，键盘若在补上之前建好，键面就停在「英」、读屏也念切到英文，和点下去时按当前状态实际切到的地方对不上。每次重画都按当前状态重写。
@@ -6798,7 +6817,7 @@ public final class MSIMEInputService extends InputMethodService {
         }
         if (spaceButton != null && !cursorMovement.isActive()) {
             spaceButton.setText(spaceKeyTitle());
-            spaceButton.setContentDescription(spaceKeyDescription());
+            ViewPolicy.setUiDescription(spaceButton, spaceKeyDescription());
         }
         imeBottomRow.syncSplitSpace();
     }
@@ -7375,7 +7394,7 @@ public final class MSIMEInputService extends InputMethodService {
             KeyboardKeyRole role = press.keyboardRole();
             return role == null || role.followsKeySpacing();
         }
-        CharSequence description = node.getContentDescription();
+        CharSequence description = ViewPolicy.originalDescription(node);
         return node instanceof Button && description != null
             && description.toString().startsWith("按键 ");
     }
@@ -8297,7 +8316,7 @@ public final class MSIMEInputService extends InputMethodService {
 
     void toggleChineseOutput() {
         if (!canSaveChineseOutput()) {
-            notice("简繁设置尚未就绪");
+            noticeUi("简繁设置尚未就绪");
             return;
         }
         // 粤拼下切换的是粤拼自己的输出字形，全局简繁开关不动。
@@ -8368,7 +8387,7 @@ public final class MSIMEInputService extends InputMethodService {
                 : preferencesSnapshot.optJSONObject("preferences");
             applyChineseOutputPreference(accepted);
             preferencesNotice = " · 简繁设置保存失败，已恢复原设置";
-            notice("简繁设置未能保存");
+            noticeUi("简繁设置未能保存");
         }
         render();
     }
@@ -8464,7 +8483,7 @@ public final class MSIMEInputService extends InputMethodService {
             // （只记异常类名，不含输入、路径和凭据）。
             imeDebugOverlay.recordEvent(VoiceDiagnostics.unexpected(error));
             ImeLog.w("Voice window launch failed: " + error.getClass().getName());
-            notice("语音识别服务无法启动");
+            noticeUi("语音识别服务无法启动");
         }
     }
 
@@ -8499,9 +8518,9 @@ public final class MSIMEInputService extends InputMethodService {
             voiceActivityGeneration++;
             try {
                 String text = voiceResultStore.consume(id, System.currentTimeMillis());
-                if (!commitText(text, TypingSource.VOICE)) notice("编辑器拒绝插入；结果已安全清除");
+                if (!commitText(text, TypingSource.VOICE)) noticeUi("编辑器拒绝插入；结果已安全清除");
             } catch (VoiceResultStore.Failure error) {
-                notice("语音结果未能自动插入，可在语音结果中查看");
+                noticeUi("语音结果未能自动插入，可在语音结果中查看");
             }
             return;
         }
@@ -8509,7 +8528,7 @@ public final class MSIMEInputService extends InputMethodService {
             main.postDelayed(() -> insertVoiceActivityResult(operation, target, id, attempts - 1), 100);
         } else {
             voiceActivityGeneration++;
-            notice("输入位置已变化，结果已保留，可在语音结果中插入");
+            noticeUi("输入位置已变化，结果已保留，可在语音结果中插入");
         }
     }
 
@@ -8539,7 +8558,7 @@ public final class MSIMEInputService extends InputMethodService {
         VoiceResultStore.Entry entry = voiceResultEntry;
         if (entry == null || voiceResultStore == null) return;
         if (!voiceInsertionReady() || !voiceTargetMatches()) {
-            notice("输入位置已变化，请关闭后重新打开语音结果");
+            noticeUi("输入位置已变化，请关闭后重新打开语音结果");
             return;
         }
         try {
@@ -8548,7 +8567,7 @@ public final class MSIMEInputService extends InputMethodService {
             committed = commitText(text, TypingSource.VOICE);
             closeVoiceResult();
             if (!committed)
-                notice("编辑器拒绝插入；结果已安全清除");
+                noticeUi("编辑器拒绝插入；结果已安全清除");
         } catch (VoiceResultStore.Failure error) {
             voiceResultEntry = null;
             renderVoiceResult();
@@ -8574,14 +8593,14 @@ public final class MSIMEInputService extends InputMethodService {
     void openClientApp() {
         Intent intent = getPackageManager().getLaunchIntentForPackage(getPackageName());
         if (intent == null) {
-            notice("无法打开水杉输入法，请从主屏幕进入");
+            noticeUi("无法打开水杉输入法，请从主屏幕进入");
             return;
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         try {
             startActivity(intent);
         } catch (RuntimeException error) {
-            notice("无法打开水杉输入法，请从主屏幕进入");
+            noticeUi("无法打开水杉输入法，请从主屏幕进入");
         }
     }
 
@@ -8594,11 +8613,11 @@ public final class MSIMEInputService extends InputMethodService {
 
     void showVoiceResult() {
         if (!voiceInsertionReady()) {
-            notice("请先完成当前输入，再插入语音结果");
+            noticeUi("请先完成当前输入，再插入语音结果");
             return;
         }
         if (voiceResultStore == null || voiceResultScroll == null) {
-            notice("语音结果存储尚未就绪");
+            noticeUi("语音结果存储尚未就绪");
             return;
         }
         try { voiceResultEntry = voiceResultStore.read(System.currentTimeMillis()); }
@@ -8676,12 +8695,12 @@ public final class MSIMEInputService extends InputMethodService {
             voiceResultPanel.addView(empty);
         } else {
             TextView recognized = textView(voiceResultEntry.text());
-            recognized.setContentDescription("待插入语音结果");
+            ViewPolicy.setUiDescription(recognized, "待插入语音结果");
             voiceResultPanel.addView(recognized);
             TextView hint = textView("点击插入后清除待插入结果；输入位置变化时会拒绝插入。");
             voiceResultPanel.addView(hint);
             Button insert = button(voiceResultPanel, "插入语音结果", this::insertVoiceResult);
-            insert.setContentDescription("插入并清除语音结果");
+            ViewPolicy.setUiDescription(insert, "插入并清除语音结果");
             insert.setLayoutParams(LayoutPolicy.matchWidthWrapParams());
         }
         Button recognize = button(voiceResultPanel, "开始语音识别",
@@ -8778,7 +8797,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (touchGeometrySaving || traditionalOutputSaving
                 || session == 0 || preferencesSnapshot == null
                 || preferencesDirectory.isEmpty()) {
-            notice("键盘设置尚未就绪");
+            noticeUi("键盘设置尚未就绪");
             return;
         }
         closeEmojiPicker();
@@ -8936,7 +8955,7 @@ public final class MSIMEInputService extends InputMethodService {
         // 后台已经先写了本地高度，不论共享文档写没写成都先读回来：下面按快照重算布局时，高度取的是刚写下的值，而不是内存里那份旧的本地设置。
         refreshLocalSettings();
         if (!result.heightSaved())
-            notice("键盘高度未能保存");
+            noticeUi("键盘高度未能保存");
         if (!result.sharedAttempted()) {
             if (preferencesSnapshot != null)
                 applyTouchGeometry(preferencesSnapshot.optJSONObject("preferences"));
@@ -9101,7 +9120,7 @@ public final class MSIMEInputService extends InputMethodService {
         } catch (JSONException | LinkageError error) {
             // A conflict or storage failure leaves the working session unchanged.
             preferencesNotice = " · 输入方案切换失败，保留当前设置";
-            notice("输入方案未能保存");
+            noticeUi("输入方案未能保存");
         }
         synchronizeReplyKeyboard();
         render();
@@ -9196,7 +9215,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (!imePrivacyGate.allows(ImePrivacyGate.Record.CLIPBOARD_HISTORY)) {
             // 只记原因，不记内容：无痕输入开着时这条路径每天都会跑到。
             ImeLog.i("clipboard capture skipped: " + imePrivacyGate.clipboardSilence());
-            if (announce) notice("隐私模式或当前输入框下不保存剪贴板");
+            if (announce) noticeUi("隐私模式或当前输入框下不保存剪贴板");
             return;
         }
         if (!imePrivacyGate.capturesClipboard()) {
@@ -9235,7 +9254,7 @@ public final class MSIMEInputService extends InputMethodService {
         } catch (IllegalArgumentException | IllegalStateException | SecurityException error) {
             // 存储写不进去或系统拒绝读取时只有类型可记，异常信息可能带着内容。
             ImeLog.w("clipboard capture failed: " + error.getClass().getSimpleName());
-            if (announce) notice("无法保存当前剪贴板");
+            if (announce) noticeUi("无法保存当前剪贴板");
         }
     }
 
@@ -9360,7 +9379,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (identity == null || mimeType == null || connection == null
                 || !imePrivacyGate.allows(ImePrivacyGate.Record.CLIPBOARD_HISTORY)) return;
         if (!sendable) {
-            notice("这个输入框不支持直接发送图片，可以长按输入框粘贴");
+            noticeUi("这个输入框不支持直接发送图片，可以长按输入框粘贴");
             return;
         }
         PrimaryImage image;
@@ -9370,7 +9389,7 @@ public final class MSIMEInputService extends InputMethodService {
             image = null;
         }
         if (image == null || image.sensitive() || !identity.equals(image.identity())) {
-            notice("复制的图片已不在剪贴板里");
+            noticeUi("复制的图片已不在剪贴板里");
             return;
         }
         final long generation = clipboardImageGeneration;
@@ -9419,7 +9438,7 @@ public final class MSIMEInputService extends InputMethodService {
         main.removeCallbacks(clipboardImageCleanup);
         if (!sent) {
             clearClipboardImages();
-            notice("这个输入框没有收下图片，可以长按输入框粘贴");
+            noticeUi("这个输入框没有收下图片，可以长按输入框粘贴");
             return;
         }
         main.postDelayed(clipboardImageCleanup, ClipboardImagePolicy.RETENTION_MS);
@@ -9487,7 +9506,7 @@ public final class MSIMEInputService extends InputMethodService {
             clipboardHistory.setPinned(item.text(), !item.pinned());
             changed = true;
         } catch (IllegalStateException error) {
-            notice("无法修改剪贴板历史");
+            noticeUi("无法修改剪贴板历史");
         }
         if (changed) imePanels.refreshClipboardHistoryAfterWrite();
         else imePanels.renderClipboardHistory();
@@ -9511,7 +9530,7 @@ public final class MSIMEInputService extends InputMethodService {
             changed = holdClipboardUndo(clipboardHistory.removeMany(java.util.List.of(item.text())));
             if (changed) forgetCurrentClip();
         } catch (IllegalStateException error) {
-            notice("无法修改剪贴板历史");
+            noticeUi("无法修改剪贴板历史");
         }
         if (changed) imePanels.refreshClipboardHistoryAfterWrite();
         renderClipboardAfterDelete(restorePanel);
@@ -9560,7 +9579,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (!holdClipboardUndo(clipboardHistory.removeMany(texts))) return false;
             forgetCurrentClip();
         } catch (IllegalStateException error) {
-            notice("无法修改剪贴板历史");
+            noticeUi("无法修改剪贴板历史");
             return false;
         }
         return true;
@@ -9631,9 +9650,9 @@ public final class MSIMEInputService extends InputMethodService {
         try {
             clipboardHistory.restoreMany(restore);
             changed = true;
-            notice("已撤销删除");
+            noticeUi("已撤销删除");
         } catch (IllegalStateException error) {
-            notice("无法撤销剪贴板删除");
+            noticeUi("无法撤销剪贴板删除");
         }
         if (changed) imePanels.refreshClipboardHistoryAfterWrite();
     }
@@ -9647,7 +9666,7 @@ public final class MSIMEInputService extends InputMethodService {
         forgetCurrentClip();
         String key = ClipboardEditKey.editKey(this, item.timestamp(), item.text());
         if (key == null) {
-            notice("剪贴板编辑暂时不可用");
+            noticeUi("剪贴板编辑暂时不可用");
             return;
         }
         android.os.Bundle args = new android.os.Bundle();
@@ -9706,7 +9725,7 @@ public final class MSIMEInputService extends InputMethodService {
                 else if (code == CLIPBOARD_AUTH_UNAVAILABLE) {
                     if (whenUnavailable != null) whenUnavailable.run();
                     else notice(CLIPBOARD_AUTH_UNAVAILABLE_NOTICE);
-                } else notice("未通过系统认证，剪贴板操作已取消");
+                } else noticeUi("未通过系统认证，剪贴板操作已取消");
             }
         };
         try {
@@ -9718,7 +9737,7 @@ public final class MSIMEInputService extends InputMethodService {
             startActivity(intent);
         } catch (RuntimeException unavailable) {
             clipboardAuthenticationBusy = false;
-            notice("这台设备没有可用的系统认证");
+            noticeUi("这台设备没有可用的系统认证");
         }
     }
 
@@ -9751,7 +9770,7 @@ public final class MSIMEInputService extends InputMethodService {
                 clipboardExportBusy = false;
                 if (app.msime.android.ClipboardExport.NEEDS_DIRECTORY.equals(result)) {
                     openHostPage(ClipboardSearchPolicy.SEARCH_PAGE);
-                    notice("首次导出请在历史页点击「导出」，选择并授权文件夹");
+                    noticeUi("首次导出请在历史页点击「导出」，选择并授权文件夹");
                 } else notice(result);
             });
         });
@@ -9770,7 +9789,7 @@ public final class MSIMEInputService extends InputMethodService {
                 clipboardExportBusy = false;
                 if (app.msime.android.ClipboardExport.NEEDS_DIRECTORY.equals(result)) {
                     openHostPage(ClipboardSearchPolicy.SEARCH_PAGE);
-                    notice("首次导出请在历史页点击「导出」，选择并授权文件夹");
+                    noticeUi("首次导出请在历史页点击「导出」，选择并授权文件夹");
                 } else notice(result);
             });
         });
@@ -9781,7 +9800,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (text == null || text.isEmpty()) return;
         ClipboardManager manager = getSystemService(ClipboardManager.class);
         if (manager == null) {
-            notice("无法访问系统剪贴板");
+            noticeUi("无法访问系统剪贴板");
             return;
         }
         try {
@@ -9790,14 +9809,14 @@ public final class MSIMEInputService extends InputMethodService {
             offerRecentClip(true);
             render();
         } catch (RuntimeException error) {
-            notice("复制失败，请重试");
+            noticeUi("复制失败，请重试");
         }
     }
 
     /** 从键盘分享用户明确选中的本机记录或分词内容。 */
     void shareClipboardText(String text) {
         if (!ClipboardSharePolicy.canShare(text)) {
-            notice("这条记录没有可分享的文本");
+            noticeUi("这条记录没有可分享的文本");
             return;
         }
         Intent send = new Intent(Intent.ACTION_SEND)
@@ -9810,9 +9829,9 @@ public final class MSIMEInputService extends InputMethodService {
             closeClipboardHistory();
             requestHideSelf(0);
         } catch (ActivityNotFoundException unavailable) {
-            notice("没有可用的分享应用");
+            noticeUi("没有可用的分享应用");
         } catch (RuntimeException unavailable) {
-            notice("无法打开分享面板");
+            noticeUi("无法打开分享面板");
         }
     }
 
@@ -9840,7 +9859,7 @@ public final class MSIMEInputService extends InputMethodService {
             }
             forgetCurrentClip();
         } catch (IllegalStateException error) {
-            notice("无法清空剪贴板历史");
+            noticeUi("无法清空剪贴板历史");
         }
         if (changed) imePanels.refreshClipboardHistoryAfterWrite();
     }
@@ -10755,7 +10774,7 @@ public final class MSIMEInputService extends InputMethodService {
             case DOWNLOAD_REQUIRED -> {
                 handwritingCanvas.setAcceptsInk(false);
                 handwritingDownload.setText("下载中文手写模型");
-                handwritingDownload.setContentDescription("下载中文手写模型；完成后可离线识别");
+                ViewPolicy.setUiDescription(handwritingDownload, "下载中文手写模型；完成后可离线识别");
                 ViewPolicy.setEnabled(handwritingDownload, true);
                 ViewPolicy.show(handwritingDownload);
                 if (!handwritingDownloading) showHandwritingStatus("首次下载后可离线手写");
@@ -11343,8 +11362,13 @@ public final class MSIMEInputService extends InputMethodService {
         }
     }
 
+    private void refreshImeLocaleView() {
+        if (keyboardRoot != null && keyboardUiVariant != UiText.variant(this)) setInputView(onCreateInputView());
+    }
+
     @Override public View onCreateInputView() {
         long createStartedAt = SystemClock.uptimeMillis();
+        keyboardUiVariant = UiText.variant(this);
         imeFunctionPanel.close();
         operationNotice.cancel();
         spaceCopyNotice.cancel();
@@ -11429,7 +11453,7 @@ public final class MSIMEInputService extends InputMethodService {
         imeCompositionEditor.install(keyboardSurface);
         diagnosticView = ViewPolicy.textLabel(this, "", 12);
         KeyboardTypographyPolicy.setKeyTextSize(diagnosticView, 12);
-        diagnosticView.setContentDescription("输入提示");
+        ViewPolicy.setUiDescription(diagnosticView, "输入提示");
         // 提示原先是 Toast，读屏会念出来；改到诊断行后由实时区域念出。
         diagnosticView.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         ViewPolicy.hide(diagnosticView);
@@ -11441,7 +11465,7 @@ public final class MSIMEInputService extends InputMethodService {
         nineKeySpellings = LayoutPolicy.row(this);
         nineKeySpellingScroll = new HorizontalScrollView(this);
         nineKeySpellingScroll.setHorizontalScrollBarEnabled(false);
-        nineKeySpellingScroll.setContentDescription("九键拼音选择");
+        ViewPolicy.setUiDescription(nineKeySpellingScroll, "九键拼音选择");
         nineKeySpellingScroll.addView(nineKeySpellings);
         ViewPolicy.hide(nineKeySpellingScroll);
         candidates = new CandidateTouchRow(this);
@@ -11498,7 +11522,7 @@ public final class MSIMEInputService extends InputMethodService {
         actionRow = new KeyboardKeyArea(this, this::followsKeySpacing);
         ((KeyboardKeyArea) actionRow).setPressListener(imeKeyFeedback);
         actionRow.setOrientation(LinearLayout.HORIZONTAL);
-        actionRow.setContentDescription("键盘功能行");
+        ViewPolicy.setUiDescription(actionRow, "键盘功能行");
         actionRowSignature = "";
         imeFrame.wrap(actionRow, LayoutPolicy.matchWidthHeightPx(
             pixels(KeyboardGeometry.KEY_ROW_HEIGHT_DP)));
@@ -11508,6 +11532,11 @@ public final class MSIMEInputService extends InputMethodService {
         // toolbar, and what the action row keeps is whatever KeyboardActionRow lists for the surface.
         LinearLayout controls = LayoutPolicy.row(this);
         shiftButton = button(controls, "⇧", () -> {
+            if (microsoftShiftActsAsFinal()) {
+                type(';');
+                render();
+                return;
+            }
             if (usesQuanpinSeparator()) {
                 if (hasEngineComposition()) character('\'');
                 return;
@@ -11527,11 +11556,11 @@ public final class MSIMEInputService extends InputMethodService {
             imeLetterRows.refreshLetterCase();
             render();
         });
-        shiftButton.setContentDescription("切换到英文大写");
+        ViewPolicy.setUiDescription(shiftButton, "切换到英文大写");
         keyId(shiftButton, "ShiftLeft");
         // 建键时写规格此刻的字，渲染时由 imeKeyFaces.show 换成「中」「英」或轮换到的语言。
         languageButton = keyId(button(controls, imeKeyFaces.text(KeyFaceSpecs.LANGUAGE), this::toggleInputLanguage), "SoftLanguage");
-        languageButton.setContentDescription("切换中英文");
+        ViewPolicy.setUiDescription(languageButton, "切换中英文");
         // 没有会话、也没有会话在建时（密码框、数字框、启动失败）这个键仍可用（长按要能打开输入法选择框），但点按切不了中英：不给按键反馈、也不记一次按键，免得点上去有声有振动却什么也没发生。会话还在建时点按照常生效（#10086），见 ToolbarReadinessPolicy.languageTap。
         languageButton.setOnClickListener(ignored -> {
             ToolbarReadinessPolicy.LanguageTap tap = languageTap();
@@ -11572,13 +11601,13 @@ public final class MSIMEInputService extends InputMethodService {
             }
             imeCalculator.refresh();
         });
-        layerButton.setContentDescription("切换到数字和符号");
+        ViewPolicy.setUiDescription(layerButton, "切换到数字和符号");
         keyId(layerButton, "SoftLayer");
         bindSymbolPanelHold(layerButton);
         // 九键双拼组字时这个键是「分词」（ImeLayoutRows#symbolPanelKey），键面在 render 时换。
         symbolPanelButton = keyId(button(controls, imeKeyFaces.text(KeyFaceSpecs.SYMBOL_PANEL), () -> imeLayoutRows.symbolPanelKey()),
             "SoftSymbol");
-        symbolPanelButton.setContentDescription("打开符号面板");
+        ViewPolicy.setUiDescription(symbolPanelButton, "打开符号面板");
         quickPunctuationButton = keyId(addRowButton(controls, new KeyHintButton(this), ",",
             this::insertQuickPunctuation, true), "Comma");
         quickPunctuationButton.setOnLongClickListener(ignored -> {
@@ -11593,28 +11622,28 @@ public final class MSIMEInputService extends InputMethodService {
         deleteButton = keyId(button(controls, "⌫", this::deleteFromHandwriting), "Backspace");
         // The same 按键 form the nine-key and kana grids give their own delete: the bare 删除 is the
         // emoji panel's, and two nodes answering to it would make either one ambiguous.
-        deleteButton.setContentDescription("按键 删除");
+        ViewPolicy.setUiDescription(deleteButton, "按键 删除");
         imeLetterRows.bindBackspaceRepeat(deleteButton, this::deleteFromHandwriting);
         spaceButton = keyId(button(controls, "空格", this::space), "Space");
         spaceButton.setContentDescription(SPACE_CURSOR_DESCRIPTION);
         imeBottomRow.bindSpaceCursor(spaceButton);
         enterButton = keyId(button(controls, "换行", this::enter), "Enter");
-        enterButton.setContentDescription("换行");
+        ViewPolicy.setUiDescription(enterButton, "换行");
         globeButton = shortcutButton(controls, "切换",
             KeyboardShortcutIconPolicy.Icon.GLOBE, this::switchToNextInputMethodAfterCommit);
-        globeButton.setContentDescription("切换到下一个输入法");
+        ViewPolicy.setUiDescription(globeButton, "切换到下一个输入法");
         keyId(globeButton, "SoftGlobe");
         bindInputMethodPicker(globeButton);
         schemeButton = shortcutButton(controls, "输入方式",
             KeyboardShortcutIconPolicy.Icon.SCHEME,
             deferrablePanelToggle(ToolbarOrderPolicy.Item.SCHEME,
                 imeToolbar.panelToggle(() -> schemeScroll, imePanels::showSchemePicker)));
-        schemeButton.setContentDescription("输入方案");
+        ViewPolicy.setUiDescription(schemeButton, "输入方案");
         skinButton = shortcutButton(controls, "皮肤",
             KeyboardShortcutIconPolicy.Icon.SKIN,
             deferrablePanelToggle(ToolbarOrderPolicy.Item.SKIN,
                 imeToolbar.panelToggle(() -> skinScroll, () -> imePanels.showSkinMenu(skinButton))));
-        skinButton.setContentDescription("切换键盘皮肤");
+        ViewPolicy.setUiDescription(skinButton, "切换键盘皮肤");
         localInputShortcutButton = shortcutButton(controls, "本地输入",
             KeyboardShortcutIconPolicy.Icon.LOCAL_INPUT, () -> {
                 if (!supportsLocalTools()) return;
@@ -11627,12 +11656,12 @@ public final class MSIMEInputService extends InputMethodService {
                 }
                 render();
             });
-        localInputShortcutButton.setContentDescription("本地输入");
+        ViewPolicy.setUiDescription(localInputShortcutButton, "本地输入");
         layoutSettingsButton = shortcutButton(controls, "设置",
             KeyboardShortcutIconPolicy.Icon.SETTINGS, this::showLayoutSettings);
-        layoutSettingsButton.setContentDescription("键盘设置");
+        ViewPolicy.setUiDescription(layoutSettingsButton, "键盘设置");
         moreButton = brandButton(controls, imeFunctionPanel::toggleFunctionPanel);
-        moreButton.setContentDescription("更多");
+        ViewPolicy.setUiDescription(moreButton, "更多");
         // 收起键：面板开着时先回到键盘（描述随之变为「返回键盘」），没有面板时收起整个键盘。
         Button dismissButton = shortcutButton(controls, "收起",
             KeyboardShortcutIconPolicy.Icon.DISMISS, () -> {
@@ -11643,7 +11672,7 @@ public final class MSIMEInputService extends InputMethodService {
                     render();
                 } else requestHideSelf(0);
             });
-        dismissButton.setContentDescription("收起键盘");
+        ViewPolicy.setUiDescription(dismissButton, "收起键盘");
         imeToolbar.installShortcutBar(dismissButton);
         // The rows are built after the controls exist: the case and delete keys are laid into the
         // last of them, and they are the same long-lived instances the rest of the host talks to.
@@ -11652,7 +11681,7 @@ public final class MSIMEInputService extends InputMethodService {
         expandedCandidates = LayoutPolicy.column(this);
         ViewPolicy.setSymmetricPadding(expandedCandidates, 24, 16);
         ViewPolicy.setBackgroundColor(expandedCandidates, 0xfff5f5f5);
-        expandedCandidates.setContentDescription("候选面板");
+        ViewPolicy.setUiDescription(expandedCandidates, "候选面板");
         ViewPolicy.hide(expandedCandidates);
         expandedCandidateScroll = new ScrollView(this);
         expandedCandidateScroll.setFillViewport(true);
@@ -11668,7 +11697,7 @@ public final class MSIMEInputService extends InputMethodService {
         keyboardSurface.addView(imeCandidatePanelCue.build(), imeCandidatePanelCue.layoutParams());
         clipboardSurface = new FrameLayout(this);
         ViewPolicy.setBackgroundColor(clipboardSurface, Color.parseColor(skin.background()));
-        clipboardSurface.setContentDescription("剪贴板历史");
+        ViewPolicy.setUiDescription(clipboardSurface, "剪贴板历史");
         // 面板空白处也属于剪贴板窗口；否则没有子视图接收的点按会继续落到下面的键区。
         ViewPolicy.setClickable(clipboardSurface, true);
         clipboardHeader = LayoutPolicy.column(this);
@@ -11700,7 +11729,7 @@ public final class MSIMEInputService extends InputMethodService {
         clipboardSurface.addView(clipboardUndoButton, undoParams);
         // 「更多」菜单不再作为列表的第一行插进去（那样左边空一大块、下面的卡片整体被推下去，#10969），改成浮在列表上面，像系统的溢出菜单。仍然只是同一窗口里的一层 FrameLayout，不弹 PopupWindow：输入法没有 Activity 的窗口令牌，弹窗会让键盘进程崩掉或抢走编辑器焦点（#5605、#5653）。浮层最后加入、再抬高一层，菜单盖得住「返回顶部」和「撤销」，点到它们所在的位置也只是收起菜单；开着时浮层接住列表区的所有触摸，点不到下面的卡片。顶行不被盖住，「更多 ▴」「多选」「本机 ▾」照常可点，它们各自会收起菜单。
         clipboardMoreOverlay = new FrameLayout(this);
-        clipboardMoreOverlay.setContentDescription("收起剪贴板菜单");
+        ViewPolicy.setUiDescription(clipboardMoreOverlay, "收起剪贴板菜单");
         ViewPolicy.bindClick(clipboardMoreOverlay, imePanels::closeClipboardMoreMenu);
         ViewPolicy.setElevation(clipboardMoreOverlay, pixels(8));
         ViewPolicy.hide(clipboardMoreOverlay);
@@ -11718,7 +11747,7 @@ public final class MSIMEInputService extends InputMethodService {
         schemePanel = LayoutPolicy.column(this);
         ViewPolicy.setSymmetricPadding(schemePanel, 24, 16);
         ViewPolicy.setBackgroundColor(schemePanel, Color.parseColor(skin.background()));
-        schemePanel.setContentDescription("输入方案选择器");
+        ViewPolicy.setUiDescription(schemePanel, "输入方案选择器");
         schemeScroll = new ScrollView(this);
         schemeScroll.addView(schemePanel, LayoutPolicy.scrollMatchParentParams());
         schemeScroll.setFillViewport(true);
@@ -11727,7 +11756,7 @@ public final class MSIMEInputService extends InputMethodService {
         skinPanel = LayoutPolicy.column(this);
         ViewPolicy.setSymmetricPadding(skinPanel, 24, 16);
         ViewPolicy.setBackgroundColor(skinPanel, Color.parseColor(skin.background()));
-        skinPanel.setContentDescription("键盘皮肤选择器");
+        ViewPolicy.setUiDescription(skinPanel, "键盘皮肤选择器");
         skinScroll = new ScrollView(this);
         skinScroll.addView(skinPanel, LayoutPolicy.scrollMatchParentParams());
         skinScroll.setFillViewport(true);
@@ -11736,13 +11765,13 @@ public final class MSIMEInputService extends InputMethodService {
         layoutSettingsPanel = LayoutPolicy.column(this);
         ViewPolicy.setSymmetricPadding(layoutSettingsPanel, 24, 16);
         ViewPolicy.setBackgroundColor(layoutSettingsPanel, Color.parseColor(skin.background()));
-        layoutSettingsPanel.setContentDescription("键盘设置");
+        ViewPolicy.setUiDescription(layoutSettingsPanel, "键盘设置");
         LinearLayout layoutHeader = LayoutPolicy.row(this);
         TextView layoutTitle = ViewPolicy.textLabel(this, "键盘设置", 18);
         KeyboardTypographyPolicy.setKeyTextSize(layoutTitle, 18);
         layoutHeader.addView(layoutTitle, LayoutPolicy.weightedWrapParams(1));
         Button closeLayout = button(layoutHeader, "返回键盘", this::closeLayoutSettings);
-        closeLayout.setContentDescription("返回键盘");
+        ViewPolicy.setUiDescription(closeLayout, "返回键盘");
         layoutSettingsPanel.addView(layoutHeader);
         LinearLayout keyboardHeightHeader = LayoutPolicy.row(this);
         TextView keyboardHeightLabel = textView("键盘高度");
@@ -11751,7 +11780,7 @@ public final class MSIMEInputService extends InputMethodService {
         keyboardHeightHeader.addView(keyboardHeightValue);
         layoutSettingsPanel.addView(keyboardHeightHeader);
         keyboardHeightSlider = new SeekBar(this);
-        keyboardHeightSlider.setContentDescription("键盘高度");
+        ViewPolicy.setUiDescription(keyboardHeightSlider, "键盘高度");
         configureHeightSlider(keyboardHeightSlider);
         layoutSettingsPanel.addView(keyboardHeightSlider);
         LinearLayout keySpacingHeader = LayoutPolicy.row(this);
@@ -11761,7 +11790,7 @@ public final class MSIMEInputService extends InputMethodService {
         keySpacingHeader.addView(keySpacingValue);
         layoutSettingsPanel.addView(keySpacingHeader);
         keySpacingSlider = new SeekBar(this);
-        keySpacingSlider.setContentDescription("按键间距");
+        ViewPolicy.setUiDescription(keySpacingSlider, "按键间距");
         configureSpacingSlider(keySpacingSlider, true);
         layoutSettingsPanel.addView(keySpacingSlider);
         LinearLayout rowSpacingHeader = LayoutPolicy.row(this);
@@ -11771,12 +11800,12 @@ public final class MSIMEInputService extends InputMethodService {
         rowSpacingHeader.addView(rowSpacingValue);
         layoutSettingsPanel.addView(rowSpacingHeader);
         rowSpacingSlider = new SeekBar(this);
-        rowSpacingSlider.setContentDescription("行间距");
+        ViewPolicy.setUiDescription(rowSpacingSlider, "行间距");
         configureSpacingSlider(rowSpacingSlider, false);
         layoutSettingsPanel.addView(rowSpacingSlider);
         voiceShortcutSwitch = new Switch(this);
         voiceShortcutSwitch.setText("顶部语音入口");
-        voiceShortcutSwitch.setContentDescription("顶部语音入口");
+        ViewPolicy.setUiDescription(voiceShortcutSwitch, "顶部语音入口");
         voiceShortcutSwitch.setOnCheckedChangeListener((button, checked) -> {
             if (checked == touchVoiceShortcutEnabled
                     || touchGeometrySaving || traditionalOutputSaving) return;
@@ -11787,7 +11816,7 @@ public final class MSIMEInputService extends InputMethodService {
         });
         layoutSettingsPanel.addView(voiceShortcutSwitch);
         resetLayoutSettingsButton = button(layoutSettingsPanel, "恢复默认", this::resetTouchGeometry);
-        resetLayoutSettingsButton.setContentDescription("恢复默认");
+        ViewPolicy.setUiDescription(resetLayoutSettingsButton, "恢复默认");
         TextView layoutHint = textView("高度和间距只改变键位外观，不改变输入方案；松手后自动保存。");
         layoutSettingsPanel.addView(layoutHint);
         layoutSettingsScroll = new ScrollView(this);
@@ -11828,7 +11857,7 @@ public final class MSIMEInputService extends InputMethodService {
         voiceResultPanel = LayoutPolicy.column(this);
         ViewPolicy.setSymmetricPadding(voiceResultPanel, 24, 16);
         ViewPolicy.setBackgroundColor(voiceResultPanel, Color.parseColor(skin.background()));
-        voiceResultPanel.setContentDescription("语音结果面板");
+        ViewPolicy.setUiDescription(voiceResultPanel, "语音结果面板");
         voiceResultScroll = new ScrollView(this);
         // 底色画在面板上，内容只有几行时也要撑满整块键区，否则下面的键从面板底边露出来半行。
         voiceResultScroll.setFillViewport(true);
@@ -11840,7 +11869,7 @@ public final class MSIMEInputService extends InputMethodService {
         aiPolishPanel = LayoutPolicy.column(this);
         ViewPolicy.setSymmetricPadding(aiPolishPanel, 24, 16);
         ViewPolicy.setBackgroundColor(aiPolishPanel, Color.parseColor(skin.background()));
-        aiPolishPanel.setContentDescription("AI 润色面板");
+        ViewPolicy.setUiDescription(aiPolishPanel, "AI 润色面板");
         aiPolishScroll = new ScrollView(this);
         aiPolishScroll.setFillViewport(true);
         aiPolishScroll.addView(aiPolishPanel);
@@ -11860,7 +11889,7 @@ public final class MSIMEInputService extends InputMethodService {
         ViewPolicy.hide(moreToolsScroll);
         keyboardSurface.addView(moreToolsScroll, LayoutPolicy.frameMatchParentParams());
         phrasePanel = LayoutPolicy.column(this);
-        phrasePanel.setContentDescription("常用语面板");
+        ViewPolicy.setUiDescription(phrasePanel, "常用语面板");
         phraseScroll = new ScrollView(this);
         // 与皮肤、剪贴板面板一样铺满键盘区：只按内容高度时，没有常用语的那一行提示只盖住第一排键，空白处的触摸还会穿到下面的键上。
         phraseScroll.addView(phrasePanel, LayoutPolicy.scrollMatchParentParams());
@@ -11953,7 +11982,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (touchGeometrySaving || traditionalOutputSaving || session == 0
                 || preferencesSnapshot == null || preferencesDirectory.isEmpty()
                 || keyboardAdjustOverlay == null) {
-            notice("键盘设置尚未就绪");
+            noticeUi("键盘设置尚未就绪");
             return;
         }
         closeToolbarPanels();
@@ -12187,7 +12216,7 @@ public final class MSIMEInputService extends InputMethodService {
                 applyEditorPreferences(preferences);
             }
         } catch (JSONException | LinkageError error) {
-            notice("触控板设置已保存，重新打开键盘后生效");
+            noticeUi("触控板设置已保存，重新打开键盘后生效");
         }
         render();
     }
@@ -12858,9 +12887,9 @@ public final class MSIMEInputService extends InputMethodService {
             startActivity(intent);
             requestHideSelf(0);
         } catch (ActivityNotFoundException unavailable) {
-            notice("没有可以打开官网的应用");
+            noticeUi("没有可以打开官网的应用");
         } catch (RuntimeException unavailable) {
-            notice("无法打开官网");
+            noticeUi("无法打开官网");
         }
     }
 
@@ -13297,18 +13326,20 @@ public final class MSIMEInputService extends InputMethodService {
             ViewPolicy.setVisible(shiftButton, KeyboardLayout.carriesLetterCase(shiftLayout)
                 || (!keepsOwnGrid && keyboardLayer != KeyboardLayout.Layer.LETTERS));
             boolean separator = usesQuanpinSeparator();
+            boolean microsoftFinal = microsoftShiftActsAsFinal();
             imeLetterRows.updateShiftKeyIdentity(separator);
             // 画 ⇧ 的图标还是「分词」由键面规格定（KeyFaceSpecs.SHIFT）；画图标时节点文字是读屏和统计用的大小写符号，先换回图标再设，免得把它当成键面的字。
             imeKeyFaces.show(shiftButton, KeyFaceSpecs.SHIFT);
-            if (!separator) shiftButton.setText(letterCase.keyText());
-            ViewPolicy.setSelected(shiftButton, !separator && letterCase.usesUppercase());
-            shiftButton.setActivated(!separator && letterCase.mode() == EnglishLetterCaseState.Mode.CAPS_LOCK);
+            if (!separator && !microsoftFinal) shiftButton.setText(letterCase.keyText());
+            ViewPolicy.setSelected(shiftButton, !separator && !microsoftFinal && letterCase.usesUppercase());
+            shiftButton.setActivated(!separator && !microsoftFinal
+                && letterCase.mode() == EnglishLetterCaseState.Mode.CAPS_LOCK);
             // The final applySkin() traversal styles this attached button once.
-            String caseLabel = separator ? "拼音分词" : shiftLayout == KeyboardLayout.KOREAN_LAYOUT
+            String caseLabel = microsoftFinal ? "分号，微软双拼 ing" : separator ? "拼音分词" : shiftLayout == KeyboardLayout.KOREAN_LAYOUT
                 ? KoreanKeyboardLayout.SHIFT_LABEL
                 : letterCase.accessibilityLabel(dedicatedEnglish || session == 0
                     || letterCaseSchemeActive());
-            String caseValue = separator ? "分隔拼音音节" : letterCase.accessibilityValue();
+            String caseValue = microsoftFinal ? "组字中输入 ing 韵母" : separator ? "分隔拼音音节" : letterCase.accessibilityValue();
             shiftButton.setContentDescription(Build.VERSION.SDK_INT >= 30
                 ? caseLabel : caseLabel + "，" + caseValue);
             if (Build.VERSION.SDK_INT >= 30) shiftButton.setStateDescription(caseValue);

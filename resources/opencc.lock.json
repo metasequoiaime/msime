@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "https://github.com/metasequoiaime/msime-dictionary",
-  "commit": "4fd95815adf5e93b7ad835f048348dd3fe341777",
+  "commit": "64b18d44e2f5a07c8f616e80af8669616f9b2d2e",
   "upstream": {
     "repository": "https://github.com/BYVoid/OpenCC.git",
     "commit": "26753884f1984add422f3b0249ccee8613deaff6"
@@ -11,6 +11,11 @@
       "path": "sources/opencc/CJK_Compatibility_Ideographs.txt",
       "size": 39074,
       "sha256": "663cc10b7de7c7cee3ff9df1ee963977d6c26c00b23f8fe670fab481283ed4f9"
+    },
+    {
+      "path": "sources/opencc/HKVariants.txt",
+      "size": 1001,
+      "sha256": "e5cd4345303224587102f2c9e4d2b67d2b7e349c6ce9152e4a118f4656cf7302"
     },
     {
       "path": "sources/opencc/LICENSE",

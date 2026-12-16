@@ -1,6 +1,8 @@
 package app.msime.android.test;
 
+import android.graphics.Rect;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.accessibility.AccessibilityWindowInfo;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -21,8 +23,8 @@ public final class MicrosoftShuangpinDeviceSmoke extends DeviceSmoke {
 
     @Override protected String successDescription() {
         if (cantoneseGlide) return "粤语双拼和微软双拼滑行：字母、分号韵母与取消触摸";
-        if (shuangpinTouch) return "26 键双拼按下点：边角与键距命中、纠错整句随落点保留、微软 ; 键与几何导出";
-        return "Microsoft double-pinyin ing key visibility and Engine routing";
+        if (shuangpinTouch) return "26 键双拼按下点：纠错、微软 Shift 韵母和搜狗独立分号";
+        return "微软双拼空闲 Shift、中英文第二排、组字分号和韵母输入";
     }
 
     @Override protected void runChecks() throws Exception {
@@ -46,7 +48,6 @@ public final class MicrosoftShuangpinDeviceSmoke extends DeviceSmoke {
             .put("scheme", "shuangpin")
             .put("shuangpin_profile", "microsoft")
             .put("touch_keyboard_layout", "twenty_six_key")
-            .put("touch_shuangpin_key_hints", true)
             .put("touch_keyboard_schemes", new JSONObject()
                 .put("enabled", new JSONArray().put("microsoft"))
                 .put("selected", "microsoft"));
@@ -59,16 +60,46 @@ public final class MicrosoftShuangpinDeviceSmoke extends DeviceSmoke {
             openEditor();
             tap(field("msime-test-plain"));
 
-            stage = "Microsoft ing key visibility";
-            await(microsoftKey());
-            stage = "Microsoft double-pinyin hints visible";
+            stage = "空闲时显示原来的 Shift";
+            Rect shift = bounds(idleShift(this));
+            assertNoIngKey();
+            Rect chineseA = bounds(key("a"));
+            Rect chineseL = bounds(key("l"));
+
+            stage = "点空闲 Shift 切到英文大写，第二排与中文一致";
+            tap(idleShift(this));
+            await(key("英").and(AccessibilityNodeInfo::isClickable));
+            await(node -> key("a").test(node) && equalsText("A", node.getText()));
+            Rect englishA = bounds(key("a"));
+            Rect englishL = bounds(key("l"));
+            if (chineseA.left != englishA.left || chineseA.right != englishA.right
+                    || chineseL.left != englishL.left || chineseL.right != englishL.right) {
+                throw new AssertionError("中文和英文第二排两端的键位不一致");
+            }
+            tap(key("英"));
+            await(idleShift(this));
+
+            stage = "组字时在 Shift 的位置输入 ing 韵母";
+            Rect firstKey = bounds(key("b"));
+            ShuangpinTouchDeviceChecks.touch(this, firstKey.exactCenterX(), firstKey.exactCenterY());
+            Rect ing = bounds(microsoftIngKey(this));
+            if (!shift.equals(ing)) {
+                throw new AssertionError("组字分号应占用空闲 Shift 的位置");
+            }
+            ShuangpinTouchDeviceChecks.touch(this, ing.exactCenterX(), ing.exactCenterY());
+            await(field("msime-test-plain").and(node -> equalsText("b;", node.getText())));
+            tap(key("⌫"));
+            tap(key("⌫"));
+            await(idleShift(this));
+            assertNoIngKey();
+
+            stage = "另外开启双拼提示后仍显示提示";
+            putSharedPreference("touch_shuangpin_key_hints", true);
+            restartIme();
+            openEditor();
+            tap(field("msime-test-plain"));
             await(node -> node.getContentDescription() != null
                 && node.getContentDescription().toString().contains("；双拼提示"));
-            stage = "Microsoft ing key Engine route";
-            tap(key("b"));
-            tap(microsoftKey());
-            // ; 是 ing 韵母，留在组字里（组字写进输入框，候选栏不再画它）；被当成分号时会上屏「把；」。
-            await(field("msime-test-plain").and(node -> equalsText("b;", node.getText())));
         } finally {
             shellDiscard("am start -W -n app.msime.android/app.msime.android.home.HomeActivity");
             if (original == null) Files.deleteIfExists(preferences.toPath());
@@ -76,12 +107,28 @@ public final class MicrosoftShuangpinDeviceSmoke extends DeviceSmoke {
         }
     }
 
-    private Predicate<AccessibilityNodeInfo> microsoftKey() {
-        return node -> equalsText("app.msime.android", node.getPackageName())
-            && equalsText("分号，微软双拼 ing", node.getContentDescription())
-            && node.isClickable() && node.isVisibleToUser();
+    static Predicate<AccessibilityNodeInfo> idleShift(DeviceSmoke test) {
+        return test.describedPrefix("切换到英文大写").and(AccessibilityNodeInfo::isClickable);
     }
 
+    static Predicate<AccessibilityNodeInfo> microsoftIngKey(DeviceSmoke test) {
+        return test.describedPrefix("分号，微软双拼 ing").and(AccessibilityNodeInfo::isClickable);
+    }
+
+    private Rect bounds(Predicate<AccessibilityNodeInfo> key) throws Exception {
+        Rect bounds = new Rect();
+        awaitStableBounds(key).getBoundsInScreen(bounds);
+        return bounds;
+    }
+
+    private void assertNoIngKey() {
+        dropStaleNodes();
+        for (AccessibilityWindowInfo window : automation.getWindows()) {
+            if (find(window.getRoot(), microsoftIngKey(this)) != null) {
+                throw new AssertionError("空闲时不应显示独立的微软双拼分号");
+            }
+        }
+    }
 
     private void openEditor() throws Exception {
         shellDiscard("am start -W -f 0x10008000 -n app.msime.android.test/app.msime.android.test.EditorActivity");

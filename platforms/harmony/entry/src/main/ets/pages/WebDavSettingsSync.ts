@@ -41,6 +41,7 @@ export interface WebDavSyncReport {
 export interface WebDavScheduledSync {
   network: boolean;
   report: { Ok?: WebDavSyncReport; Err?: string } | null;
+  next_check_ms: number;
 }
 
 export interface WebDavAction {

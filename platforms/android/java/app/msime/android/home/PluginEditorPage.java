@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.app.Activity;
 import android.content.Context;
 import android.os.Bundle;
@@ -73,7 +74,7 @@ public final class PluginEditorPage extends ColumnDetailPage {
     @Nullable private TextView saveButton;
     private final OnBackPressedCallback guard = new OnBackPressedCallback(false) {
         @Override public void handleOnBackPressed() {
-            MessageDialog.confirm(requireContext(), "放弃修改", "还没有保存的修改会丢掉。", "放弃", () -> {
+            MessageDialog.confirm(requireContext(), UiText.label("放弃修改"), UiText.label("还没有保存的修改会丢掉。"), "放弃", () -> {
                 setEnabled(false);
                 requireActivity().getOnBackPressedDispatcher().onBackPressed();
             });
@@ -160,7 +161,7 @@ public final class PluginEditorPage extends ColumnDetailPage {
             if (targetKind != null) {
                 GroupCard.add(target, null).note(loadError == null ? "正在读取插件…" : loadError);
             } else {
-                GroupCard kinds = GroupCard.add(target, "想做哪一种插件？").withDividers(Ui.ROW_PADDING_H);
+                GroupCard kinds = GroupCard.add(target, UiText.label("想做哪一种插件？")).withDividers(Ui.ROW_PADDING_H);
                 for (PluginEditorPolicy.KindEntry entry : PluginEditorPolicy.AUTHORED_KINDS) {
                     kinds.nav(entry.title(), null, null, () -> pick(entry.kind())).help(entry.description());
                 }
@@ -170,7 +171,7 @@ public final class PluginEditorPage extends ColumnDetailPage {
         }
         String kindLabel = PluginEditorPolicy.kindTitle(current.kind);
 
-        GroupCard basics = GroupCard.add(target, "基本信息");
+        GroupCard basics = GroupCard.add(target, UiText.label("基本信息"));
         LinearLayout basicsColumn = padded(basics);
         field(basicsColumn, "名字", current.name, "我的" + kindLabel, false, false, value -> current.name = value);
         field(basicsColumn, "作者（可不填）", current.author, null, false, false, value -> current.author = value);
@@ -257,7 +258,7 @@ public final class PluginEditorPage extends ColumnDetailPage {
 
     private void renderCommands(LinearLayout target, Draft current) {
         GroupCard group = GroupCard.add(target, "指令（" + current.commands.size() + "）");
-        group.help("指令是 / 之后输入的小写字母。要插入的文字里可以写 {date}（日期）、{time}（时间）和 {weekday}（星期几），例如「{date} 张三」；日期和时间也可以带格式，例如 {date:%m月%d日}。");
+        group.help(UiText.label("指令是 / 之后输入的小写字母。要插入的文字里可以写 {date}（日期）、{time}（时间）和 {weekday}（星期几），例如「{date} 张三」；日期和时间也可以带格式，例如 {date:%m月%d日}。"));
         for (int index = 0; index < current.commands.size(); index++) {
             int row = index;
             LinearLayout block = rowBlock(group, "第 " + (row + 1) + " 条指令", () -> {
@@ -286,7 +287,7 @@ public final class PluginEditorPage extends ColumnDetailPage {
             int row = index;
             GroupCard group = GroupCard.add(target, "第 " + (row + 1) + " 组");
             DraftGroup value = current.groups.get(row);
-            group.nav("放在", null, PluginEditorPolicy.TAB_KAOMOJI.equals(value.tab()) ? "颜文字" : "符号", () -> {
+            group.nav(UiText.label("放在"), null, PluginEditorPolicy.TAB_KAOMOJI.equals(value.tab()) ? "颜文字" : "符号", () -> {
                 OptionSheet sheet = new OptionSheet(requireContext(), "第 " + (row + 1) + " 组放在哪一页", null);
                 for (String tab : new String[] {PluginEditorPolicy.TAB_SYMBOLS, PluginEditorPolicy.TAB_KAOMOJI}) {
                     sheet.option(PluginEditorPolicy.TAB_KAOMOJI.equals(tab) ? "颜文字" : "符号",
@@ -312,7 +313,7 @@ public final class PluginEditorPage extends ColumnDetailPage {
                 DraftGroup old = current.groups.get(row);
                 current.groups.set(row, new DraftGroup(old.tab(), old.title(), old.keywords(), text));
             });
-            group.button("删除这一组", null, "删除", () -> {
+            group.button(UiText.label("删除这一组"), null, "删除", () -> {
                 current.groups.remove(row);
                 changed();
                 render();
@@ -322,7 +323,7 @@ public final class PluginEditorPage extends ColumnDetailPage {
         GroupCard add = GroupCard.add(target, null);
         addButton(add, "添加一组", current.groups.size() < PluginEditorPolicy.MAX_GROUPS,
             () -> current.groups.add(PluginEditorPolicy.emptyGroup()))
-            .help("符号组以插件名为分类排在符号面板的内置符号之后，颜文字组排在「颜文字」之后。");
+            .help(UiText.label("符号组以插件名为分类排在符号面板的内置符号之后，颜文字组排在「颜文字」之后。"));
     }
 
     private void renderWords(LinearLayout target, Draft current) {
@@ -357,7 +358,7 @@ public final class PluginEditorPage extends ColumnDetailPage {
 
     private void renderBulk(LinearLayout target, Draft current) {
         boolean phrases = PluginEditorPolicy.PHRASE_TABLE.equals(current.kind);
-        GroupCard group = GroupCard.add(target, "批量添加");
+        GroupCard group = GroupCard.add(target, UiText.label("批量添加"));
         group.help(phrases ? "编码在前，文字在后，中间用空格隔开，例如 dz 北京市海淀区。"
             : "从表格复制过来即可：单词、释义两列，或单词、音标、释义三列，列之间用 Tab 隔开。");
         TextView[] issue = new TextView[1];
