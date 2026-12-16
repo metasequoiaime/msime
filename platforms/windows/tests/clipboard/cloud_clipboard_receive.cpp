@@ -1,4 +1,5 @@
 #include "CloudClipboardReceivePolicy.h"
+#include "CloudClipboardRequest.h"
 
 #include <cassert>
 #include <iostream>
@@ -6,6 +7,23 @@
 using namespace msime::windows;
 
 int main() {
+  using Json = nlohmann::json;
+  const Json login{{"user_id", "synthetic-user"}, {"session_id", "synthetic-login"}};
+  const Json account{{"source", "account"}, {"login", login}, {"revision", 7}};
+  const Json relay{{"source", "relay"}, {"revision", 9}};
+  for (const auto &action : {Json{{"operation", "list"}, {"search", ""}},
+                             Json{{"operation", "add"}, {"text", "synthetic"}}}) {
+    const auto direct = cloud_clipboard_request("state", "profile", action, account);
+    const auto hosted = cloud_clipboard_request("state", "profile", action, relay);
+    for (const auto *request : {&direct, &hosted}) {
+      assert(request->at("directory") == "profile");
+      assert(request->at("preferences_directory") == "state");
+    }
+    assert(direct.at("action").at("expected_login") == login);
+    assert(!direct.contains("expected_revision"));
+    assert(hosted.at("expected_revision") == 9 && hosted.at("action") == action);
+  }
+
   const auto first = clipboard_remote_revision("2026-11-13T00:00:00Z");
   const auto newer = clipboard_remote_revision("2026-11-13T00:00:01.123456Z");
   assert(first && newer && *newer > *first);
