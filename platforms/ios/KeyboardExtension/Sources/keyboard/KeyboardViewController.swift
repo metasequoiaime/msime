@@ -193,6 +193,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var morePicker: KeyboardMorePickerView?
   /// 双击品牌键弹出的内存读数气泡；存在即说明它盖在键盘上，点它外面或被键盘收走时消失。
   private var memoryBubble: KeyboardMemoryBubble?
+  /// 删除键手势提示气泡；横滑按住期间常驻，抬手收掉，短提示到时自消。
+  private var gestureHintBubble: KeyboardGestureHintBubble?
   /// 双击已经认出来了，紧接着那一次按钮动作属于双击的第二下，不再当成单击去开功能菜单。
   private var brandDoubleTapConsumedTap = false
   /// 输入方式或功能面板打开时是不是横屏；转屏后行数变了就关掉它（`closePickerBuiltForOtherOrientation`）。
@@ -465,6 +467,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   var backspaceSwipe: BackspaceSwipeDeletion?
   /// 按住 ⌫ 上滑清空的进度（`BackspaceClearSwipe`）；没有在上滑时为 nil。手势在 `KeyboardViewController+BackspaceSwipe.swift`。
   var backspaceClear: BackspaceClearSwipe?
+  /// 按住 ⌫ 下滑的待命状态；松手时已待命才执行配置的下滑动作（出厂默认「撤销」）。
+  var backspaceDownSwipe: BackspaceDownSwipe?
   /// 空格弧形上滑的两层五格扇形菜单；手势在 `KeyboardViewController+SpaceArcFan.swift`，几何与绘制在 `SpaceArcFanMenu.swift`。
   let spaceArcFan = SpaceArcFanMenuController()
   /// 键盘自己记下的最近一次批量删除，供滑动撤销整段写回。单个 ⌫ 点按不记，交给宿主撤销栈。
@@ -1703,6 +1707,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     diagnosticDismissTimer = nil
     // 读数气泡只属于这一次出现，收起键盘时一起收掉，别留到下次。
     dismissMemoryBubble()
+    dismissGestureHint()
     keyPressFlushTimer?.invalidate()
     keyPressFlushTimer = nil
     flushStatistics()
@@ -3688,9 +3693,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
     bubble.frame = view.bounds
     bubble.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    if !moreShortcut.isHidden, moreShortcut.window != nil {
-      bubble.pillTop = moreShortcut.convert(moreShortcut.bounds, to: view).maxY + 10
-    }
+    bubble.pillTop = bubbleTopBelowBrandKey
     view.addSubview(bubble)
     memoryBubble = bubble
     bubble.layoutIfNeeded()
@@ -3705,6 +3708,38 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private func dismissMemoryBubble() {
     memoryBubble?.dismiss()
     memoryBubble = nil
+  }
+
+  /// 气泡上沿：品牌键下沿再留 10pt。内存读数气泡和删除键手势提示共用这一处计算，两者高度才对得上。
+  /// 工具栏隐藏、品牌键不在时返回 nil，气泡退到键盘上方三分之一处（`KeyboardMemoryBubble` 的保底位置）。
+  private var bubbleTopBelowBrandKey: CGFloat? {
+    guard !moreShortcut.isHidden, moreShortcut.window != nil else { return nil }
+    return moreShortcut.convert(moreShortcut.bounds, to: view).maxY + 10
+  }
+
+  /// 删除键手势提示：与内存读数气泡同一副胶囊，盖在键盘上但不接触摸，手势照常送到按键。
+  /// 三条提示都只在手势按住期间显示，松手或系统取消时收掉，不设定时器（同字母键角标预览）。
+  /// 连着做手势时前一条先收掉，键盘上只留一个提示。
+  func showGestureHint(_ text: String) {
+    dismissGestureHint()
+    let bubble = KeyboardGestureHintBubble(text: text)
+    bubble.onDismiss = { [weak self, weak bubble] in
+      guard let self, let bubble, self.gestureHintBubble === bubble else { return }
+      self.gestureHintBubble = nil
+    }
+    bubble.frame = view.bounds
+    bubble.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    // 与内存读数气泡用同一个上沿，两种气泡一样高。
+    bubble.pillTop = bubbleTopBelowBrandKey
+    view.addSubview(bubble)
+    gestureHintBubble = bubble
+    bubble.layoutIfNeeded()
+  }
+
+  /// 收掉手势提示：手势取消、抬手或键盘收起时调用，气泡的淡出动画自己走完。
+  func dismissGestureHint() {
+    gestureHintBubble?.dismiss()
+    gestureHintBubble = nil
   }
 
   /// 工具栏上可以在「键盘工具栏」设置里打开或关掉的按钮，即品牌键和收起键之外的全部按钮。
@@ -4946,7 +4981,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   }
 
   /// 从键盘出现时读下的表里取底行按键的配置；没存过的方向按出厂默认（只有空格上滑是「译文」）。
-  private func bottomKeySwipeBinding(for key: BottomKeySwipeKey,
+  func bottomKeySwipeBinding(for key: BottomKeySwipeKey,
                                      direction: KeyboardLayoutPreference.SwipeDirection) -> LetterSwipeBinding {
     BottomKeySwipePreference.binding(in: bottomKeySwipeBindings, key: key, direction: direction)
   }
@@ -4986,6 +5021,18 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     default:
       performSwipeAction(action)
     }
+  }
+
+  /// 删除键下滑动作：出厂默认「撤销」，上滑清空、横滑删除仍走 `handleBackspaceSwipe` 的原有分支。
+  func configuredBackspaceDownSwipeAction() -> LetterSwipeAction? {
+    bottomKeySwipeAction(for: .backspace, direction: .down)
+  }
+
+  /// 松手执行删除键下滑配置，与底行按键共用动作派发（自定义文本、撤销、光标移动等）。
+  /// 提示在起手时就显示（`handleBackspaceSwipe`），这里只管执行，松手后由手势收掉气泡。
+  func performConfiguredBackspaceDownSwipe() {
+    guard let action = configuredBackspaceDownSwipeAction() else { return }
+    performBottomSwipeAction(action, key: .backspace, direction: .down)
   }
 
   /// 与具体按键无关的滑动动作：粘贴、复制、切键盘、切模式、打开面板，以及上屏候选译文。
@@ -9749,7 +9796,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       let velocity = pan.velocity(in: view)
       guard velocity.x.isFinite, velocity.y.isFinite else { return false }
       if abs(velocity.y) > abs(velocity.x) {
-        // 竖直向上是清空；向下不接，留给按钮点击和按住连删。
+        // 竖直向上是清空（要有可清的正文），向下执行配置的下滑动作（出厂默认撤销），选了「无」就不接。
+        if velocity.y > 0 {
+          if let action = configuredBackspaceDownSwipeAction() { return action != .none }
+          return false
+        }
         return velocity.y < 0 && canClearBackspace
       }
       return velocity.x < 0 && backspaceSwipeUnit() != nil
