@@ -621,7 +621,7 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     bool _MatchChordInputHotkey(WPARAM wParam, _Out_ GUID *hotkeyGuid) const;
     // 用户录的「打开云剪贴板」快捷键（`keybindings.open_cloud_clipboard`，#11677）：在中英文两种状态下都认，键盘停用（密码框、没有可编辑焦点）、安全桌面或 Server 没协商到 CloudClipboardShortcut 时不认。命中时 TIP 吃下这次按下，由 Server 打开面板，不改组字。
     bool _MatchCloudClipboardHotkey(WPARAM wParam);
-    bool _MatchModifierReleaseHotkey(WPARAM wParam, _Out_ GUID *hotkeyGuid);
+    bool _MatchModifierReleaseHotkey(WPARAM wParam, LPARAM lParam, _Out_ GUID *hotkeyGuid);
     bool _QueueInputHotkey(_In_ ITfContext *pContext, REFGUID hotkeyGuid, _Out_ BOOL *pIsEaten);
     // 选中文字造词（#11949，Key/SelectionWordShortcut.cpp）：没有组字时认 `keybindings.add_selected_word`，按下后读选区交给 Server。
     bool _MatchSelectionWordShortcut(WPARAM wParam);
@@ -954,6 +954,9 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     // Bare Shift/Ctrl toggle arming (Weasel-style: release within timeout).
     bool _shiftHotkeyArmed;
     bool _ctrlHotkeyArmed;
+    BYTE _tsfShiftDownMask = 0;
+    bool _tsfShiftOverlapped = false;
+    bool _bareShiftChordCancelled = false;
     // RDP 切换后可能残留远程会话释放的修饰键位，直到本地再次观察到该键。
     std::uint32_t _staleModifierMaskAfterFocusLoss;
     std::chrono::steady_clock::time_point _modifierHotkeyExpire;

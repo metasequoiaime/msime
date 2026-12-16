@@ -10,7 +10,7 @@ Status: implemented
 
 - Android `KeyboardScheme` 和 HarmonyOS `KeyboardScheme.ts` 各追加 `CANTONESE_SHUANGPIN`（`cantonese_shuangpin`，Engine 方案 `cantonese`，布局 `twenty_six_key`，标题「粤语双拼」，徽标「粤」「双」），排在末尾，与共享 `TouchKeyboardScheme::ALL` 的追加顺序一致；默认不启用（Android `optIn`、HarmonyOS `defaultEnabled`），和粤拼一样要 `msime-cantonese.db`，属于语言词库资源包。
 - 选中粤语双拼写的偏好是 `scheme = cantonese`、`last_chinese_scheme = cantonese`、`touch_keyboard_layout = twenty_six_key`，再加 `touch_keyboard_schemes.selected = cantonese_shuangpin`。两个入口只靠 `selected` 区分：按方案和布局反查（`fromPreferences`）时落到普通粤拼，所以没有 `selected` 的旧文档行为不变。切换时宿主先写偏好、再让会话按新偏好重建，host-api 据此设置 `force_cantonese_shuangpin`，Engine 不改。
-- 第二排 L 右边的 `;` 键：微软双拼原有的这个键现在也在粤语双拼下显示（Android `MicrosoftShuangpinKeyPolicy.showsSemicolonFinal`，HarmonyOS `KeyboardScheme.showsSemicolonFinal`），位置、宽度、第二排不缩进的规则和组字中把 `;` 交给 Engine 的路由都沿用微软双拼。读屏标签为「分号，粤语双拼 ing 和 ik」，与 iOS 相同；微软双拼的标签不变。普通粤拼不显示这个键，理由见 iOS 笔记的「分号键」一节。
+- 第二排 L 右边的 `;` 键：粤语双拼沿用微软双拼历史上的这个键位（Android `MicrosoftShuangpinKeyPolicy.showsSemicolonFinal`，HarmonyOS `KeyboardScheme.showsSemicolonFinal`），位置、宽度、第二排不缩进的规则和组字中把 `;` 交给 Engine 的路由都沿用微软双拼。读屏标签为「分号，粤语双拼 ing 和 ik」，与 iOS 相同；微软双拼后来在 Android 标准 26 键中改由组字时的 Shift 承担，见[Android 微软双拼把分号并入 Shift](2026-12-05-android-microsoft-shuangpin-shift-semicolon.md)。普通粤拼不显示这个键，理由见 iOS 笔记的「分号键」一节。
 - 设置页：Android 输入页「粤拼」一行列出粤拼和粤语双拼两个方案；HarmonyOS 用共享设置页，`touch-keyboard-scheme-helpers.ts` 的方案联合类型、选项表、默认列表、`selectTouchKeyboardScheme` 和「语言与方案」卡片的粤拼分组都加上 `cantonese_shuangpin`，宿主不提供粤拼（没有词库）时它和粤拼一起隐藏。
 - 统计记到粤拼（Android `TypingSource`、HarmonyOS 按 Engine 方案名），空格键面写「粤语双拼」。
 

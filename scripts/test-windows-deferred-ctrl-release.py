@@ -20,7 +20,9 @@ HARNESS = r'''
 #include <cassert>
 #include <vector>
 #define STDAPI int
+#ifndef _Out_
 #define _Out_
+#endif
 using UINT = unsigned;
 using WPARAM = unsigned;
 using LPARAM = int;
@@ -28,8 +30,9 @@ using ULONG_PTR = unsigned;
 using BOOL = int;
 using GUID = int;
 using WCHAR = wchar_t;
+using BYTE = unsigned char;
 constexpr int FALSE = 0, S_OK = 0, E_INVALIDARG = 1;
-constexpr UINT VK_SHIFT = 16, VK_CONTROL = 17, VK_LCONTROL = 162, VK_RCONTROL = 163;
+constexpr UINT VK_SHIFT = 16, VK_CONTROL = 17, VK_RSHIFT = 161, VK_LCONTROL = 162, VK_RCONTROL = 163;
 struct ITfContext {};
 struct _KEYSTROKE_STATE {};
 constexpr UINT LOWORD(WPARAM key) { return key & 0xffff; }
@@ -50,6 +53,8 @@ Keys ReadConfiguredSwitchLanguageHotkeys() { return keys; }
 }
 struct CMetasequoiaIME {
     bool _shiftHotkeyArmed = false, _ctrlHotkeyArmed = true, _bareShiftOverlapped = false, hanja = false;
+    BYTE _tsfShiftDownMask = 0;
+    bool _tsfShiftOverlapped = false;
     std::chrono::steady_clock::time_point _modifierHotkeyExpire =
         std::chrono::steady_clock::now() + std::chrono::seconds(5);
     std::vector<GUID> queue{7};
@@ -66,7 +71,7 @@ struct CMetasequoiaIME {
     }
     void _MarkBareShiftHandled() {}
     BOOL _IsKeyEaten(ITfContext*, UINT, UINT*, WCHAR*, _KEYSTROKE_STATE*) { return 1; }
-    bool _MatchModifierReleaseHotkey(WPARAM, GUID*);
+    bool _MatchModifierReleaseHotkey(WPARAM, LPARAM, GUID*);
     STDAPI OnTestKeyUp(ITfContext*, WPARAM, LPARAM, BOOL*);
     STDAPI OnKeyUp(ITfContext*, WPARAM, LPARAM, BOOL*);
 };
@@ -106,7 +111,7 @@ def main():
         return
     source = SOURCE.read_text(encoding="utf-8")
     functions = [method(source, signature) for signature in [
-        "bool IsControlVk(", "bool CMetasequoiaIME::_MatchModifierReleaseHotkey(",
+        "bool IsControlVk(", "BYTE ShiftHotkeySide(", "bool CMetasequoiaIME::_MatchModifierReleaseHotkey(",
         "STDAPI CMetasequoiaIME::OnTestKeyUp(", "STDAPI CMetasequoiaIME::OnKeyUp(",
     ]]
     with tempfile.TemporaryDirectory(prefix="msime-ctrl-release-") as temp:
