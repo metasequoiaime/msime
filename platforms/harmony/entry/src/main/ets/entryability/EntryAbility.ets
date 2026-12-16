@@ -29,6 +29,8 @@ export default class EntryAbility extends UIAbility {
   static onActivated: (() => void) | undefined = undefined;
   /** 设置窗口退到后台时调用，设置页借它把改动立即发布给键盘。 */
   static onDeactivated: (() => void) | undefined = undefined;
+  static foreground: boolean = false;
+  static onForegroundChanged: ((active: boolean) => void) | undefined = undefined;
   /** 键盘请求过、设置页面还没取走的页面（和它的子目标）；设置页面加载完成后会取走它。 */
   static pendingPage: SettingsLinkRequest | null = null;
   /** 由设置页面在打开期间设置，让之后请求的页面能送达已经显示着的设置页面。 */
@@ -61,7 +63,14 @@ export default class EntryAbility extends UIAbility {
   }
 
   onForeground(): void {
+    EntryAbility.foreground = true;
+    EntryAbility.onForegroundChanged?.(true);
     if (this.microphoneRequested) this.requestMicrophone();
+  }
+
+  onBackground(): void {
+    EntryAbility.foreground = false;
+    EntryAbility.onForegroundChanged?.(false);
   }
 
   onCreate(want: Want, launch: AbilityConstant.LaunchParam): void {
@@ -90,6 +99,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onDestroy(): void {
+    this.onBackground();
     this.telemetryGeneration++;
     HarmonyTelemetry.applicationStopped();
   }
