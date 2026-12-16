@@ -4876,7 +4876,6 @@ CREATE TABLE tbl_1_n(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl
 CREATE TABLE tbl_8_j(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl_8_j VALUES('jia''ru''sheng''huo''qi''pian''le''ni','jrshqpln','假如生活欺骗了你',100000);",
         );
         let mut session = open(&fixture.paths, false, EnglishInputOptions::default());
-        session.sentence_seeds = vec!["jia'ru'sheng'guo'qi".to_owned()];
         type_digits(&mut session, "54278743644867474265364");
         assert!(
             session
@@ -4888,37 +4887,43 @@ CREATE TABLE tbl_8_j(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl
         );
     }
 
-    /// 「吃饭」之后再按 `22`，种子 chi'fan 去掉末音节接 `32622` 的前三条尾段按频度是 dao'ba、dan'ba、dao'ca，fan'ba 排第四；锚定种子的末音节仍需把「吃饭吧」的切分补回来。
+    /// 「吃饭」之后再按 `22`，种子 chi'fan 去掉末音节接 `32622` 的前 `SEED_TAIL_LIMIT` 条尾段里没有 fan'ba；锚定种子的末音节仍把「吃饭吧」的切分补回来。
     #[test]
     fn seed_tails_keep_the_seed_last_syllable_when_it_is_spelled_in_full() {
-        let table = KeyGrid::NineKey.spelling_table();
-        let prior = SyllablePrior::shipped(table);
+        let table = SpellingTable::new(&["chi", "fan", "ba", "dan", "dao", "ca"]);
+        let best: HashMap<String, i64> = [
+            ("dan", 100),
+            ("dao", 99),
+            ("ba", 98),
+            ("ca", 97),
+            ("fan", 1),
+            ("chi", 1),
+        ]
+        .into_iter()
+        .map(|(syllable, weight)| (syllable.to_owned(), weight))
+        .collect();
+        let prior = SyllablePrior::from_weights(&table.syllables, &best);
         let remaining = encode("chi'fan'ba");
         let seeds = ["chi'fan".to_owned()];
         let tail = &remaining[encode("chi").len()..];
         assert!(!table
-            .split_paths_limited(tail, &[], &prior, SEED_TAIL_LIMIT - 1)
+            .split_paths_limited(tail, &[], &prior, SEED_TAIL_LIMIT)
             .contains(&path(&["fan", "ba"])));
         let mut alternatives = Vec::new();
-        seeded_paths(&mut alternatives, &seeds, &remaining, table, &prior);
+        seeded_paths(&mut alternatives, &seeds, &remaining, &table, &prior);
         assert!(alternatives.contains(&path(&["chi", "fan", "ba"])));
-        assert!(alternatives.len() <= SEED_TAIL_LIMIT + 1);
-        assert!(alternatives.len() >= SEED_TAIL_LIMIT);
+        assert_eq!(alternatives.len(), SEED_TAIL_LIMIT + 1);
     }
 
-    /// 旧的前三条排序边界由独立的尾段排序测试保留，扩大生产束后仍需验证音节频度表的排序。
+    /// 只按最常用的一个字估频度时（dict-v2.0.32 的单字权重），吗 比 那 高 1.5%，尾段取 ma'ji、na'ji、ma'li，na'li 排第四；内嵌的音节频度表里 na 远比 ma 常见，na'li 留在前三条尾段里。
     #[test]
     fn seed_tails_keep_a_reading_whose_best_character_barely_loses() {
         let table = KeyGrid::NineKey.spelling_table();
         let remaining = encode("wo'men'jin'tian'qu'na'li");
-        let seeds = ["wo'men'jin'tian'qu'na".to_owned()];
-        let wanted = path(&["wo", "men", "jin", "tian", "qu", "na", "li"]);
-        let tails = |prior: &SyllablePrior| {
-            let mut alternatives = Vec::new();
-            seeded_paths(&mut alternatives, &seeds, &remaining, table, prior);
-            alternatives
-        };
-        // 扩大尾段后，旧的「那/吗、里/几」边界样例仍保留目标路径。
+        let wanted = path(&["na", "li"]);
+        let tail = &remaining[encode("wo'men'jin'tian'qu").len()..];
+        let tails = |prior: &SyllablePrior| table.split_paths_limited(tail, &[], prior, 3);
+        // dict-v2.0.32 各音节最常用的那个字的权重；末尾的 ji 按前缀取以它开头的 jiu 的频度，jiu 的权重是编的。
         let best: HashMap<String, i64> = [
             ("na", 5_580_163),
             ("ma", 5_664_547),
@@ -4929,8 +4934,17 @@ CREATE TABLE tbl_8_j(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl
         .into_iter()
         .map(|(syllable, weight)| (syllable.to_owned(), weight))
         .collect();
-        assert!(tails(&SyllablePrior::from_weights(&table.syllables, &best)).contains(&wanted));
+        assert!(!tails(&SyllablePrior::from_weights(&table.syllables, &best)).contains(&wanted));
         assert!(tails(&SyllablePrior::shipped(table)).contains(&wanted));
+        // 生产尾段束扩大到四条后，两种口径都保留目标路径。
+        assert!(table
+            .split_paths_limited(
+                tail,
+                &[],
+                &SyllablePrior::from_weights(&table.syllables, &best),
+                SEED_TAIL_LIMIT
+            )
+            .contains(&wanted));
     }
 
     #[test]
@@ -4995,13 +5009,13 @@ CREATE TABLE tbl_8_j(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl
         .into_iter()
         .map(|(syllable, weight)| (syllable.to_owned(), weight))
         .collect();
-        let tails = |weights: &HashMap<String, i64>, limit: usize| {
+        let tails = |weights: &HashMap<String, i64>| {
             let prior = SyllablePrior::from_weights(&table.syllables, weights);
-            table.split_paths_limited(&tail, &[], &prior, limit)
+            table.split_paths_limited(&tail, &[], &prior, 3)
         };
-        // 只按单字：xia'yu、xia'zu、xia'xu，xia'wu 排第四。
-        assert!(!tails(&characters, SEED_TAIL_LIMIT - 1).contains(&wanted));
-        assert!(tails(shipped_syllable_frequency(), SEED_TAIL_LIMIT).contains(&wanted));
+        // 只按单字：xia'yu、xia'zu、xia'xu，xia'wu 排第四；音节频度表把它留在前三条。
+        assert!(!tails(&characters).contains(&wanted));
+        assert!(tails(shipped_syllable_frequency()).contains(&wanted));
     }
 
     /// 末尾只按了一个音节开头的数字、没有覆盖全部数字的行时，种子留着；组字结束时清空。

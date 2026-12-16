@@ -12,7 +12,7 @@ Status: implemented
 
 这项决定翻转了 [九键双拼尾段扩大实验](../feature/2026-10-10-nine-key-shuangpin.md) 和 [音节频度表修复](2026-10-27-nine-key-syllable-frequency-table.md) 中「扩大尾段会造成延迟回退」这一约束在本 issue 上的适用结论。前者实测把尾段从 3 扩到 8/16 后延迟明显上升，后者因此明确否决继续放宽；本次使用 Android 0.9.0 报告对应的真实句、当前锁定词库和同一生产调用路径，证明前三条会把一个稳定复现的常见整句永久剪掉。统一词网格仍是长期方向，不能用它替代本次局部修复。
 
-真实锁定词库和模型下，报告句的 `convert_eval --nine-key` 从 found/top-1/top-9 全为 0 变为三项均为 1。81 条九键句子集 top-1/found 保持 0.556/0.728。neutral 句子集 found 0.512→0.521，top-1 0.245→0.251。`ninekey_latency` 在本机短轮测量的 p95 未超过 16 ms，但该数字随机器负载变化，完整延迟门禁仍需在 PR CI 和设备环境确认。
+真实锁定词库和模型下，报告句的 `convert_eval --nine-key` 从 found/top-1/top-9 全为 0 变为三项均为 1。81 条九键句子集 top-1/found 保持 0.556/0.728。neutral 句子集 found 0.512→0.521，top-1 0.245→0.251。`ninekey_latency` 在本机短轮测量的 p95 未超过 16 ms，该数字随机器负载变化；CI 的 quick 门禁不运行九键延迟或评测集对照，设备和完整延迟门禁仍需另行测量。
 
 ## Alternatives considered
 
