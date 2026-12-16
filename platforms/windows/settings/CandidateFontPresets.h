@@ -109,7 +109,8 @@ inline CandidateFontFamilies candidate_font_preset_patch(std::wstring_view id,
   return patch;
 }
 
-// 选用主字体后要写的两项（`candidateMainFontPatch`，Windows 一支）：Windows 的候选窗不读 candidate_font_family，汉字从回退列表取，所以主字体同时排到回退列表最前。先去掉原来的主字体，因为输入框每敲一个字都会写一次，半截的名字不能留在回退列表里。
+// 候选窗对汉字读取 candidate_font_family。主字体同时排到回退列表最前，供需要回退的字形和旧版本使用。
+// 去掉旧主字体，避免输入字体名时把中间值留在回退列表。
 inline CandidateFontFamilies candidate_main_font_patch(std::wstring_view family,
                                                        std::wstring_view current_family,
                                                        std::vector<std::wstring> const &current_fallback) {

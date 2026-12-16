@@ -97,6 +97,10 @@ public final class SymbolPanelLayoutDeviceSmoke extends Instrumentation {
         findButton(panel, "中文").performClick();
         layout(panel, 1000);
         assertGlyphCentering(panel, "，", true);
+        assertGlyphScale(panel, "，", 1.3f);
+        assertGlyphCentering(panel, "？", true);
+        assertGlyphScale(panel, "？", 1f);
+        assertGlyphCentering(panel, "“", false);
         assertGlyphCentering(panel, "°", false);
         ScrollView scroll = (ScrollView) findDescription(panel, "符号网格；长条目加宽");
         scroll.scrollTo(0, 100);
@@ -215,7 +219,17 @@ public final class SymbolPanelLayoutDeviceSmoke extends Instrumentation {
         findButton(panel, "1画").performClick();
     }
 
-    /** 只有全角/CJK 标点按墨迹居中；靠高低表达含义的字形保持字体基线，`_` 才不会和 `-` 停在同一高度。 */
+    /** 按墨迹居中的符号按字形表放大：「，」「。」「、」1.3 倍，其他全角标点原大，与键面相同。 */
+    private static void assertGlyphScale(View panel, String symbol, float scale) throws ReflectiveOperationException {
+        Button button = findButton(panel, symbol);
+        if (!(button.getText() instanceof Spanned spanned)) throw new AssertionError(symbol + " 没有按墨迹居中");
+        Object[] spans = spanned.getSpans(0, spanned.length(), Object.class);
+        Object placement = spans[0].getClass().getMethod("placement").invoke(spans[0]);
+        float actual = (float) placement.getClass().getMethod("scale").invoke(placement);
+        if (Math.abs(actual - scale) > 0.001f) throw new AssertionError(symbol + " 应放大 " + scale + " 倍，实际 " + actual);
+    }
+
+    /** 只有字形表说按墨迹居中的符号（全角标点）套 span；靠高低表达含义的字形和弯引号保持字体基线，`_` 才不会和 `-` 停在同一高度。 */
     private static void assertGlyphCentering(View panel, String symbol, boolean inkCentered) {
         Button button = findButton(panel, symbol);
         if (button == null) throw new AssertionError("缺少符号 " + symbol);

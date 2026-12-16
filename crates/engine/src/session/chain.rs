@@ -29,12 +29,17 @@ pub struct CommitChain {
 }
 
 impl CommitChain {
-    /// Clears everything but `committed_at`.
+    /// 清除相邻词和累积段，保留上次上屏时间。
     pub fn reset(&mut self) {
+        self.reset_words();
+        self.last_pick = None;
+    }
+
+    /// 清除相邻词上下文，保留用于五笔造词的累积段。
+    pub(super) fn reset_words(&mut self) {
         self.previous = None;
         self.earlier = None;
         self.same_composition = false;
-        self.last_pick = None;
     }
 
     /// Shifts `word` in as the newest context word and records whether composition input was left over after it, so the next word continues that composition (`commit_chain.h:39-45`).

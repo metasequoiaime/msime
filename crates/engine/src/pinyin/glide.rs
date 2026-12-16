@@ -50,6 +50,8 @@ pub const MAX_GLIDE_LETTERS: usize = 30;
 /// 手指在离停下处 [`DWELL_RADIUS`] 以内停这么久算一次停留。
 const DWELL_MS: u32 = 120;
 const DWELL_RADIUS: f32 = 0.35;
+/// 双拼每个音节只对应两个键。缓慢经过的键一旦被识别成停留，往往会额外补成一整个音节。
+const TWO_KEY_DWELL_RADIUS: f32 = 0.1;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GlidePoint {
@@ -70,7 +72,7 @@ pub struct GlideKeyboard {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct GlideHypothesis {
-    /// 小写全拼字母，不带分隔符，每个音节都完整。
+    /// 不带音节分隔符的完整组码。
     pub letters: String,
     pub cost: f32,
 }
@@ -107,6 +109,58 @@ pub fn decode_glide(
     points: &[GlidePoint],
     limit: usize,
 ) -> Vec<GlideHypothesis> {
+    decode_with_keys(
+        keyboard,
+        keyboard.normalized_centers(),
+        points,
+        limit,
+        syllable_trie(),
+        DWELL_RADIUS,
+    )
+}
+
+pub(crate) fn decode_two_key_glide(
+    keyboard: &GlideKeyboard,
+    semicolon: Option<(f32, f32)>,
+    points: &[GlidePoint],
+    limit: usize,
+    codes: impl IntoIterator<Item = [u8; 2]>,
+) -> Vec<GlideHypothesis> {
+    let letters = keyboard.normalized_centers();
+    let trie = SyllableTrie::new(codes);
+    let Some((x, y)) = semicolon else {
+        return decode_with_keys(
+            keyboard,
+            letters,
+            points,
+            limit,
+            &trie,
+            TWO_KEY_DWELL_RADIUS,
+        );
+    };
+    if !x.is_finite() || !y.is_finite() {
+        return Vec::new();
+    }
+    let semicolon = (x / keyboard.key_width, y / keyboard.key_height);
+    let centers = std::array::from_fn(|slot| letters.get(slot).copied().unwrap_or(semicolon));
+    decode_with_keys::<27>(
+        keyboard,
+        centers,
+        points,
+        limit,
+        &trie,
+        TWO_KEY_DWELL_RADIUS,
+    )
+}
+
+fn decode_with_keys<const KEYS: usize>(
+    keyboard: &GlideKeyboard,
+    centers: [(f32, f32); KEYS],
+    points: &[GlidePoint],
+    limit: usize,
+    trie: &SyllableTrie,
+    dwell_radius: f32,
+) -> Vec<GlideHypothesis> {
     if limit == 0
         || points.len() < 2
         || !keyboard.is_valid()
@@ -122,15 +176,15 @@ pub fn decode_glide(
             time_ms: p.time_ms,
         })
         .collect();
-    let samples = resample(&normalized);
+    let samples = resample(&normalized, dwell_radius);
     if samples.len() < 2 {
         return Vec::new();
     }
-    Decoder::new(keyboard.normalized_centers(), &samples).run(limit)
+    Decoder::new(centers, &samples).run(limit, trie)
 }
 
 /// `points` 里各次停留的弧长位置：手指在 [`DWELL_RADIUS`] 以内停了 [`DWELL_MS`] 或更久的地方。
-fn dwell_positions(points: &[GlidePoint], arc: &[f32]) -> Vec<f32> {
+fn dwell_positions(points: &[GlidePoint], arc: &[f32], radius: f32) -> Vec<f32> {
     let mut dwells = Vec::new();
     let mut start = 0;
     while start < points.len() {
@@ -139,7 +193,7 @@ fn dwell_positions(points: &[GlidePoint], arc: &[f32]) -> Vec<f32> {
             continue;
         };
         let mut end = start;
-        while end + 1 < points.len() && distance(points[start], points[end + 1]) <= DWELL_RADIUS {
+        while end + 1 < points.len() && distance(points[start], points[end + 1]) <= radius {
             end += 1;
         }
         let rested = points[end]
@@ -160,7 +214,7 @@ fn distance(a: GlidePoint, b: GlidePoint) -> f32 {
 }
 
 /// 沿笔画等距的采样点，含两端，离每次停留最近的采样点做上标记。
-fn resample(points: &[GlidePoint]) -> Vec<Sample> {
+fn resample(points: &[GlidePoint], dwell_radius: f32) -> Vec<Sample> {
     let mut arc = Vec::with_capacity(points.len());
     let mut length = 0.0;
     arc.push(0.0);
@@ -191,7 +245,7 @@ fn resample(points: &[GlidePoint]) -> Vec<Sample> {
         });
     }
     if length > 0.0 {
-        for dwell in dwell_positions(points, &arc) {
+        for dwell in dwell_positions(points, &arc, dwell_radius) {
             let index = ((dwell / length) * (count - 1) as f32).round() as usize;
             samples[index.min(count - 1)].dwell = true;
         }
@@ -202,7 +256,7 @@ fn resample(points: &[GlidePoint]) -> Vec<Sample> {
 /// 完整音节组成的字母前缀树。节点 0 是根，也代表一个恰好结束在两个音节之间的前缀。
 struct SyllableTrie {
     /// 每个字母的子节点；0 表示没有，因为根不会是谁的子节点。
-    children: Vec<[u16; 26]>,
+    children: Vec<[u16; 27]>,
     intact: Vec<bool>,
     /// 节点有字母 `l` 的子节点时第 `l` 位为 1。
     masks: Vec<u32>,
@@ -210,18 +264,26 @@ struct SyllableTrie {
 
 fn syllable_trie() -> &'static SyllableTrie {
     static TRIE: OnceLock<SyllableTrie> = OnceLock::new();
-    TRIE.get_or_init(|| {
+    TRIE.get_or_init(|| SyllableTrie::new(intact_pinyin_list()))
+}
+
+impl SyllableTrie {
+    fn new(syllables: impl IntoIterator<Item = impl AsRef<[u8]>>) -> Self {
         let mut trie = SyllableTrie {
-            children: vec![[0; 26]],
+            children: vec![[0; 27]],
             intact: vec![false],
             masks: Vec::new(),
         };
-        for syllable in intact_pinyin_list() {
+        for syllable in syllables {
             let mut node = 0;
-            for &letter in syllable.as_bytes() {
-                let slot = usize::from(letter - b'a');
+            for &key in syllable.as_ref() {
+                let slot = if key == b';' {
+                    26
+                } else {
+                    usize::from(key - b'a')
+                };
                 if trie.children[node][slot] == 0 {
-                    trie.children.push([0; 26]);
+                    trie.children.push([0; 27]);
                     trie.intact.push(false);
                     trie.children[node][slot] =
                         u16::try_from(trie.children.len() - 1).expect("the syllable trie is small");
@@ -234,16 +296,14 @@ fn syllable_trie() -> &'static SyllableTrie {
             .children
             .iter()
             .map(|children| {
-                (0..26)
+                (0..27)
                     .filter(|&letter| children[letter] != 0)
                     .fold(0, |mask, letter| mask | 1 << letter)
             })
             .collect();
         trie
-    })
-}
+    }
 
-impl SyllableTrie {
     /// `states` 里某种切分后面可以接的字母。
     fn followers(&self, states: &[u16]) -> u32 {
         states
@@ -302,18 +362,18 @@ impl PruneScratch {
     }
 }
 
-struct Decoder {
+struct Decoder<const KEYS: usize = 26> {
     /// 把字母 `l` 对齐到采样点 `j` 的代价是 `align[l][j]`；笔画从没靠近的字母为 `None`。
-    align: [Option<Vec<f32>>; 26],
+    align: [Option<Vec<f32>>; KEYS],
     /// 离各字母键 [`NEAR_DISTANCE`] 以内的采样点，升序：字母只对齐到这些地方。
-    reach: [Vec<usize>; 26],
-    /// 字母对 `from * 26 + to` 的逐点累计代价：偏离两键连线、沿连线往回走、跳过停留；第 `j` 项覆盖采样点 `0..=j`。只为两个字母都靠近笔画的字母对填写。
+    reach: [Vec<usize>; KEYS],
+    /// `from * KEYS + to` 对应两键的逐点累计代价。第 `j` 项覆盖采样点 `0..=j`，只为两键都接近笔画的键对计算。
     lines: Vec<Option<Vec<f32>>>,
     count: usize,
 }
 
-impl Decoder {
-    fn new(centers: [(f32, f32); 26], samples: &[Sample]) -> Self {
+impl<const KEYS: usize> Decoder<KEYS> {
+    fn new(centers: [(f32, f32); KEYS], samples: &[Sample]) -> Self {
         let length: f32 = samples
             .windows(2)
             .map(|pair| ((pair[0].x - pair[1].x).powi(2) + (pair[0].y - pair[1].y).powi(2)).sqrt())
@@ -321,25 +381,25 @@ impl Decoder {
         // 每个采样点代表的笔画长度，这样连线代价与采样疏密无关。
         let weight = length / (samples.len() - 1) as f32;
         let near = NEAR_DISTANCE * NEAR_DISTANCE;
-        let squared: [Vec<f32>; 26] = std::array::from_fn(|letter| {
+        let squared: [Vec<f32>; KEYS] = std::array::from_fn(|letter| {
             let (cx, cy) = centers[letter];
             samples
                 .iter()
                 .map(|s| (s.x - cx).powi(2) + (s.y - cy).powi(2))
                 .collect()
         });
-        let reach: [Vec<usize>; 26] = std::array::from_fn(|letter| {
+        let reach: [Vec<usize>; KEYS] = std::array::from_fn(|letter| {
             (0..samples.len())
                 .filter(|&j| squared[letter][j] <= near)
                 .collect()
         });
-        let align: [Option<Vec<f32>>; 26] = std::array::from_fn(|letter| {
+        let align: [Option<Vec<f32>>; KEYS] = std::array::from_fn(|letter| {
             (!reach[letter].is_empty())
                 .then(|| squared[letter].iter().map(|d| d / ALIGN_SCALE).collect())
         });
-        let mut lines = vec![None; 26 * 26];
-        for from in 0..26 {
-            for to in 0..26 {
+        let mut lines = vec![None; KEYS * KEYS];
+        for from in 0..KEYS {
+            for to in 0..KEYS {
                 if align[from].is_none() || align[to].is_none() {
                     continue;
                 }
@@ -350,7 +410,7 @@ impl Decoder {
                 let length = span.sqrt();
                 let mut total = 0.0;
                 let mut previous: Option<&Sample> = None;
-                lines[from * 26 + to] = Some(
+                lines[from * KEYS + to] = Some(
                     samples
                         .iter()
                         .map(|s| {
@@ -383,11 +443,10 @@ impl Decoder {
         }
     }
 
-    fn run(self, limit: usize) -> Vec<GlideHypothesis> {
-        let trie = syllable_trie();
+    fn run(self, limit: usize, trie: &SyllableTrie) -> Vec<GlideHypothesis> {
         let count = self.count;
         let last = count - 1;
-        let near: Vec<u8> = (0..26u8)
+        let near: Vec<u8> = (0..KEYS as u8)
             .filter(|&letter| self.align[usize::from(letter)].is_some())
             .collect();
         let mut states = Vec::new();
@@ -430,7 +489,7 @@ impl Decoder {
                     if states.is_empty() {
                         continue;
                     }
-                    let lines = self.lines[from * 26 + usize::from(letter)]
+                    let lines = self.lines[from * KEYS + usize::from(letter)]
                         .as_deref()
                         .expect("lines are filled for every pair of near letters");
                     let align = self.align[usize::from(letter)].as_deref().expect("near");
@@ -479,7 +538,13 @@ impl Decoder {
                     letters: prefix
                         .letters
                         .iter()
-                        .map(|&l| char::from(b'a' + l))
+                        .map(|&slot| {
+                            if slot == 26 {
+                                ';'
+                            } else {
+                                char::from(b'a' + slot)
+                            }
+                        })
                         .collect(),
                     cost,
                 })

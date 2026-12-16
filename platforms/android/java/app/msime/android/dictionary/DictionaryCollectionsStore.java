@@ -12,7 +12,7 @@ import org.json.JSONObject;
 /**
  * 词库页的数据入口：命名词库（`msime_client_dictionary_collections`）、内置词库的条数与词条（`msime_client_dictionary`），以及经个人词库队列写入的词条（`msime_client_personal_dictionary_request`）。
  *
- * <p>键盘活着的时候 `msime_client_dictionary` 的编辑会返回 busy，所以这里所有写词条的路径都走队列：命名词库的增删由 client-services 自己分批送进队列，内置词库的新词经 {@link #queueWord} 入队，导入后趁空闲立即应用，忙碌时由键盘在后续空闲时继续。列表、条数和导出只读，直接问 Engine。
+ * <p>键盘会话开着的时候 `msime_client_dictionary` 的编辑会返回 busy，所以加词都走队列：命名词库的增删由 client-services 自己分批送进队列，内置词库的新词经 {@link #queueWord} 入队，导入后趁空闲立即应用，忙碌时由键盘在后续空闲时继续。修改和删除已有词条（{@link #editWord}）先直接编辑，好让列表马上变，忙时才排队，见 {@link LexiconEntryPolicy}。列表、条数和导出只读，直接问 Engine。
  *
  * <p>所有方法都读写磁盘或等词库锁，只能在工作线程调用；失败不抛异常，而是一个带可直接展示原因的 {@link Result}。写词条成功后标记「个人词库」同步分类有本机改动（命名词库的元数据不同步，P9）。
  */
@@ -79,6 +79,9 @@ public final class DictionaryCollectionsStore {
     /** 一页词条。 */
     public record WordPage(List<Word> words, boolean hasMore) {}
 
+    /** 一个命名词库的一页词条。 */
+    public record CollectionWordPage(String id, String name, int page, int pageCount, List<Word> words) {}
+
     /** 一个导入来源：client-services 的格式名、展示文字和文件选择器用的 MIME 类型。 */
     public record ImportSource(String format, String label, String[] mimeTypes) {}
 
@@ -108,6 +111,32 @@ public final class DictionaryCollectionsStore {
         } catch (JSONException error) {
             return Result.failed(failureMessage(""));
         }
+    }
+
+    /** 读取命名词库的一页词条；只读，不触发词库同步。 */
+    public static Result<CollectionWordPage> collectionWords(Context context, String id, int page) {
+        return collectionWords(context, id, "", page);
+    }
+
+    /** 在同一命名词库中先搜索再分页。 */
+    public static Result<CollectionWordPage> collectionWords(Context context, String id, String query, int page) {
+        if (id == null || id.isEmpty() || page < 0) return Result.failed(failureMessage("collections_not_found"));
+        String options = hostOptions(context);
+        if (options.isEmpty()) return Result.failed(failureMessage("unavailable"));
+        final String response;
+        try {
+            JSONObject request = action("list_words").put("id", id).put("page", page);
+            if (query != null && !query.isEmpty()) request.put("query", query);
+            response = NativeClient.dictionaryCollections(new JSONObject()
+                .put("options", new JSONObject(options))
+                .put("action", request).toString());
+        } catch (JSONException | RuntimeException | LinkageError error) {
+            return Result.failed(failureMessage(""));
+        }
+        JSONObject value = value(response);
+        if (value == null) return Result.failed(failureMessage(errorOf(response)));
+        CollectionWordPage pageValue = parseCollectionWordPageResponse(value);
+        return pageValue == null ? Result.failed(failureMessage("")) : Result.of(pageValue);
     }
 
     /**
@@ -413,6 +442,60 @@ public final class DictionaryCollectionsStore {
         }
     }
 
+    private static final LexiconEntryPolicy.Clock SYSTEM_CLOCK = new LexiconEntryPolicy.Clock() {
+        @Override public long now() { return System.nanoTime() / 1_000_000L; }
+        @Override public void sleep(long millis) throws InterruptedException { Thread.sleep(millis); }
+    };
+
+    /**
+     * 修改拼音词库、粤语词库里自己加的一个词，`replacement` 为 null 时删除它；规则见 {@link LexiconEntryPolicy}。
+     *
+     * <p>`previous` 是列表返回的那一行。先直接编辑，词库忙时等一会儿；还忙的话排进个人词库队列，键盘下次启动时应用。
+     */
+    public static Result<LexiconEntryPolicy.Outcome> editWord(Context context, Word previous, Word replacement) {
+        if (!LexiconEntryPolicy.editable(previous)) return Result.failed(failureMessage(""));
+        String options = hostOptions(context);
+        if (options.isEmpty()) return Result.failed(failureMessage("unavailable"));
+        String requestId = UUID.randomUUID().toString();
+        String error = LexiconEntryPolicy.retryWhileBusy(
+            () -> directEdit(options, previous, replacement, requestId), SYSTEM_CLOCK);
+        if (error.isEmpty()) {
+            SyncSignals.markDirty(context, SyncSwitch.DICTIONARY);
+            return Result.of(LexiconEntryPolicy.Outcome.APPLIED);
+        }
+        if (!LexiconEntryPolicy.BUSY.equals(error)) {
+            return Result.failed(LexiconEntryPolicy.failureMessage(error));
+        }
+        try {
+            JSONObject action = action("edit").put("previous", entry(previous))
+                .put("replacement", replacement == null ? JSONObject.NULL : entry(replacement))
+                .put("request_id", requestId);
+            String response = NativeClient.personalDictionaryRequest(new JSONObject()
+                .put("options", new JSONObject(options)).put("action", action).toString());
+            if (value(response) == null) return Result.failed(LexiconEntryPolicy.failureMessage(errorOf(response)));
+            SyncSignals.markDirty(context, SyncSwitch.DICTIONARY);
+            return Result.of(LexiconEntryPolicy.Outcome.QUEUED);
+        } catch (JSONException | RuntimeException | LinkageError failure) {
+            return Result.failed(failureMessage(""));
+        }
+    }
+
+    /** 直接编辑一次：成功返回空串，失败返回 Rust 的错误（读不出错误时是 `failed`）。 */
+    private static String directEdit(String options, Word previous, Word replacement, String requestId) {
+        try {
+            JSONObject action = action("edit").put("previous", entry(previous).put("source", previous.source()))
+                .put("replacement", replacement == null ? JSONObject.NULL : entry(replacement))
+                .put("request_id", requestId);
+            String response = NativeClient.dictionary(new JSONObject()
+                .put("options", new JSONObject(options)).put("action", action).toString());
+            if (value(response) != null) return "";
+            String error = errorOf(response);
+            return error.isEmpty() ? "failed" : error;
+        } catch (JSONException | RuntimeException | LinkageError failure) {
+            return "failed";
+        }
+    }
+
     /** 一次 {@link #queueUnownedWords} 最多送的词数，与 client-services 的 `MAX_QUEUED_WORDS` 一致。 */
     public static final int MAX_QUEUED_WORDS = 20_000;
 
@@ -684,6 +767,35 @@ public final class DictionaryCollectionsStore {
             }
         }
         return new WordPage(ListPolicy.copyOrEmpty(words), JsonPolicy.strictTrue(value.opt("has_more")));
+    }
+
+    /** 解析命名词库分页返回的词条。 */
+    private static CollectionWordPage parseCollectionWordPage(JSONObject value) {
+        if (value == null) return null;
+        String collectionId = JsonPolicy.strictString(value.opt("id"));
+        String name = JsonPolicy.strictString(value.opt("name"));
+        Integer currentPage = JsonPolicy.nonNegativeInteger(value.opt("page"));
+        Integer pageCount = JsonPolicy.nonNegativeInteger(value.opt("page_count"));
+        JSONArray raw = value.optJSONArray("entries");
+        if (collectionId == null || name == null || currentPage == null || pageCount == null || raw == null) return null;
+        List<Word> words = new ArrayList<>(raw.length());
+        for (int index = 0; index < raw.length(); index++) {
+            JSONObject item = raw.optJSONObject(index);
+            if (item == null) return null;
+            String kind = JsonPolicy.strictString(item.opt("kind"));
+            String key = JsonPolicy.strictString(item.opt("key"));
+            String word = JsonPolicy.strictString(item.opt("value"));
+            Long weight = JsonPolicy.strictLong(item.opt("weight"));
+            if (kind == null || key == null || word == null || weight == null) return null;
+            words.add(new Word(kind, key, word, weight, "user"));
+        }
+        return new CollectionWordPage(collectionId, name, currentPage, pageCount,
+            ListPolicy.copyOrEmpty(words));
+    }
+
+    /** 解析集合接口的整份返回，词条分页位于 `word_page` 字段。 */
+    private static CollectionWordPage parseCollectionWordPageResponse(JSONObject value) {
+        return parseCollectionWordPage(value == null ? null : value.optJSONObject("word_page"));
     }
 
     private static Result<View> collections(Context context, JSONObject action, boolean changesWords) {

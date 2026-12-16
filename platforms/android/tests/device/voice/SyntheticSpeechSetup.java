@@ -12,7 +12,8 @@ public final class SyntheticSpeechSetup extends Instrumentation {
         super.onCreate(arguments);
         getTargetContext().getSharedPreferences("synthetic-speech", 0).edit()
             .putBoolean("hold", "true".equals(arguments.getString("hold")))
-            .putString("empty", arguments.getString("empty", "")).commit();
+            .putString("empty", arguments.getString("empty", ""))
+            .putBoolean("preview", "true".equals(arguments.getString("preview"))).commit();
         Bundle result = new Bundle();
         int state = "true".equals(arguments.getString("enabled"))
             ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED : PackageManager.COMPONENT_ENABLED_STATE_DISABLED;

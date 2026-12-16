@@ -15,7 +15,7 @@ export type MobileKeyboardFeedback = {
   tabletFullKeys?: boolean;
   /** 仅 iPad：横屏分离式键盘，存在 App Group 的 `keyboard.tablet.split`，默认关。手机上没有这个字段。 */
   tabletSplitKeyboard?: boolean;
-  /** 滑行输入：在 26 键字母上连续滑动输入全拼，默认关。只有键盘实现了它的宿主才给出这个字段；HarmonyOS 存在键盘自己的 `key-feedback.json`，属于设备而不进共享偏好。 */
+  /** 在全拼、普通话双拼或粤语双拼的 26 键字母面滑行，默认关。仅支持滑行的宿主传入，鸿蒙保存在本机 `key-feedback.json`。 */
   glideTyping?: boolean;
   /** 仅鸿蒙，与 `glideTyping` 一样存放在键盘自己的 `key-feedback.json` 里：手写板在最后一笔后等待多久再识别，200–1500 ms，步长 100。宿主键盘没有此设置时缺省。 */
   handwritingDelayMs?: number;

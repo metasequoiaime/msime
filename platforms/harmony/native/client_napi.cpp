@@ -790,6 +790,11 @@ static napi_value DictionarySync(napi_env env, napi_callback_info info) {
     return queueRequest(env, info, msime_client_dictionary_sync, "MSIME dictionary sync");
 }
 
+// 只有设置应用调用，偏好文件操作和网盘请求在工作线程上完成。
+static napi_value SettingsWebDavSync(napi_env env, napi_callback_info info) {
+    return queueRequest(env, info, msime_client_settings_sync, "MSIME WebDAV settings sync");
+}
+
 // 云剪贴板该走哪条路：头文件规定它只读偏好、不联网，所以同步调用，键盘在主线程上核对列表的绑定时也读它。参数是偏好目录的绝对路径本身（不是 JSON），与 accountStatus 一样。
 static napi_value CloudClipboardSource(napi_env env, napi_callback_info info) {
     std::vector<napi_value> argv;
@@ -1695,6 +1700,18 @@ static napi_value Glide(napi_env env, napi_callback_info info) {
         handle, reinterpret_cast<const uint8_t *>(request.data()), request.size()));
 }
 
+static napi_value DoubleSpacePeriod(napi_env env, napi_callback_info info) {
+    std::vector<napi_value> argv;
+    uint32_t elapsed = 0;
+    uint32_t preceding = 0;
+    bool english = false;
+    if (!arguments(env, info, 3, argv) || !argumentUint32(env, argv[0], elapsed)
+            || !argumentUint32(env, argv[1], preceding) || !argumentFlag(env, argv[2], english)) {
+        return invalid(env, "Invalid double-space context");
+    }
+    return response(env, msime_client_double_space_period(elapsed, preceding, english));
+}
+
 static napi_value PunctuationWithContext(napi_env env, napi_callback_info info) {
     std::vector<napi_value> argv;
     uint64_t handle = 0;
@@ -2129,6 +2146,7 @@ static napi_value Init(napi_env env, napi_value exports) {
         ENTRY("relayCloudClipboard", RelayCloudClipboard),
         ENTRY("cloudClipboardWebDavProbe", CloudClipboardWebDavProbe),
         ENTRY("dictionarySync", DictionarySync),
+        ENTRY("settingsWebDavSync", SettingsWebDavSync),
         ENTRY("harmonySettingsExport", HarmonySettingsExport),
         ENTRY("harmonySettingsApply", HarmonySettingsApply),
         ENTRY("aiSkinGenerate", AiSkinGenerate),
@@ -2181,6 +2199,7 @@ static napi_value Init(napi_env env, napi_value exports) {
         ENTRY("touchCharacter", TouchCharacter),
         ENTRY("gridKey", GridKey),
         ENTRY("glide", Glide),
+        ENTRY("doubleSpacePeriod", DoubleSpacePeriod),
         ENTRY("punctuationWithContext", PunctuationWithContext),
         ENTRY("balancePairedPunctuationAfterAutoClose", BalancePairedPunctuationAfterAutoClose),
         ENTRY("command", Command),

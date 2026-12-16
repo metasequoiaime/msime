@@ -556,6 +556,7 @@ bool WritePipeHello(HANDLE hPipeHandle, UINT pipeRole)
                                        FanyImeProtocol::GameHostCandidate | FanyImeProtocol::FieldTraits |
                                        FanyImeProtocol::QuickPhraseCursor | FanyImeProtocol::CloudClipboardShortcut |
                                        FanyImeProtocol::JapaneseToggleShortcut |
+                                       FanyImeProtocol::ShiftCandidateSelection |
                                        FanyImeProtocol::TrilingualCycle);
         BOOL ret = WriteFile(hPipeHandle, &hello, sizeof(hello), &bytesWritten, NULL);
         // Never authorize keys from merely writing a hello. An old Server
@@ -951,6 +952,12 @@ bool SupportsCharacterSetShortcut()
 {
     return hPipe && hPipe != INVALID_HANDLE_VALUE &&
            (negotiatedServerCapabilities & FanyImeProtocol::CharacterSetShortcut) != 0;
+}
+
+bool SupportsShiftCandidateSelection()
+{
+    return hPipe && hPipe != INVALID_HANDLE_VALUE &&
+           (negotiatedServerCapabilities & FanyImeProtocol::ShiftCandidateSelection) != 0;
 }
 
 bool SupportsGroupedPanelKeys()

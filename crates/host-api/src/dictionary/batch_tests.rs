@@ -6,6 +6,7 @@ use crate::{
 use msime_client_services::dictionary::personal::{
     PersonalDictionaryStore, PersonalWord, PersonalWordKind,
 };
+use msime_engine::host::DictionaryInsertPolicy;
 use serde_json::json;
 
 fn word(index: u32) -> PersonalWord {
@@ -796,7 +797,7 @@ fn oversized_edit_batches_are_rejected_before_writing() {
             previous: None,
             replacement: Some(&entry),
             request_id: "oversized",
-            preserve_existing: false
+            insert_policy: DictionaryInsertPolicy::Replace,
         };
         129
     ];
@@ -839,7 +840,7 @@ fn synthetic_dictionary_layers_throughput() {
                         previous: None,
                         replacement: Some(&engine_words[index]),
                         request_id: &request_ids[index],
-                        preserve_existing: true,
+                        insert_policy: DictionaryInsertPolicy::KeepPersonalAndBundled,
                     })
                     .collect();
                 let applied = msime_engine::host::dictionary_edit_batch(&engine, &edits).unwrap();

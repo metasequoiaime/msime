@@ -16,6 +16,7 @@ fn voice_catalog_preserves_settings_order_and_uses_runtime_defaults() {
             "everyapi",
             "mistral",
             "bailian",
+            "gemini",
             "zhipu",
             "minimax",
             "custom"

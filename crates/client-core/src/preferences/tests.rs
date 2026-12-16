@@ -1020,6 +1020,24 @@ fn nine_key_swipe_digits_wire_strings_are_pinned_and_unknown_strings_read_as_off
 }
 
 #[test]
+fn eighteen_key_swipe_options_preserve_legacy_behavior_until_disabled() {
+    let key = "touch_eighteen_key_swipe_options";
+    let mut legacy = serde_json::to_value(Preferences::default()).unwrap();
+    assert!(legacy.get(key).is_none());
+    let mut preferences = serde_json::from_value::<Preferences>(legacy.clone()).unwrap();
+    assert!(preferences.touch_eighteen_key_swipe_options);
+    preferences.touch_eighteen_key_swipe_options = false;
+    let stored = serde_json::to_value(&preferences).unwrap();
+    assert_eq!(stored[key], false);
+    assert_eq!(
+        serde_json::from_value::<Preferences>(stored).unwrap(),
+        preferences
+    );
+    legacy[key] = "false".into();
+    assert!(serde_json::from_value::<Preferences>(legacy).is_err());
+}
+
+#[test]
 fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
     let defaults = Preferences::default();
     assert_eq!(defaults.touch_nine_key_flick_threshold, 24);
@@ -1027,7 +1045,7 @@ fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
         .unwrap()
         .get("touch_nine_key_flick_threshold")
         .is_none());
-    for value in [14, 26, 48] {
+    for value in [14, 26, 48, 64] {
         let configured = Preferences {
             touch_nine_key_flick_threshold: value,
             ..Preferences::default()
@@ -1039,7 +1057,7 @@ fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
         );
         assert!(configured.validate().is_ok());
     }
-    for value in [13, 15, 49] {
+    for value in [13, 15, 65] {
         let configured = Preferences {
             touch_nine_key_flick_threshold: value,
             ..Preferences::default()
@@ -2402,6 +2420,49 @@ fn candidate_translation_scope_defaults_to_highlighted_for_new_and_legacy_docume
     let mut wrong = written;
     wrong["candidate_translation_scope"] = serde_json::json!(1);
     assert!(serde_json::from_value::<Preferences>(wrong).is_err());
+}
+
+#[test]
+fn candidate_correction_display_defaults_to_full_and_round_trips() {
+    use crate::preferences::CandidateCorrectionDisplay;
+    let defaults = Preferences::default();
+    assert_eq!(
+        defaults.candidate_correction_display,
+        CandidateCorrectionDisplay::Full
+    );
+    let written = serde_json::to_value(&defaults).unwrap();
+    assert!(!written
+        .as_object()
+        .unwrap()
+        .contains_key("candidate_correction_display"));
+    let mut legacy = written.clone();
+    legacy["candidate_correction_display"] = serde_json::json!("hidden");
+    let parsed = serde_json::from_value::<Preferences>(legacy).unwrap();
+    assert_eq!(
+        parsed.candidate_correction_display,
+        CandidateCorrectionDisplay::Hidden
+    );
+    for (raw, expected) in [
+        ("full", CandidateCorrectionDisplay::Full),
+        ("marker", CandidateCorrectionDisplay::Marker),
+        ("hidden", CandidateCorrectionDisplay::Hidden),
+        ("future", CandidateCorrectionDisplay::Full),
+    ] {
+        let mut document = written.clone();
+        document["candidate_correction_display"] = serde_json::json!(raw);
+        let parsed = serde_json::from_value::<Preferences>(document).unwrap();
+        assert_eq!(parsed.candidate_correction_display, expected, "{raw}");
+    }
+    let marker = Preferences {
+        candidate_correction_display: CandidateCorrectionDisplay::Marker,
+        ..defaults
+    };
+    let round_tripped =
+        serde_json::from_str::<Preferences>(&serde_json::to_string(&marker).unwrap()).unwrap();
+    assert_eq!(
+        round_tripped.candidate_correction_display,
+        CandidateCorrectionDisplay::Marker
+    );
 }
 
 #[test]
@@ -4678,6 +4739,8 @@ fn custom_theme_round_trips_every_part() {
         },
         keyboard: Some(TouchKeyboardSkinDesign {
             background: 0x123456,
+            ios_native_background: Some(true),
+            ios_layout: None,
             photo: Some("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=".into()),
             ..TouchKeyboardSkinDesign::default()
         }),
@@ -4699,6 +4762,15 @@ fn custom_theme_round_trips_every_part() {
     assert_eq!(value["candidate_skin"], "sakura.v2");
     assert_eq!(value["candidate_colors"]["border"], "#707070");
     assert_eq!(value["keyboard"]["background"], 0x123456);
+    assert_eq!(value["keyboard"]["iosNativeBackground"], true);
+    let mut legacy_design = value["keyboard"].clone();
+    legacy_design
+        .as_object_mut()
+        .unwrap()
+        .remove("iosNativeBackground");
+    let legacy: TouchKeyboardSkinDesign = serde_json::from_value(legacy_design.clone()).unwrap();
+    assert_eq!(legacy.ios_native_background, None);
+    assert_eq!(serde_json::to_value(legacy).unwrap(), legacy_design);
     assert_eq!(
         serde_json::from_value::<CustomTheme>(value).unwrap(),
         custom_theme
@@ -4780,6 +4852,8 @@ fn custom_theme_keyboard_matches_apple_fields_and_bounds() {
         photo: Some("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=".into()),
         photo_shade: Some(0.8),
         photo_position: Some(1.0),
+        ios_native_background: None,
+        ios_layout: None,
     };
     let preferences = Preferences {
         global_theme: crate::theme::GlobalTheme::Custom,
@@ -5163,6 +5237,7 @@ fn navigation_accepts_windows_candidate_arrow_alias() {
     let parsed: NavigationPreferences = serde_json::from_value(value).unwrap();
     assert!(!parsed.arrows);
     assert!(parsed.mouse_wheel);
+    assert!(!parsed.tab_moves_candidate);
     // 旧文档没有这个键时按出厂值读作开（Windows `candidate_horizontal_arrow_navigation` 出厂关，差异已记录）。
     assert!(parsed.left_right);
 }
@@ -5206,6 +5281,7 @@ fn navigation_defaults_and_independent_flags_roundtrip() {
             comma_period: false,
             brackets: true,
             tab: false,
+            tab_moves_candidate: true,
             page_up_down: false,
             mouse_wheel: false,
             arrows: false,
@@ -5810,9 +5886,10 @@ fn cantonese_zhuyin_and_vietnamese_touch_schemes_are_appended_and_opt_in() {
             TouchKeyboardScheme::Jiajia,
             TouchKeyboardScheme::Ziguang,
             TouchKeyboardScheme::Guobiao,
+            TouchKeyboardScheme::CantoneseNineKey,
         ]
     );
-    assert_eq!(TouchKeyboardScheme::ALL.len(), 26);
+    assert_eq!(TouchKeyboardScheme::ALL.len(), 27);
     // 全拼 14 键和九键双拼也不在以前的默认列表里，没存列表的旧文档不会凭空多出它们。
     for scheme in [
         TouchKeyboardScheme::FourteenKey,
@@ -5822,6 +5899,7 @@ fn cantonese_zhuyin_and_vietnamese_touch_schemes_are_appended_and_opt_in() {
     }
     for (scheme, id) in [
         (TouchKeyboardScheme::Cantonese, "cantonese"),
+        (TouchKeyboardScheme::CantoneseNineKey, "cantonese_nine_key"),
         (
             TouchKeyboardScheme::CantoneseShuangpin,
             "cantonese_shuangpin",
@@ -7610,6 +7688,69 @@ fn caps_lock_ascii_punctuation_defaults_off_and_survives_a_save() {
     assert_eq!(store.load().unwrap(), saved);
 }
 
+// 选中文字后按成对标点键包住选区（iOS 表达页的「引号包裹选中文字」「括号包裹选中文字」）默认开：新文档和缺键的旧文档都按开读入，关掉时写进文档并读回来。两个键各自独立。
+#[test]
+fn selection_wrap_switches_default_on_and_survive_a_save() {
+    type Read = fn(&Preferences) -> bool;
+    type TurnOff = fn(&mut Preferences);
+    let switches: [(&str, Read, TurnOff); 2] = [
+        (
+            "quote_wrap_selection",
+            |preferences| preferences.quote_wrap_selection,
+            |preferences| preferences.quote_wrap_selection = false,
+        ),
+        (
+            "bracket_wrap_selection",
+            |preferences| preferences.bracket_wrap_selection,
+            |preferences| preferences.bracket_wrap_selection = false,
+        ),
+    ];
+    for (key, read, turn_off) in switches {
+        let dir = tempfile::tempdir().unwrap();
+        let store = PreferencesStore::new(dir.path());
+        assert!(read(&Preferences::default()), "{key} 默认开");
+        // 默认值不写进文档：没有这个键的旧版本照样能读，读回来仍是开。
+        assert!(
+            serde_json::to_value(Preferences::default())
+                .unwrap()
+                .get(key)
+                .is_none(),
+            "{key} 等于默认值时不写进文档"
+        );
+
+        let mut legacy = serde_json::to_value(PreferencesSnapshot::default()).unwrap();
+        legacy["preferences"].as_object_mut().unwrap().remove(key);
+        fs::write(store.path(), serde_json::to_vec(&legacy).unwrap()).unwrap();
+        assert!(
+            read(&store.load().unwrap().preferences),
+            "缺键按开读：{key}"
+        );
+
+        let mut preferences = Preferences::default();
+        turn_off(&mut preferences);
+        let saved = store.save(0, preferences).unwrap();
+        assert!(!read(&saved.preferences), "关掉之后写的是 false：{key}");
+        assert_eq!(store.load().unwrap(), saved);
+        assert!(
+            !read(&store.load().unwrap().preferences),
+            "关掉之后文档里写的是 false，不是缺键：{key}"
+        );
+    }
+
+    // 两个键互不影响：只关掉引号那一项，括号那一项仍是开。
+    let saved = PreferencesStore::new(tempfile::tempdir().unwrap().path())
+        .save(
+            0,
+            Preferences {
+                quote_wrap_selection: false,
+                ..Preferences::default()
+            },
+        )
+        .unwrap();
+    assert!(!saved.preferences.quote_wrap_selection);
+    assert!(saved.preferences.bracket_wrap_selection);
+}
+
 // 智能标点在所有平台上默认开：新文档、缺键的文档都按开读入，数字后的 `.` 直接出英文。空格转换不跟着开，它改写的是用户已经看着落下去的字符，又没有反悔手势。文档里明写的值照样保留。
 #[test]
 fn smart_punctuation_defaults_on_everywhere() {
@@ -9355,6 +9496,23 @@ fn android_portrait_split_defaults_and_validates_without_changing_legacy_documen
         document["touch_keyboard_split_portrait"] = invalid;
         assert!(serde_json::from_value::<Preferences>(document.clone()).is_err());
     }
+}
+
+#[test]
+fn ios_split_letter_duplicates_default_off_and_validate_as_a_boolean() {
+    let key = "touch_keyboard_split_letter_duplicates";
+    let mut document = serde_json::to_value(Preferences::default()).unwrap();
+    assert!(document.get(key).is_none());
+    let legacy: Preferences = serde_json::from_value(document.clone()).unwrap();
+    assert!(!legacy.touch_keyboard_split_letter_duplicates);
+
+    document[key] = true.into();
+    let enabled: Preferences = serde_json::from_value(document.clone()).unwrap();
+    assert!(enabled.touch_keyboard_split_letter_duplicates);
+    assert_eq!(serde_json::to_value(enabled).unwrap()[key], true);
+
+    document[key] = serde_json::json!("true");
+    assert!(serde_json::from_value::<Preferences>(document).is_err());
 }
 
 #[test]

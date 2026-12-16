@@ -40,7 +40,7 @@ NSArray<NSDictionary<NSString *, NSString *> *> *ProviderSpecs()
         }
         // 只保留 macOS 的历史顺序，不在宿主复制共享服务的元数据。
         NSArray<NSString *> *priority = @[@"doubao", @"openai", @"siliconflow", @"groq",
-                                          @"everyapi", @"mistral", @"bailian"];
+                                          @"everyapi", @"mistral", @"bailian", @"gemini"];
         NSMutableArray<NSDictionary<NSString *, NSString *> *> *ordered = [NSMutableArray array];
         for (NSString *identifier in priority)
             if (remote[identifier]) [ordered addObject:remote[identifier]];

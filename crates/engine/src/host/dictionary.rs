@@ -234,7 +234,8 @@ pub fn dictionary_edit(
 
 /// 有界批量编辑的参数；维护租约由 host-api 持有。
 pub use personal::{
-    PersonalDictionaryApplied as DictionaryApplied, PersonalDictionaryEdit as DictionaryEdit,
+    DictionaryInsertPolicy, PersonalDictionaryApplied as DictionaryApplied,
+    PersonalDictionaryEdit as DictionaryEdit,
 };
 
 /// 一次事务提交一批编辑，逐项结果只在外层提交成功后返回。

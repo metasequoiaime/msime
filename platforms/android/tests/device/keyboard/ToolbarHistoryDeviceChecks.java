@@ -1,6 +1,7 @@
 package app.msime.android.test;
 
 import android.graphics.Rect;
+import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
 import java.io.File;
@@ -121,6 +122,75 @@ final class ToolbarHistoryDeviceChecks {
             restore(local, originalLocal);
             t.restartIme();
         }
+    }
+
+    /** 通过原生设置开启四个编辑动作，重排后在真实输入框上检查菜单动作。 */
+    void runEditActions() throws Exception {
+        File local = new File(t.getTargetContext().getFilesDir(), "bootstrap/state/android-settings.json");
+        byte[] original = bytes(local);
+        JSONObject settings = new JSONObject().put("version", 1).put("settings", new JSONObject()
+            .put("platform.android.toolbar_order", "select_all,copy,cut,paste")
+            .put("platform.android.clipboard_suggestion", false));
+        try {
+            t.stage = "toolbar edit actions disabled";
+            t.publish(local, settings.toString().getBytes(StandardCharsets.UTF_8));
+            t.restartIme();
+            openEditor();
+            t.shellDiscard("screencap -p /data/local/tmp/msime-12356-before.png");
+            t.stage = "toolbar edit actions native switches";
+            for (String label : new String[] {"全选", "剪切", "复制", "粘贴"}) {
+                openSettings();
+                toggle(label, false);
+                t.await(node -> node.isCheckable() && node.isChecked() && contains(node, label));
+            }
+            openSettings();
+            t.tap(node -> DeviceSmoke.equalsText("按钮顺序", node.getText()));
+            t.moveOrderRowDown("复制");
+            t.tap(t.described("保存，保存按钮顺序"));
+            t.await(node -> DeviceSmoke.equalsText("编辑工具栏", node.getText()));
+            t.restartIme();
+            t.stage = "toolbar edit actions order";
+            openEditor();
+            int previous = -1;
+            for (String label : new String[] {"全选", "剪切", "复制", "粘贴"}) {
+                int x = bounds(t.awaitStableBounds(t.described(label))).centerX();
+                if (x <= previous) throw new AssertionError("编辑动作未按保存顺序显示：" + label);
+                previous = x;
+            }
+            t.shellDiscard("screencap -p /data/local/tmp/msime-12356-after.png");
+            t.stage = "toolbar select copy paste";
+            // 直接准备已上屏的文本，避免系统按键事件进入实体键盘组字。
+            Bundle text = new Bundle();
+            text.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, "abc");
+            if (!t.await(t.field("history-first")).performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text))
+                throw new AssertionError("无法准备合成文本");
+            text("history-first", "abc");
+            t.tap(t.described("全选"));
+            t.tap(t.described("复制"));
+            t.tap(t.field("history-second"));
+            t.tap(t.described("粘贴"));
+            text("history-second", "abc");
+            text("history-first", "abc");
+            t.stage = "toolbar select cut paste";
+            t.tap(t.described("全选"));
+            t.tap(t.described("剪切"));
+            text("history-second", "");
+            t.tap(t.described("粘贴"));
+            text("history-second", "abc");
+            t.stage = "toolbar password";
+            t.tap(t.field("history-password"));
+            t.await(t.described("剪切").and(node -> !node.isEnabled()));
+            t.await(t.described("复制").and(node -> !node.isEnabled()));
+        } finally {
+            restore(local, original);
+            t.restartIme();
+        }
+    }
+
+    private void openEditor() throws Exception {
+        t.shellDiscard("am start -W -f 0x10008000 -n app.msime.android.test/app.msime.android.test.HistoryEditorActivity");
+        t.tap(t.field("history-first"));
+        t.awaitStableBounds(t.described("键盘快捷栏"));
     }
 
     private void restore(File file, byte[] contents) throws Exception {

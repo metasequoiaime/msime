@@ -143,6 +143,11 @@ public final class DictionaryCollectionsStoreSmoke {
             else check(!Arrays.asList(source.mimeTypes()).contains("application/zip"));
         }
         check(offersZip);
+        check(!DictionaryCollectionsStore.collectionWords(null, "", 0).ok());
+        check(!DictionaryCollectionsStore.collectionWords(null, "c1", -1).ok());
+        DictionaryCollectionsStore.CollectionWordPage page = new DictionaryCollectionsStore.CollectionWordPage(
+            "c2", "工作", 0, 2, List.of(new DictionaryCollectionsStore.Word("pinyin", "shui'shan", "水杉", 100, "user")));
+        check(page.id().equals("c2") && page.page() == 0 && page.pageCount() == 2 && page.words().size() == 1);
     }
 
     static byte[] zip(String[] names, byte[][] contents) throws IOException {
