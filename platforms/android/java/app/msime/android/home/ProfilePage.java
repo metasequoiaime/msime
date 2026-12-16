@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.TextPolicy;
 
 import app.msime.android.LayoutPolicy;
@@ -218,9 +219,9 @@ public final class ProfilePage extends ReloadingDetailPage {
         sectionColumn(target, "账号").addView(header(context, profile, state.avatar()));
 
         GroupCard account = GroupCard.add(sectionColumn(target, "账号"), "账号").withDividers(16);
-        account.nav("昵称", null, profile.displayName(), this::rename);
-        account.nav("水杉 ID", null, profile.id(), () -> copy("水杉 ID", profile.id()));
-        if (!profile.email().isEmpty()) account.value("邮箱", null, profile.email());
+        account.nav(UiText.label("昵称"), null, profile.displayName(), this::rename);
+        account.nav(UiText.label("水杉 ID"), null, profile.id(), () -> copy("水杉 ID", profile.id()));
+        if (!profile.email().isEmpty()) account.value(UiText.label("邮箱"), null, profile.email());
 
         GroupCard methods = GroupCard.add(sectionColumn(target, "登录方式"), "登录方式").withDividers(16);
         for (String provider : PROVIDERS) {
@@ -228,29 +229,29 @@ public final class ProfilePage extends ReloadingDetailPage {
             if (!linked && !offered(state.providers(), provider)) continue;
             methods.nav(profile.providerName(provider), null, linked ? "已关联" : "关联", linked ? null : this::link);
         }
-        methods.help("关联后可以用任意一种方式登录同一个账号");
+        methods.help(UiText.label("关联后可以用任意一种方式登录同一个账号"));
 
         GroupCard data = GroupCard.add(sectionColumn(target, "数据"), "数据").withDividers(16);
-        data.nav("云端数据", state.data() == null ? null : AccountFailureText.anonymousVoice(state.data().anonymousVoice()),
+        data.nav(UiText.label("云端数据"), state.data() == null ? null : AccountFailureText.anonymousVoice(state.data().anonymousVoice()),
             state.data() == null ? null : DeviceDataApi.formatBytes(state.data().bytes()), this::confirmDeleteData);
-        data.nav("导出我的数据", null, null, this::export);
+        data.nav(UiText.label("导出我的数据"), null, null, this::export);
 
         GroupCard signOut = GroupCard.add(sectionColumn(target, "账号"), null);
         signOut.addView(dangerButton(context, "退出登录", this::confirmSignOut));
         GroupCard delete = GroupCard.add(sectionColumn(target, "账号"), null);
         delete.addView(dangerButton(context, "注销账号", this::confirmDeleteAccount));
-        delete.footer("注销后云端的词库、皮肤、设置和社区作品会立即永久删除，无法恢复");
+        delete.footer(UiText.label("注销后云端的词库、皮肤、设置和社区作品会立即永久删除，无法恢复"));
     }
 
     private void renderUnavailable(LinearLayout column, String failure) {
         GroupCard card = GroupCard.add(column, null);
         if ("account_unauthorized".equals(failure)) {
-            card.note("登录后可以在这里修改昵称和头像、关联登录方式、导出或删除云端数据。");
-            card.button("登录", null, "登录", this::signIn).help("Google、Apple 或邮箱");
+            card.note(UiText.label("登录后可以在这里修改昵称和头像、关联登录方式、导出或删除云端数据。"));
+            card.button(UiText.label("登录"), null, "登录", this::signIn).help(UiText.label("Google、Apple 或邮箱"));
         } else {
             // 读资料是已有的账号操作，断网时 Rust 报的也是 account_unavailable，分不出是网络还是服务。
-            card.note("个人资料暂时读不到，请检查网络后再试。");
-            card.button("重新读取", null, "重试", () -> reload(null));
+            card.note(UiText.label("个人资料暂时读不到，请检查网络后再试。"));
+            card.button(UiText.label("重新读取"), null, "重试", () -> reload(null));
         }
     }
 

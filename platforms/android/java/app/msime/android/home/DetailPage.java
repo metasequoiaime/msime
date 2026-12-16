@@ -24,6 +24,7 @@ import androidx.annotation.Nullable;
 import androidx.core.widget.NestedScrollView;
 import app.msime.android.HostDeepLink;
 import app.msime.android.R;
+import app.msime.android.UiText;
 import app.msime.android.ViewPolicy;
 import app.msime.android.WindowInsetsPolicy;
 
@@ -143,7 +144,7 @@ public abstract class DetailPage extends HomeTabFragment {
         if (!labels.equals(visibleSections)) {
             visibleSections = List.copyOf(labels);
             sectionTabs.setFillWidth(true);
-            sectionTabs.setOptions(labels, labels.indexOf(section));
+                sectionTabs.setOptions(displaySections(labels), labels.indexOf(section));
         } else sectionTabs.setSelection(labels.indexOf(section));
         for (Map.Entry<String, LinearLayout> entry : sections.entrySet()) {
             ViewPolicy.setVisible(entry.getValue(), entry.getKey().equals(section));
@@ -178,7 +179,7 @@ public abstract class DetailPage extends HomeTabFragment {
         sectionTabs = new SegmentedControl(requireContext());
         sectionTabs.setMinimumHeight(DimensionPolicy.pixels(requireContext(), 40));
         ViewPolicy.setBackground(sectionTabs, app.msime.android.DrawablePolicy.pill(ThemeColorPolicy.card(requireContext())));
-        sectionTabs.setOptions(sectionTitles(), sectionTitles().indexOf(section));
+        sectionTabs.setOptions(displaySections(sectionTitles()), sectionTitles().indexOf(section));
         sectionTabs.setOnSelect(index -> {
             if (index >= visibleSections.size()) return;
             section = visibleSections.get(index);
@@ -201,10 +202,16 @@ public abstract class DetailPage extends HomeTabFragment {
     /** 输入法弹出时是否隐藏页面自己的固定分类导航。 */
     protected boolean hideFixedNavigationWhenIme() { return false; }
 
+    private List<String> displaySections(List<String> labels) {
+        ArrayList<String> displayed = new ArrayList<>(labels.size());
+        for (String label : labels) displayed.add(UiText.translate(requireContext(), label));
+        return displayed;
+    }
+
     /** 页面标题；默认取 {@link PageId} 里登记的标题，需要按参数决定标题的页面（例如词库详情）覆盖它。 */
     protected CharSequence title() {
         PageId page = PageId.forClassName(getClass().getName());
-        return page == null ? "" : page.title();
+        return page == null ? "" : UiText.label(page.title());
     }
 
     /** 默认什么也不做；需要在回到眼前时刷新的页面覆盖它。 */
@@ -235,7 +242,7 @@ public abstract class DetailPage extends HomeTabFragment {
             ViewPolicy.setPaddingDp(requireContext(), view.findViewById(R.id.ms_detail_header),
                 TAB_ROOT_TITLE_START, 0, Ui.PAGE_PADDING, 0);
         } else {
-            back.setContentDescription("返回");
+            ViewPolicy.setUiDescription(back, "返回");
             ViewPolicy.bindClick(back,
                 () -> requireActivity().getOnBackPressedDispatcher().onBackPressed());
         }
@@ -298,8 +305,8 @@ public abstract class DetailPage extends HomeTabFragment {
 
     /** 改标题（大标题和栏标题一起改），例如词库改名之后。 */
     protected final void setTitle(CharSequence text) {
-        if (largeTitle != null) largeTitle.setText(text);
-        if (barTitle != null) barTitle.setText(text);
+        if (largeTitle != null) ViewPolicy.setDisplayText(largeTitle, text);
+        if (barTitle != null) ViewPolicy.setDisplayText(barTitle, text);
     }
 
     /** 大标题行右侧放页面自己的操作的容器。窄屏上这里的按钮会挤占大标题的宽度，按钮多于一个时放进内容里的卡片（词库页就是这样，#5682）。 */
@@ -335,7 +342,8 @@ public abstract class DetailPage extends HomeTabFragment {
 
     /** 深度优先找标题等于 `anchor` 的文字；隐藏的视图连同子树跳过，只有分类列例外，它们只是没被选中。 */
     @Nullable private TextView findLabel(View view, String anchor) {
-        if (view instanceof TextView text && SettingsSearchAnchorPolicy.labels(text.getText(), anchor)) return text;
+        if (view instanceof TextView text && SettingsSearchAnchorPolicy.labels(ViewPolicy.originalText(text), anchor))
+            return text;
         if (!(view instanceof ViewGroup group)) return null;
         for (int i = 0; i < group.getChildCount(); i++) {
             View child = group.getChildAt(i);

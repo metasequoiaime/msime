@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
@@ -181,31 +182,31 @@ public final class VocabularyReviewPage extends ReloadingDetailPage {
             return;
         }
 
-        GroupCard today = GroupCard.add(target, "今日");
+        GroupCard today = GroupCard.add(target, UiText.label("今日"));
         today.addView(metrics(context, current));
-        today.help("复习只在这里进行，不会改变打字时的候选或组词。进度保存在本机，不会上传。");
+        today.help(UiText.label("复习只在这里进行，不会改变打字时的候选或组词。进度保存在本机，不会上传。"));
 
-        GroupCard books = GroupCard.add(target, "词书").withDividers(Ui.ROW_PADDING_H);
+        GroupCard books = GroupCard.add(target, UiText.label("词书")).withDividers(Ui.ROW_PADDING_H);
         VocabularyReviewModel.Wordbook selected = current.selectedWordbook();
-        books.nav("词书", current.wordbooks().isEmpty() ? "还没有词书，可以先导入一个词表" : null,
+        books.nav(UiText.label("词书"), current.wordbooks().isEmpty() ? "还没有词书，可以先导入一个词表" : null,
             selected == null ? "未选择" : VocabularyReviewText.wordbookLabel(selected),
             current.wordbooks().isEmpty() ? null : this::chooseWordbook);
-        books.slider("每日新词", 0, 200, 5, current.newPerDay(), String::valueOf, this::setNewPerDay);
-        books.nav("导入词表（CSV / TXT）", null, null, this::pickImport);
+        books.slider(UiText.label("每日新词"), 0, 200, 5, current.newPerDay(), String::valueOf, this::setNewPerDay);
+        books.nav(UiText.label("导入词表（CSV / TXT）"), null, null, this::pickImport);
         if (selected != null && selected.pack()) {
-            books.note("这本书来自插件，在「插件」页卸载；卸载后复习进度仍会保留。");
+            books.note(UiText.label("这本书来自插件，在「插件」页卸载；卸载后复习进度仍会保留。"));
         }
         if (selected != null && !selected.builtin() && !selected.pack()) {
-            books.button("删除这个词表", "连同它的复习进度一起删除", "删除", () -> confirmRemove(selected));
+            books.button(UiText.label("删除这个词表"), UiText.label("连同它的复习进度一起删除"), "删除", () -> confirmRemove(selected));
         }
-        books.help("每行一个词，用逗号或制表符分隔：单词,音标,释义 或 单词,释义。释义里有逗号时用英文引号括起来。");
+        books.help(UiText.label("每行一个词，用逗号或制表符分隔：单词,音标,释义 或 单词,释义。释义里有逗号时用英文引号括起来。"));
 
-        GroupCard review = GroupCard.add(target, "复习");
+        GroupCard review = GroupCard.add(target, UiText.label("复习"));
         VocabularyReviewModel.Card card = current.current();
         if (current.needsWordbook()) {
-            review.note("先选一本词书。");
+            review.note(UiText.label("先选一本词书。"));
         } else if (card == null) {
-            review.note("今天的复习已经完成。");
+            review.note(UiText.label("今天的复习已经完成。"));
         } else {
             review.addView(cardFace(context, card));
             // 词头是英文、本机又装着语音引擎时，卡片下面有「朗读」；它不翻开卡片，也不作答。
@@ -214,10 +215,10 @@ public final class VocabularyReviewPage extends ReloadingDetailPage {
                 review.addView(readAloudButton(context, card.word(), spoken));
             review.addView(answerButtons(context));
         }
-        review.help("答「不认识」的词会在本次复习里再次出现；答「认识」的词按间隔安排到以后的某一天。");
+        review.help(UiText.label("答「不认识」的词会在本次复习里再次出现；答「认识」的词按间隔安排到以后的某一天。"));
 
         GroupCard reset = GroupCard.add(target, null);
-        reset.button("清空复习进度", "已经学过的词会从头开始，词表本身会保留", "清空", this::confirmReset);
+        reset.button(UiText.label("清空复习进度"), UiText.label("已经学过的词会从头开始，词表本身会保留"), "清空", this::confirmReset);
     }
 
     /** 今日待复习、已完成、未开始三个数，读屏作为一句读出。 */
@@ -370,8 +371,8 @@ public final class VocabularyReviewPage extends ReloadingDetailPage {
     }
 
     private void confirmReset() {
-        MessageDialog.confirm(requireContext(), "清空全部复习进度？",
-            "已经学过的词会从头开始，词表本身会保留。此操作无法撤销。", "清空", () -> {
+        MessageDialog.confirm(requireContext(), UiText.label("清空全部复习进度？"),
+            UiText.label("已经学过的词会从头开始，词表本身会保留。此操作无法撤销。"), "清空", () -> {
                 revealed = false;
                 act(operation("reset"));
             });

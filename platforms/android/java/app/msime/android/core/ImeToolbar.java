@@ -371,11 +371,11 @@ final class ImeToolbar {
         ViewPolicy.setCenteredVertically(s.shortcutBar);
         s.shortcutToolbar = LayoutPolicy.row(s);
         ViewPolicy.setCenteredVertically(s.shortcutToolbar);
-        s.shortcutToolbar.setContentDescription("键盘快捷栏");
+        ViewPolicy.setUiDescription(s.shortcutToolbar, "键盘快捷栏");
         LayoutPolicy.setPaddingDp(s.shortcutToolbar, s, 2, 0, 2, 0);
         s.shortcutScroll = new HorizontalScrollView(s);
         s.shortcutScroll.setHorizontalScrollBarEnabled(false);
-        s.shortcutScroll.setContentDescription("可滑动键盘工具");
+        ViewPolicy.setUiDescription(s.shortcutScroll, "可滑动键盘工具");
         s.shortcutScroll.setFillViewport(true);
         s.shortcutScroll.addView(s.shortcutBar, new HorizontalScrollView.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
@@ -384,56 +384,56 @@ final class ImeToolbar {
         s.scriptShortcutButton = s.button(s.shortcutBar, "简", s::toggleChineseOutput);
         s.symbolShortcutButton = s.keyId(s.shortcutButton(s.shortcutBar, "符",
             KeyboardShortcutIconPolicy.Icon.SYMBOL, s.imePanels::showSymbolPanel), "SoftSymbol");
-        s.symbolShortcutButton.setContentDescription("打开符号面板");
-        s.scriptShortcutButton.setContentDescription("切换到繁体");
+        ViewPolicy.setUiDescription(s.symbolShortcutButton, "打开符号面板");
+        ViewPolicy.setUiDescription(s.scriptShortcutButton, "切换到繁体");
         s.emojiShortcutButton = s.shortcutButton(s.shortcutBar, "☺",
             KeyboardShortcutIconPolicy.Icon.EMOJI,
             panelToggle(() -> s.emojiPanel, s.imePanels::showEmojiPicker));
-        s.emojiShortcutButton.setContentDescription("表情");
+        ViewPolicy.setUiDescription(s.emojiShortcutButton, "表情");
         s.keyId(s.emojiShortcutButton, "SoftEmoji");
         s.phraseShortcutButton = s.shortcutButton(s.shortcutBar, "常用语",
             KeyboardShortcutIconPolicy.Icon.PHRASE,
             panelToggle(() -> s.phraseScroll, s.imePanels::showCommonPhrases));
-        s.phraseShortcutButton.setContentDescription("常用语");
+        ViewPolicy.setUiDescription(s.phraseShortcutButton, "常用语");
         s.clipboardShortcutButton = s.shortcutButton(s.shortcutBar, "剪贴板",
             KeyboardShortcutIconPolicy.Icon.CLIPBOARD,
             panelToggle(() -> s.clipboardSurface, s.imePanels::showClipboardHistory));
-        s.clipboardShortcutButton.setContentDescription("剪贴板");
+        ViewPolicy.setUiDescription(s.clipboardShortcutButton, "剪贴板");
         // 浮动键盘按钮默认不在工具栏上，用户在设置「键盘工具栏」里打开（#5621）。
         s.floatingShortcutButton = s.shortcutButton(s.shortcutBar, "浮动键盘",
             KeyboardShortcutIconPolicy.Icon.FLOATING, s::toggleFloatingKeyboard);
-        s.floatingShortcutButton.setContentDescription("浮动键盘");
+        ViewPolicy.setUiDescription(s.floatingShortcutButton, "浮动键盘");
         // 文本编辑按钮同样默认不在工具栏上（#6351），点按开关文本编辑面板，与功能面板里的「文本编辑」是同一个面板。
         s.textEditShortcutButton = s.shortcutButton(s.shortcutBar, "文本编辑",
             KeyboardShortcutIconPolicy.Icon.TEXT_EDIT,
             panelToggle(() -> s.textEditPanel, s.imeTextEditPanel::show));
-        s.textEditShortcutButton.setContentDescription("文本编辑");
+        ViewPolicy.setUiDescription(s.textEditShortcutButton, "文本编辑");
         editButtons.clear();
         for (ToolbarOrderPolicy.Item item : ToolbarOrderPolicy.DEFAULT_ORDER) {
             if (item.editAction == null) continue;
             Button edit = s.shortcutButton(s.shortcutBar, item.label, KeyboardShortcutIconPolicy.Icon.EDIT_ACTION,
                 () -> s.imeTextEditPanel.performShortcut(item));
-            edit.setContentDescription(item.label);
+            ViewPolicy.setUiDescription(edit, item.label);
             editButtons.put(item, edit);
         }
         s.undoShortcutButton = s.shortcutButton(s.shortcutBar, "撤销",
             KeyboardShortcutIconPolicy.Icon.UNDO, () -> performHistory(false));
-        s.undoShortcutButton.setContentDescription("撤销");
+        ViewPolicy.setUiDescription(s.undoShortcutButton, "撤销");
         s.redoShortcutButton = s.shortcutButton(s.shortcutBar, "重做",
             KeyboardShortcutIconPolicy.Icon.REDO, () -> performHistory(true));
-        s.redoShortcutButton.setContentDescription("重做");
+        ViewPolicy.setUiDescription(s.redoShortcutButton, "重做");
         s.voiceShortcutButton = s.shortcutButton(s.shortcutBar, "语音",
             KeyboardShortcutIconPolicy.Icon.VOICE, s::startVoiceRecognition);
-        s.voiceShortcutButton.setContentDescription("语音输入");
+        ViewPolicy.setUiDescription(s.voiceShortcutButton, "语音输入");
         s.keyId(s.voiceShortcutButton, "SoftVoice");
         s.randomDigitsShortcutButton = s.shortcutButton(s.shortcutBar, "随",
             KeyboardShortcutIconPolicy.Icon.RANDOM_DIGITS, s.imeLayoutRows::toggleRandomDigits);
-        s.randomDigitsShortcutButton.setContentDescription("随机数字");
+        ViewPolicy.setUiDescription(s.randomDigitsShortcutButton, "随机数字");
         s.aiPolishShortcutButton = s.button(s.shortcutBar, "AI", s.imePanels::showAiPolish);
-        s.aiPolishShortcutButton.setContentDescription("打开 AI 润色");
+        ViewPolicy.setUiDescription(s.aiPolishShortcutButton, "打开 AI 润色");
         s.replyShortcutButton = s.shortcutButton(s.shortcutBar, "回复",
             KeyboardShortcutIconPolicy.Icon.REPLY, s::toggleReplyKeyboard);
-        s.replyShortcutButton.setContentDescription("生成高情商回复");
+        ViewPolicy.setUiDescription(s.replyShortcutButton, "生成高情商回复");
         // 漢 是韩语键盘 Hanja 键的触屏对应：列出组字音节的汉字，再点一次关上；注音组字时同一个键读作 選，经共享命令 16 打开转换列表。只在这两种情况下由 render 显示。
         KeyboardPressButton hanja = new KeyboardPressButton(s);
         hanja.setKeyboardRole(KeyboardKeyRole.GLYPH);
@@ -441,7 +441,7 @@ final class ImeToolbar {
         ViewPolicy.setAllCapsFalse(s.hanjaButton);
         s.hanjaButton.setText("漢");
         KeyboardTypographyPolicy.setKeyTextSize(s.hanjaButton, ReadingRowSizing.HANJA_TEXT_SP);
-        s.hanjaButton.setContentDescription("转换为汉字");
+        ViewPolicy.setUiDescription(s.hanjaButton, "转换为汉字");
         ViewPolicy.hide(s.hanjaButton);
         bindToolbarAction(s.hanjaButton,
             () -> s.command(KoreanInputPolicy.CONVERT_HANJA_COMMAND));
@@ -453,7 +453,7 @@ final class ImeToolbar {
         ViewPolicy.setAllCapsFalse(s.exitLocalModeButton);
         s.exitLocalModeButton.setText("×");
         KeyboardTypographyPolicy.setKeyTextSize(s.exitLocalModeButton, ReadingRowSizing.EXIT_TEXT_SP);
-        s.exitLocalModeButton.setContentDescription("退出本地模式");
+        ViewPolicy.setUiDescription(s.exitLocalModeButton, "退出本地模式");
         ViewPolicy.clearPadding(s.exitLocalModeButton);
         s.imeStyler.styleButton(s.exitLocalModeButton, true);
         bindToolbarAction(s.exitLocalModeButton, s::exitLocalMode);
@@ -526,14 +526,14 @@ final class ImeToolbar {
         line.addView(viewport, LayoutPolicy.weightedMatchParentParams(1));
         CandidateCloseButton close = new CandidateCloseButton(s);
         s.closePrediction = close;
-        close.setContentDescription("关闭联想");
+        ViewPolicy.setUiDescription(close, "关闭联想");
         bindToolbarAction(close, s::dismissPrediction);
         ViewPolicy.hide(close);
         line.addView(close, LayoutPolicy.linearParamsPx(
             s.pixels(CandidateCloseButton.WIDTH_DP), s.pixels(CandidateChevronButton.BUTTON_DP)));
         CandidateChevronButton expand = new CandidateChevronButton(s);
         s.expandCandidates = expand;
-        expand.setContentDescription("展开候选");
+        ViewPolicy.setUiDescription(expand, "展开候选");
         bindToolbarAction(expand, () -> {
             if (s.candidatePanelOpen) s.closeCandidatePanel();
             else s.openCandidatePanel();
@@ -569,10 +569,10 @@ final class ImeToolbar {
         LinearLayout row = LayoutPolicy.row(s);
         ViewPolicy.setCenteredVertically(row);
         LayoutPolicy.setPaddingDp(row, s, 2, 4, 2, 4);
-        row.setContentDescription("最近复制");
+        ViewPolicy.setUiDescription(row, "最近复制");
         Button history = s.shortcutButton(row, "剪贴板", KeyboardShortcutIconPolicy.Icon.CLIPBOARD,
             panelToggle(() -> s.clipboardSurface, s.imePanels::showClipboardHistory));
-        history.setContentDescription("剪贴板");
+        ViewPolicy.setUiDescription(history, "剪贴板");
         history.setLayoutParams(LayoutPolicy.linearParamsPx(s.pixels(44), LinearLayout.LayoutParams.MATCH_PARENT));
         recentClipHistoryButton = history;
         RecentClipViews chip = addRecentClipChip(row);
@@ -626,7 +626,7 @@ final class ImeToolbar {
         KeyboardTypographyPolicy.setKeyTextSize(dismiss, 18);
         ViewPolicy.clearMinimumSize(dismiss);
         ViewPolicy.clearPadding(dismiss);
-        dismiss.setContentDescription("不再显示这条复制的内容");
+        ViewPolicy.setUiDescription(dismiss, "不再显示这条复制的内容");
         bindToolbarAction(dismiss, s::dismissRecentClip);
         row.addView(dismiss, LayoutPolicy.linearParamsPx(s.pixels(44), LinearLayout.LayoutParams.MATCH_PARENT));
         return new RecentClipViews(paste, action, dismiss);

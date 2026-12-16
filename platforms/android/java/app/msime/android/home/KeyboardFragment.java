@@ -2,9 +2,11 @@ package app.msime.android.home;
 
 import app.msime.android.DimensionPolicy;
 import app.msime.android.ImageViewPolicy;
+import app.msime.android.KeyboardSkin;
 
 import app.msime.android.ThemeColorPolicy;
 import app.msime.android.NumberPolicy;
+import app.msime.android.UiText;
 
 import android.content.res.ColorStateList;
 import android.os.Bundle;
@@ -52,7 +54,7 @@ public final class KeyboardFragment extends HomeTabFragment {
     private AndroidLocalSettings.Snapshot local = AndroidLocalSettings.defaults();
     /** The current scheme's title for the status line, or null until the preferences are read. */
     @Nullable private String schemeTitle;
-    @Nullable private String selectedSkinTitle;
+    @Nullable private KeyboardSkin selectedSkin;
     private final android.view.ViewTreeObserver.OnWindowFocusChangeListener focusWatch = focused -> {
         if (focused && isAdded() && !isHidden()) renderStatus();
     };
@@ -81,7 +83,7 @@ public final class KeyboardFragment extends HomeTabFragment {
         });
 
         TextView system = view.findViewById(R.id.keyboard_system_settings);
-        system.setText("系统输入法设置 ›");
+        ViewPolicy.setUiText(system, "系统输入法设置 ›");
         ViewPolicy.bindClick(system, this::openInputMethodSettings);
 
         pendingChoices = ViewPolicy.label(requireContext(), "", 14, ThemeColorPolicy.accent(requireContext()));
@@ -100,7 +102,7 @@ public final class KeyboardFragment extends HomeTabFragment {
         search.setHint(getString(R.string.keyboard_search_hint));
         ImageView clearSearch = ImageViewPolicy.iconButton(requireContext(),
             android.R.drawable.ic_menu_close_clear_cancel, ThemeColorPolicy.subText(requireContext()),
-            "清除搜索并返回设置首页", 48, () -> {
+            UiText.translate(requireContext(), "清除搜索并返回设置首页"), 48, () -> {
                 search.field().setText("");
                 // 清除后恢复首页并离开输入状态，避免还得再次打开键盘逐字删除。
                 view.setFocusableInTouchMode(true);
@@ -197,15 +199,15 @@ public final class KeyboardFragment extends HomeTabFragment {
             // 应用主题要读本地设置文件并调两次 Rust 解析，留在工作线程做；主线程只比较缓存的季节。
             if (loadedSnapshot != null) AppThemeController.follow(context, loadedSnapshot.optJSONObject("preferences"));
             JSONObject preferences = loadedSnapshot == null ? null : loadedSnapshot.optJSONObject("preferences");
-            String skinTitle = preferences == null ? null : HostStore.keyboardSkin(context, preferences,
-                AppMode.dark(context), HostStore.seed(context)).title();
-            return new Object[] {ready, loadedSnapshot, AndroidLocalSettings.load(context), skinTitle};
+            KeyboardSkin skin = preferences == null ? null : HostStore.keyboardSkin(context, preferences,
+                AppMode.dark(context), HostStore.seed(context));
+            return new Object[] {ready, loadedSnapshot, AndroidLocalSettings.load(context), skin};
         }, result -> {
             if (result != null) {
                 prepared = Boolean.TRUE.equals(result[0]);
                 snapshot = result[1] instanceof JSONObject value ? value : null;
                 if (result[2] instanceof AndroidLocalSettings.Snapshot settings) local = settings;
-                selectedSkinTitle = result[3] instanceof String title ? title : null;
+                selectedSkin = result[3] instanceof KeyboardSkin skin ? skin : null;
                 if (result[1] instanceof JSONObject value) {
                     snapshot = value;
                     JSONObject preferences = value.optJSONObject("preferences");
@@ -240,12 +242,17 @@ public final class KeyboardFragment extends HomeTabFragment {
         HomeNavGroup other = HomeNavGroup.add(rows);
         row(other, PageId.VOICE, R.drawable.ic_ms_mic);
         row(other, PageId.HANDWRITING, R.drawable.ic_ms_edit);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            other.add(R.drawable.ic_ms_translate, UiText.label("应用语言"), null, () ->
+                startActivity(new android.content.Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS,
+                    android.net.Uri.fromParts("package", requireContext().getPackageName(), null))));
+        }
         HomeNavGroup developer = HomeNavGroup.add(rows);
         row(developer, PageId.DEVELOPER, R.drawable.ic_ms_build);
     }
 
     private void row(HomeNavGroup group, PageId page, @DrawableRes int icon) {
-        HomeNavGroup.Row row = group.add(icon, page.title(), null, () -> open(page));
+        HomeNavGroup.Row row = group.add(icon, UiText.label(page.title()), null, () -> open(page));
         homeRows.add(new HomeRow(page, icon, page.title(), row));
     }
 
@@ -279,12 +286,14 @@ public final class KeyboardFragment extends HomeTabFragment {
             // The page's own night mode stands in for the system's, as the keyboard's does: with `theme` on 跟随系统 the host follows the system, and with it forced the resolver never asks.
             AppEdition edition = AppEdition.current();
             KeyboardScheme selected = SchemePreferences.storedScheme(preferences, edition);
-            skin = selectedSkinTitle == null ? "读取中…" : selectedSkinTitle;
+            skin = selectedSkin == null ? "读取中…" : selectedSkin.title();
             scheme = selected.title(InputViewValuePolicy.textOr(preferences, "wubi_profile", KeyboardScheme.WUBI_86));
         }
         schemeTitle = preferences == null ? null : scheme;
         for (HomeRow entry : homeRows) {
-            entry.row().setValue(preferences == null ? pending : value(entry.page(), preferences, skin, scheme));
+            String value = preferences == null ? pending : value(entry.page(), preferences, skin, scheme);
+            boolean externalName = entry.page() == PageId.SKINS && selectedSkin != null && selectedSkin.designed();
+            entry.row().setValue(externalName ? value : UiText.label(value));
         }
         renderStatus();
         applySearch();
@@ -333,14 +342,15 @@ public final class KeyboardFragment extends HomeTabFragment {
             HomeNavGroup group = null;
             List<PageId> listed = new ArrayList<>(homeRows.size());
             for (HomeRow entry : homeRows) {
-                CharSequence value = ((TextView) entry.row().view().findViewById(R.id.row_value)).getText();
+                CharSequence value = ViewPolicy.originalText(entry.row().view().findViewById(R.id.row_value));
                 String text = TextPolicy.lowercase(entry.title() + " " + value);
                 if (!text.contains(query) && !entry.page().matches(query)) continue;
                 if (group == null) group = HomeNavGroup.add(results);
                 PageId page = entry.page();
                 String keyword = SettingsSearchAnchorPolicy.anchor(page.keywords(), query);
                 String target = SettingsSearchAnchorPolicy.target(entry.title(), page.keywords(), query);
-                group.add(entry.icon(), entry.title(), keyword != null ? keyword : value, () -> openResult(page, target));
+                group.add(entry.icon(), UiText.label(entry.title()),
+                    keyword != null ? UiText.label(keyword) : value, () -> openResult(page, target));
                 listed.add(page);
                 shown++;
             }
@@ -351,8 +361,9 @@ public final class KeyboardFragment extends HomeTabFragment {
                 if (page == PageId.KEY_LAYOUT_STYLES && !keyLayoutOffered) continue;
                 if (group == null) group = HomeNavGroup.add(results);
                 String target = SettingsSearchAnchorPolicy.target(page.title(), page.keywords(), query);
-                group.add(R.drawable.ic_search, page.title(), SettingsSearchAnchorPolicy.anchor(page.keywords(), query),
-                    () -> openResult(page, target));
+                String keyword = SettingsSearchAnchorPolicy.anchor(page.keywords(), query);
+                group.add(R.drawable.ic_search, UiText.label(page.title()),
+                    keyword == null ? null : UiText.label(keyword), () -> openResult(page, target));
                 shown++;
             }
         }
@@ -371,17 +382,20 @@ public final class KeyboardFragment extends HomeTabFragment {
         if (view == null) return;
         if (pendingChoices != null) {
             boolean pending = OnboardingChoices.hasPending(requireContext());
-            pendingChoices.setText("引导中的选择尚未保存，点此重试");
+            ViewPolicy.setUiText(pendingChoices, "引导中的选择尚未保存，点此重试");
             ViewPolicy.setVisible(pendingChoices, pending);
         }
         Boolean enabled = ImeSetup.enabledState(requireContext());
         Boolean current = ImeSetup.currentState(requireContext());
         String state = !loaded ? "检查中…" : !prepared ? "需要准备运行资源"
-            : snapshot == null ? "无法读取偏好设置" : OnboardingChoices.hasPending(requireContext()) ? "引导选择尚未保存" : enabled == null || current == null ? "请在系统设置中确认输入法状态" : getString(Boolean.TRUE.equals(current)
+            : snapshot == null ? "无法读取偏好设置" : OnboardingChoices.hasPending(requireContext())
+                ? "引导选择尚未保存" : enabled == null || current == null ? "请在系统设置中确认输入法状态" : null;
+        TextView stateTitle = view.findViewById(R.id.keyboard_status_title);
+        if (state != null) ViewPolicy.setUiText(stateTitle, state);
+        else stateTitle.setText(Boolean.TRUE.equals(current)
             ? R.string.settings_status_ready : R.string.settings_status_incomplete);
-        ((TextView) view.findViewById(R.id.keyboard_status_title)).setText(state);
         TextView scheme = view.findViewById(R.id.keyboard_status_line);
-        scheme.setText(schemeTitle);
+        ViewPolicy.setUiText(scheme, schemeTitle);
         scheme.setVisibility(schemeTitle == null ? View.GONE : View.VISIBLE);
         check(view, R.id.keyboard_check_enabled, R.id.keyboard_check_enabled_mark,
             R.id.keyboard_check_enabled_action, R.string.settings_check_enabled, enabled,

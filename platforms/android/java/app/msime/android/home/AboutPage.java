@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.LayoutPolicy;
 
 import app.msime.android.DimensionPolicy;
@@ -95,9 +96,9 @@ public final class AboutPage extends DetailPage {
 
         if (!play) {
             GroupCard updates = GroupCard.add(sectionColumn(column, "应用"), "更新");
-            updates.toggle("自动更新", null, UpdateJobService.autoUpdate(context),
-                this::setAutoUpdate).help("每天在联网时检查一次，下载好后通知你安装");
-            channelRow = updates.nav("更新通道", null, UpdateJobService.channel(context).title(), this::chooseChannel);
+            updates.toggle(UiText.label("自动更新"), null, UpdateJobService.autoUpdate(context),
+                this::setAutoUpdate).help(UiText.label("每天在联网时检查一次，下载好后通知你安装"));
+            channelRow = updates.nav(UiText.label("更新通道"), null, UpdateJobService.channel(context).title(), this::chooseChannel);
         }
 
         GroupCard permissions = GroupCard.add(sectionColumn(column, "权限"), "权限说明");
@@ -109,30 +110,30 @@ public final class AboutPage extends DetailPage {
             + "震动：用于按键反馈；关闭后键盘仍可输入，只是不震动。权限均可在系统设置中重新开启或撤回。");
 
         GroupCard device = GroupCard.add(sectionColumn(column, "设备"), "设备信息").withDividers(Ui.ROW_PADDING_H);
-        TextView reading = device.note("正在读取…");
+        TextView reading = device.note(UiText.label("正在读取…"));
         DeviceInfo.load(this, entries -> {
             ViewPolicy.hide(reading);
             for (DeviceInfoReport.Entry entry : entries) {
                 device.value(entry.label(), DeviceInfoReport.valueOrUnknown(entry.value()), null);
             }
-            device.button("复制设备信息", null, "复制",
-                () -> ClipboardActions.copyText(context, "设备信息", DeviceInfo.text(context, entries), "已复制设备信息")).help("反馈问题时贴进去，方便开发者排查");
+            device.button(UiText.label("复制设备信息"), null, "复制",
+                () -> ClipboardActions.copyText(context, "设备信息", DeviceInfo.text(context, entries), "已复制设备信息")).help(UiText.label("反馈问题时贴进去，方便开发者排查"));
         });
 
         GroupCard links = GroupCard.add(sectionColumn(column, "链接"), null).withDividers(Ui.ROW_PADDING_H);
-        links.nav("官网", null, "msime.app", () -> openLink(context, SITE));
-        links.nav("项目主页", null, "github.com/metasequoiaime/msime", () -> openLink(context, REPOSITORY));
-        links.nav("隐私政策", null, null, () -> openLink(context, PRIVACY));
-        GroupCard.Row licences = links.nav("开源许可", null, null, this::showLicences);
+        links.nav(UiText.label("官网"), null, "msime.app", () -> openLink(context, SITE));
+        links.nav(UiText.label("项目主页"), null, "github.com/metasequoiaime/msime", () -> openLink(context, REPOSITORY));
+        links.nav(UiText.label("隐私政策"), null, null, () -> openLink(context, PRIVACY));
+        GroupCard.Row licences = links.nav(UiText.label("开源许可"), null, null, this::showLicences);
         if (play) {
-            links.nav("给我们评分", null, null, () -> openLink(context,
+            links.nav(UiText.label("给我们评分"), null, null, () -> openLink(context,
                 "market://details?id=" + context.getPackageName()));
         }
         if (ManagementUi.available()) {
-            links.nav("在管理界面中查看", null, null, this::openTauriAbout).help("更新日志、致谢与更多信息");
+            links.nav(UiText.label("在管理界面中查看"), null, null, this::openTauriAbout).help(UiText.label("更新日志、致谢与更多信息"));
         }
-        links.nav("开发者选项", null, null,
-            () -> SettingsNavigator.open(context, PageId.DEVELOPER, null)).help("日志、诊断包和开发者访问");
+        links.nav(UiText.label("开发者选项"), null, null,
+            () -> SettingsNavigator.open(context, PageId.DEVELOPER, null)).help(UiText.label("日志、诊断包和开发者访问"));
 
         TextView footer = ViewPolicy.styledLabel(context, "© 2026 Metasequoia · 输入内容默认只在本机处理",
             13, 400, ThemeColorPolicy.subText(context));

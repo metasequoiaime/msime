@@ -219,7 +219,7 @@ public final class SymbolPanelView extends LinearLayout {
         grid.setUseDefaultMargins(false);
         grid.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
         gridScroll.setVerticalScrollBarEnabled(true);
-        gridScroll.setContentDescription("符号网格；每行五个");
+        ViewPolicy.setUiDescription(gridScroll, "符号网格；每行五个");
         gridScroll.setOnScrollChangeListener((view, scrollX, scrollY, oldX, oldY) -> {
             if (showingRadicals()) syncRadicalStroke();
             else if (scrollY > oldY && !view.canScrollVertically(1)) loadNextCatalogPage();
@@ -228,7 +228,7 @@ public final class SymbolPanelView extends LinearLayout {
         radicalRail = LayoutPolicy.column(context);
         radicalRailScroll = new CategorySwipeScrollView(context);
         radicalRailScroll.setVerticalScrollBarEnabled(false);
-        radicalRailScroll.setContentDescription("偏旁笔画分类");
+        ViewPolicy.setUiDescription(radicalRailScroll, "偏旁笔画分类");
         radicalRailScroll.addView(radicalRail, LayoutPolicy.matchWidthWrapParams());
         radicalBody = LayoutPolicy.row(context);
         radicalBody.addView(radicalRailScroll,
@@ -243,7 +243,7 @@ public final class SymbolPanelView extends LinearLayout {
         bottom.addView(directReturn, footerKeyParams(48));
         directReturn.setVisibility(View.GONE);
         categoryScroll.setHorizontalScrollBarEnabled(false);
-        categoryScroll.setContentDescription("符号分类栏，左右滑动查看更多分类");
+        ViewPolicy.setUiDescription(categoryScroll, "符号分类栏，左右滑动查看更多分类");
         categoryScroll.addView(categories, LayoutPolicy.frameWrapParams());
         bottom.addView(categoryScroll, LayoutPolicy.weightedMatchParentParams(1));
         Button bottomDelete = buttons.create("⌫", "删除", listener::delete, true);
@@ -338,7 +338,7 @@ public final class SymbolPanelView extends LinearLayout {
         boolean radicals = "radicals".equals(current.id());
         radicalRailScroll.setVisibility(radicals ? View.VISIBLE : View.GONE);
         if (radicals) {
-            gridScroll.setContentDescription("偏旁部首网格；按笔画连续滚动");
+            ViewPolicy.setUiDescription(gridScroll, "偏旁部首网格；按笔画连续滚动");
             rebuildRadicalGrid(current);
             selectedRadicalStroke = -1;
             highlightRadicalStroke(0);

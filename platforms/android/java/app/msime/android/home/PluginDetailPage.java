@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import android.os.Bundle;
 import android.widget.LinearLayout;
@@ -113,29 +114,29 @@ public final class PluginDetailPage extends ReloadingDetailPage {
                 phrase ? selection.quickPhraseMode() : selection.commandMode()));
         }
 
-        GroupCard info = GroupCard.add(target, "信息");
-        info.value("类型", null, PluginCatalogPolicy.packKindLabel(pack));
-        info.value("版本", null, pack.version());
-        if (!pack.author().isEmpty()) info.value("作者", null, pack.author());
-        info.value("许可证", null, pack.license());
-        if (pack.builtin()) info.value("来源", null, "内置，不能删除");
+        GroupCard info = GroupCard.add(target, UiText.label("信息"));
+        info.value(UiText.label("类型"), null, PluginCatalogPolicy.packKindLabel(pack));
+        info.value(UiText.label("版本"), null, pack.version());
+        if (!pack.author().isEmpty()) info.value(UiText.label("作者"), null, pack.author());
+        info.value(UiText.label("许可证"), null, pack.license());
+        if (pack.builtin()) info.value(UiText.label("来源"), null, "内置，不能删除");
         if (!pack.description().isEmpty()) info.note(pack.description());
 
         renderContent(target, entry);
 
-        GroupCard use = GroupCard.add(target, "使用");
+        GroupCard use = GroupCard.add(target, UiText.label("使用"));
         renderActions(context, use, pack, selection);
 
         if (!pack.builtin() && PluginEditorPolicy.isAuthoredKind(pack.kind())) {
             GroupCard edit = GroupCard.add(target, null);
-            edit.button("编辑", null, "编辑", () -> {
+            edit.button(UiText.label("编辑"), null, "编辑", () -> {
                 justSaved = null;
                 PluginEditorPage.edit(context, pack.kind(), pack.id());
-            }).help("不用写代码，在设置页里修改名字、介绍和内容；保存后替换本机的这一份。");
+            }).help(UiText.label("不用写代码，在设置页里修改名字、介绍和内容；保存后替换本机的这一份。"));
         }
         if (!pack.builtin()) {
             GroupCard remove = GroupCard.add(target, null);
-            GroupCard.Row row = remove.button("删除", "删除后包里的文件会从本机移除；正在使用的话，设置会回到默认选择。", "删除",
+            GroupCard.Row row = remove.button(UiText.label("删除"), UiText.label("删除后包里的文件会从本机移除；正在使用的话，设置会回到默认选择。"), "删除",
                 () -> confirmRemove(pack));
             if (row.button() != null) row.button().setEnabled(!working);
         }
@@ -204,7 +205,7 @@ public final class PluginDetailPage extends ReloadingDetailPage {
                 JSONArray commands = raw.optJSONArray("commands");
                 int count = commands == null ? 0 : commands.length();
                 GroupCard group = GroupCard.add(target, "指令（" + count + "）");
-                if (count == 0) group.note("没有指令。");
+                if (count == 0) group.note(UiText.label("没有指令。"));
                 for (int index = 0; index < count; index++) {
                     JSONObject row = commands.optJSONObject(index);
                     if (row != null) {
@@ -224,42 +225,42 @@ public final class PluginDetailPage extends ReloadingDetailPage {
                 boolean selected = pack.id().equals(selection.keySoundPack());
                 boolean playing = selected && selection.keySoundOn();
                 // 按键音关着是当前状态，留在副标题；音效包和开关的关系收进「?」。
-                GroupCard.Row row = use.button("按键音效",
+                GroupCard.Row row = use.button(UiText.label("按键音效"),
                     selection.keySoundOn() ? null : "按键音现在没有打开。设为当前音效包会同时打开按键音。",
                     selected ? (playing ? "使用中" : "打开按键音") : "设为当前音效包", () -> selectKeySound(pack.id()))
-                    .help("按键音取自当前音效包；开关在「键盘 → 按键反馈」里。");
+                    .help(UiText.label("按键音取自当前音效包；开关在「键盘 → 按键反馈」里。"));
                 if (row.button() != null) row.button().setEnabled(!playing && !working);
             }
             case PluginCatalogPolicy.COMMAND_TABLE, PluginCatalogPolicy.PHRASE_TABLE -> {
                 boolean phrase = PluginCatalogPolicy.PHRASE_TABLE.equals(pack.kind());
                 List<String> tables = selection.tables(pack.kind());
-                GroupCard.Row toggle = use.toggle("启用", PluginCatalogPolicy.tableSwitchDescription(pack.kind(), tables, pack.id()),
+                GroupCard.Row toggle = use.toggle(UiText.label("启用"), PluginCatalogPolicy.tableSwitchDescription(pack.kind(), tables, pack.id()),
                     tables.contains(pack.id()), checked -> setTable(pack.kind(), pack.id(), checked));
                 toggle.setEnabled(PluginCatalogPolicy.tableSwitchEnabled(tables, pack.id()));
                 if (phrase && !selection.quickPhraseMode()) {
-                    use.button("快捷短语（K 模式）", "快捷短语（K 模式）已关闭，启用的短语表不会出候选。打开后，在键盘的「本地输入」里点「快捷短语」再输入编码即可用到短语表。",
+                    use.button(UiText.label("快捷短语（K 模式）"), UiText.label("快捷短语（K 模式）已关闭，启用的短语表不会出候选。打开后，在键盘的「本地输入」里点「快捷短语」再输入编码即可用到短语表。"),
                         "打开", () -> setLocalMode("quick_phrase"));
                 } else if (!phrase && !selection.commandMode()) {
-                    use.button("/ 指令", "/ 指令已关闭，启用的指令表不会生效。打开后，在中文标点下没有输入时按 / 再输入指令字母即可使用，也可以从键盘的「本地输入」里点「指令」。",
+                    use.button(UiText.label("/ 指令"), UiText.label("/ 指令已关闭，启用的指令表不会生效。打开后，在中文标点下没有输入时按 / 再输入指令字母即可使用，也可以从键盘的「本地输入」里点「指令」。"),
                         "打开 / 指令", () -> setLocalMode("command"));
                 }
             }
             case PluginCatalogPolicy.HELPCODE -> {
-                use.toggle("用于全拼", null, pack.id().equals(selection.helpcodeQuanpin()),
-                    on -> setHelpcode("helpcode_pack_quanpin", on ? pack.id() : "")).help("替换全拼的辅助码方案；关闭后回到原来的方案。");
-                use.toggle("用于双拼", null, pack.id().equals(selection.helpcodeShuangpin()),
-                    on -> setHelpcode("helpcode_pack_shuangpin", on ? pack.id() : "")).help("替换双拼的辅助码方案；关闭后回到原来的方案。");
-                use.button("辅助码设置", null, "前往辅助码设置", () -> {
+                use.toggle(UiText.label("用于全拼"), null, pack.id().equals(selection.helpcodeQuanpin()),
+                    on -> setHelpcode("helpcode_pack_quanpin", on ? pack.id() : "")).help(UiText.label("替换全拼的辅助码方案；关闭后回到原来的方案。"));
+                use.toggle(UiText.label("用于双拼"), null, pack.id().equals(selection.helpcodeShuangpin()),
+                    on -> setHelpcode("helpcode_pack_shuangpin", on ? pack.id() : "")).help(UiText.label("替换双拼的辅助码方案；关闭后回到原来的方案。"));
+                use.button(UiText.label("辅助码设置"), null, "前往辅助码设置", () -> {
                     Bundle args = new Bundle();
                     args.putString(HostDeepLink.ARG_SECTION, "辅助码");
                     SettingsNavigator.open(context, PageId.TYPING, args);
-                }).help("辅助码的开关和显示方式在「输入 → 辅助码」里。");
+                }).help(UiText.label("辅助码的开关和显示方式在「输入 → 辅助码」里。"));
             }
-            case PluginCatalogPolicy.WORDBOOK -> use.button("背单词", null, "去背单词",
-                () -> VocabularyReviewPage.openBook(context, PluginCatalogPolicy.wordbookBookId(pack.id()))).help("这本书出现在背单词的词书里。卸载插件后复习进度仍会保留，重新安装后可以接着复习。");
+            case PluginCatalogPolicy.WORDBOOK -> use.button(UiText.label("背单词"), null, "去背单词",
+                () -> VocabularyReviewPage.openBook(context, PluginCatalogPolicy.wordbookBookId(pack.id()))).help(UiText.label("这本书出现在背单词的词书里。卸载插件后复习进度仍会保留，重新安装后可以接着复习。"));
             case PluginCatalogPolicy.SYMBOL_SET -> use.help(
-                "装上即在符号面板里显示：符号组以插件名为分类排在内置符号之后，颜文字组排在「颜文字」之后。卸载后不再显示。");
-            default -> use.note("这台设备上不使用这类插件，可以在电脑上使用。");
+                UiText.label("装上即在符号面板里显示：符号组以插件名为分类排在内置符号之后，颜文字组排在「颜文字」之后。卸载后不再显示。"));
+            default -> use.note(UiText.label("这台设备上不使用这类插件，可以在电脑上使用。"));
         }
     }
 

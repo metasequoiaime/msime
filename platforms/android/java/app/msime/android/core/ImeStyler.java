@@ -409,7 +409,7 @@ final class ImeStyler {
         if (node instanceof TextEditPanelGrid editGrid) editGrid.setSkin(target);
         if (node instanceof CandidateWrapLayout grid)
             grid.setRowDividerColor(ColorPolicy.withAlpha(s.candidateAppearance.text(), 0.20f));
-        CharSequence description = node.getContentDescription();
+        CharSequence description = ViewPolicy.originalDescription(node);
         boolean candidate = candidateContext || node == s.candidateViewport || node == s.expandedCandidates
             || (description != null && description.toString().startsWith("候选 "));
         if (node instanceof KeyboardSkinCard) {

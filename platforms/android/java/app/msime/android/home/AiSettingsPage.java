@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import android.text.InputType;
 import android.widget.EditText;
@@ -104,16 +105,16 @@ public final class AiSettingsPage extends ReloadingDetailPage {
         AiProviderSettings.Provider selected = null;
         for (AiProviderSettings.Provider entry : catalog) if (entry.id().equals(provider)) selected = entry;
         // 目录不可用、端点有问题、获取模型的结果是状态，留在副标题；平时的用法说明收进「?」。
-        service.nav("服务商", catalog.isEmpty() ? "服务目录暂不可用，仍可手动填写地址与模型" : null,
+        service.nav(UiText.label("服务商"), catalog.isEmpty() ? "服务目录暂不可用，仍可手动填写地址与模型" : null,
             selected == null ? (provider.isEmpty() ? "未设置" : provider) : selected.title(),
             catalog.isEmpty() ? null : () -> pickProvider(provider, catalog))
-            .help("选择后自动填写预设地址和模型");
+            .help(UiText.label("选择后自动填写预设地址和模型"));
         String problem = endpointProblem(endpoint);
-        service.nav("端点 URL", problem,
+        service.nav(UiText.label("端点 URL"), problem,
             endpoint.isEmpty() ? "未设置" : HomeTextPolicy.shortLabel(endpoint),
             () -> editEndpoint(endpoint, enabled))
-            .help("https 地址，或本机、局域网的 http 地址");
-        service.nav("凭据", !origin.isEmpty() ? "只用于 " + origin
+            .help(UiText.label("https 地址，或本机、局域网的 http 地址"));
+        service.nav(UiText.label("凭据"), !origin.isEmpty() ? "只用于 " + origin
                 : problem != null ? "公网端点必须用 https，凭据不会明文发出" : "先填写端点", hasToken ? "已设置" : "未设置",
             origin.isEmpty() ? null : () -> editToken(origin));
         List<String> presets = selected == null ? List.of() : selected.models();
@@ -125,22 +126,22 @@ public final class AiSettingsPage extends ReloadingDetailPage {
             modelsStatus = null;
         }
         List<String> choices = AiModelChoicesPolicy.choices(model, presets, fetchedModels, fetchedCatalogReady);
-        service.nav("模型", null, model.isEmpty() ? "未设置" : model,
-            () -> pickModel(model, choices)).help("从列表选择，也可以自定义模型名称");
-        service.nav("获取模型列表", modelsStatus,
+        service.nav(UiText.label("模型"), null, model.isEmpty() ? "未设置" : model,
+            () -> pickModel(model, choices)).help(UiText.label("从列表选择，也可以自定义模型名称"));
+        service.nav(UiText.label("获取模型列表"), modelsStatus,
             modelsBusy ? "获取中…" : null,
             modelsBusy || origin.isEmpty() ? null : () -> fetchModels(request))
-            .help("从当前服务读取可用模型；不会自动联网");
+            .help(UiText.label("从当前服务读取可用模型；不会自动联网"));
         if (selected != null && !selected.documentation().isEmpty()) {
             String documentation = selected.documentation();
-            service.nav("AI 接入说明与 API Key", null, null,
+            service.nav(UiText.label("AI 接入说明与 API Key"), null, null,
                 () -> {
                     if (!LinkActions.open(requireContext(), documentation))
                         MsToast.show(requireContext(), "没有可以打开链接的应用");
-                }).help("查看所选服务的官方接入说明");
+                }).help(UiText.label("查看所选服务的官方接入说明"));
         }
         GroupCard.Row[] enabledRow = new GroupCard.Row[1];
-        enabledRow[0] = service.toggle("启用 AI 入口", null, enabled, checked -> {
+        enabledRow[0] = service.toggle(UiText.label("启用 AI 入口"), null, enabled, checked -> {
             if (checked && !AiEndpointPolicy.allowed(endpoint)) {
                 enabledRow[0].setChecked(false);
                 String reason = endpointProblem(endpoint);
@@ -148,21 +149,21 @@ public final class AiSettingsPage extends ReloadingDetailPage {
                 return;
             }
             saveAi(next -> next.put("enabled", checked));
-        }).help("在键盘上显示 AI 回复与润色");
+        }).help(UiText.label("在键盘上显示 AI 回复与润色"));
         // 共享偏好 `candidate_ai_badge_style`，与 macOS「AI 联想候选徽标样式」同一个字段，未知值按机器人。
         String badgeStyle = CandidateSourceMark.aiStyle(
             InputViewValuePolicy.textOr(preferences, CandidateSourceMark.AI_STYLE_PREFERENCE, null));
-        service.nav("AI 候选标记", null, aiBadgeLabel(badgeStyle), () -> pickAiBadgeStyle(badgeStyle))
-            .help("AI 候选后面的标记样式");
-        service.help("AI 设计皮肤使用水杉账号服务，请到外观中的「AI 设计皮肤」操作。");
-        service.nav("AI 对话", null, null,
-            () -> ((HomeActivity) requireActivity()).openChatSecondary(false)).help("在独立页面里对话，同时可以试用键盘");
+        service.nav(UiText.label("AI 候选标记"), null, aiBadgeLabel(badgeStyle), () -> pickAiBadgeStyle(badgeStyle))
+            .help(UiText.label("AI 候选后面的标记样式"));
+        service.help(UiText.label("AI 设计皮肤使用水杉账号服务，请到外观中的「AI 设计皮肤」操作。"));
+        service.nav(UiText.label("AI 对话"), null, null,
+            () -> ((HomeActivity) requireActivity()).openChatSecondary(false)).help(UiText.label("在独立页面里对话，同时可以试用键盘"));
 
         GroupCard polish = GroupCard.add(sectionColumn(target, "润色"), "润色");
-        polish.nav("润色提示词", null, prompt.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(prompt), () -> editText("润色提示词",
+        polish.nav(UiText.label("润色提示词"), null, prompt.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(prompt), () -> editText("润色提示词",
             "留空使用默认提示词", prompt, InputType.TYPE_CLASS_TEXT,
             value -> saveAi(next -> next.put(promptKey, value))));
-        polish.help("凭据只保存在本机，按端点的来源分别存放。留空凭据表示该来源不需要凭据，不会清掉其他来源已存的凭据。");
+        polish.help(UiText.label("凭据只保存在本机，按端点的来源分别存放。留空凭据表示该来源不需要凭据，不会清掉其他来源已存的凭据。"));
 
         renderReplies(target);
     }
@@ -175,18 +176,18 @@ public final class AiSettingsPage extends ReloadingDetailPage {
         if (items == null) {
             group.note(repliesFailure == null ? "正在读取社区回复模板…" : repliesFailure);
         } else if (items.isEmpty()) {
-            group.note("社区里还没有回复模板。");
+            group.note(UiText.label("社区里还没有回复模板。"));
         } else {
             for (CommunityCatalog.Item item : items) {
                 group.addView(KeyboardSheets.badgeNavRow(context, TextPolicy.initial(item.name(), "回"), item.name(),
                     item.author().isEmpty() ? null : "@" + item.author(), null, () -> showReply(item)));
             }
         }
-        group.nav("浏览更多回复模板", null, null,
-            () -> CommunityFragment.browse(context, CommunityRequest.Kind.REPLY)).help("搜索社区里的全部回复模板");
+        group.nav(UiText.label("浏览更多回复模板"), null, null,
+            () -> CommunityFragment.browse(context, CommunityRequest.Kind.REPLY)).help(UiText.label("搜索社区里的全部回复模板"));
         // 这类模板是什么收进组标题的「?」；手机上还不能用是宿主限制，留在原处。
-        group.help("别人分享的 AI 回复提示词。");
-        group.footer("手机上暂时只能浏览，还不能添加到键盘的回复面板。");
+        group.help(UiText.label("别人分享的 AI 回复提示词。"));
+        group.footer(UiText.label("手机上暂时只能浏览，还不能添加到键盘的回复面板。"));
     }
 
     /** 回复模板的详情：和完整列表里点开的是同一个面板，没有「添加」，可以举报和屏蔽作者。 */

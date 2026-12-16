@@ -94,7 +94,7 @@ final class ImeFloatingAppearance {
             controls = null;
         }
         if (controls == null) {
-            s.notice("浮动键盘设置尚未就绪");
+            s.noticeUi("浮动键盘设置尚未就绪");
             return;
         }
         original = saved;
@@ -252,7 +252,7 @@ final class ImeFloatingAppearance {
         saving = false;
         preview = null;
         if (!directory.equals(s.preferencesDirectory)) return;
-        if (result == null) s.notice("浮动键盘设置未能保存");
+        if (result == null) s.noticeUi("浮动键盘设置未能保存");
         else s.acceptKeyboardPanelPreferences(result);
         if (s.keyboardSurface != null) apply();
     }

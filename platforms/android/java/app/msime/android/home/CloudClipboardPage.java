@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.ScreenCaptureProtection;
 import app.msime.android.LayoutPolicy;
 
@@ -193,7 +194,7 @@ public final class CloudClipboardPage extends ReloadingDetailPage {
         CloudClipboardApi.Overview current = overview;
         CloudClipboardApi.Page page = current == null ? null : current.page();
         GroupCard settings = GroupCard.add(sectionColumn(target, "设置"), null).withDividers(Ui.ROW_PADDING_H);
-        GroupCard.Row toggle = settings.toggle("云剪贴板", null,
+        GroupCard.Row toggle = settings.toggle(UiText.label("云剪贴板"), null,
             page != null && page.enabled(), this::setEnabled).help(viaWebDav() ? WEBDAV_DESCRIPTION : viaRelay() ? RELAY_DESCRIPTION : DESCRIPTION);
         toggle.setEnabled(page != null);
 
@@ -234,19 +235,19 @@ public final class CloudClipboardPage extends ReloadingDetailPage {
         if (current == null) return;
         GroupCard card = GroupCard.add(sectionColumn(target, "设置"), null).withDividers(Ui.ROW_PADDING_H);
         // 这张卡片没有组标题，选了 WebDAV 时网盘的注意事项也并进「同步方式」这一行的「?」。
-        card.nav("同步方式", null,
+        card.nav(UiText.label("同步方式"), null,
             modeLabel(current.mode()), () -> pickSyncMode(current)).help("自建中继和 WebDAV 网盘都不需要登录水杉账号：内容仍在本机加密，中继或网盘只保存密文，新设备照样要在已有设备上核对后允许"
                 + (current.mode() == Mode.WEBDAV ? "\n\n" + WEBDAV_NOTE : ""));
         switch (current.mode()) {
             case RELAY -> {
-                card.nav("中继地址", null, shorten(current.url()), () -> editRelay(current));
-                card.nav("中继令牌", null, current.secretSaved() ? "已填写" : "未填写", () -> editRelay(current));
-                card.footer("云剪贴板现在只经这个中继同步，中继出错时也不会改用水杉账号。换了地址或令牌后，这台设备要在中继上重新登记，并在其他设备上重新允许。");
+                card.nav(UiText.label("中继地址"), null, shorten(current.url()), () -> editRelay(current));
+                card.nav(UiText.label("中继令牌"), null, current.secretSaved() ? "已填写" : "未填写", () -> editRelay(current));
+                card.footer(UiText.label("云剪贴板现在只经这个中继同步，中继出错时也不会改用水杉账号。换了地址或令牌后，这台设备要在中继上重新登记，并在其他设备上重新允许。"));
             }
             case WEBDAV -> {
-                card.nav("服务器地址", null, shorten(current.url()), () -> editWebDav(current));
-                card.nav("账号", null, shorten(current.username()), () -> editWebDav(current));
-                card.nav("应用密码", null, current.secretSaved() ? "已填写" : "未填写", () -> editWebDav(current));
+                card.nav(UiText.label("服务器地址"), null, shorten(current.url()), () -> editWebDav(current));
+                card.nav(UiText.label("账号"), null, shorten(current.username()), () -> editWebDav(current));
+                card.nav(UiText.label("应用密码"), null, current.secretSaved() ? "已填写" : "未填写", () -> editWebDav(current));
                 card.footer("云剪贴板现在经 WebDAV 网盘 " + current.url() + " 同步，网盘出错时也不会改用水杉账号。换了地址或账号后，本机要重新登记，并在其他设备上重新允许；换应用密码不用。");
             }
             case ACCOUNT -> { }
@@ -476,7 +477,7 @@ public final class CloudClipboardPage extends ReloadingDetailPage {
     /** 本机还没被允许：本机的核对码、去哪里允许，以及没有其他设备可用时的「重置」。 */
     private void renderWaiting(LinearLayout target, Context context, CloudClipboardApi.Devices devices) {
         GroupCard card = GroupCard.add(sectionColumn(target, "设备"), "这台设备等待允许").withDividers(Ui.ROW_PADDING_H);
-        card.note("在另一台已经在用云剪贴板的设备上打开「我的 → 云剪贴板」，那里会列出这台设备。核对那里显示的核对码和下面这串一致后，点「允许」。");
+        card.note(UiText.label("在另一台已经在用云剪贴板的设备上打开「我的 → 云剪贴板」，那里会列出这台设备。核对那里显示的核对码和下面这串一致后，点「允许」。"));
         LinearLayout code = LayoutPolicy.column(context);
         ViewPolicy.setSymmetricPaddingDp(context, code, Ui.ROW_PADDING_H, 14);
         TextView caption = ViewPolicy.styledLabel(context, "本机核对码", 13, 400, ThemeColorPolicy.subText(context));
@@ -486,8 +487,8 @@ public final class CloudClipboardPage extends ReloadingDetailPage {
         digitsParams.topMargin = DimensionPolicy.pixels(context, 4);
         code.addView(digits, digitsParams);
         card.addView(code);
-        card.button("重置云剪贴板", "手边没有别的设备时用", "重置", this::confirmReset);
-        card.help("允许之后这里会显示同步的内容。");
+        card.button(UiText.label("重置云剪贴板"), UiText.label("手边没有别的设备时用"), "重置", this::confirmReset);
+        card.help(UiText.label("允许之后这里会显示同步的内容。"));
     }
 
     /** 等本机允许的其他设备：名称、登记时间、核对码，行尾「拒绝」「允许」。 */
@@ -517,7 +518,7 @@ public final class CloudClipboardPage extends ReloadingDetailPage {
                 () -> confirmApprove(device)), LayoutPolicy.rowGapParams(context, 8));
             card.addView(row);
         }
-        card.footer("核对两台设备上的核对码一致再允许。不认识的设备点「拒绝」。");
+        card.footer(UiText.label("核对两台设备上的核对码一致再允许。不认识的设备点「拒绝」。"));
     }
 
     private void renderItems(LinearLayout target, Context context, CloudClipboardApi.Page page) {
@@ -573,7 +574,7 @@ public final class CloudClipboardPage extends ReloadingDetailPage {
                 card.button(DeviceNamePolicy.display(device.name()), subtitle, "移除", () -> confirmRemove(device));
             }
         }
-        card.button("重置云剪贴板", "换一把新密钥，所有设备重新允许", "重置", this::confirmReset);
+        card.button(UiText.label("重置云剪贴板"), UiText.label("换一把新密钥，所有设备重新允许"), "重置", this::confirmReset);
     }
 
     /** 核对码用等宽字显示，读屏逐位念。 */
@@ -684,7 +685,7 @@ public final class CloudClipboardPage extends ReloadingDetailPage {
     private void confirmClear() {
         CloudClipboardApi api = loadedApi;
         if (api == null) return;
-        MessageDialog.confirm(requireContext(), "清空云剪贴板？", "所有设备上同步的记录都会删除，置顶的也不例外。",
+        MessageDialog.confirm(requireContext(), UiText.label("清空云剪贴板？"), UiText.label("所有设备上同步的记录都会删除，置顶的也不例外。"),
             "清空", () -> mutate(() -> { api.clear(); return null; }, "已清空"));
     }
 
@@ -714,7 +715,7 @@ public final class CloudClipboardPage extends ReloadingDetailPage {
     private void confirmReset() {
         CloudClipboardApi api = loadedApi;
         if (api == null) return;
-        MessageDialog.confirm(requireContext(), "重置云剪贴板？",
+        MessageDialog.confirm(requireContext(), UiText.label("重置云剪贴板？"),
             "重置会换一把新的密钥，只交给这台设备。" + KEY_CHANGE,
             "重置", () -> mutate(() -> api.reset(), "已重置"));
     }
