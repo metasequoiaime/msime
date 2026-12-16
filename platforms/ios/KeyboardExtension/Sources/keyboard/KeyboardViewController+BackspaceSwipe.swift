@@ -33,18 +33,31 @@ extension KeyboardViewController {
     handleBackspaceSwipe(pan)
   }
 
-  /// 按住 ⌫ 滑动：向上越过待命线后松手清空（`BackspaceClearSwipe`）；向左每滑一格（`KeyboardLayoutPreference.backspaceSwipeStep`，设置里的「滑动删除速度」）删一个组码或一个字，不松手往右滑把刚删的按原样恢复。起手方向决定这一次是哪种，中途不切换。
+  /// 按住 ⌫ 滑动：向上越过待命线后松手清空（`BackspaceClearSwipe`）；向下松手执行配置的下滑动作（出厂默认撤销）；向左每滑一格（`KeyboardLayoutPreference.backspaceSwipeStep`，设置里的「滑动删除速度」）删一个组码或一个字，不松手往右滑把刚删的按原样恢复。起手方向决定这一次是哪种，中途不切换。
   @objc func handleBackspaceSwipe(_ pan: UIPanGestureRecognizer) {
     switch pan.state {
     case .began:
       let velocity = pan.velocity(in: view)
       if abs(velocity.y) > abs(velocity.x) {
+        if velocity.y > 0 {
+          // 下滑撤销（或用户改绑的动作）：取消这次按压，松手才执行，手势取消就不动正文。
+          guard let action = configuredBackspaceDownSwipeAction(), action != .none else {
+            pan.isEnabled = false
+            pan.isEnabled = true
+            return
+          }
+          cancelBackspacePress()
+          backspaceDownSwipe = BackspaceDownSwipe()
+          applyBackspaceDownSwipe(to: pan.translation(in: view).y)
+          return
+        }
         // 上滑清空：手指越过待命线后松手才清，滑回来就取消。
         guard beginBackspaceClear() else {
           pan.isEnabled = false
           pan.isEnabled = true
           return
         }
+        showGestureHint(BackspaceGestureHint.clear)
         applyBackspaceClear(to: -pan.translation(in: view).y)
         return
       }
@@ -54,21 +67,52 @@ extension KeyboardViewController {
         pan.isEnabled = true
         return
       }
+      // 三条提示都只在按住期间显示；抬手或手势被取消时收掉，滑回原点也算这一次按住。
+      showGestureHint(BackspaceGestureHint.horizontal)
       applyBackspaceSwipe(to: pan.translation(in: view).x)
     case .changed:
+      if backspaceDownSwipe != nil {
+        applyBackspaceDownSwipe(to: pan.translation(in: view).y)
+        return
+      }
       if backspaceClear != nil {
         applyBackspaceClear(to: -pan.translation(in: view).y)
       } else {
         applyBackspaceSwipe(to: pan.translation(in: view).x)
       }
     default:
+      if let swipe = backspaceDownSwipe {
+        backspaceDownSwipe = nil
+        dismissGestureHint()
+        if pan.state == .ended && swipe.armed { performConfiguredBackspaceDownSwipe() }
+        return
+      }
       if let clear = backspaceClear {
         // 只有手势正常结束、且此刻仍在待命位才清空；手势被取消或滑回来了都作废。
         backspaceClear = nil
+        dismissGestureHint()
         if pan.state == .ended && clear.armed { clearBackspace() }
         return
       }
       endBackspaceSwipe()
+    }
+  }
+
+  /// 下滑过程中更新待命状态；刚越过待命线时补一次触感并显示动作提示，撤防后收掉提示。
+  func applyBackspaceDownSwipe(to downward: CGFloat) {
+    guard var swipe = backspaceDownSwipe else { return }
+    let wasArmed = swipe.armed
+    swipe.move(downward: downward)
+    backspaceDownSwipe = swipe
+    if swipe.armed && !wasArmed {
+      if hapticsEnabled { hapticStrength.impact(keyFeedback) }
+      // 提示跟着动作走：改绑了自定义文本就显示裁剪后的文本，其他动作显示短名。
+      let binding = bottomKeySwipeBinding(for: .backspace, direction: .down)
+      let text = binding.action == .text && !binding.trimmedText.isEmpty
+        ? binding.trimmedText : binding.action.shortTitle()
+      showGestureHint(text)
+    } else if !swipe.armed && wasArmed {
+      dismissGestureHint()
     }
   }
 
@@ -229,6 +273,8 @@ extension KeyboardViewController {
     }
     if backspaceSwipe != nil && !isChineseMode { refreshEnglishSuggestions() }
     backspaceSwipe = nil
+    // 横滑提示只在这次按住期间显示，抬手、系统取消都收掉。
+    dismissGestureHint()
   }
 
   func applyBackspaceSwipe(to translation: CGFloat) {
