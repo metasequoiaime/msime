@@ -646,11 +646,18 @@ final class ImeLayoutRows {
             s.pixels(KeyboardGeometry.KEY_ROW_HEIGHT_DP * (tallReturn ? KeyboardHeightPolicy.KEYBOARD_ROW_COUNT : 3))));
 
         boolean digits = s.keyboardLayer == KeyboardLayout.Layer.SYMBOLS;
+        // 数字九宫格也沿用分离式键盘的左右布局：左侧保留常用符号栏，数字网格和功能列放到右侧，中间空隙与 26 键共用同一项设置。
+        boolean splitDigits = digits && s.splitKeyboardDrawn();
         java.util.Arrays.fill(numberDigitKeys, null);
         boolean borrowed = s.displayedTouchLayout(s.view) != MSIMEInputService.QUANPIN_NINE_KEY_LAYOUT;
         // 右侧大回车外框的列宽按画着的键面取：笔画的数字层借的是这块九宫格，沿用笔画外框的份额，和它的字母层是同一个外框，切层时 符、切换键和回车不横移。
         int frameLayout = s.displayedTouchLayout(s.view);
         float tallSide = KeyboardActionRow.tallReturnSideWeight(frameLayout);
+        float tallGrid = KeyboardActionRow.tallReturnGridWeight(frameLayout);
+        SplitKeyboardPolicy.NumberPadSplit splitFrame = splitDigits
+            ? splitNumberPad(tallReturn ? tallSide : NineKeyLayout.SIDE_COLUMN_WEIGHT,
+                tallReturn ? tallGrid : NineKeyLayout.GRID_WEIGHT)
+            : null;
         // 左列是一整条底轨、符号不画键帽（字母层与 iOS 相同）；数字层的运算符底轨占前两行，#+= 占第三行。左列符号可滚动和自定义；数字层右列是删除、小数点和最下面一格：空格在右列时（Android 原来的排法）是带语音手势的空格、0 移到底行中间，空格在底行时是 ！（借用数字页同样如此，见 `touch_number_pad_space`）。
         FrameLayout sidebar = symbolSidebar(digits, false, tallReturn, true);
         attachSpellings(sidebar, SpellingPlacement.SIDEBAR);
@@ -660,13 +667,22 @@ final class ImeLayoutRows {
                 more = s.keyId(s.keyboardKey("#+=", "切换到更多符号", s.imeLetterRows::showMoreSymbols), "SoftLayer");
                 s.imeKeyFaces.attachFunction(more);
             }
-            container.addView(tallReturnLeftColumn(sidebar, more), LayoutPolicy.weightedMatchParentParams(tallSide));
+            if (splitFrame != null) {
+                container.addView(tallReturnLeftColumn(sidebar, more),
+                    LayoutPolicy.weightedMatchParentParams(splitFrame.leftWeight()));
+                container.addView(splitNumberPadGap(), LayoutPolicy.weightedMatchParentParams(splitFrame.gapWeight()));
+            } else {
+                container.addView(tallReturnLeftColumn(sidebar, more), LayoutPolicy.weightedMatchParentParams(tallSide));
+            }
         } else if (digits) {
             LinearLayout left = LayoutPolicy.column(s);
             Button more = s.keyId(s.keyboardKey("#+=", "切换到更多符号", s.imeLetterRows::showMoreSymbols), "SoftLayer");
             s.imeKeyFaces.attachFunction(more);
             addNumberPadSidebar(left, sidebar, more);
-            container.addView(left, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));
+            container.addView(left, LayoutPolicy.weightedMatchParentParams(
+                splitFrame != null ? splitFrame.leftWeight() : NineKeyLayout.SIDE_COLUMN_WEIGHT));
+            if (splitFrame != null) container.addView(splitNumberPadGap(),
+                LayoutPolicy.weightedMatchParentParams(splitFrame.gapWeight()));
         } else container.addView(sidebar, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));
 
         LinearLayout grid = LayoutPolicy.column(s);
@@ -714,9 +730,13 @@ final class ImeLayoutRows {
             }
             grid.addView(row, LayoutPolicy.weightedWidthParams(1));
         }
-        if (tallReturn) container.addView(tallReturnMiddleColumn(grid, KeyboardActionRow.tallReturnGridShare(frameLayout), digits),
-            LayoutPolicy.weightedMatchParentParams(KeyboardActionRow.tallReturnGridWeight(frameLayout)));
-        else container.addView(grid, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.GRID_WEIGHT));
+        if (tallReturn) {
+            LinearLayout middle = tallReturnMiddleColumn(grid, KeyboardActionRow.tallReturnGridShare(frameLayout), digits);
+            if (splitFrame != null) container.addView(middle, LayoutPolicy.weightedMatchParentParams(splitFrame.gridWeight()));
+            else container.addView(middle, LayoutPolicy.weightedMatchParentParams(KeyboardActionRow.tallReturnGridWeight(frameLayout)));
+        } else if (splitFrame != null) {
+            container.addView(grid, LayoutPolicy.weightedMatchParentParams(splitFrame.gridWeight()));
+        } else container.addView(grid, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.GRID_WEIGHT));
 
         LinearLayout actions = LayoutPolicy.column(s);
         Runnable deleteAction = borrowed ? s::deleteFromHandwriting : () -> {
@@ -733,7 +753,8 @@ final class ImeLayoutRows {
             else addNineKey(actions, nineKeyRewriteKey());
             if (digits) attachLastNineDigit(actions);
             addTallReturnKey(actions);
-            container.addView(actions, LayoutPolicy.weightedMatchParentParams(tallSide));
+            if (splitFrame != null) container.addView(actions, LayoutPolicy.weightedMatchParentParams(splitFrame.actionsWeight()));
+            else container.addView(actions, LayoutPolicy.weightedMatchParentParams(tallSide));
             hideActionRowForTallReturn();
             return;
         }
@@ -748,7 +769,8 @@ final class ImeLayoutRows {
             else addNineKey(actions, nineKeyDigitExclamationKey());
             // 重建数字网格时空格换了父容器，即使底行签名相同也要重新确认归属。
             s.actionRowSignature = "";
-            container.addView(actions, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));
+            container.addView(actions, LayoutPolicy.weightedMatchParentParams(
+                splitFrame != null ? splitFrame.actionsWeight() : NineKeyLayout.SIDE_COLUMN_WEIGHT));
             return;
         }
         addNineKey(actions, nineKeyRewriteKey());
@@ -764,6 +786,20 @@ final class ImeLayoutRows {
         s.imeKeyFaces.attach(exclamation, KeyFaceRole.NINE_LETTERS);
         addNineKey(actions, exclamation);
         container.addView(actions, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));
+    }
+
+    /** 数字九宫格分离时插在左侧符号栏与右侧数字区之间的中缝。 */
+    private View splitNumberPadGap() {
+        View gap = new View(s);
+        ViewPolicy.hideFromAccessibility(gap);
+        return gap;
+    }
+
+    /** 数字九宫格与 26 键共用同一套可用宽度、中缝比例和宽屏上限规则。 */
+    private SplitKeyboardPolicy.NumberPadSplit splitNumberPad(float sideWeight, float gridWeight) {
+        return SplitKeyboardPolicy.numberPadSplit(sideWeight, gridWeight,
+            s.imeLetterRows.splitWidthDp(),
+            s.splitKeyboardGapPercent(), s.splitKeyboardGapExplicit());
     }
 
     /** 空格在底行时数字层右列最下面一格的 ！：按字面上屏，记 `SoftPunctuation`，写法随数字九宫格的标点（{@link NumberPadPunctuation}，英文里是 `!`），不带字母层那个键上滑出 0 的手势（0 就在底行）。 */
@@ -793,7 +829,7 @@ final class ImeLayoutRows {
 
     /** 重输：组字时丢掉整串数字和选过的拼音，和搜狗、讯飞九键右列的「重输」在同一个位置。这一格曾经改成「拆分」、重输挪到长按 ⌫，用户照习惯按这里清空却得到一个音节分界，长按 ⌫ 也没人知道；拆分现在是组字时的 1 键「分词」（symbolKey）。长按 ⌫ 清空照旧保留。没在组字时什么也不发生。 */
     private Button nineKeyRewriteKey() {
-        Button rewrite = s.keyboardKey("重输", "重新输入拼音", () -> {
+        Button rewrite = s.keyboardKey(NineKeyCompositionActionPolicy.REWRITE_FACE, "重新输入拼音", () -> {
             if (s.hasEngineComposition()) s.discardComposition();
         });
         KeyboardTypographyPolicy.setKeyTextSize(rewrite, KeyboardTypographyPolicy.NINE_KEY_ACTION_TEXT_SP);
@@ -944,7 +980,7 @@ final class ImeLayoutRows {
         addNineKey(actions, delete);
         s.imeKeyFaces.attachFunction(delete);
         // 右列和拼音九键一样三等分（⌫、拆分、！）、与三行网格逐行对齐；原来 ⌫ 独占两行，看起来像别的键盘拼进来的。笔画不需要拆分，中间这格是「重输」：丢掉已打的整串笔画。
-        Button rewrite = s.keyboardKey("重输", "重新输入笔画", () -> {
+        Button rewrite = s.keyboardKey(NineKeyCompositionActionPolicy.REWRITE_FACE, "重新输入笔画", () -> {
             if (s.hasEngineComposition()) s.discardComposition();
         });
         KeyboardTypographyPolicy.setKeyTextSize(rewrite, KeyboardTypographyPolicy.NINE_KEY_ACTION_TEXT_SP);
@@ -1021,7 +1057,11 @@ final class ImeLayoutRows {
         }
         // 最后一行：123（数字与符号层，？！ 和其他符号都在那里）、0（仍在 8 的正下方）、逗号和句号各占半格。
         LinearLayout lastRow = LayoutPolicy.keyRow(s);
-        adoptBarKey(lastRow, s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS) ? s.languageButton : s.layerButton, KeyboardKeyRole.ACCENT);
+        LanguageCyclePosition cycle = s.imeLetterRows.cyclePosition();
+        boolean swapped = s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS);
+        LinearLayout first = cycle == LanguageCyclePosition.LEFT ? LayoutPolicy.keyRow(s) : lastRow;
+        adoptBarKey(first, swapped ? s.languageButton : s.layerButton, KeyboardKeyRole.ACCENT);
+        if (first != lastRow) lastRow.addView(first, LayoutPolicy.weightedMatchParentParams(1));
         addNineKey(lastRow, zhuyinNineKeySoundKey(ZhuyinNineKeyLayout.zero()));
         LinearLayout marks = LayoutPolicy.keyRow(s);
         boolean chinese = s.sendsChinesePunctuation();
@@ -1035,8 +1075,11 @@ final class ImeLayoutRows {
             // 全角「，」「。」的墨迹只占字身左下角：逗号句号组把它们按自己的墨迹居中、放大画（KeyFaceTemplates.ZHUYIN_MARKS）。
             s.imeKeyFaces.attach(key, KeyFaceRole.ZHUYIN_MARKS);
             if (key instanceof KeyboardPressButton press) press.setKeyboardRole(KeyboardKeyRole.KEY);
-            addNineKey(marks, key);
         }
+        // 交换后语言键与逗号分左格；未交换时语言键与逗号分右格，句号移到原语言键所在的侧栏。
+        addNineKey(cycle == LanguageCyclePosition.LEFT ? first : marks, comma);
+        if (cycle == LanguageCyclePosition.RIGHT) adoptBarKey(marks, s.languageButton, KeyboardKeyRole.ACCENT);
+        else addNineKey(marks, period);
         lastRow.addView(marks, LayoutPolicy.weightedMatchParentParams(1));
         grid.addView(lastRow, LayoutPolicy.weightedWidthParams(1));
         container.addView(grid, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.GRID_WEIGHT));
@@ -1051,7 +1094,8 @@ final class ImeLayoutRows {
         if (delete instanceof KeyboardPressButton press) press.setKeyboardRole(KeyboardKeyRole.ACCENT);
         addNineKey(actions, delete);
         s.imeKeyFaces.attachFunction(delete);
-        adoptBarKey(actions, s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS) ? s.layerButton : s.languageButton, KeyboardKeyRole.ACCENT);
+        if (cycle == LanguageCyclePosition.RIGHT) addNineKey(actions, period);
+        else adoptBarKey(actions, swapped ? s.layerButton : s.languageButton, KeyboardKeyRole.ACCENT);
         adoptBarKey(actions, s.spaceButton, KeyboardKeyRole.KEY);
         adoptBarKey(actions, s.enterButton, s.imeBottomRow.returnKeyRole());
         container.addView(actions, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));
@@ -1199,8 +1243,7 @@ final class ImeLayoutRows {
     void showLetterOptions(Button anchor, String input) {
         String lower = input.toLowerCase(java.util.Locale.ROOT);
         String upper = input.toUpperCase(java.util.Locale.ROOT);
-        String hint = LetterHintTable.face(input, s.dedicatedEnglish, s.japaneseKeyfaces(),
-            s.sendsChinesePunctuation(), s.punctuationMarks());
+        String hint = s.imeLetterRows.letterHintFace(input);
         java.util.List<String> choices = new java.util.ArrayList<>();
         choices.add(lower);
         if (!upper.equals(lower)) choices.add(upper);
@@ -1302,7 +1345,15 @@ final class ImeLayoutRows {
 
     /** 直接滑出角标与选项中的符号共用 Engine 标点路由，保留组字转换、引号和成对补全。 */
     void commitLetterHint(String input) {
-        commitHint(LetterHintTable.hint(input, s.dedicatedEnglish));
+        if (s.imeLetterRows.alternatePinyinHints()) {
+            String symbol = PinyinSymbolLayout.input(input, s.sendsChinesePunctuation(), s.punctuationMarks());
+            if (PinyinSymbolLayout.literal(symbol)) {
+                dismissNineKeyHoldOptions();
+                commitNineKeyLiteral(symbol);
+            } else commitHint(symbol);
+            return;
+        }
+        commitHint(LetterHintTable.hint(input, s.dedicatedEnglish, s.englishSwipeSymbols));
     }
 
     private void commitHint(String hint) {
@@ -1325,7 +1376,7 @@ final class ImeLayoutRows {
 
     /** 英文长按提供字符变体，O 另保留进入拼音键盘的动作。 */
     void showEnglishLetterOptions(Button anchor, String input) {
-        LinearLayout options = showChoiceOptions(anchor, EnglishLetterHoldPolicy.choices(input), choice -> {
+        LinearLayout options = showChoiceOptions(anchor, EnglishLetterHoldPolicy.choices(input, s.englishSwipeSymbols), choice -> {
             if (EnglishLetterHoldPolicy.PINYIN_KEYBOARD.equals(choice)) {
                 dismissNineKeyHoldOptions();
                 s.toggleInputLanguage();
@@ -1337,6 +1388,16 @@ final class ImeLayoutRows {
     /** 显示不依赖具体键位的短文本选项，并复用九键长按弹窗的生命周期。 */
     private void showTextOptions(Button anchor, java.util.List<String> choices) {
         showChoiceOptions(anchor, choices, this::commitNineKeyHoldOption);
+    }
+
+    /** 按选项上的字面上屏，中文标点模式也能输入半角句点和下划线。 */
+    void showChinesePeriodOptions(Button anchor) {
+        showChoiceOptions(anchor, java.util.List.of("：", "～", ".", "_"), choice -> {
+            dismissNineKeyHoldOptions();
+            if (s.connection == null) return;
+            s.command(2);
+            s.commitText(choice);
+        });
     }
 
     private LinearLayout showChoiceOptions(Button anchor, java.util.List<String> choices,
@@ -1740,7 +1801,8 @@ final class ImeLayoutRows {
         } else if (!(button instanceof KeyboardIconKey)) {
             s.imeKeyFaces.attachFunction(button);
         }
-        column.addView(button, LayoutPolicy.weightedWidthParams(weight));
+        column.addView(button, LayoutPolicy.weightedCrossAxisFillParams(
+            column.getOrientation() == LinearLayout.HORIZONTAL, weight));
     }
 
     /**
@@ -1785,6 +1847,7 @@ final class ImeLayoutRows {
         addJapaneseSideKey(modeColumn, s.iconKey(KeyboardIconKey.Kind.TOGGLE_NEXT, "→",
             "结束连点切换，开始下一个假名；没有组字时光标右移", this::advanceJapaneseToggle), 1);
         boolean swapLanguageNumber = s.localSettings.bool(AndroidLocalSettings.SWAP_LANGUAGE_NUMBER_KEYS);
+        LanguageCyclePosition cycle = s.imeLetterRows.cyclePosition();
         // 打开「中英键轮换其他语言」时这个键也按轮换走（日语之后是下一种其他语言或回到中文），键面写它要切到的语言；否则从日语只能到英文、英文再轮回日语，回不到中文。它和新设计底行一样放在空格与回车之间。
         Button language = s.keyId(s.keyboardKey(s.imeKeyFaces.text(KeyFaceSpecs.LANGUAGE), s.japaneseLanguageKeyDescription(),
             s::languageKeyTapped), "SoftLanguage");
@@ -1798,7 +1861,7 @@ final class ImeLayoutRows {
             s.bindInputMethodPicker(globe);
             addJapaneseSideKey(modeColumn, globe, 1);
         }
-        if (swapLanguageNumber) addJapaneseSideKey(modeColumn, language, 1);
+        if (swapLanguageNumber && cycle == LanguageCyclePosition.ORIGINAL) addJapaneseSideKey(modeColumn, language, 1);
         container.addView(modeColumn, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));
 
         LinearLayout grid = LayoutPolicy.column(s);
@@ -1813,9 +1876,14 @@ final class ImeLayoutRows {
                         KeyPressIds.forJapaneseKeyIndex(index)));
                 }
             } else {
-                addNineKey(row, japaneseVariantsKey());
+                // 轮换键只分走靠侧栏的一格的一半，わ 键仍与中列对齐。
+                if (cycle == LanguageCyclePosition.LEFT) addJapaneseSideKey(row, language, 0.5f);
+                row.addView(japaneseVariantsKey(), LayoutPolicy.weightedMatchParentParams(
+                    cycle == LanguageCyclePosition.LEFT && !s.imeFrame.splitCycleLanguageInSidePad() ? 0.5f : 1f));
                 addNineKey(row, s.keyId(japaneseKey(keys.get(9)), KeyPressIds.forJapaneseKeyIndex(9)));
-                addNineKey(row, s.keyId(japaneseKey(keys.get(10)), KeyPressIds.forJapaneseKeyIndex(10)));
+                row.addView(s.keyId(japaneseKey(keys.get(10)), KeyPressIds.forJapaneseKeyIndex(10)),
+                    LayoutPolicy.weightedMatchParentParams(cycle == LanguageCyclePosition.RIGHT ? 0.5f : 1f));
+                if (cycle == LanguageCyclePosition.RIGHT) addJapaneseSideKey(row, language, 0.5f);
             }
             grid.addView(row, LayoutPolicy.weightedWidthParams(1));
         }
@@ -1830,7 +1898,8 @@ final class ImeLayoutRows {
         s.japaneseSpaceKey = s.keyId(s.keyboardKey(s.imeKeyFaces.text(KeyFaceSpecs.JAPANESE_SPACE), "空白；左右滑动移动光标", s::space), "Space");
         s.imeBottomRow.bindSpaceCursor(s.japaneseSpaceKey);
         addJapaneseSideKey(side, s.japaneseSpaceKey, 1);
-        addJapaneseSideKey(side, swapLanguageNumber ? s.japaneseSymbolsKey : language, 1);
+        if (swapLanguageNumber) addJapaneseSideKey(side, s.japaneseSymbolsKey, 1);
+        else if (cycle == LanguageCyclePosition.ORIGINAL) addJapaneseSideKey(side, language, 1);
         s.japaneseReturnKey = s.keyId(s.keyboardKey("改行", "改行", s::enter), "Enter");
         addJapaneseSideKey(side, s.japaneseReturnKey, 2);
         container.addView(side, LayoutPolicy.weightedMatchParentParams(NineKeyLayout.SIDE_COLUMN_WEIGHT));

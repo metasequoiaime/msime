@@ -1,12 +1,17 @@
 #pragma once
 #include <cstdint>
-#include <initializer_list>
 #include <optional>
 #include <windows.h>
 // WIN32_LEAN_AND_MEAN 会把 shellapi.h 挡在 windows.h 外面，SHQueryUserNotificationState 在这里声明。
 #include <shellapi.h>
 
 namespace msime::windows {
+inline bool is_shell_desktop_window(HWND window, const wchar_t *window_class) {
+  return window && (window == GetShellWindow() || window == GetDesktopWindow() ||
+                    !lstrcmpiW(window_class, L"Progman") ||
+                    !lstrcmpiW(window_class, L"WorkerW"));
+}
+
 // Is the foreground window a full-screen application?
 //
 // The toolbar sits topmost, so without this it floats over full-screen video
@@ -17,14 +22,10 @@ inline bool foreground_is_fullscreen(HWND foreground) {
   if (!foreground || !IsWindowVisible(foreground))
     return false;
   // The desktop and the shell tray are always "full screen" and must not count.
-  if (foreground == GetShellWindow() || foreground == GetDesktopWindow())
-    return false;
   wchar_t klass[64]{};
-  if (GetClassNameW(foreground, klass, 64)) {
-    for (const wchar_t *shell : {L"Progman", L"WorkerW", L"Shell_TrayWnd"})
-      if (!lstrcmpiW(klass, shell))
-        return false;
-  }
+  GetClassNameW(foreground, klass, 64);
+  if (is_shell_desktop_window(foreground, klass) || !lstrcmpiW(klass, L"Shell_TrayWnd"))
+    return false;
   RECT window{};
   if (!GetWindowRect(foreground, &window))
     return false;
@@ -39,6 +40,18 @@ inline bool foreground_is_fullscreen(HWND foreground) {
   return window.left <= screen.left && window.top <= screen.top &&
          window.right >= screen.right && window.bottom >= screen.bottom;
 }
+
+// 工作区铺满显示器时，带标题栏的普通最大化窗口仍保留按键音。
+constexpr bool fullscreen_window_mutes_typing_audio(DWORD style) {
+  constexpr DWORD captioned_maximized = WS_CAPTION | WS_MAXIMIZE;
+  return (style & captioned_maximized) != captioned_maximized;
+}
+
+inline bool foreground_mutes_typing_audio(HWND foreground) {
+  return foreground_is_fullscreen(foreground) &&
+         fullscreen_window_mutes_typing_audio(static_cast<DWORD>(GetWindowLongPtrW(foreground, GWL_STYLE)));
+}
+
 // 前台的呈现方式。Fullscreen 是几何上铺满显示器（无边框全屏，或开了全屏优化的全屏），外部置顶窗口仍能叠在上面；ExclusiveFullscreen 是系统报告的 D3D 独占全屏，外部窗口显示不出来，弹出来还可能把游戏挤出全屏。
 enum class ForegroundPresentation { Windowed, Fullscreen, ExclusiveFullscreen };
 // 只有几何铺满时才信 D3D 独占的报告：SHQueryUserNotificationState 是系统全局状态，不针对某个窗口。

@@ -225,9 +225,9 @@ public final class KeyPressIds {
             case "NumpadDivide" -> "小键盘 /";
             case "NumLock" -> "Num Lock";
             case "SoftPunctuation" -> "标点";
-            case "SoftSymbol" -> "符";
-            case "SoftLayer" -> "123";
-            case "SoftLanguage" -> "中/英";
+            case "SoftSymbol" -> FourteenKeyLayout.separatorFace(false);
+            case "SoftLayer" -> KeyboardActionRow.layerTitle(KeyboardLayout.STANDARD_TOUCH_LAYOUT, false);
+            case "SoftLanguage" -> LanguageKeyCyclePolicy.CHINESE_FACE + "/" + LanguageKeyCyclePolicy.ENGLISH_FACE;
             case "SoftGlobe" -> "切换";
             case "SoftEmoji" -> "表情";
             case "SoftVoice" -> "语音";

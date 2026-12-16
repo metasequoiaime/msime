@@ -302,11 +302,14 @@ final class ImeTextEditPanel {
             KeyboardTypographyPolicy.setFittedKeyTextSize(cell, 11, 16);
             cell.setToggle(action == TextEditPanelModel.Action.TRACKPAD);
             button = cell;
+        } else if (action == TextEditPanelModel.Action.SELECT_ALL) {
+            // 全选右上角画「选行」，提示上滑选择当前行：字号和放不下时不画角标都由它自己的键组定。
+            KeyHintButton selectAll = s.keyboardKey(new KeyHintButton(s), spec.label(), spec.description(), run);
+            selectAll.setCornerHint(TextEditPanelModel.cornerHint(action));
+            s.imeKeyFaces.attachTextEditSelectAll(selectAll);
+            button = selectAll;
         } else {
-            // 全选右上角画「选行」，提示上滑选择当前行；放不下时 TextEditHintButton 自己不画。
-            String hint = TextEditPanelModel.cornerHint(action);
-            button = hint.isEmpty() ? s.keyboardKey(spec.label(), spec.description(), run)
-                : s.keyboardKey(new TextEditHintButton(s, hint), spec.label(), spec.description(), run);
+            button = s.keyboardKey(spec.label(), spec.description(), run);
             if (spec.label().length() > 1) KeyboardTypographyPolicy.setKeyTextSize(button, 16);
             if (spec.repeats()) bindRepeat(button, run);
         }
@@ -473,6 +476,15 @@ final class ImeTextEditPanel {
         }
         if (android.os.Build.VERSION.SDK_INT >= 30)
             select.setStateDescription(selecting ? "已开启，方向键延伸选区" : "已关闭");
+    }
+
+    /** 工具栏复用面板的菜单动作，不打开面板。组字结束时焦点可能已经换到另一个输入框。 */
+    void performShortcut(ToolbarOrderPolicy.Item item) {
+        InputConnection target = s.connection;
+        if (!item.editEnabled(target != null, EditorPolicy.password(s.editorInputType))) return;
+        if (s.session != 0 && s.hasEngineComposition()) s.command(2);
+        if (target != s.connection || !item.editEnabled(true, EditorPolicy.password(s.editorInputType))) return;
+        perform(item.editAction);
     }
 
     private void perform(TextEditPanelModel.Action action) {

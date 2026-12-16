@@ -2,6 +2,8 @@
 
 Status: implemented
 
+补充行与数字行同高的规则不变；两者的键高现在按[数字行按字母行的比例缩矮](../feature/2026-12-04-android-number-row-height-ratio.md)一起变矮。
+
 ## Problem
 
 #8210 中开启数字行的字母页有五排，切到数字或扩展符号页只有四排，可直接点选的字符减少。Android 的本地数字行与 iPad 全宽完整按键都存在这个落差。

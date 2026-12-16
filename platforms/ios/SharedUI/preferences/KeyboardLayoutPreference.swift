@@ -15,6 +15,8 @@ enum KeyboardLayoutPreference {
   static let tabletFullKeysKey = "keyboard.tablet.fullKeys"
   static let tabletSplitKey = "keyboard.tablet.split"
   static let phoneLandscapeSplitKey = "keyboard.phone.landscapeSplit"
+  static let splitLetterDuplicatesKey = "keyboard.split.letterDuplicates"
+  static let splitLetterDuplicatesDocumentKey = "touch_keyboard_split_letter_duplicates"
   static let glideTypingKey = "keyboard.gesture.glide"
   static let bilingualGlideKey = "keyboard.gesture.bilingualGlide"
   static let cursorSwipeKey = "keyboard.gesture.cursorSwipe"
@@ -35,7 +37,7 @@ enum KeyboardLayoutPreference {
   static let nineKeyFlickThresholdDocumentKey = "touch_nine_key_flick_threshold"
   static let nineKeyFlickThresholdKey = "keyboard.gesture.nineKeyFlickThreshold"
   static let nineKeyFlickThresholdDefault: Double = 24
-  static let nineKeyFlickThresholdRange: ClosedRange<Double> = 14...48
+  static let nineKeyFlickThresholdRange: ClosedRange<Double> = 14...64
   static let nineKeyFlickThresholdStep: Double = 2
   static var nineKeyFlickThreshold: Double {
     get { spacing(key: nineKeyFlickThresholdKey, fallback: nineKeyFlickThresholdDefault, range: nineKeyFlickThresholdRange) }
@@ -142,6 +144,7 @@ enum KeyboardLayoutPreference {
   /// 把共享文档里的几何、快捷符号与「返回主键盘符号」的清单镜像到 App Group。缺少几何项时保持原值，快捷符号缺省时采用共享默认；九键 flick 阈值缺键或不合规时是默认 24（client-core 保存时不写默认值，缺键就是 24）；键盘和设置页每次出现都按文档对齐。文档里的 `touch_voice_shortcut` 是 Android 的工具栏语音按钮，iOS 工具栏不放语音按钮，不镜像它。
   static func mirrorGeometry(_ preferences: [String: Any]?) {
     guard let preferences else { return }
+    splitLetterDuplicates = preferences[splitLetterDuplicatesDocumentKey] as? Bool ?? false
     defaults.set(normalizeQuickPunctuationSymbols(preferences["touch_quick_punctuation_symbols"] as? [String] ?? []),
                  forKey: quickPunctuationSymbolsKey)
     // 「输入后返回主键盘符号」按文档镜像；共享层空列表不写进文档，缺键与显式清空都当关闭，这里统一写成空数组。
@@ -227,7 +230,7 @@ enum KeyboardLayoutPreference {
   static func resetGeometry(stateRoot: URL? = nil) -> Bool {
     let written = MetasequoiaInputSessionBridge.updateSharedPreferences(stateRoot: stateRoot) { preferences in
       for key in ["touch_key_spacing_tenths", "touch_row_spacing_tenths", "touch_keyboard_height_adjustment",
-                  "touch_quick_punctuation_symbols", "touch_return_to_letters_symbols"] {
+                  "touch_quick_punctuation_symbols", "touch_return_to_letters_symbols", splitLetterDuplicatesDocumentKey] {
         preferences.removeValue(forKey: key)
       }
     }
@@ -238,6 +241,7 @@ enum KeyboardLayoutPreference {
     defaults.removeObject(forKey: returnToLettersSymbolsKey)
     defaults.removeObject(forKey: tabletSplitKey)
     defaults.removeObject(forKey: phoneLandscapeSplitKey)
+    defaults.removeObject(forKey: splitLetterDuplicatesKey)
     defaults.removeObject(forKey: hideLanguageKeyKey)
     return true
   }
@@ -255,6 +259,19 @@ enum KeyboardLayoutPreference {
   static var phoneLandscapeSplit: Bool {
     get { defaults.object(forKey: phoneLandscapeSplitKey) as? Bool ?? false }
     set { defaults.set(newValue, forKey: phoneLandscapeSplitKey) }
+  }
+  /// 键盘从 App Group 镜像读取「右侧重复 G 和 V」，布局时省去读取共享文档。
+  static var splitLetterDuplicates: Bool {
+    get { defaults.object(forKey: splitLetterDuplicatesKey) as? Bool ?? false }
+    set { defaults.set(newValue, forKey: splitLetterDuplicatesKey) }
+  }
+  @discardableResult
+  static func saveSplitLetterDuplicates(_ enabled: Bool, stateRoot: URL? = nil) -> Bool {
+    guard MetasequoiaInputSessionBridge.updateSharedPreferences(stateRoot: stateRoot, { document in
+      document[splitLetterDuplicatesDocumentKey] = enabled
+    }) else { return false }
+    splitLetterDuplicates = enabled
+    return true
   }
   /// 「滑行输入」：在全拼 26 键的字母键上连续滑动输入拼音（#5347），由 Engine 把一笔滑行解码成拼音字母。默认关；只存在本机 App Group，不进共享文档，也不随设置同步。
   static var glideTyping: Bool {
@@ -655,6 +672,16 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
   case aiAssist
   case reply
   case voiceInput
+  /// 打开功能面板（工具栏品牌键点一下出来的那个「更多工具」网格）。
+  case functionPanel
+  /// 打开水杉 App 的首页：只把用户送回应用，不指名任何设置页。
+  case appSettings
+  /// 切换皮肤：与工具栏的皮肤键同一个面板。
+  case skin
+  /// 选择输入方案：与工具栏的方案键同一个面板。
+  case schemePicker
+  /// 收起键盘；有面板盖住键区时先回到键盘（与工具栏的收起键一致）。
+  case dismissKeyboard
 
   /// 设置页和预览气泡上的名字；`symbol` 带上这个键的角标，`nil` 时只写「角标符号」。
   func title(symbol: String? = nil) -> String {
@@ -691,6 +718,11 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
     case .voiceInput: "语音输入"
     case .preeditDisplay: "切换编码显示（内嵌 / 编码栏）"
     case .previousScheme: "上一个输入方式"
+    case .functionPanel: "功能面板"
+    case .appSettings: "App 设置"
+    case .skin: "切换皮肤"
+    case .schemePicker: "选择输入方案"
+    case .dismissKeyboard: "收起键盘"
     }
   }
 
@@ -729,6 +761,11 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
     case .voiceInput: "语音"
     case .preeditDisplay: "编码"
     case .previousScheme: "上一种"
+    case .functionPanel: "功能"
+    case .appSettings: "App"
+    case .skin: "皮肤"
+    case .schemePicker: "方案"
+    case .dismissKeyboard: "收起"
     }
   }
 
@@ -1075,8 +1112,8 @@ enum BottomKeySwipePreference {
 }
 
 struct KeyboardGeometry: Equatable {
-  let keySpacing: Double
-  let rowSpacing: Double
+  var keySpacing: Double
+  var rowSpacing: Double
   var sidebarRatio: Double { 0.14 }
   /// 手机的中间字母行在两侧各缩进按键区的这一比例，约半个键宽，让九个键像设计稿那样居中排在上一行十个键的下方。
   var letterInsetRatio: Double { 0.05 }

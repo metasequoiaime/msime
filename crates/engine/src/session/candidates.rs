@@ -784,15 +784,15 @@ impl InputSession {
                 (!consumed.is_empty()
                     && !segment.text.is_empty()
                     && !items.iter().any(|row| row.word == segment.text))
-                    .then(|| {
-                        WordItem::new(
-                            consumed,
-                            segment.text.as_str(),
-                            0,
-                            CandidateSource::Multilingual,
-                            "",
-                        )
-                    })
+                .then(|| {
+                    WordItem::new(
+                        consumed,
+                        segment.text.as_str(),
+                        0,
+                        CandidateSource::Multilingual,
+                        "",
+                    )
+                })
             });
         let mixed_index = items.iter().position(|row| row.word == text);
         let mixed_missing = mixed_index.is_none();

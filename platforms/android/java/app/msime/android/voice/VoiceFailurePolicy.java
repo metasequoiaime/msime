@@ -14,6 +14,7 @@ public final class VoiceFailurePolicy {
             case PERMISSION -> "语音识别需要麦克风权限";
             case UNAVAILABLE -> "麦克风被其他应用占用";
             case NETWORK -> "语音服务未响应，请检查网络与密钥";
+            case UPLOAD_INTERRUPTED -> "语音上传中断，请重试或缩短录音";
             case TIMEOUT, SERVICE_TIMEOUT -> "语音服务请求超时，请稍后重试";
             case LIMIT -> "音频超过服务限制，请缩短录音";
             case SERVICE -> "语音服务拒绝请求，请检查服务配置";
@@ -31,7 +32,7 @@ public final class VoiceFailurePolicy {
         return switch (failure) {
             case PERMISSION -> DiagnosticEventKind.VOICE_FAILURE_PERMISSION;
             case UNAVAILABLE -> DiagnosticEventKind.VOICE_FAILURE_AUDIO;
-            case NETWORK -> DiagnosticEventKind.VOICE_FAILURE_NETWORK;
+            case NETWORK, UPLOAD_INTERRUPTED -> DiagnosticEventKind.VOICE_FAILURE_NETWORK;
             case TIMEOUT -> DiagnosticEventKind.VOICE_FAILURE_TIMEOUT;
             case SERVICE_TIMEOUT, LIMIT, SERVICE, BUSY, ENDED -> DiagnosticEventKind.VOICE_FAILURE_RESPONSE;
             case EMPTY -> DiagnosticEventKind.VOICE_EMPTY;
@@ -91,7 +92,7 @@ public final class VoiceFailurePolicy {
             case SERVICE, LIMIT, BUSY -> "语音服务中止了识别，已保留识别到的文字";
             case ENDED -> "语音服务提前结束，已保留识别到的文字";
             case UNAVAILABLE -> "麦克风中断，已保留识别到的文字";
-            case PERMISSION, EMPTY, CANCELLED -> null;
+            case PERMISSION, UPLOAD_INTERRUPTED, EMPTY, CANCELLED -> null;
         };
     }
 

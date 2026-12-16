@@ -40,7 +40,8 @@ final class GlideTypingTests: XCTestCase {
   }()
 
   private static func center(_ letter: Character, in frames: [CGRect] = frames) -> CGPoint {
-    let frame = frames[GlideTyping.letters.firstIndex(of: letter)!]
+    let key = letter == ";" ? GlideTyping.letters.count : GlideTyping.letters.firstIndex(of: letter)!
+    let frame = frames[key]
     return CGPoint(x: frame.midX, y: frame.midY)
   }
 
@@ -103,6 +104,27 @@ final class GlideTypingTests: XCTestCase {
     let mixed = try decode(XCTUnwrap(GlideTyping.request(frames: Self.frames, samples: samples, bilingual: true)))
     XCTAssertEqual(mixed["bilingual"] as? Bool, true)
     XCTAssertEqual(mixed["points"] as? [[Double]], original["points"] as? [[Double]])
+  }
+
+  func testCantoneseGlideIncludesTheSemicolonAsASeparateFinalKey() throws {
+    let semicolon = CGRect(x: 342, y: 48, width: 22, height: 40)
+    let frames = Self.frames + [semicolon]
+    let start = Self.center("m")
+    let end = CGPoint(x: semicolon.midX, y: semicolon.midY)
+    let m = try XCTUnwrap(GlideTyping.letters.firstIndex(of: "m"))
+    XCTAssertTrue(GlideTyping.startsGlide(downKey: m, down: start, current: end, frames: frames))
+    XCTAssertFalse(GlideTyping.startsGlide(downKey: GlideTyping.letters.count, down: end, current: start, frames: frames))
+    let samples = [
+      GlideTyping.Sample(x: start.x, y: start.y, milliseconds: 0),
+      GlideTyping.Sample(x: end.x, y: end.y, milliseconds: 110),
+    ]
+    let request = try decode(XCTUnwrap(GlideTyping.request(frames: frames, samples: samples)))
+    XCTAssertEqual((request["keys"] as? [[Double]])?.count, 26)
+    XCTAssertEqual(request["key_width"] as? Double, 30)
+    XCTAssertEqual(request["semicolon"] as? [Double], [Double(end.x), Double(end.y)])
+    XCTAssertNil(request["bilingual"])
+    XCTAssertNil(GlideTyping.request(frames: frames, samples: samples, bilingual: true))
+    XCTAssertNil(GlideTyping.request(frames: Self.frames + [.null], samples: samples))
   }
 
   func testDownsamplingKeepsBothEndsWithinTheLimit() {
@@ -211,7 +233,7 @@ final class GlideTypingTests: XCTestCase {
 
     _ = bridge.switchToWubi()
     let refused = bridge.glide(request)
-    XCTAssertFalse(refused.isHandled, "只有全拼解码滑行")
+    XCTAssertFalse(refused.isHandled, "五笔拒绝滑行")
     XCTAssertTrue(refused.editingText.isEmpty)
   }
 
@@ -247,13 +269,14 @@ final class GlideTypingTests: XCTestCase {
     XCTAssertEqual(KeyboardLayoutPreference.defaults.object(forKey: KeyboardLayoutPreference.glideTypingKey) as? Bool, true)
   }
 
-  func testGlideIsArmedOnlyOnTheQuanpinLettersWithTheSettingOn() throws {
+  func testGlideIsArmedOnlyForSupportedLetterLayoutsWithTheSettingOn() throws {
     let previous = InputSchemePreference.scheme
     defer { InputSchemePreference.scheme = previous }
     XCTAssertTrue(try gesture(keyboard(.quanpin, glide: true)).isArmed())
     XCTAssertFalse(try gesture(keyboard(.quanpin, glide: false)).isArmed(), "默认关")
     XCTAssertFalse(try gesture(keyboard(.nineKey, glide: true)).isArmed())
-    XCTAssertFalse(try gesture(keyboard(.shuangpin, glide: true)).isArmed())
+    XCTAssertTrue(try gesture(keyboard(.shuangpin, glide: true)).isArmed())
+    XCTAssertFalse(try gesture(keyboard(.shuangpin, glide: false)).isArmed())
     XCTAssertFalse(try gesture(keyboard(.korean, glide: true)).isArmed(), "韩文键帽")
 
     // 切到 123 符号层后不滑行。
@@ -268,6 +291,89 @@ final class GlideTypingTests: XCTestCase {
     XCTAssertFalse(try gesture(english).isArmed())
     language.sendActions(for: .primaryActionTriggered)
     XCTAssertTrue(try gesture(english).isArmed())
+  }
+
+  func testCantoneseShuangpinGlidesToTheSemicolonWithoutArmingPlainJyutping() throws {
+    let previous = InputSchemePreference.scheme
+    defer { InputSchemePreference.scheme = previous }
+    let plain = keyboard(.cantonese, glide: true)
+    defer { plain.viewDidDisappear(false) }
+    XCTAssertEqual(InputSchemePreference.scheme, .cantonese, "测试宿主须带锁定的粤语词库")
+    XCTAssertFalse(try gesture(plain).isArmed(), "普通粤拼不接管滑行")
+
+    let stored = MetasequoiaInputSessionBridge.loadSharedPreferences()
+    let fields = ["scheme", "last_chinese_scheme", "touch_keyboard_layout", "touch_keyboard_schemes"]
+    defer {
+      MetasequoiaInputSessionBridge.updateSharedPreferences { preferences in
+        for field in fields { preferences[field] = stored?[field] }
+      }
+    }
+    let configured = try XCTUnwrap(MetasequoiaInputSessionBridge.schemeMapping(
+      .cantoneseShuangpin, enabledSchemes: InputSchemePreference.enabledSchemes))
+    XCTAssertTrue(MetasequoiaInputSessionBridge.updateSharedPreferences(configured))
+    let cantonese = keyboard(.cantoneseShuangpin, glide: true)
+    defer { cantonese.viewDidDisappear(false) }
+    XCTAssertEqual(InputSchemePreference.scheme, .cantoneseShuangpin)
+    let glide = try gesture(cantonese)
+    XCTAssertTrue(glide.isArmed())
+    let final = try XCTUnwrap(nodes(cantonese.view).first { $0.accessibilityIdentifier == "microsoftFinalKey" })
+    let frames = glide.keyFrames()
+    XCTAssertNil(glide.letterIndex(final), "只能从字母键起笔")
+    XCTAssertEqual(frames.last, KeyAreaStackView.layoutFrame(of: final, in: try keyArea(cantonese)))
+    guard frames.count == GlideTyping.keyCountWithSemicolon else {
+      return XCTFail("粤语双拼滑行应包含分号中心")
+    }
+    XCTAssertFalse(frames.contains { $0.isEmpty })
+    glide.onEnded(Self.stroke("m;", in: frames), frames)
+    cantonese.view.layoutIfNeeded()
+    let candidates = nodes(cantonese.view).compactMap { $0 as? UIButton }
+      .filter { $0.accessibilityIdentifier?.hasPrefix("candidate-") == true && !$0.isHidden }
+      .compactMap { $0.configuration?.attributedTitle.map { String($0.characters) } ?? $0.configuration?.title }
+    XCTAssertTrue(candidates.contains { ["名", "明", "覓", "冪"].contains($0) }, "m; 应生成 ming 或 mik 候选")
+    let disabled = keyboard(.cantoneseShuangpin, glide: false)
+    defer { disabled.viewDidDisappear(false) }
+    XCTAssertFalse(try gesture(disabled).isArmed())
+  }
+
+  func testMicrosoftGlideUsesTheSemicolonFinal() throws {
+    let previous = InputSchemePreference.scheme
+    let previousLayout = TouchShuangpinLayoutPreference.layout
+    let stored = MetasequoiaInputSessionBridge.loadSharedPreferences()
+    let fields = ["scheme", "last_chinese_scheme", "shuangpin_profile", "touch_keyboard_layout",
+                  "touch_keyboard_schemes", TouchShuangpinLayoutPreference.documentKey]
+    defer {
+      MetasequoiaInputSessionBridge.updateSharedPreferences { preferences in
+        for field in fields { preferences[field] = stored?[field] }
+      }
+      InputSchemePreference.scheme = previous
+      TouchShuangpinLayoutPreference.layout = previousLayout
+    }
+    let configured = try XCTUnwrap(MetasequoiaInputSessionBridge.schemeMapping(
+      .microsoft, enabledSchemes: InputSchemePreference.enabledSchemes))
+    XCTAssertTrue(MetasequoiaInputSessionBridge.updateSharedPreferences { preferences in
+      configured(&preferences)
+      preferences[TouchShuangpinLayoutPreference.documentKey] = TouchShuangpinLayoutPreference.Layout.twentySixKey.rawValue
+    })
+    TouchShuangpinLayoutPreference.layout = .twentySixKey
+    let controller = keyboard(.microsoft, glide: true)
+    defer { controller.viewDidDisappear(false) }
+    XCTAssertEqual(InputSchemePreference.scheme, .microsoft)
+    let glide = try gesture(controller)
+    XCTAssertTrue(glide.isArmed())
+    let final = try XCTUnwrap(nodes(controller.view).first { $0.accessibilityIdentifier == "microsoftFinalKey" })
+    let frames = glide.keyFrames()
+    guard frames.count == GlideTyping.keyCountWithSemicolon else {
+      return XCTFail("微软双拼滑行应包含分号中心")
+    }
+    XCTAssertNil(glide.letterIndex(final))
+    XCTAssertEqual(frames.last, KeyAreaStackView.layoutFrame(of: final, in: try keyArea(controller)))
+
+    glide.onEnded(Self.stroke("m;", in: frames), frames)
+    controller.view.layoutIfNeeded()
+    let candidates = nodes(controller.view).compactMap { $0 as? UIButton }
+      .filter { $0.accessibilityIdentifier?.hasPrefix("candidate-") == true && !$0.isHidden }
+      .compactMap { $0.configuration?.attributedTitle.map { String($0.characters) } ?? $0.configuration?.title }
+    XCTAssertTrue(candidates.contains { ["名", "明", "命", "鸣", "鳴"].contains($0) }, "m; 应生成 ming 候选")
   }
 
   func testTheKeyboardMapsItsLetterKeysAndTypesTheStrokeOnLift() throws {

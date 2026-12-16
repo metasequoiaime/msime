@@ -4,6 +4,7 @@ import * as surface from "../keyboard/panel-surface-style";
 import { GroupList } from "../core/platform-controls";
 import * as platform from "../core/platform-controls-style";
 import { handwritingPrivacyText } from "./handwriting-platform-notice";
+import { harmonyOsName } from "./label-helpers";
 import * as settings from "./settings-style";
 import { OpenPanelRow } from "./open-panel-row";
 import { ActionRow } from "./action-row";
@@ -187,7 +188,7 @@ export function HandwritingSettingsSection({
         }}
       />
     ) : (
-      <GroupList title="HarmonyOS 键盘手写">
+      <GroupList title={`${harmonyOsName(form?.host)} 键盘手写`}>
         <SettingsGroupNote>
           {mobile
             ? "请在系统输入法设置中启用水杉输入法，再从键盘的方案选择器切换到“手写”。"

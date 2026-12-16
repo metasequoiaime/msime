@@ -11,6 +11,11 @@ public final class PanelGeometry {
      */
     public static final int HEADROOM_DP = 80;
 
+    /**
+     * 顶栏的最低高度（dp），按「候选栏大小」缩放。26 键、九键的顶栏只有 32 dp 的无释义候选行，比 44 dp 的工具栏按钮还矮；补到 42 dp，与 iOS 顶栏的下限（{@code KeyboardViewController.topRowMinimumHeight}）相同。读音行常驻的 14/18 键本来就高过它，不受影响。
+     */
+    public static final int BAND_MINIMUM_DP = 42;
+
     private PanelGeometry() { }
 
     /**
@@ -21,6 +26,17 @@ public final class PanelGeometry {
      */
     public static int headroomPx(boolean wrapContentWindow, float density) {
         return wrapContentWindow ? DimensionPolicy.pixels(HEADROOM_DP, density) : 0;
+    }
+
+    /**
+     * 面板量完之后，上方实际留的透明高度（像素）：窗口剩多少留多少，最多 {@code cap}，一点不剩时为 0。窗口长不过屏幕减去状态栏，手机横屏用手势导航时面板加整段透明高度放不下；面板自己的高度优先，让的是透明高度，顶排键的气泡这时退回被窗口上沿截掉。
+     *
+     * @param cap 透明高度的上限（{@link #headroomPx(boolean, float)}）
+     * @param available 面板和透明高度合起来能用的高度
+     * @param panel 面板按 {@code available} 量出的高度
+     */
+    public static int fittedHeadroomPx(int cap, int available, int panel) {
+        return Math.max(0, Math.min(cap, available - panel));
     }
 
     /**
@@ -36,6 +52,31 @@ public final class PanelGeometry {
      */
     public record TopBandInputs(int readingRow, boolean readingRowShown, int candidateLine, int designLine,
                                 int toolbar, boolean idleRowShown, boolean candidateLineShown) { }
+
+    /**
+     * 顶栏的下限，全部是像素。
+     *
+     * @param minimum 顶栏的最低高度（{@link #BAND_MINIMUM_DP} 按「候选栏大小」缩放）
+     * @param designMinimum 「候选栏大小」为 100% 时的最低高度
+     * @param entryReadingRow 英文键盘：进入它的那副中文键盘从空闲起留的读音行高度，顶栏照它留出；其余为 0
+     */
+    public record BandFloor(int minimum, int designMinimum, int entryReadingRow) {
+        /** 不设下限：顶栏只按读音行和候选行。 */
+        public static final BandFloor NONE = new BandFloor(0, 0, 0);
+
+        /**
+         * 键盘用的下限：{@link #BAND_MINIMUM_DP} 按「候选栏大小」缩放。
+         *
+         * @param candidateScalePercent 「候选栏大小」
+         * @param density 屏幕密度
+         * @param entryReadingRow 见 {@link #entryReadingRow()}
+         */
+        public static BandFloor of(int candidateScalePercent, float density, int entryReadingRow) {
+            return new BandFloor(DimensionPolicy.pixels(CandidateScalePolicy.dimension(BAND_MINIMUM_DP,
+                CandidateScalePolicy.percent(candidateScalePercent)), density),
+                DimensionPolicy.pixels(BAND_MINIMUM_DP, density), Math.max(0, entryReadingRow));
+        }
+    }
 
     /**
      * 顶栏各部分的高度，全部是像素。
@@ -61,22 +102,36 @@ public final class PanelGeometry {
 
     /**
      * 顶栏：组字时是读音行加候选行；没单独设置工具栏高度时，工具栏那一行跟随组字时的高度，两种状态等高。单独设置时按设置的高度，两种状态中较矮的一侧由补齐空白垫到较高的一侧，所以空闲和组字之间面板不跳（{@link ToolbarSizePolicy#stableHeight}）。读音行在空闲时也显示（常驻的模式标签）时，工具栏那一行让出读音行的高度。
+     *
+     * <p>读音行加候选行不到最低高度时，候选行补足。英文键盘不留读音行，顶栏取进入它的那副中文键盘的高度：那副键盘留读音行（14/18 键）时，候选行再加上这一截，中/英切换时面板不动。「候选栏大小」为 100% 时的设计行高同样补足，按钮和图标按补足后的行缩放。
      */
-    public static TopBand topBand(TopBandInputs in) {
+    public static TopBand topBand(TopBandInputs in, BandFloor floor) {
         int readingRow = Math.max(0, in.readingRow());
-        int line = Math.max(0, in.candidateLine());
+        int entry = Math.max(0, floor.entryReadingRow());
+        int line = floored(Math.max(0, in.candidateLine()), readingRow, floor.minimum(), entry);
+        int designLine = floored(Math.max(0, in.designLine()), readingRow, floor.designMinimum(), entry);
         boolean custom = in.toolbar() > 0;
         int composing = readingRow + line;
         int idle = custom ? ToolbarSizePolicy.stableHeight(in.toolbar(), composing) : composing;
         int idleRow = idle - (in.readingRowShown() ? readingRow : 0);
         int spacer = custom && in.idleRowShown() ? ToolbarSizePolicy.idleSpacerPx(idle, composing)
             : custom && in.candidateLineShown() ? ToolbarSizePolicy.composingSpacerPx(idle, composing) : 0;
-        int designRow = in.readingRowShown() ? in.designLine() : readingRow + in.designLine();
+        int designRow = in.readingRowShown() ? designLine : readingRow + designLine;
         return new TopBand(readingRow, line, idleRow, spacer, designRow, composing, idle);
     }
 
+    /** 不设下限的顶栏（{@link BandFloor#NONE}）。 */
+    public static TopBand topBand(TopBandInputs in) {
+        return topBand(in, BandFloor.NONE);
+    }
+
+    /** 候选行补到读音行加候选行不低于 {@code minimum}，也不低于进入英文键盘的那副中文键盘的顶栏（{@code entry} 加候选行）。 */
+    private static int floored(int line, int readingRow, int minimum, int entry) {
+        return Math.max(line, Math.max(minimum, entry + line) - readingRow);
+    }
+
     /**
-     * 键区里一个定高视图（一行键、一块键或底行）的像素高度。九宫格加高时只扩大上方键区，底行保持默认高度；其余布局和缩小量四行均分。键区总高始终是四行默认键高加整份调整，再加各行的行距。
+     * 键区里一个定高视图（一行键、一块键或底行）的像素高度。九宫格加高时只扩大上方键区，底行保持默认高度；其余布局和缩小量四行均分。键区总高始终是四行默认键高加整份调整，再加各行的行距；字母上方的数字行在这之外，按字母行的比例另加（{@link #numberRowHeightDp}）。
      *
      * @param role 视图的高度角色
      * @param adjustmentDp 当前窗口里实际要画的高度调整（{@link KeyboardHeightPolicy#windowHeightAdjustment}），整棵树用同一个值
@@ -94,8 +149,15 @@ public final class PanelGeometry {
             int share = role.withBottomRow ? adjustmentDp
                 : KeyboardHeightPolicy.keyRowsAdjustment(adjustmentDp, nineKeyGrid);
             heightDp = KeyboardHeightPolicy.adjustedRowHeight(role.baseHeight, share, role.rowCount, role.rowIndex);
+            if (role.numberRow) heightDp = numberRowHeightDp(heightDp);
         }
         return DimensionPolicy.pixels(heightDp, density) + halfSpacingPx * 2 * role.rowSpacings;
+    }
+
+    /** 数字行的键高：同一时刻字母行键高的 {@link KeyboardGeometry#NUMBER_ROW_HEIGHT_RATIO}，不低于 {@link KeyboardGeometry#NUMBER_ROW_MIN_KEY_HEIGHT_DP}，也不高过字母行。 */
+    static int numberRowHeightDp(int letterRowDp) {
+        int scaled = Math.round(letterRowDp * KeyboardGeometry.NUMBER_ROW_HEIGHT_RATIO);
+        return Math.min(letterRowDp, Math.max(KeyboardGeometry.NUMBER_ROW_MIN_KEY_HEIGHT_DP, scaled));
     }
 
     /**

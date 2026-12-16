@@ -2,6 +2,7 @@
 //!
 //! The digits stay the composition: a chosen spelling only rewrites its span of digits and is remembered in `locked`, and every candidate's `pinyin` is the run of digits it consumes, so selection advances the same way whichever reading produced the row.
 
+mod grid_direct;
 mod grid_exact;
 mod grid_helpcode;
 mod lenient_reading;
@@ -412,6 +413,7 @@ pub struct NineKeySession {
     completions_discounted: bool,
     /// 十四／十八键组码后的网格辅助码（`grid_helpcode`）；`None` 是没有放下分隔符。
     helpcode: Option<GridHelpcode>,
+    direct: Option<grid_direct::GridDirect>,
     digits: String,
     locked: Vec<String>,
     /// 用户用 `'` 切开音节的数字位置，升序，都在已锁定的部分之后。和锁定的拼写不同，切分只定下一个音节在哪里结束，两边数字的各种读法都还保留：`94'26` 可以是 xi'an，也可以是 yi'an，但不会是 xian。
@@ -538,6 +540,7 @@ impl NineKeySession {
             remember_recent: true,
             completions_discounted: false,
             helpcode: None,
+            direct: None,
             digits: String::new(),
             locked: Vec::new(),
             splits: Vec::new(),
@@ -1152,6 +1155,9 @@ impl NineKeySession {
         let mut index = first_index;
         while self.active() {
             if self.candidates.is_empty() {
+                if self.has_direct_marker() {
+                    break;
+                }
                 if self.grid.takes_exact_letters() {
                     self.digits.make_ascii_lowercase();
                 }
@@ -1188,6 +1194,11 @@ impl NineKeySession {
         match command {
             Command::CommitCandidate => return self.select(0),
             Command::CommitRaw => {
+                if self.candidates.is_empty() && self.has_direct_marker() {
+                    self.clear_composition();
+                    self.refresh();
+                    return KeyResult::handled();
+                }
                 // 14 键的组码只是每组的首字母（按「你好」的键是 `bugao`），不是用户想写的字母：原样上屏改为结束组字、逐段取首选，与 `finish(0)` 相同。没有候选时只剩组码可上屏。
                 if !self.grid.offers_raw_key() && !self.candidates.is_empty() {
                     return self.finish(0);
@@ -1546,6 +1557,7 @@ impl NineKeySession {
         self.lock_undo.resize_with(self.locked.len(), || None);
         let grid = self.grid;
         let precise = self.precise();
+        let direct_marker = self.has_direct_marker();
         let table = grid.spelling_table();
         let locked_length = self.locked_length();
         let remaining = remaining_digits(&self.digits, locked_length);
@@ -1847,6 +1859,31 @@ impl NineKeySession {
                 if precise {
                     candidates.push(candidate);
                 } else {
+                    push_ranked(
+                        &mut candidates,
+                        &mut leading,
+                        candidate,
+                        prefer_exact,
+                        initials_lead,
+                        grid,
+                    );
+                }
+            }
+        }
+        if let Some(direct) = &self.direct {
+            if direct_marker {
+                candidates.clear();
+                leading.clear();
+            }
+            let input = grid_direct::GridDirectInput::new(
+                table,
+                &self.digits,
+                &self.locked,
+                &self.splits,
+                initial,
+            );
+            for candidate in direct.candidates(&mut dictionary, grid, input) {
+                if !self.single_character_only || !is_han_phrase(&candidate.word) {
                     push_ranked(
                         &mut candidates,
                         &mut leading,

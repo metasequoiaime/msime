@@ -40,7 +40,7 @@ public final class KeyboardKeyPreview extends View {
         ViewPolicy.hideFromAccessibility(this);
         setWillNotDraw(false);
         ViewPolicy.setNonInteractive(this);
-        text.setTextAlign(Paint.Align.CENTER);
+        text.setTextAlign(Paint.Align.LEFT);
         outline.setStyle(Paint.Style.STROKE);
         ViewPolicy.hide(this);
     }
@@ -146,12 +146,10 @@ public final class KeyboardKeyPreview extends View {
             DimensionPolicy.floatPixels(getContext(), .5f), 1f, Float.MAX_VALUE));
         canvas.drawPath(shape, outline);
         if (label.isEmpty()) return;
-        ViewPolicy.setTextSize(text, KeyboardTypographyPolicy.keySp(getContext(), TEXT_SP));
-        Paint.FontMetrics metrics = text.getFontMetrics();
         int alpha = text.getAlpha();
         if (dimmed) text.setAlpha(Math.round(alpha * DIMMED_TEXT_ALPHA));
-        canvas.drawText(label, rect.centerX(), rect.centerY() - (metrics.ascent + metrics.descent) / 2f,
-            text);
+        // 按字形表放在气泡中间（GlyphLabel）：全角标点按墨迹居中、「，」「。」「、」放大，与键面相同；其余按字身居中。
+        GlyphLabel.draw(canvas, text, label, rect.centerX(), rect.centerY(), KeyboardTypographyPolicy.keySp(getContext(), TEXT_SP));
         text.setAlpha(alpha);
     }
 }

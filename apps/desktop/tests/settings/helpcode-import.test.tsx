@@ -8,6 +8,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import {
@@ -18,6 +19,7 @@ import {
   type PluginClient,
   type PluginPackage,
   type Preferences,
+  type SettingsClient,
 } from "@msime/ui";
 import { testHost } from "../support/host";
 import { settingsFormReady, saveSettingsNow, selectSettingsTab } from "../support/settings-form";
@@ -273,4 +275,88 @@ test.each([true, false])("HarmonyOS 输入设置完成导入并保存发起组�
       }),
     ),
   );
+});
+
+test.each([true, false])("鸿蒙辅助码选项与进行中的导入跟随语言，mobile=%s", async (mobile) => {
+  const pending = deferred();
+  const importHelpcodeTable = vi.fn(() => pending.promise);
+  const plugins = client(importHelpcodeTable);
+  const host: SettingsClient = {
+    host: testHost({ platform: "harmony", mobile_settings: mobile }),
+    load: vi.fn(async () => ({ format_version: 1, revision: 7, preferences: initial })),
+    save: vi.fn(async (revision, preferences) => ({
+      format_version: 1,
+      revision: revision + 1,
+      preferences,
+    })),
+    plugins,
+  };
+  const view = (language: "en" | "zh-CN") => (
+    <SettingsPage client={host} initialPage="input" language={language} />
+  );
+  const { rerender } = render(view("en"));
+  await settingsFormReady();
+  if (!mobile) fireEvent.click(screen.getByRole("tab", { name: "Advanced" }));
+
+  const group = within(await screen.findByRole("region", { name: "Auxiliary Codes" }));
+  expect(group.getAllByText("Lantian Xiaoyudian").length).toBeGreaterThan(0);
+  const importButton = group.getByRole("button", {
+    name: "Import Double Pinyin auxiliary code table",
+  });
+  await waitFor(() => expect(importButton.matches(":disabled")).toBe(false));
+  fireEvent.click(importButton);
+  expect(importButton.textContent).toContain("Importing…");
+  expect(importHelpcodeTable).toHaveBeenCalledTimes(1);
+
+  rerender(view("zh-CN"));
+  const chinese = within(screen.getByRole("region", { name: "辅助码" }));
+  expect(chinese.getByRole("button", { name: "导入双拼辅助码表" }).textContent).toContain(
+    "导入中…",
+  );
+  await act(async () => pending.resolve(pack));
+  expect(chinese.getByRole("status").textContent).toContain("已选为双拼辅助码");
+
+  rerender(view("en"));
+  expect(group.getByRole("status").textContent).toBe(
+    "Imported “合成码表” and selected it for Double Pinyin.",
+  );
+  expect(importHelpcodeTable).toHaveBeenCalledTimes(1);
+  saveSettingsNow();
+  await waitFor(() =>
+    expect(host.save).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({
+        plugins: expect.objectContaining({
+          helpcode_pack_quanpin: "keep",
+          helpcode_pack_shuangpin: pack.id,
+        }),
+      }),
+    ),
+  );
+});
+
+test("鸿蒙英文辅助码导入错误显示格式要求，切回中文保留原始提示", async () => {
+  const plugins = client(async () => {
+    throw { code: "plugin_invalid", detail: "码表必须是 UTF-8 文本" };
+  });
+  const host: SettingsClient = {
+    host: testHost({ platform: "harmony", mobile_settings: true }),
+    load: async () => ({ format_version: 1, revision: 7, preferences: initial }),
+    save: vi.fn(),
+    plugins,
+  };
+  const { rerender } = render(<SettingsPage client={host} initialPage="input" language="en" />);
+  await settingsFormReady();
+  const group = within(await screen.findByRole("region", { name: "Auxiliary Codes" }));
+  const importButton = group.getByRole("button", {
+    name: "Import Double Pinyin auxiliary code table",
+  });
+  await waitFor(() => expect(importButton.matches(":disabled")).toBe(false));
+  fireEvent.click(importButton);
+  expect((await group.findByRole("status")).textContent).toContain("Choose a UTF-8 text file");
+  rerender(<SettingsPage client={host} initialPage="input" language="zh-CN" />);
+  expect(
+    within(screen.getByRole("region", { name: "辅助码" })).getByRole("status").textContent,
+  ).toContain("码表必须是 UTF-8 文本");
+  expect(host.save).not.toHaveBeenCalled();
 });

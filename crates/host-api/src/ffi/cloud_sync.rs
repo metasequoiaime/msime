@@ -72,6 +72,25 @@ enum Action {
         #[serde(default)]
         host_inputs: HostInputs,
     },
+    #[cfg(windows)]
+    WindowsDictionaryReset {},
+    #[cfg(windows)]
+    WindowsDictionarySetEnabled {
+        enabled: bool,
+        account_id: String,
+    },
+    #[cfg(windows)]
+    WindowsDictionaryStart {},
+    #[cfg(windows)]
+    WindowsDictionaryStop {},
+    #[cfg(windows)]
+    WindowsDictionaryRound {
+        #[serde(default)]
+        account_id: Option<String>,
+        trigger: Trigger,
+        #[serde(default)]
+        choice: Option<Answer>,
+    },
     Commit {
         run_id: String,
         #[serde(default)]
@@ -109,7 +128,20 @@ fn perform(request: CloudSyncRequest) -> Result<Value, String> {
     // 只碰状态文件的几个操作不需要会话，也从不按会话对账：不持有登录的进程只能调它们。
     let action = match request.action {
         Action::Peek {} => return cloud_sync::peek(&store, now),
+        #[cfg(windows)]
+        Action::WindowsDictionaryStop {} => return cloud_sync::windows::stop(),
         Action::MarkDirty { section } => return cloud_sync::mark_dirty(&store, section),
+        #[cfg(windows)]
+        Action::WindowsDictionaryReset {} => {
+            let queue = cloud_sync::windows::snapshot_directory(&store);
+            let local = HostLocal {
+                preferences: PathBuf::new(),
+                options: None,
+                snapshot_queue: Some(queue),
+                inputs: HostInputs::default(),
+            };
+            return cloud_sync::dictionary_reset(&store, &local);
+        }
         Action::DictionaryReset {} => {
             let local = HostLocal {
                 preferences: PathBuf::new(),
@@ -228,6 +260,61 @@ fn perform(request: CloudSyncRequest) -> Result<Value, String> {
                     excluded_phrase_texts: excluded,
                 },
                 now,
+            )
+        }
+        #[cfg(windows)]
+        Action::WindowsDictionarySetEnabled {
+            enabled,
+            account_id,
+        } => cloud_sync::windows::set_enabled(&session, &store, &account_id, enabled, now),
+        #[cfg(windows)]
+        Action::WindowsDictionaryStart {} => {
+            if request.options.is_none() {
+                return Err(invalid());
+            }
+            let mut local = local(HostInputs {
+                windows_dictionary: true,
+                ..HostInputs::default()
+            })?;
+            local.snapshot_queue = Some(cloud_sync::windows::snapshot_directory(&store));
+            cloud_sync::windows::start(session, store, local)
+        }
+        #[cfg(windows)]
+        Action::WindowsDictionaryStop {} | Action::WindowsDictionaryReset {} => unreachable!(),
+        #[cfg(windows)]
+        Action::WindowsDictionaryRound {
+            account_id,
+            trigger,
+            choice,
+        } => {
+            if (trigger == Trigger::Choice) != choice.is_some()
+                || trigger.forced() && account_id.as_deref().is_none_or(str::is_empty)
+            {
+                return Err(invalid());
+            }
+            if let Some(expected) = account_id.as_deref() {
+                cloud_sync::windows::check_account(&session, expected)?;
+            }
+            if choice == Some(Answer::Disable) {
+                return cloud_sync::disable(&session, &store, now);
+            }
+            if request.options.is_none() {
+                return Err(invalid());
+            }
+            let mut local = local(HostInputs {
+                windows_dictionary: true,
+                windows_release_dictionary: trigger.forced(),
+                ..HostInputs::default()
+            })?;
+            local.snapshot_queue = Some(cloud_sync::windows::snapshot_directory(&store));
+            cloud_sync::windows::run_dictionary(
+                &session,
+                &store,
+                &local,
+                trigger,
+                choice.and_then(Answer::choice),
+                now,
+                account_id.as_deref(),
             )
         }
         Action::Commit {

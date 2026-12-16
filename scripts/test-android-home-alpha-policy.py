@@ -12,7 +12,6 @@ EXPECTED_CALLERS = (
     "BadgeGridView.java",
     "DistributionView.java",
     "KeyHeatmapView.java",
-    "KeyboardPreview.java",
     "ChatFragment.java",
     "LoginSheet.java",
     "PageDots.java",

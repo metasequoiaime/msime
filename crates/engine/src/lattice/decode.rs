@@ -653,10 +653,12 @@ struct BeamScoring {
     personal: Option<usize>,
     personal_version: u64,
     collocation: bool,
+    opens_sentence: bool,
+    fuzzy_expanded: bool,
 }
 
 impl BeamScoring {
-    fn of(options: &LatticeOptions<'_>, personal_version: u64) -> Self {
+    fn of(options: &LatticeOptions<'_>, resume: &BeamResume<'_>) -> Self {
         Self {
             beam: options.beam,
             span_limit: options.span_limit,
@@ -677,8 +679,10 @@ impl BeamScoring {
             personal: options
                 .personal
                 .map(|personal| std::ptr::from_ref(personal) as usize),
-            personal_version,
+            personal_version: resume.personal_version,
             collocation: options.collocation_scorer.is_some(),
+            opens_sentence: options.opens_sentence,
+            fuzzy_expanded: resume.fuzzy_expanded,
         }
     }
 }
@@ -846,11 +850,13 @@ impl BeamPrefixCache {
     }
 }
 
-/// [`decode_graph_resuming`] 的入参：这张图的音节、前缀缓存和个人模型版本。
+/// [`decode_graph_resuming`] 的入参：音节、前缀缓存、个人模型版本和构图方式。
 pub(crate) struct BeamResume<'a> {
     pub(crate) syllables: &'a [String],
     pub(crate) cache: &'a mut BeamPrefixCache,
     pub(crate) personal_version: u64,
+    /// 模糊跨度会改变边及排列，只能接同样展开过模糊跨度的图。规则变化时调用方清空缓存。
+    pub(crate) fuzzy_expanded: bool,
 }
 
 /// 搭配查询的上下文窗口：`.gram` 的查询键最多编入 8 个码点，尾窗留 8 个足够。
@@ -1195,7 +1201,7 @@ fn decode_graph_with_terminal<const WIDE_TERMINAL: bool>(
     let resume_scoring = resume
         .as_deref()
         .filter(|resume| extra.is_none() && resume.syllables.len() == n && n > 1)
-        .map(|resume| BeamScoring::of(options, resume.personal_version));
+        .map(|resume| BeamScoring::of(options, resume));
     let resumed_at = match (resume.as_deref_mut(), resume_scoring.as_ref()) {
         (Some(resume), Some(scoring)) => {
             resume

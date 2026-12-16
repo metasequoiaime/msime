@@ -57,10 +57,10 @@ public final class KeyboardShortcutButton extends KeyboardPressButton {
     /** 选中时垫在图标后面的底块占触控区短边的比例。 */
     private static final float ACTIVE_SCALE = 0.86f;
 
-    /** 工具栏按钮：40 dp 见方、圆角 12 dp 的底块，Material 图标 28 dp，收起 chevron 24 dp。 */
+    /** 工具栏按钮：40 dp 见方、圆角 12 dp 的底块，Material 图标和收起 chevron 都是 24 dp，与品牌标志（{@link KeyboardBrandButton}）同大。 */
     private static final float ACTIVE_SIDE_DP = 40f;
     private static final float ACTIVE_RADIUS_DP = 12f;
-    private static final float MATERIAL_ICON_DP = 28f;
+    private static final float MATERIAL_ICON_DP = 24f;
     private static final float DISMISS_ICON_DP = 24f;
     private static final float[] SETTINGS_LINES = {25f, 50f, 75f};
 
@@ -149,6 +149,14 @@ public final class KeyboardShortcutButton extends KeyboardPressButton {
                 glyph.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
                 canvas.drawText(icon == KeyboardShortcutIconPolicy.Icon.SYMBOL ? "符" : "随", 50f, 75f, glyph);
             }
+            case EDIT_ACTION -> {
+                // 四项用和文本编辑面板相同的双字键名，短边缩放后仍留出两侧间距。
+                glyph.setColor(color);
+                glyph.setAlpha(ColorPolicy.enabledAlpha(isEnabled(), 255, 96));
+                glyph.setTextAlign(Paint.Align.CENTER);
+                glyph.setTextSize(55f);
+                canvas.drawText(getText(), 0, getText().length(), 50f, 50f - (glyph.ascent() + glyph.descent()) / 2, glyph);
+            }
             case UNDO, REDO -> {
                 if (icon == KeyboardShortcutIconPolicy.Icon.REDO) {
                     canvas.translate(100f, 0f);
@@ -156,7 +164,7 @@ public final class KeyboardShortcutButton extends KeyboardPressButton {
                 }
                 drawHistory(canvas);
             }
-            case PHRASE, CLIPBOARD, SCHEME, FLOATING, TEXT_EDIT -> { }
+            case PHRASE, CLIPBOARD, SCHEME, FLOATING, TEXT_EDIT, LOCAL_INPUT -> { }
         }
         canvas.restore();
     }
@@ -187,9 +195,10 @@ public final class KeyboardShortcutButton extends KeyboardPressButton {
             case SKIN -> KeyboardIconPaths.Icon.TOOLBAR_SKIN;
             case SCHEME -> KeyboardIconPaths.Icon.TOOLBAR_SCHEME;
             case FLOATING -> KeyboardIconPaths.Icon.TOOLBAR_FLOATING;
-            // 和功能面板「文本编辑」磁贴同一个图标，用户在两处认得出是同一个面板。
+            // 和功能面板「文本编辑」「本地输入」磁贴使用同一个图标，用户在两处认得出是同一个面板。
             case TEXT_EDIT -> KeyboardIconPaths.Icon.TEXT_EDIT;
-            case DISMISS, SETTINGS, REPLY, VOICE, GLOBE, BOOKMARK, UNDO, REDO, SYMBOL, RANDOM_DIGITS ->
+            case LOCAL_INPUT -> KeyboardIconPaths.Icon.LOCAL_INPUT;
+            case DISMISS, SETTINGS, REPLY, VOICE, GLOBE, BOOKMARK, UNDO, REDO, SYMBOL, RANDOM_DIGITS, EDIT_ACTION ->
                 KeyboardIconPaths.Icon.TOOLBAR_DISMISS;
         };
         float iconDp = icon == KeyboardShortcutIconPolicy.Icon.DISMISS

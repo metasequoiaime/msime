@@ -106,10 +106,16 @@ public final class TextEditPanelModel {
     }
 
     /**
-     * 键面右上角提示上滑动作的角标（{@link TextEditHintButton}）；空串表示不画。只画不读，键面文字和无障碍描述仍是原来的动作。原来的长按提示气泡（tooltip）去掉了（#11111）。
+     * 键面右上角提示上滑动作的角标（「全选」的键组画它，{@link KeyFaceTemplates#TEXT_EDIT_SELECT_ALL}）；空串表示不画。只画不读，键面文字和无障碍描述仍是原来的动作。原来的长按提示气泡（tooltip）去掉了（#11111）。
      */
     public static String cornerHint(Action action) {
         return action == Action.SELECT_ALL ? "选行" : "";
+    }
+
+    /** 「全选」键能画的字（{@link KeyFaceRole#TEXT_EDIT_SELECT_ALL} 的内容域）：键面文字和右上角的角标。 */
+    public static KeyFaceDomain selectAllDomain() {
+        return new KeyFaceDomain(java.util.Map.of(KeyFaceSlot.MAIN, List.of(key(Action.SELECT_ALL).label()),
+            KeyFaceSlot.TOP_RIGHT, List.of(cornerHint(Action.SELECT_ALL))));
     }
 
     /** 中央方向区里的键：由网格画公共底面和分隔线，键自己只画按下和选中。 */

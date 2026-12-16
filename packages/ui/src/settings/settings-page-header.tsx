@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { FluentIcon } from "../core/fluent-icons";
 import { ActionButton } from "../core/action-button";
 import * as settings from "./settings-style";
@@ -23,6 +24,7 @@ export function SettingsPageHeader({
   level = 1,
   backDisabled = false,
 }: SettingsPageHeaderProps) {
+  const text = useSettingsText();
   const classes = [
     settings.pageHeader,
     onBack ? "" : home ? settings.pageHeaderHome : settings.pageHeaderTabRoot,
@@ -35,7 +37,7 @@ export function SettingsPageHeader({
           action={onBack}
           className={settings.pageBackButton}
           disabled={backDisabled}
-          ariaLabel="返回"
+          ariaLabel={text("返回", "Back")}
           label={<FluentIcon name="arrow_left" size={22} />}
         />
       )}

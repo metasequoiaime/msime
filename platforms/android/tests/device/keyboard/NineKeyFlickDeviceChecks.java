@@ -10,10 +10,11 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.function.Predicate;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** 从系统输入法入口回放真实触摸，验证字母、无动作方向、取消、长按数字和共享阈值。 */
+/** 从系统输入法入口回放真实触摸，验证字母、无动作方向、取消、长按数字、组字中退回点按和共享阈值。 */
 final class NineKeyFlickDeviceChecks {
     private final DeviceSmoke t;
     private String expected = "";
@@ -22,6 +23,8 @@ final class NineKeyFlickDeviceChecks {
 
     void run(boolean before) throws Exception {
         File preferences = t.sharedPreferencesFile();
+        File local = new File(t.getTargetContext().getFilesDir(), "bootstrap/state/android-settings.json");
+        byte[] originalLocal = local.isFile() ? Files.readAllBytes(local.toPath()) : null;
         byte[] original = preferences.isFile() ? Files.readAllBytes(preferences.toPath()) : null;
         long revision = original == null ? 0 : new JSONObject(new String(original, StandardCharsets.UTF_8)).getLong("revision");
         JSONObject options = new JSONObject(new String(Files.readAllBytes(new File(t.getTargetContext().getFilesDir(), "runtime-options.json").toPath()), StandardCharsets.UTF_8));
@@ -64,6 +67,22 @@ final class NineKeyFlickDeviceChecks {
             t.tap(t.key("2"));
             expected += "2";
             expect();
+            // #11915：组字中上滑或下滑都与点按同键得到同一读音，不把已打的数字原样上屏。
+            t.stage = "composing flick falls back to a tap";
+            t.tap(t.key("MNO"));
+            t.tap(t.key("GHI"));
+            String typed = reading(null);
+            t.tap(t.key("ABC"));
+            String tapped = reading(typed);
+            for (float dy : new float[] {-36, 25}) {
+                t.tap(t.key("⌫"));
+                t.await(spelling(typed));
+                gesture("ABC", 0, dy, false);
+                t.await(spelling(tapped));
+            }
+            for (int key = 0; key < 3; key++) t.tap(t.key("⌫"));
+            GridSwipeTouch.awaitGone(t, t.described("编辑拼写"));
+            expect();
             t.stage = "minimum shared threshold changes the next touch";
             t.putSharedPreference("touch_nine_key_flick_threshold", 14);
             t.await(t.key("ABC"));
@@ -72,16 +91,46 @@ final class NineKeyFlickDeviceChecks {
             expected += "a";
             expect();
             t.stage = "maximum threshold preserves a short tap";
-            t.putSharedPreference("touch_nine_key_flick_threshold", 48);
+            t.putSharedPreference("touch_nine_key_flick_threshold", 64);
             SystemClock.sleep(1300);
+            // 20 dp 仍在按键内，低于 64 dp 阈值时保持点按触发组字；超界手势应单独测超过 64 dp 的滑动。
             gesture("ABC", 0, -20, false);
             t.await(t.described("编辑拼写"));
             t.tap(t.key("⌫"));
             expect();
+            t.stage = "maximum threshold still allows flick above 64 dp";
+            gesture("ABC", 0, -70, false);
+            expected += "a";
+            expect();
             screenshot("after-result");
+            t.stage = "关闭九键字母滑动，空闲时三个方向均按点按，仍能长按输入数字";
+            JSONObject document = originalLocal == null ? new JSONObject().put("version", 1).put("settings", new JSONObject())
+                : new JSONObject(new String(originalLocal, StandardCharsets.UTF_8));
+            document.getJSONObject("settings").put("platform.android.nine_key_flick_letters", false);
+            t.publish(local, document.toString().getBytes(StandardCharsets.UTF_8));
+            t.putSharedPreference("touch_nine_key_flick_threshold", 24);
+            t.restartIme();
+            editor();
+            expected = "";
+            t.tap(t.key("ABC"));
+            String first = reading(null);
+            for (int direction = 0; direction < 3; direction++) {
+                t.tap(t.key("⌫"));
+                GridSwipeTouch.awaitGone(t, t.described("编辑拼写"));
+                gesture("ABC", direction == 1 ? -60 : direction == 2 ? 60 : 0, direction == 0 ? -60 : 0, false);
+                t.await(spelling(first));
+            }
+            t.tap(t.key("⌫"));
+            GridSwipeTouch.awaitGone(t, t.described("编辑拼写"));
+            expect();
+            hold("ABC");
+            t.tap(t.key("2"));
+            expected += "2";
+            expect();
         } finally {
             t.shellDiscard("am start -W -n app.msime.android/app.msime.android.home.HomeActivity");
             if (original == null) Files.deleteIfExists(preferences.toPath()); else t.publish(preferences, original);
+            if (originalLocal == null) Files.deleteIfExists(local.toPath()); else t.publish(local, originalLocal);
         }
     }
 
@@ -136,6 +185,16 @@ final class NineKeyFlickDeviceChecks {
         try {
             if (!t.getUiAutomation().injectInputEvent(event, true)) throw new AssertionError("合成触摸注入失败");
         } finally { event.recycle(); }
+    }
+
+    /** 等读音栏出现一个不同于 `previous` 的读音并返回它。 */
+    private String reading(String previous) {
+        return String.valueOf(t.await(t.described("编辑拼写").and(node -> node.getText() != null
+            && (previous == null || !DeviceSmoke.equalsText(previous, node.getText())))).getText());
+    }
+
+    private Predicate<AccessibilityNodeInfo> spelling(String text) {
+        return t.described("编辑拼写").and(node -> DeviceSmoke.equalsText(text, node.getText()));
     }
 
     private void expect() {

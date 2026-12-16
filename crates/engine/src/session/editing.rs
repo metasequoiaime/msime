@@ -153,6 +153,9 @@ impl InputSession {
                     }
                     accepted = true;
                 }
+                LocalInputMode::None if self.engine.cantonese_grid_composing() => {
+                    accepted = (b'2'..=b'9').contains(&value) || (value == b'\'' && caret > 0);
+                }
                 LocalInputMode::None => {
                     let scheme = self.scheme();
                     accepted = lower
