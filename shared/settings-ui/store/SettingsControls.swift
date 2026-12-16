@@ -4,8 +4,10 @@ import Foundation
 enum SettingsKey {
   /// 「反引号后按部件拼音筛选」（#11804）：只在 `quanpin_helpcode` 里读，与辅助码开关和码表无关。
   static let componentFilterBacktick = "quanpin_helpcode.component_filter_backtick"
+  static let candidateCorrectionDisplay = "candidate_correction_display"
   /// 「单按 Shift 切到英文后输出大写」（#11846）：只有 macOS 宿主读，单按 Shift 切换中英文关掉时不可用。
   static let shiftTapUppercaseEnglish = "keybindings.shift_tap_uppercase_english"
+  static let shiftTapSelectCandidates = "keybindings.shift_tap_select_candidates"
   /// 「长按左 Option 打开水杉表情面板」（#11859）：只有 macOS 宿主读，出厂关。
   static let symbolPanelLeftOptionHold = "keybindings.symbol_panel_left_option_hold"
   /// 「保留英文的标点」（#11890）：一组在中文标点下照样输出英文标点的键，全部取消时删掉这个键。
@@ -16,6 +18,7 @@ enum SettingsKey {
   static let addSelectedWord = "keybindings.add_selected_word"
   /// 「打开云剪贴板」快捷键（#11677）：只有 macOS 宿主读，缺省不绑定，清除时删掉这个键。
   static let openCloudClipboard = "keybindings.open_cloud_clipboard"
+  static let openLocalClipboard = "keybindings.open_local_clipboard"
 }
 
 /// `msime_client_settings_controls` 的结果：每一行出不出现（`offered`）、出现时能不能改（`enabled`），以及「保留英文的标点」可选的 21 个键。规则只在 Rust 里写一份，这里照着画，不按平台、版本或其他偏好自己判断。

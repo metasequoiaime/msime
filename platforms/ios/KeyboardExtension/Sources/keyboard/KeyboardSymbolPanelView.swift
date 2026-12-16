@@ -210,7 +210,7 @@ final class KeyboardSymbolPanelView: UIView {
     buildLetterPad()
     letterPad.isHidden = true
     status.font = .systemFont(ofSize: 14)
-    status.textColor = skin.keyForeground.withAlphaComponent(0.6)
+    status.textColor = skin.panelForeground.withAlphaComponent(0.6)
     status.textAlignment = .center
     status.numberOfLines = 2
     status.isHidden = true
@@ -280,7 +280,7 @@ final class KeyboardSymbolPanelView: UIView {
     for (position, button) in categoryButtons.enumerated() {
       let active = position == index
       button.backgroundColor = active ? surface : skin.keyBackground
-      button.setTitleColor(active ? skin.accent : skin.keyForeground, for: .normal)
+      button.setTitleColor(active ? skin.panelAccent : skin.panelForeground, for: .normal)
       button.accessibilityTraits = active ? [.button, .selected] : [.button]
     }
     switch entries[index] {

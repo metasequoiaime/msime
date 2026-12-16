@@ -9,13 +9,18 @@ import android.widget.LinearLayout;
 /** 临时拼写编辑表面：一行放大拼写加「完成」；组字与光标状态仍由引擎持有。 */
 final class ImeCompositionEditor {
     private final MSIMEInputService s;
+    final AboveKeyboardSpellingStrip aboveKeyboard;
     private LinearLayout container;
     private CompositionEditorView spelling;
     private boolean open;
 
-    ImeCompositionEditor(MSIMEInputService service) { s = service; }
+    ImeCompositionEditor(MSIMEInputService service) {
+        s = service;
+        aboveKeyboard = new AboveKeyboardSpellingStrip(service);
+    }
 
     void install(FrameLayout parent) {
+        aboveKeyboard.reset();
         // 只占一行，拼写条在左、「完成」在右；作为覆盖层时不参与候选区测量。
         container = LayoutPolicy.row(s);
         container.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -61,19 +66,33 @@ final class ImeCompositionEditor {
 
     void close() {
         open = false;
+        aboveKeyboard.hide();
         if (container != null) ViewPolicy.hide(container);
     }
 
     /** @param keypad 这次组字所在键盘的组码表（{@link CompositionCaretPolicy#keypad}），读音的字母按它对上按键 */
-    void render(String display, String editing, String keypad, int caret, boolean keyGrid) {
-        if (!s.spellingEditorEnabled || !s.compositionEditable()) close();
-        if (container == null) return;
-        ViewPolicy.setVisible(container, open);
-        if (!open) return;
-        container.setBackgroundColor(Color.parseColor(s.skin.background()));
+    boolean render(String display, String editing, String keypad, int caret, boolean keyGrid, boolean outside) {
+        if (!s.spellingEditorEnabled || !s.compositionEditable()) {
+            close();
+            return false;
+        }
+        if (container == null) return false;
+        if (!outside && !open) {
+            aboveKeyboard.hide();
+            return false;
+        }
         // 读音无法与原始按键对齐时，显示可编辑的按键，不猜测位置。
         if (CompositionCaretPolicy.displayOffset(display, editing, keypad, caret, keyGrid) < 0) display = editing;
-        spelling.update(display, editing, keypad, caret, keyGrid, Color.parseColor(s.skin.keyForeground()),
-            Color.parseColor(s.skin.accent()));
+        int background = Color.parseColor(s.skin.background());
+        int foreground = Color.parseColor(s.skin.keyForeground());
+        int accent = Color.parseColor(s.skin.accent());
+        boolean shownOutside = aboveKeyboard.render(outside, display, editing, keypad, caret, keyGrid,
+            background, foreground, accent);
+        ViewPolicy.setVisible(container, open && !shownOutside);
+        if (open && !shownOutside) {
+            container.setBackgroundColor(background);
+            spelling.update(display, editing, keypad, caret, keyGrid, foreground, accent);
+        }
+        return shownOutside;
     }
 }

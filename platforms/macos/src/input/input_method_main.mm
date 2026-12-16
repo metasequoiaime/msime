@@ -16,6 +16,7 @@
 #import "../core/UpdateController.h"
 #import "../core/NativeSettingsLauncher.h"
 #import "../dictionary/NativeSettingsDictionaryLifecycle.h"
+#import "../backend/account/LearningSyncRuntimeOptions.h"
 #import "MSIMEClientSession.h"
 #import "../candidate/CandidateSkin.h"
 #import "../voice/VoiceAudioMuter.h"

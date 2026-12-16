@@ -1,4 +1,6 @@
+import app.msime.android.AppEdition;
 import app.msime.android.ChineseSymbolFaces;
+import app.msime.android.InputSchemeTraits;
 import app.msime.android.KeyFaceLayout;
 import app.msime.android.KeyFaceRole;
 import app.msime.android.KeyFaceSlot;
@@ -24,13 +26,20 @@ public final class KeyboardMiniatureFacesSmoke {
 
     private static List<KeyboardMiniature.Key> keys(KeyLayoutStylesPolicy.Kind kind, int touchLayout, TouchKeyStyle.Row style,
             Map<String, String> hints, boolean hintsShown, int engineScheme) {
+        return keys(kind, touchLayout, style, hints, hintsShown, KeyboardScheme.QUANPIN, engineScheme, engineScheme, false);
+    }
+
+    private static List<KeyboardMiniature.Key> keys(KeyLayoutStylesPolicy.Kind kind, int touchLayout, TouchKeyStyle.Row style,
+            Map<String, String> hints, boolean hintsShown, KeyboardScheme selected, int engineScheme, int shuangpinHintScheme,
+            boolean alternatePinyinHints) {
         List<List<KeyLayoutStylesPolicy.Key>> rows = KeyLayoutStylesPolicy.keyboard(kind, style, false, false);
         KeyboardMiniatureLayout.Plan plan = KeyboardMiniatureLayout.plan(kind, false, false, rows, METRICS);
-        KeyFaceLayout layout = new KeyFaceLayout(touchLayout, true, NineKeyCompositionActionPolicy.SEPARATE, true,
-            ChineseSymbolFaces.Marks.DEFAULT, false, List.of(KeyboardScheme.QUANPIN), List.of(), false);
+        KeyFaceLayout layout = new KeyFaceLayout(touchLayout, true, NineKeyCompositionActionPolicy.SEPARATE,
+            alternatePinyinHints, true, ChineseSymbolFaces.Marks.DEFAULT, false, List.of(selected), List.of(), false,
+            java.util.Map.of());
         KeyboardMiniatureFaces.Settings settings = new KeyboardMiniatureFaces.Settings(layout,
-            KeyboardMiniatureFaces.idle(KeyboardScheme.QUANPIN, engineScheme), style, true, true, ChineseSymbolFaces.Marks.DEFAULT,
-            hints, hintsShown, engineScheme, false);
+            KeyboardMiniatureFaces.idle(selected, engineScheme), style, true, true, ChineseSymbolFaces.Marks.DEFAULT,
+            hints, hintsShown, shuangpinHintScheme, false);
         return KeyboardMiniatureFaces.keys(plan, false, settings);
     }
 
@@ -68,6 +77,38 @@ public final class KeyboardMiniatureFacesSmoke {
             TouchKeyStyle.Row.STANDARD, Map.of("U", "sh / u"), true, 1);
         check(find(xiaohe, KeyFaceRole.LETTERS, "U").bottomHint().equals("sh / u"), "Shuangpin hint under U");
         check(find(twentySix, KeyFaceRole.LETTERS, "U").bottomHint().isEmpty(), "No hint on full pinyin");
+
+        // 粤语双拼缩略图：底部仍画粤语双拼提示，但按真实引擎方案（CANTONESE）判断可选标点布局，不启用拼音可选标点布局。
+        KeyboardMiniatureFaces.SchemeProfile cantonese = KeyboardMiniatureFaces.SchemeProfile.resolve(
+            KeyboardScheme.CANTONESE_SHUANGPIN, AppEdition.FULL, "");
+        check(cantonese.engineScheme() == InputSchemeTraits.CANTONESE, "粤语双拼保留真实引擎方案");
+        check(cantonese.shuangpinHintScheme() == InputSchemeTraits.SHUANGPIN, "粤语双拼底部提示复用双拼方案");
+        check(!cantonese.alternatePinyinHints(true, KeyboardLayout.STANDARD_TOUCH_LAYOUT),
+            "粤语双拼缩略图不启用拼音可选标点布局");
+        List<KeyboardMiniature.Key> cantoneseKeys = keys(KeyLayoutStylesPolicy.Kind.TWENTY_SIX,
+            KeyboardLayout.STANDARD_TOUCH_LAYOUT, TouchKeyStyle.Row.STANDARD, Map.of("U", "gw / i"), true,
+            KeyboardScheme.CANTONESE_SHUANGPIN, cantonese.engineScheme(), cantonese.shuangpinHintScheme(),
+            cantonese.alternatePinyinHints(true, KeyboardLayout.STANDARD_TOUCH_LAYOUT));
+        check(find(cantoneseKeys, KeyFaceRole.LETTERS, "A").face().corner().equals("@")
+            && find(cantoneseKeys, KeyFaceRole.LETTERS, "S").face().corner().equals("#")
+            && find(cantoneseKeys, KeyFaceRole.LETTERS, "D").face().corner().equals("¥"),
+            "粤语双拼缩略图角标保持 @ # ¥，与真键盘一致");
+        check(find(cantoneseKeys, KeyFaceRole.LETTERS, "U").bottomHint().equals("gw / i"),
+            "粤语双拼缩略图保留底部双拼提示");
+
+        // 普通话双拼缩略图开启可选标点布局时画 ~ ！ @。
+        KeyboardMiniatureFaces.SchemeProfile xiaoheScheme = KeyboardMiniatureFaces.SchemeProfile.resolve(
+            KeyboardScheme.XIAOHE, AppEdition.FULL, "");
+        check(xiaoheScheme.alternatePinyinHints(true, KeyboardLayout.STANDARD_TOUCH_LAYOUT),
+            "双拼缩略图启用拼音可选标点布局");
+        List<KeyboardMiniature.Key> xiaoheAlt = keys(KeyLayoutStylesPolicy.Kind.TWENTY_SIX,
+            KeyboardLayout.STANDARD_TOUCH_LAYOUT, TouchKeyStyle.Row.STANDARD, Map.of("U", "sh / u"), true,
+            KeyboardScheme.XIAOHE, xiaoheScheme.engineScheme(), xiaoheScheme.shuangpinHintScheme(),
+            xiaoheScheme.alternatePinyinHints(true, KeyboardLayout.STANDARD_TOUCH_LAYOUT));
+        check(find(xiaoheAlt, KeyFaceRole.LETTERS, "A").face().corner().equals("~")
+            && find(xiaoheAlt, KeyFaceRole.LETTERS, "S").face().corner().equals("！")
+            && find(xiaoheAlt, KeyFaceRole.LETTERS, "D").face().corner().equals("@"),
+            "双拼缩略图角标按可选标点布局绘制");
 
         // 九键：网格右上角 1–9，右列的 ！ 印 0。
         List<KeyboardMiniature.Key> nine = keys(KeyLayoutStylesPolicy.Kind.NINE, KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT,

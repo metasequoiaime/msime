@@ -18,8 +18,8 @@ use crate::ime::online_batch::{
     replace_cached_online_candidate_batch, replace_online_candidate_batch,
 };
 use crate::lattice::decode::{
-    decode_pinned, BeamPrefixCache, BeamResume, BigramMemo, PinnedSpan, SentenceNgramTables,
-    SENTENCE_PATHS,
+    decode_constrained_sentences, decode_pinned, BeamPrefixCache, BeamResume, BigramMemo,
+    PinnedSpan, SentenceNgramTables, SENTENCE_PATHS,
 };
 use crate::lattice::merge::{
     decode_lattice, decode_lattice_borrowed, merge_decoded, merge_decoded_borrowed,
@@ -61,9 +61,9 @@ use super::series::{
     append_unique_words, defer_pooled_sentences, fold_reading, has_corrected_cut,
     lead_literal_abbreviation_phrases, mark_autocorrect_candidates, merge_alternative_rows,
     merge_alternative_segmentations, merge_series_by_coverage, resolve_series_query,
-    series_cache_key, SeriesResolution, ALTERNATIVE_SEGMENTATION_CANDIDATE_LIMIT,
-    AUTOCORRECT_CUT_KBEST, LONGER_PHRASE_EXTRA_SYLLABLES, LONGER_PHRASE_LIMIT,
-    MAX_SYLLABLES_FOR_MULTIPLE_SEGMENTATIONS,
+    series_cache_key, trailing_er_abbreviation, SeriesResolution,
+    ALTERNATIVE_SEGMENTATION_CANDIDATE_LIMIT, AUTOCORRECT_CUT_KBEST, LONGER_PHRASE_EXTRA_SYLLABLES,
+    LONGER_PHRASE_LIMIT, MAX_SYLLABLES_FOR_MULTIPLE_SEGMENTATIONS,
 };
 use super::typo_edges::{collect_typo_edges, EditWindowCache, EDIT_WINDOW_CACHE_CAPACITY};
 
@@ -777,6 +777,47 @@ impl QuanpinDictionary {
         cached_lattice_span(&self.database, &mut self.lattice_span_cache, span, limit)
     }
 
+    pub(crate) fn grid_sentence_enabled(&self) -> bool {
+        self.sentence_association.word_lattice
+    }
+
+    /// 组码已限定音节和其中的辅助码时，先筛词边再解码，避免同音高频词提前挤掉匹配字。
+    pub(crate) fn constrained_grid_sentences(
+        &mut self,
+        syllables: &[String],
+        reading: &str,
+        accepts: impl Fn(usize, &str) -> bool,
+    ) -> Vec<WordItem> {
+        self.validate_row_caches();
+        let personal = self.personal.model();
+        let mut options = self.sentence_tables.options(self.sentence_alternatives);
+        options.personal = Some(&*personal);
+        options.bigram_memo = Some(&self.bigram_memo);
+        let database = &self.database;
+        let span_cache = &mut self.lattice_span_cache;
+        let mut lookup =
+            |span: &[String]| cached_lattice_span(database, span_cache, span, UNLIMITED_ROWS);
+        let mut paths = decode_constrained_sentences(syllables, &mut lookup, &options, accepts);
+        if options.emit > 0 {
+            paths.truncate(options.emit);
+        }
+        paths
+            .into_iter()
+            .map(|path| {
+                let mut row = WordItem::new(
+                    reading,
+                    path.sentence,
+                    (path.log_prob * 1000.0) as i64,
+                    CandidateSource::Generated,
+                    path.key,
+                );
+                row.sentence_association = true;
+                row.sentence_words = path.words;
+                row
+            })
+            .collect()
+    }
+
     /// 整句改字的重新转换：与整句候选同一套词网格、n 元表和个人模型，钉住的段原样保留（`decode_pinned`）。
     pub fn convert_pinned(&mut self, syllables: &[String], pins: &[PinnedSpan]) -> Vec<PinnedSpan> {
         self.validate_row_caches();
@@ -1135,6 +1176,11 @@ impl QuanpinDictionary {
                 append_unique_words(&mut result, rows);
             }
         }
+        if let Some(abbreviation) =
+            trailing_er_abbreviation(&segments).filter(|_| is_literal_segmentation(raw, &segments))
+        {
+            self.merge_tail_abbreviation(&mut result, &abbreviation);
+        }
         let (cached, projected) = match cold {
             ColdRows::Transfer => {
                 let cached = result.clone();
@@ -1180,6 +1226,20 @@ impl QuanpinDictionary {
             self.remember_personal_scored_key(slot);
         }
         projected
+    }
+
+    /// 补查末字的简拼读法，首页仍留给完整字面读法及其原候选。
+    fn merge_tail_abbreviation(&self, result: &mut Vec<WordItem>, segments: &[String]) {
+        let rows = self.database.query_segments_keyed_flat(
+            segments,
+            ALTERNATIVE_SEGMENTATION_CANDIDATE_LIMIT,
+            QuerySource::Quanpin,
+        );
+        let original_count = result.len();
+        append_unique_words(result, matched_items(rows, &join_segments(segments)));
+        let extra_count = result.len() - original_count;
+        let seat = self.first_page_rows.get().min(original_count);
+        result[seat..].rotate_right(extra_count);
     }
 
     /// 完整词继续按词频合并，字面备选另外补齐前缀和整句，不能叠加一层纠错。

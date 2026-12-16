@@ -5733,6 +5733,56 @@ fn next_word_prediction_space_and_digits_pick_like_ordinary_candidates() {
 }
 
 #[test]
+fn next_word_prediction_space_opt_out_dismisses_and_passes_space_to_the_editor() {
+    for action in [
+        Action::SelectHighlighted,
+        Action::Character {
+            value: b' ',
+            shift: false,
+        },
+    ] {
+        let (_directory, mut runtime) = prediction_runtime();
+        let id = runtime.view().candidates[0].id;
+        runtime.set_prediction_space_selects(false);
+        let transition = runtime.dispatch(action).unwrap();
+        assert!(!transition.handled && transition.commit.is_none());
+        assert!(!transition.view.prediction && transition.view.candidates.is_empty());
+        assert!(matches!(
+            runtime.dispatch(Action::Select(id)),
+            Err(RuntimeError::StaleCandidate)
+        ));
+        for &value in b"chi" {
+            runtime
+                .dispatch(Action::Character {
+                    value,
+                    shift: false,
+                })
+                .unwrap();
+        }
+        let selected = runtime.dispatch(Action::SelectHighlighted).unwrap();
+        assert_eq!(selected.commit.as_deref(), Some("吃"));
+    }
+}
+
+#[test]
+fn next_word_prediction_space_opt_out_keeps_tap_and_digit_selection() {
+    for tap in [false, true] {
+        let (_directory, mut runtime) = prediction_runtime();
+        runtime.set_prediction_space_selects(false);
+        let action = if tap {
+            Action::Select(runtime.view().candidates[1].id)
+        } else {
+            Action::Character {
+                value: b'2',
+                shift: false,
+            }
+        };
+        let selected = runtime.dispatch(action).unwrap();
+        assert_eq!(selected.commit.as_deref(), Some("好"));
+    }
+}
+
+#[test]
 fn next_word_prediction_passes_return_and_digits_past_the_page_to_the_editor() {
     for action in [
         Action::Command(Command::CommitRaw),
@@ -11022,6 +11072,7 @@ mod date_time_menu_order;
 mod deferred_scorer;
 mod grid_helpcode;
 mod sentence_pool;
+mod sentence_readings;
 mod sentence_start;
 
 mod settled_async;

@@ -253,6 +253,18 @@
       "value": "Couldn’t save, or settings changed. Try again."
     },
     {
+      "name": "settings_double_space_period",
+      "value": "Double-space period"
+    },
+    {
+      "name": "settings_double_space_period_accessibility_help",
+      "value": "About double-space period: While not composing, tap Space twice quickly to insert a period. Chinese mode inserts 。, and English mode inserts a period and a space. Tapping Space dismisses next-word suggestions."
+    },
+    {
+      "name": "settings_double_space_period_help",
+      "value": "While not composing, tap Space twice quickly to insert a period. Chinese mode inserts 。, and English mode inserts a period and a space. Tapping Space dismisses next-word suggestions."
+    },
+    {
       "name": "settings_letter_widths",
       "value": "14/18-key letter widths"
     },
@@ -290,7 +302,7 @@
     },
     {
       "name": "settings_flick_distance_invalid",
-      "value": "Swipe distance must be an even number from 14 to 48."
+      "value": "Swipe distance must be an even number from 14 to 64."
     },
     {
       "name": "settings_shuangpin_help",
