@@ -2,6 +2,7 @@
 
 #include "Private.h"
 #include "MetasequoiaIMEBaseStructure.h"
+#include <optional>
 
 class CCandidateSessionState
 {
@@ -15,6 +16,8 @@ class CCandidateSessionState
     UINT GetCount() const;
     UINT GetSelection() const;
     bool GetSelectedCandidate(CCandidateListItem *item) const;
+    std::optional<msime::tsf::EngineCandidateIdentity> GetEngineIdentity(UINT row) const;
+    std::optional<UINT> GetCandidateIndexInPage(int position) const;
     // 列表是不是 TIP 宿主会话的真实一页（候选带着宿主会话的身份），而不是没有宿主会话时的最小镜像。与 CCandidateListUIPresenter::_SetText 用同一个判断。
     bool HoldsEnginePage() const;
     void SetScrollInfo(_In_ int nMax, _In_ int nPage);
@@ -30,8 +33,8 @@ class CCandidateSessionState
 
     HRESULT GetPageIndex(UINT *pIndex, _In_ UINT uSize, _Inout_ UINT *puPageCnt);
     HRESULT SetPageIndex(UINT *pIndex, _In_ UINT uPageCnt);
-    HRESULT GetCurrentPage(_Inout_ UINT *pCurrentPage);
-    HRESULT GetCurrentPage(_Inout_ int *pCurrentPage);
+    HRESULT GetCurrentPage(_Inout_ UINT *pCurrentPage) const;
+    HRESULT GetCurrentPage(_Inout_ int *pCurrentPage) const;
 
   private:
     BOOL AdjustPageIndexForSelection();

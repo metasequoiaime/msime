@@ -11,6 +11,7 @@ namespace msime::windows::win7 {
 enum VoicePanelControl {
   voice_panel_start = 500, voice_panel_stop, voice_panel_cancel, voice_panel_result,
   voice_panel_level, voice_panel_status, voice_panel_copy, voice_panel_insert, voice_panel_settings,
+  voice_panel_language_label, voice_panel_language,
 };
 // 只在会话协议边界注入合成识别；实际 HWND、配置、线程和统计仍运行。
 struct VoiceSessionApi {
@@ -24,7 +25,10 @@ public:
   using InsertText = std::function<bool(std::wstring_view)>;
   using CopyText = std::function<bool(HWND, std::wstring_view)>;
   using OpenSettings = std::function<bool()>;
-  explicit VoiceWindow(InsertText insert = {}, CopyText copy = {}, VoiceSessionApi api = {}, OpenSettings settings = {});
+  enum class Surface { Compatibility, Modern };
+  explicit VoiceWindow(InsertText insert = {}, CopyText copy = {}, VoiceSessionApi api = {},
+                       OpenSettings settings = {}, Surface surface = Surface::Compatibility);
+  static int run_modern(HINSTANCE instance, int show);
   ~VoiceWindow();
   VoiceWindow(const VoiceWindow&) = delete;
   VoiceWindow& operator=(const VoiceWindow&) = delete;

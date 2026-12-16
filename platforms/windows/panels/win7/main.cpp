@@ -13,6 +13,7 @@
 #include "VoiceWindow.h"
 #include "PanelRoutes.h"
 #include "../../compat/WindowsDpi.h"
+#include "../../common/CloudClipboardPanelLaunch.h"
 #include "../../common/SurfaceRouteArgument.h"
 
 namespace {
@@ -41,23 +42,38 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
   msime::telemetry::start_flushing();
   msime::windows::compat::process_context(DPI_AWARENESS_CONTEXT_SYSTEM_AWARE);
   if (route == "voice") {
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+    return msime::windows::win7::VoiceWindow::run_modern(instance, show);
+#else
     msime::windows::win7::VoiceWindow window;
     if (!window.create(instance)) return 1;
     return window.run(show);
+#endif
   }
   if (route == "keyboard") {
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+    return msime::windows::win7::KeyboardWindow::run_modern(instance, show);
+#else
     msime::windows::win7::KeyboardWindow window;
     if (!window.create(instance)) return 1;
     return window.run(show);
+#endif
   }
   if (route == "emoji") {
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+    return msime::windows::win7::EmojiWindow::run_modern(instance, show);
+#else
     msime::windows::win7::EmojiWindow window;
     if (!window.create(instance)) return 1;
     return window.run(show);
+#endif
   }
   if (route == "cloud-dictionary") {
     msime::windows::win7::CloudDictionaryWindow window;
-    if (!window.create(instance)) return 1;
+    using Open = msime::windows::win7::CloudDictionaryWindow::OpenResult;
+    const auto opened = window.create(instance);
+    if (opened == Open::Reused) return 0;
+    if (opened == Open::Failed) return 1;
     return window.run(show);
   }
   if (route == "dictionary-sync") {
@@ -66,21 +82,37 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     return window.run(show);
   }
   if (route == "vocabulary") {
-    msime::windows::win7::VocabularyWindow window;
-    if (!window.create(instance)) return 1;
+    using Window = msime::windows::win7::VocabularyWindow;
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+    Window window(Window::Surface::Review);
+#else
+    Window window(Window::Surface::Management);
+#endif
+    const auto opened = window.create(instance);
+    if (opened == Window::OpenResult::Reused) return 0;
+    if (opened == Window::OpenResult::Failed) return 1;
     return window.run(show);
   }
-  if (route == "cloud-clipboard") {
+  if (route == msime::windows::cloud_clipboard_panel_route) {
     msime::windows::win7::CloudClipboardWindow window;
     if (!window.create(instance)) return 1;
     return window.run(show);
   }
   if (route == "clipboard") {
-    msime::windows::win7::ClipboardWindow window;
+    using Window = msime::windows::win7::ClipboardWindow;
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+    Window window({}, {}, {}, Window::Surface::Modern);
+#else
+    Window window;
+#endif
     if (!window.create(instance)) return 1;
     return window.run(show);
   }
+#if defined(MSIME_PANELS_MODERN_WINDOWS) && MSIME_PANELS_MODERN_WINDOWS
+  return msime::windows::win7::HandwritingWindow::run_modern(instance, show);
+#else
   msime::windows::win7::HandwritingWindow window;
   if (!window.create(instance)) return 1;
   return window.run(show);
+#endif
 }

@@ -56,7 +56,7 @@ Check ($marker.Contains("(edition $Edition)")) 'DataDir ownership marker names t
 $declared = if (Test-Path -LiteralPath $declaration) { (Get-Content -LiteralPath $declaration -Raw -Encoding UTF8 | ConvertFrom-Json).edition } else { $null }
 Check ($declared -eq $Edition) "server\edition.json declares $Edition"
 # The three voice runtime libraries are what the Server loads for on-device speech recognition; Build-Client.ps1 stages them for every release package.
-foreach ($name in 'MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe', 'msime-client-settings.exe', 'MSIME.exe', 'msime-client-panels.exe', 'msime-mcp.exe',
+foreach ($name in 'MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe', 'msime-client-settings.exe', 'msime-client-panels.exe', 'msime-mcp.exe',
     'sherpa-onnx-c-api.dll', 'onnxruntime.dll', 'onnxruntime_providers_shared.dll') {
     Check (Test-Path -LiteralPath (Join-Path $pf64 "server\$name") -PathType Leaf) "server\$name installed"
 }
@@ -115,7 +115,7 @@ if ($onArm) {
 }
 # The Server side is native on both: ARM64 programs, host DLL and voice runtime on Windows on Arm (server_exe_arm64), x64 ones elsewhere (msime_setup.iss).
 $serverArchitecture = if ($onArm) { 'arm64' } else { 'x64' }
-foreach ($name in 'MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe', 'msime-client-prepare.exe', 'msime-client-settings.exe', 'MSIME.exe', 'msime-client-panels.exe', 'msime-mcp.exe') {
+foreach ($name in 'MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe', 'msime-client-prepare.exe', 'msime-client-settings.exe', 'msime-client-panels.exe', 'msime-mcp.exe') {
     Check (ImageIs (Join-Path $pf64 "server\$name") $serverArchitecture 'exe') "server\$name is $serverArchitecture"
 }
 foreach ($name in @($identity.host_dll, 'sherpa-onnx-c-api.dll', 'onnxruntime.dll')) {
@@ -174,7 +174,8 @@ Check ($label.Contains('Mandatory Label\Medium Mandatory Level')) 'DataDir carri
 $notices = Join-Path $pf64 'THIRD_PARTY_NOTICES.txt'
 $text = if (Test-Path -LiteralPath $notices) { Get-Content -LiteralPath $notices -Raw -Encoding utf8 } else { '' }
 Check ($text.Contains('Rust crates statically linked into the MSIME host library and binaries')) 'installed notices contain the Rust crate section'
-Check ($text.Contains('npm packages bundled into the MSIME desktop settings frontend')) 'installed notices contain the npm package section'
+Check (-not (Test-Path -LiteralPath (Join-Path $pf64 'server/MSIME.exe'))) '没有安装旧共享面板宿主'
+Check (-not (Test-Path -LiteralPath (Join-Path $pf64 'server/WebView2Loader.dll'))) '没有安装 WebView2 加载器'
 Check (Test-Path -LiteralPath (Join-Path $pf64 'LICENSE.txt') -PathType Leaf) 'LICENSE.txt installed'
 
 # ---- upgrade in place, then move the data directory ----

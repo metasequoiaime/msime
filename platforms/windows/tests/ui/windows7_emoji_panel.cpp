@@ -114,6 +114,39 @@ int main() {
   }
   assert(store.load().snapshot->revision() == initial.snapshot->revision());
   DestroyWindow(host);
+  EmojiWindow modern([&](std::wstring_view text) { ++inserts; received = text; return true; },
+    [&](HWND,std::wstring_view text) { ++copies; received = text; return true; },
+    transport, {}, EmojiWindow::Surface::Modern);
+  assert(modern.create(GetModuleHandleW(nullptr)));
+  const auto modern_host = modern.handle();
+  const auto field = [&](int id) { const auto child = GetDlgItem(modern_host,id); assert(child); return child; };
+  const auto wait_modern = [&] { pump([&] { return IsWindowEnabled(field(emoji_panel_refresh)) != FALSE; }); };
+  wait_modern();
+  assert(SendMessageW(field(emoji_panel_group), CB_GETCURSEL, 0, 0) == 1);
+  const auto activate = [&] {
+    SendMessageW(field(emoji_panel_entries), LB_SETCURSEL, 0, 0);
+    SendMessageW(modern_host, WM_COMMAND, MAKEWPARAM(emoji_panel_entries, LBN_SELCHANGE), 0);
+    assert(IsWindowEnabled(field(emoji_panel_copy)));
+    SendMessageW(modern_host, WM_COMMAND, MAKEWPARAM(emoji_panel_entries, LBN_DBLCLK), 0);
+    wait_modern();
+  };
+  const auto copy_count = copies, insert_count = inserts;
+  activate(); assert(copies == copy_count + 1 && inserts == insert_count);
+  SendMessageW(field(emoji_panel_action), CB_SETCURSEL, 1, 0);
+  activate(); assert(copies == copy_count + 1 && inserts == insert_count + 1);
+  SendMessageW(field(emoji_panel_action), CB_SETCURSEL, 0, 0);
+  SetWindowTextW(field(emoji_panel_search), L"不会匹配的合成查询");
+  SendMessageW(field(emoji_panel_tab), CB_SETCURSEL, 2, 0);
+  SendMessageW(modern_host, WM_COMMAND, MAKEWPARAM(emoji_panel_tab, CBN_SELCHANGE), 0);
+  assert(SendMessageW(field(emoji_panel_action), CB_GETCURSEL, 0, 0) == 1);
+  assert(GetWindowTextLengthW(field(emoji_panel_search)) == 0);
+  assert(SendMessageW(field(emoji_panel_entries), LB_GETCOUNT, 0, 0) == 4);
+  SendMessageW(field(emoji_panel_clipboard), BM_CLICK, 0, 0);
+  const auto history = FindWindowW(L"MSIME.Windows7Clipboard" MSIME_EDITION_NAME_SUFFIX, nullptr);
+  assert(history && GetWindow(history, GW_OWNER) == modern_host);
+  DestroyWindow(modern_host);
+  assert(!IsWindow(history));
+  std::puts("现代表情：最近使用、双击复制与双击输入、同进程剪贴板打开与关闭均通过。");
   // 不注入目录传输时，内置资源缺失也不影响真实插件目录。
   EmojiWindow actual({}, {}, {}, {}); assert(actual.create(GetModuleHandleW(nullptr)));
   const auto real_host = actual.handle(); pump([&] { return IsWindowEnabled(GetDlgItem(real_host,emoji_panel_refresh)) != FALSE; });

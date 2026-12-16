@@ -41,7 +41,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 DEFAULT_REPO = "metasequoiaime/msime"
 TAG_PREFIX = "windows-v"
 WINGET_ID = "Metasequoia.MetasequoiaIME"
-# release-windows.yml 只接受三段数字的版本号，因为 Build-Client.ps1 要把它写进 Tauri 与 Server 的元数据。
+# release-windows.yml 只接受三段数字的版本号，因为 Build-Client.ps1 要把它写进 Server 的元数据。
 VERSION_PATTERN = re.compile(r"^\d+\.\d+\.\d+$")
 SHA256_PATTERN = re.compile(r"^[0-9a-fA-F]{64}$")
 PLACEHOLDER_PATTERN = re.compile(r"@[A-Z0-9_]+@")

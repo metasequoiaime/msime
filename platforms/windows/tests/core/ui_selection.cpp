@@ -38,9 +38,11 @@ void ui_selection_tests(const std::string &options, bool dictionary) {
     require(reply.has_value() && !reply->ui_selection);
     const auto view = focused.view();
     if (!view.at("candidates").empty()) {
-      const auto id = view.at("candidates").at(0).at("id");
+      const auto &candidate = view.at("candidates").at(0);
+      const auto &id = candidate.at("id");
       require(!focused.select_candidate(lease, id.at("session"),
-                                        id.at("generation"), id.at("index"), 0));
+                                        id.at("generation"), id.at("index"), 0,
+                                        candidate_selection(candidate)));
       require(focused.view() == view);
     }
     require(focused.confirm(lease, packet.request_id));
@@ -50,21 +52,29 @@ void ui_selection_tests(const std::string &options, bool dictionary) {
     for (char c : std::string("U4e2d"))
       send(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c, c);
     const auto view = focused.view();
-    const auto id = view.at("candidates").at(0).at("id");
+    const auto &candidate = view.at("candidates").at(0);
+    const auto &id = candidate.at("id");
+    const auto selection = candidate_selection(candidate);
     const auto session = id.at("session").get<uint64_t>();
     const auto generation = id.at("generation").get<uint64_t>();
     const auto index = id.at("index").get<size_t>();
     auto stale_lease = lease;
     ++stale_lease.epoch;
-    require(!focused.select_candidate(stale_lease, session, generation, index, 0));
-    require(!focused.select_candidate(lease, session + 1, generation, index, 0));
-    require(!focused.select_candidate(lease, session, generation + 1, index, 0));
+    require(!focused.select_candidate(stale_lease, session, generation, index, 0, selection));
+    require(!focused.select_candidate(lease, session + 1, generation, index, 0, selection));
+    require(!focused.select_candidate(lease, session, generation + 1, index, 0, selection));
     require(!focused.select_candidate(lease, session, generation,
-                                      std::numeric_limits<size_t>::max(), 0));
+                                      std::numeric_limits<size_t>::max(), 0, selection));
     // 没有打开释义页时，带着释义页编号的点击来自一张已经不在的页。
-    require(!focused.select_candidate(lease, session, generation, index, 1));
-    require(focused.view() == view);
-    auto pending = focused.select_candidate(lease, session, generation, index, 0);
+    require(!focused.select_candidate(lease, session, generation, index, 1, selection));
+    auto stale = selection;
+    stale.text = "synthetic-wrong-candidate";
+    require(!focused.select_candidate(lease, session, generation, index, 0, stale));
+    stale = selection;
+    stale.source = static_cast<uint8_t>(selection.source + 1);
+    require(!focused.select_candidate(lease, session, generation, index, 0, stale));
+    require(focused.view() == view && !focused.pending(lease));
+    auto pending = focused.select_candidate(lease, session, generation, index, 0, selection);
     require(pending && pending->ui_selection && !pending->encoded);
     require(pending->source.request_id == 0 &&
             pending->source.transition.at("commit") == "中");
@@ -72,7 +82,7 @@ void ui_selection_tests(const std::string &options, bool dictionary) {
             ui_complete_selection("中")->worker);
     const auto selected = focused.view();
     rejected([&] { send('A', 'a'); });
-    require(!focused.select_candidate(lease, session, generation, index, 0));
+    require(!focused.select_candidate(lease, session, generation, index, 0, selection));
     rejected([&] { focused.confirm(lease, 0); });
     rejected([&] { focused.confirm_ui(lease, previous_receipt); });
     require(focused.view() == selected &&
@@ -84,22 +94,24 @@ void ui_selection_tests(const std::string &options, bool dictionary) {
   for (size_t round = 0; dictionary && round < 2; ++round) {
     for (char c : std::string("nihao"))
       send(c - 'a' + 'A', c);
-    std::optional<nlohmann::json> id;
+    std::optional<nlohmann::json> candidate;
     for (size_t page = 0; page < 100; ++page) {
       const auto view = focused.view();
-      for (const auto &candidate : view.at("candidates"))
-        if (candidate.at("text") == "你")
-          id = candidate.at("id");
-      if (id)
+      for (const auto &row : view.at("candidates"))
+        if (row.at("text") == "你")
+          candidate = row;
+      if (candidate)
         break;
       if (view.at("page").get<size_t>() + 1 >=
           view.at("page_count").get<size_t>())
         break;
       send(0x22, 0, ReplyPath::NextPage);
     }
-    require(id.has_value());
+    require(candidate.has_value());
+    const auto &id = candidate->at("id");
+    const auto selection = candidate_selection(*candidate);
     const auto partial = focused.select_candidate(
-        lease, id->at("session"), id->at("generation"), id->at("index"), 0);
+        lease, id.at("session"), id.at("generation"), id.at("index"), 0, selection);
     require(partial && partial->ui_selection->before_trigger &&
             partial->next_prefix == "你");
     rejected([&] { focused.cancel_composition(lease); });
@@ -114,22 +126,24 @@ void ui_selection_tests(const std::string &options, bool dictionary) {
       require(gate.with_active(lease, [] {}) &&
               focused.view().at("editing_text") == "" &&
               focused.view().at("candidates").empty());
-      require(!focused.select_candidate(lease, id->at("session"),
-                                        id->at("generation"), id->at("index"), 0));
+      require(!focused.select_candidate(lease, id.at("session"),
+                                        id.at("generation"), id.at("index"), 0, selection));
       for (char c : std::string("U4e2d"))
         send(c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c, c);
-      const auto fresh = focused.view().at("candidates").at(0).at("id");
-      const auto selected = focused.select_candidate(
-          lease, fresh.at("session"), fresh.at("generation"), fresh.at("index"), 0);
+      const auto fresh = focused.view().at("candidates").at(0);
+      const auto &fresh_id = fresh.at("id");
+      const auto selected = focused.select_candidate(lease, fresh_id.at("session"),
+          fresh_id.at("generation"), fresh_id.at("index"), 0, candidate_selection(fresh));
       require(selected && selected->ui_selection->worker ==
                               ui_complete_selection("中")->worker);
       require(focused.confirm_ui(
           lease, selected->source.transition.at("view").at("generation")));
       continue;
     }
-    const auto next = focused.view().at("candidates").at(0).at("id");
-    const auto final = focused.select_candidate(
-        lease, next.at("session"), next.at("generation"), next.at("index"), 0);
+    const auto next = focused.view().at("candidates").at(0);
+    const auto &next_id = next.at("id");
+    const auto final = focused.select_candidate(lease, next_id.at("session"),
+        next_id.at("generation"), next_id.at("index"), 0, candidate_selection(next));
     require(final && !final->ui_selection->before_trigger &&
             final->next_prefix.empty());
     require(final->ui_selection->worker ==

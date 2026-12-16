@@ -14,43 +14,69 @@ public:
   enum Id {
     books = 2300, refresh_button, summary, daily, session_limit, save_settings,
     import_book, remove_book, reset_progress, start_review, card, reveal, known, unknown, notice,
+    speak, remove_word,
   };
   struct Command {
     bool handled = false, file = false;
     std::optional<Json> request;
     std::wstring confirmation;
   };
+  enum class Surface { Management, Review };
+  explicit VocabularyForm(Surface surface = Surface::Management) : surface_(surface) {}
   int create(const std::function<HWND(const wchar_t*, const wchar_t*, DWORD, int, int, int)>& row) {
+    constexpr int spacing = 12;
     int top = 0;
     const auto add = [&](int id, const wchar_t* type, const wchar_t* title, DWORD style, int height = 28) {
       auto control = row(type, title, style, id, top, height);
       if (id >= 0) controls_[id] = control;
-      top += (std::wstring_view(type) == WC_COMBOBOXW ? 28 : height) + 12;
+      top += (std::wstring_view(type) == WC_COMBOBOXW ? 28 : height) + spacing;
     };
-    add(-1, L"STATIC", L"背单词：导入自己的词表或使用已安装的单词本插件，复习进度保存在本机。", SS_LEFT, 56);
-    add(books, WC_COMBOBOXW, L"词书", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, 300);
-    add(refresh_button, L"BUTTON", L"刷新词书与进度", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(summary, L"STATIC", L"", SS_LEFT, 64);
-    add(-1, L"STATIC", L"每日新词数量", SS_LEFT);
-    add(daily, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL | ES_NUMBER);
-    add(-1, L"STATIC", L"每次复习最多出题数量", SS_LEFT);
-    add(session_limit, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL | ES_NUMBER);
-    SendMessageW(get(daily), EM_SETLIMITTEXT, 10, 0); SendMessageW(get(session_limit), EM_SETLIMITTEXT, 10, 0);
-    add(save_settings, L"BUTTON", L"保存复习设置", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(import_book, L"BUTTON", L"导入词表（CSV / TXT）…", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(-1, L"STATIC", L"每行填写单词和释义，可带音标；文本支持 UTF-8、UTF-16、GB18030，文件最多 1 MiB。插件词书在插件页卸载。", SS_LEFT, 60);
-    add(remove_book, L"BUTTON", L"删除所选词书…", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(reset_progress, L"BUTTON", L"清空全部复习进度…", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(start_review, L"BUTTON", L"开始复习", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(card, L"EDIT", L"", WS_BORDER | ES_READONLY | ES_MULTILINE | WS_VSCROLL, 180);
-    add(reveal, L"BUTTON", L"显示释义", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(known, L"BUTTON", L"认识", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(unknown, L"BUTTON", L"不认识", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(notice, L"STATIC", L"", SS_LEFT, 96);
+    if (review_only()) add(summary, L"STATIC", L"", SS_LEFT, 32);
+    else {
+      add(-1, L"STATIC", L"背单词：导入自己的词表或使用已安装的单词本插件，复习进度保存在本机。", SS_LEFT, 56);
+      add(books, WC_COMBOBOXW, L"词书", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, 300);
+      add(refresh_button, L"BUTTON", L"刷新词书与进度", WS_TABSTOP | BS_PUSHBUTTON, 32);
+      add(summary, L"STATIC", L"", SS_LEFT, 64);
+      add(-1, L"STATIC", L"每日新词数量", SS_LEFT);
+      add(daily, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL | ES_NUMBER);
+      add(-1, L"STATIC", L"每次复习最多出题数量", SS_LEFT);
+      add(session_limit, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL | ES_NUMBER);
+      SendMessageW(get(daily), EM_SETLIMITTEXT, 10, 0); SendMessageW(get(session_limit), EM_SETLIMITTEXT, 10, 0);
+      add(save_settings, L"BUTTON", L"保存复习设置", WS_TABSTOP | BS_PUSHBUTTON, 32);
+      add(import_book, L"BUTTON", L"导入词表（CSV / TXT）…", WS_TABSTOP | BS_PUSHBUTTON, 32);
+      add(-1, L"STATIC", L"每行填写单词和释义，可带音标；文本支持 UTF-8、UTF-16、GB18030，文件最多 1 MiB。插件词书在插件页卸载。", SS_LEFT, 60);
+      add(remove_book, L"BUTTON", L"删除所选词书…", WS_TABSTOP | BS_PUSHBUTTON, 32);
+      add(reset_progress, L"BUTTON", L"清空全部复习进度…", WS_TABSTOP | BS_PUSHBUTTON, 32);
+      add(start_review, L"BUTTON", L"开始复习", WS_TABSTOP | BS_PUSHBUTTON, 32);
+    }
+    const DWORD card_style = WS_BORDER | ES_READONLY | ES_MULTILINE | WS_VSCROLL;
+    const DWORD action_style = WS_TABSTOP | BS_PUSHBUTTON;
+    if (review_only()) {
+      add(card, L"EDIT", L"", card_style | ES_CENTER, 148);
+      add(reveal, L"BUTTON", L"显示释义", action_style, 32);
+      add(speak, L"BUTTON", L"朗读", action_style, 32);
+      constexpr int answer_height = 32;
+      const int answer_top = top;
+      add(unknown, L"BUTTON", L"不认识", action_style, answer_height);
+      top = answer_top;
+      add(known, L"BUTTON", L"认识", action_style, answer_height);
+      add(remove_word, L"BUTTON", L"移出生词本", action_style, 32);
+      add(notice, L"STATIC", L"", SS_LEFT, 44);
+    } else {
+      add(card, L"EDIT", L"", card_style, 180);
+      add(reveal, L"BUTTON", L"显示释义", action_style, 32);
+      add(known, L"BUTTON", L"认识", action_style, 32);
+      add(unknown, L"BUTTON", L"不认识", action_style, 32);
+      add(notice, L"STATIC", L"", SS_LEFT, 96);
+    }
     return top;
   }
   static Json load_request() { return Json{{"operation", "load"}}; }
   void enable(bool enabled) { enabled_ = enabled; update(); }
+  const std::string& read_aloud_text() const { return speech_text_; }
+  uint64_t card_revision() const { return card_revision_; }
+  void set_speaking(bool speaking) { speaking_ = speaking; update_speech_button(); }
+  void set_speech_error(const wchar_t* error) { SetWindowTextW(get(notice), error); }
   Command command(WPARAM event) {
     const int id = LOWORD(event), notification = HIWORD(event);
     if (!controls_.count(id)) return {};
@@ -84,11 +110,15 @@ public:
       }
       reviewing_ = true; revealed_ = false; show_card(); update();
     } else if (id == reveal) { revealed_ = true; show_card(); update(); }
+    else if (id == remove_word && current_card())
+      result.request = Json{{"operation", "remove_personal_word"}, {"word", current_card()->at("word")}};
     else if ((id == known || id == unknown) && current_card())
       result.request = Json{{"operation", "answer"}, {"wordbook", status_->at("settings").at("wordbook")}, {"word", current_card()->at("word")}, {"known", id == known}};
     return result;
   }
   void completed(const Json& response, std::string_view operation = "load") {
+    ++card_revision_;
+    speech_text_.clear();
     const auto value = theme_data::value(response);
     if (!value || !valid(*value)) {
       ready_ = false; reviewing_ = false; SetWindowTextW(get(card), L"");
@@ -97,7 +127,25 @@ public:
           error == "vocabulary_encoding" ? L"词表编码无法读取，请使用 UTF-8、UTF-16 或 GB18030。" : L"读取或保存背单词进度失败，请刷新后重试。已有进度不会自动清空。"); update(); return;
     }
     status_ = *value; ready_ = true; revealed_ = false;
-    if (operation != "answer" && operation != "load") reviewing_ = false;
+    if (review_only()) reviewing_ = true;
+    else if (operation != "answer" && operation != "load") reviewing_ = false;
+    if (review_only()) {
+      if (const auto* current = current_card()) {
+        const auto text = theme_data::value(theme_data::call(msime_client_read_aloud_text,
+            {{"candidate", current->at("word")}}));
+        if (text && text->is_string()) speech_text_ = text->get<std::string>();
+      }
+    } else {
+      populate_books();
+    }
+    const auto metrics = L"今日待复习：" + control_text::wide(status_->at("due").dump()) + L"　已完成：" +
+        control_text::wide(status_->at("answeredToday").dump()) + L"　未开始：" + control_text::wide(status_->at("remaining").dump());
+    SetWindowTextW(get(summary), metrics.c_str());
+    SetWindowTextW(get(notice), L""); show_card(); update();
+  }
+private:
+  bool review_only() const { return surface_ == Surface::Review; }
+  void populate_books() {
     SendMessageW(get(books), CB_RESETCONTENT, 0, 0);
     const auto& settings = status_->at("settings");
     int index = 0;
@@ -107,14 +155,9 @@ public:
       if (book.at("id") == settings.at("wordbook")) SendMessageW(get(books), CB_SETCURSEL, index, 0);
       ++index;
     }
-    const auto metrics = L"今日待复习：" + control_text::wide(status_->at("due").dump()) + L"　已完成：" +
-        control_text::wide(status_->at("answeredToday").dump()) + L"　未开始：" + control_text::wide(status_->at("remaining").dump());
-    SetWindowTextW(get(summary), metrics.c_str());
     SetWindowTextW(get(daily), control_text::wide(settings.at("newPerDay").dump()).c_str());
     SetWindowTextW(get(session_limit), control_text::wide(settings.at("sessionLimit").dump()).c_str());
-    SetWindowTextW(get(notice), L""); show_card(); update();
   }
-private:
   static bool count(const Json& value, const char* key) {
     return value.contains(key) && (value.at(key).is_number_unsigned() || (value.at(key).is_number_integer() && value.at(key).get<int64_t>() >= 0));
   }
@@ -156,11 +199,38 @@ private:
       text = control_text::wide(current->at("word").get<std::string>());
       text += L"\r\n" + control_text::wide(current->at("phonetic").get<std::string>());
       if (revealed_) text += L"\r\n\r\n" + control_text::wide(current->at("meaning").get<std::string>());
-    } else if (reviewing_) text = L"本次复习已完成。";
+    } else if (reviewing_) {
+      const bool no_book = review_only() && status_->at("settings").at("wordbook") == "";
+      text = no_book ? L"请先在设置中选择词书。" : L"本次复习已完成。";
+    }
     SetWindowTextW(get(card), text.c_str());
+  }
+  void update_speech_button() {
+    if (const auto button = get(speak)) {
+      ShowWindow(button, speech_text_.empty() ? SW_HIDE : SW_SHOWNA);
+      EnableWindow(button, enabled_ && !speaking_ && !speech_text_.empty());
+    }
+  }
+  bool reviewing_personal_book() const {
+    if (!current_card()) return false;
+    for (const auto& book : status_->at("wordbooks")) {
+      if (book.at("id") == status_->at("settings").at("wordbook"))
+        return book.contains("personal") && book.at("personal") == true;
+    }
+    return false;
   }
   void update() {
     for (const auto& control : controls_) EnableWindow(control.second, enabled_);
+    if (review_only()) {
+      const auto current = current_card();
+      EnableWindow(get(reveal), enabled_ && current && !revealed_);
+      for (const int id : {known, unknown}) EnableWindow(get(id), enabled_ && current);
+      const bool personal = reviewing_personal_book();
+      ShowWindow(get(remove_word), personal ? SW_SHOWNA : SW_HIDE);
+      EnableWindow(get(remove_word), enabled_ && personal);
+      update_speech_button();
+      return;
+    }
     const auto selected = selected_book();
     for (const int id : {books, daily, session_limit, save_settings, reset_progress}) EnableWindow(get(id), enabled_ && ready_);
     EnableWindow(get(remove_book), enabled_ && selected && selected->at("builtin") == false && !selected->value("pack", false));
@@ -171,6 +241,9 @@ private:
   }
   std::map<int, HWND> controls_;
   std::optional<Json> status_;
-  bool enabled_ = false, ready_ = false, reviewing_ = false, revealed_ = false;
+  const Surface surface_;
+  std::string speech_text_;
+  uint64_t card_revision_ = 0;
+  bool enabled_ = false, ready_ = false, reviewing_ = false, revealed_ = false, speaking_ = false;
 };
 } // namespace msime::settings::win7

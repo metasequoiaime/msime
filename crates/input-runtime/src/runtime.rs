@@ -1956,6 +1956,22 @@ impl<E: InputEngine> Runtime<E> {
         self.visible_len().saturating_sub(start).min(self.page_size)
     }
 
+    /// 读取当前代已发布的一个候选，不放出引擎暂扣的尾部。
+    pub fn published_candidate(
+        &self,
+        generation: u64,
+        index: usize,
+        current_page_only: bool,
+    ) -> Option<Candidate> {
+        if generation != self.generation || index >= self.visible_len() {
+            return None;
+        }
+        if current_page_only && index / self.page_size != self.highlighted / self.page_size {
+            return None;
+        }
+        Some(self.candidate(index, self.cached.candidates.get(index)?))
+    }
+
     /// The Engine scheme ordinal of the applied state, without materializing a [`View`].
     pub fn scheme(&self) -> u8 {
         self.cached.scheme

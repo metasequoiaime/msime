@@ -1,4 +1,5 @@
 #pragma once
+#include "CandidateSelection.h"
 #include <nlohmann/json.hpp>
 
 namespace msime::windows {
@@ -13,10 +14,12 @@ inline nlohmann::json candidate_continuation_state(const nlohmann::json &view) {
             {"conversion_focus_end", view.value("conversion_focus_end", std::size_t{})},
             {"phrase_prefix", view.value("phrase_prefix", std::string{})}};
 }
-inline std::string candidate_continuation_request(const nlohmann::json &before, const std::string &candidate,
+inline std::string candidate_continuation_request(const nlohmann::json &before,
+                                                   const CandidateSelection &selection,
                                                    const nlohmann::json &after) {
     return nlohmann::json{{"version", 1}, {"before", candidate_continuation_state(before)},
-                          {"candidate", candidate}, {"after", candidate_continuation_state(after)}}
+                          {"candidate", selection.text}, {"source", selection.source},
+                          {"after", candidate_continuation_state(after)}}
         .dump(-1, ' ', true);
 }
 } // namespace msime::windows
