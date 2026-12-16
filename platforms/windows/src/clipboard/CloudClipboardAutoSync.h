@@ -13,7 +13,7 @@ namespace msime::windows {
 // Server 常驻期间同步系统剪贴板；网络和端到端加密仍由 Host API 负责。
 class CloudClipboardAutoSync final {
 public:
-  explicit CloudClipboardAutoSync(std::filesystem::path directory);
+  CloudClipboardAutoSync(const std::filesystem::path &preferences, const std::filesystem::path &account);
   ~CloudClipboardAutoSync();
   CloudClipboardAutoSync(const CloudClipboardAutoSync &) = delete;
 
@@ -24,7 +24,8 @@ private:
   std::string current_binding();
   bool request(const std::string &action, const std::string &binding, std::string *result);
 
-  std::filesystem::path directory_;
+  const std::string preferences_;
+  const std::string account_;
   std::mutex mutex_;
   std::condition_variable wake_;
   std::thread worker_;
