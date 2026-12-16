@@ -160,9 +160,11 @@ public:
       traditional = latest_->traditional_output;
       variant = latest_->traditional_variant;
     }
-    if (traditional)
-      for (auto &item : items)
-        item.text = candidate_output(item.text, true, item.source, variant);
+    for (auto &item : items) {
+      item.original_text = item.text;
+      if (traditional)
+        item.text = candidate_output(item.original_text, true, item.source, variant);
+    }
     auto shared = std::make_shared<const std::vector<ExpandedCandidate>>(std::move(items));
     std::lock_guard lock(mutex_);
     // 换算期间切换了简繁：这份文字已经不对，等下一次取。

@@ -71,7 +71,8 @@ int main() {
   {
     msime::windows::win7::CloudDictionaryWindow window([&](HWND host, bool) { ++picks; SendMessageW(host, WM_TIMER, 1, 0); return selected_file; },
       [&](HWND host, const wchar_t*, const wchar_t*) { ++confirmations; SendMessageW(host, WM_TIMER, 1, 0); return allow; }, services);
-    assert(window.create(GetModuleHandleW(nullptr)));
+    using Open = msime::windows::win7::CloudDictionaryWindow::OpenResult;
+    assert(window.create(GetModuleHandleW(nullptr)) == Open::Created);
     const auto host = window.handle(), body = GetDlgItem(host, msime::windows::win7::cloud_dictionary_panel_body);
     const auto control = [&](int id) { const auto result = GetDlgItem(body, id); assert(result); return result; };
     const auto wait = [&] { pump([&] { return IsWindowEnabled(control(Form::query)); }); }; wait();
@@ -81,6 +82,15 @@ int main() {
     const auto edit = [&](int id, const wchar_t* text) { assert(SetWindowTextW(control(id), text)); };
     assert(SendMessageW(control(Form::items), LB_GETCOUNT, 0, 0) == 1);
     assert(text(Form::word) == "合成🙂" && store.load().snapshot->revision() == initial.snapshot->revision());
+    ShowWindow(host, SW_SHOW);
+    ShowWindow(host, SW_MINIMIZE);
+    pump([&] { return IsIconic(host); });
+    {
+      msime::windows::win7::CloudDictionaryWindow duplicate;
+      assert(duplicate.create(GetModuleHandleW(nullptr)) == Open::Reused);
+      assert(!duplicate.handle());
+      pump([&] { return !IsIconic(host) && IsWindowVisible(host); });
+    }
     click(Form::next); assert(last().at("offset") == 100); click(Form::previous); assert(last().at("offset") == 0);
     click(Form::new_entry); edit(Form::code, L"hao"); edit(Form::word, L"合成新增🙂"); click(Form::save);
     assert(last().at("operation") == "add" && last().at("word") == "合成新增🙂");

@@ -41,6 +41,10 @@ struct MONITORINFO { unsigned long cbSize; RECT rcMonitor{}, rcWork{}; };
 constexpr int GA_ROOT = 1, MONITOR_DEFAULTTONEAREST = 2, VK_CAPITAL = 20, WM_ApplyCapsLockEdge = 33;
 bool postOk = true, posted = false, toggle = false;
 int conversions = 0;
+bool checkedSelection = false;
+std::uint64_t namedpipeFocus = 9;
+bool SupportsCheckedUiLessSelection() { return checkedSelection; }
+std::uint64_t GetNamedpipeFocusToken() { return namedpipeFocus; }
 bool PostMessage(HWND, int message, int, int) { assert(message == WM_ApplyCapsLockEdge); posted = true; return postOk; }
 int GetKeyState(int key) { assert(key == VK_CAPITAL); return toggle ? 1 : 0; }
 HWND GetAncestor(HWND window, int) { return window; }
@@ -92,6 +96,7 @@ public:
  struct State { int clears = 0; void Clear() { ++clears; } } _candidateState;
  std::wstring _lastUiLessCandidatePage;
  std::uint64_t _lastUiLessGeneration = 0;
+ std::uint64_t _serverUiLessPage = 0, _serverUiLessFocus = 0;
  std::wstring page;
  int selected = 0;
  void _ApplyUiLessCandidatePage(const std::wstring& text, int selection) { page = text; selected = selection; }
@@ -154,6 +159,7 @@ int main() {
  assert(presenter.page == L"你,拟");
  assert(presenter._ApplyUiLessPayload(FanyImeUiLessPage::Parse(L"ni\t旧协议\t0")));
  assert(presenter.page == L"旧协议" && presenter._lastUiLessGeneration == 42);
+ assert(presenter._serverUiLessPage == 0 && presenter._serverUiLessFocus == 0);
  presenter._lastUiLessCandidatePage = L"旧协议";
  presenter._ClearList();
  assert(presenter._candidateState.clears == 1 && presenter._lastUiLessCandidatePage.empty());
@@ -165,7 +171,14 @@ int main() {
  assert(!presenter._ApplyUiLessPayload(FanyImeUiLessPage::Parse(L"ni\tServer页\t0\t43")));
  assert(presenter.page == L"旧协议" && presenter._lastUiLessGeneration == 42);
  service.engine.host.ready = false;
+ checkedSelection = true;
  assert(presenter._ApplyUiLessPayload(FanyImeUiLessPage::Parse(L"ni\tServer页\t0\t43")));
+ assert(presenter._serverUiLessPage == 43 && presenter._serverUiLessFocus == 9);
+ namedpipeFocus = 10;
+ assert(!presenter._ApplyUiLessPayload(FanyImeUiLessPage::Parse(L"ni\t旧页\t0\t42")));
+ assert(presenter._serverUiLessPage == 43 && presenter._serverUiLessFocus == 9);
+ assert(presenter._ApplyUiLessPayload(FanyImeUiLessPage::Parse(L"ni\t新焦点\t0\t44")));
+ assert(presenter._serverUiLessPage == 44 && presenter._serverUiLessFocus == 10);
  CMetasequoiaIME ime;
  // 原生 TSF 在切换前询问，IMM 在切换后询问且不调用 OnKeyDown；两者最终状态相同。
  for (bool imm : {false, true}) {

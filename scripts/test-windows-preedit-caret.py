@@ -61,7 +61,8 @@ int MultiByteToWideChar(int, int, const char *text, int length, wchar_t *out, in
 
 namespace Global {
 std::atomic<int> InputModeScheme{msime::windows::scheme::Quanpin};
-bool IsUiLessMode() { return false; }
+bool uiLess = false;
+bool IsUiLessMode() { return uiLess; }
 enum class DataFromServerMsgType { TransportUnavailable, UiLessComposition, Preedit };
 }
 namespace GlobalIme { std::wstring word_for_creating_word, pending_create_word_preedit; }
@@ -100,10 +101,11 @@ template<class T> struct CMetasequoiaImeArray {
 struct CCandidateListItem { bool _EngineHighlighted = false; };
 struct Presenter {
     void _ApplyUiLessPayload(const FanyImeUiLessPage::Payload &) {}
-    void _ClearList() {}
+    unsigned clearCount = 0, notifyCount = 0;
+    void _ClearList() { ++clearCount; }
     void _SetText(CMetasequoiaImeArray<CCandidateListItem> *, BOOL) {}
     void _SetSelection(int) {}
-    void _NotifyUiLessHost() {}
+    void _NotifyUiLessHost() { ++notifyCount; }
 };
 
 msime::tsf::EngineResult currentResult;
@@ -210,7 +212,7 @@ struct CMetasequoiaIME {
     }
     HRESULT _CreateAndStartCandidate(CCompositionProcessorEngine *, TfEditCookie, ITfContext *) { std::abort(); }
     void _DeleteCandidateList(BOOL, ITfContext *) { std::abort(); }
-    HRESULT _HandleCompositionInputWorker(CCompositionProcessorEngine *, TfEditCookie, ITfContext *, uint64_t);
+    HRESULT _HandleCompositionInputWorker(CCompositionProcessorEngine *, TfEditCookie, ITfContext *, uint64_t, bool);
     HRESULT _MoveCompositionCaretToHost(TfEditCookie, ITfContext *, const msime::tsf::EngineResult &);
 };
 
@@ -232,6 +234,7 @@ struct Fixture {
         currentResult = {};
         parseOK = true;
         Global::InputModeScheme = msime::windows::scheme::Quanpin;
+        Global::uiLess = false;
         GlobalSettings::style = GlobalSettings::TsfPreeditStyle::Raw;
         GlobalIme::word_for_creating_word.clear();
         GlobalIme::pending_create_word_preedit.clear();
@@ -241,14 +244,31 @@ struct Fixture {
         currentResult.view.preedit = text;
         currentResult.view.caret = caret;
     }
-    HRESULT render(uint64_t request = 0) {
+    HRESULT render(uint64_t request = 0, bool preserveUiLessPage = false) {
         engine.host.reads = 0;
-        const auto result = ime._HandleCompositionInputWorker(&engine, 1, &context, request);
+        const auto result = ime._HandleCompositionInputWorker(&engine, 1, &context, request, preserveUiLessPage);
         check(!engine.host.active || engine.host.reads == 1, "one authoritative host view per render");
         return result;
     }
 };
 int main() {
+    // 部分选词回执等待编辑锁时，剩余候选页可以先抵达；更新前缀不能清空已发布的剩余候选。
+    for (const bool preserve : {false, true}) {
+        Fixture f;
+        Presenter presenter;
+        f.ime._pCandidateListUIPresenter = &presenter;
+        Global::uiLess = true;
+        f.engine.host.active = false;
+        f.engine.legacy = L"shi";
+        f.engine.caret = f.engine.legacy.size();
+        GlobalIme::word_for_creating_word = L"我";
+        check(f.render(FANY_IME_NO_REQUEST_ID, preserve) == S_OK &&
+                  f.context.document == L"4M我shi" && f.context.selection == 6,
+              "partial selection keeps the selected phrase in preedit");
+        check(presenter.clearCount == (preserve ? 0u : 1u) &&
+                  presenter.notifyCount == (preserve ? 1u : 0u),
+              "checked partial selection preserves the worker candidate page");
+    }
     // 已提交英文后立即逐键续打；旧缓冲为空或仍残留另一段原文都不能决定新选区。
     for (const auto &stale : {std::wstring{}, std::wstring(L"stale")}) {
         Fixture f;

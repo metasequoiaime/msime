@@ -62,12 +62,23 @@ public:
     {
         if (!target_ || !panel || !IsWindow(target_) || text.empty() || text.size() > 4000)
             return false;
+        return FocusFromPanel(panel) && Insert(text, panel, extraInfo);
+    }
+
+    HWND FocusFromPanel(HWND panel) const
+    {
+        if (!target_ || !panel || !IsWindow(target_) || SameRoot(target_, panel))
+            return nullptr;
         const HWND foreground = GetForegroundWindow();
         if (foreground && SameRoot(foreground, panel)) {
             if (!SetForegroundWindow(target_))
-                return false;
+                return nullptr;
+            // 跨进程激活是异步的。等目标线程处理激活之后再核对前台，超时则不发送。
+            DWORD_PTR ignored = 0;
+            if (!SendMessageTimeoutW(target_, WM_NULL, 0, 0, SMTO_BLOCK | SMTO_ABORTIFHUNG | SMTO_ERRORONEXIT, 150, &ignored))
+                return nullptr;
         }
-        return Insert(text, panel, extraInfo);
+        return GetForegroundWindow() == target_ ? target_ : nullptr;
     }
 
     bool valid() const noexcept { return target_ != nullptr; }

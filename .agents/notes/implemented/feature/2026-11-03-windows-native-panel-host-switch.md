@@ -2,6 +2,8 @@
 
 Status: implemented
 
+[云剪贴板](../architecture/2026-12-14-windows-native-cloud-clipboard.md)、[云词库](../architecture/2026-12-15-windows-native-cloud-dictionary.md)、[背单词](../architecture/2026-12-15-windows-native-vocabulary.md)、[手写](../architecture/2026-12-15-windows-native-handwriting.md)、[语音](../architecture/2026-12-15-windows-native-voice.md)和[屏幕键盘](../architecture/2026-12-15-windows-native-keyboard.md)沿用本篇的原生宿主打包方案，分别设置默认入口。
+
 ## Problem
 
 [全部界面改为原生](../../proposed/architecture/2026-11-03-all-native-ui.md)定下 Win10/11 的面板改用 `panels/win7` 那套原生宿主，与 Win7 共用一份实现。在那之前，现代包里表情、手写、屏幕键盘、语音、云剪贴板、云词库和背单词 7 个面板路由只能拉起 Tauri/WebView2 的 `MSIME.exe`：原生宿主只在 `MSIME_WINDOWS7_CLIENT` 的 Win7 产品构建里编成 `msime-client-panels-win7.exe`，现代构建既不编它也不打包它，`ShellSurfaces.h` 的 `shell_executable_names` 在现代分支对面板只返回 `MSIME.exe`。要逐个面板换成原生、在真机上对比两种宿主，先得让现代包里同时有这两个程序，并且能在不重编的情况下切换，而缺省行为一点不变。
@@ -43,6 +45,8 @@ Status: implemented
 - **开关打开但原生宿主缺失时退回 `MSIME.exe`。** 包不全时用户仍能打开面板。不选，理由见上面「切换开关」：测试机上要的是确定性，缺失应当显示为不可用而不是换一个宿主。
 
 ## Consequences
+
+路由迁移完成后，开关与共享宿主已移除。现行构建和升级规则见 [Windows 原生安装包](../architecture/2026-12-15-windows-without-webview2.md)。
 
 - 收益：现代安装包同时带两个面板宿主，维护者在测试机上 `setx MSIME_WINDOWS_PANEL_HOST native` 并注销重登即可整体切到原生面板，删掉变量即恢复，不用重编也不用换包；之后每个面板的原生化 PR 只改面板本身，不再碰构建、打包和签名。
 - 收益：同一份源码在 CI 里按两个变体各编一遍、各跑一遍面板 CTest，Win7 改动弄坏现代变体（或反过来）会在 PR 上暴露。

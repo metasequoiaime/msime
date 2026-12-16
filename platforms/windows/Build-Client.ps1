@@ -1,4 +1,4 @@
-# Run from a Windows MSVC build environment with the MSVC ARM64 and ARM64EC build tools and prebuilt native dependency prefixes. Unless -RustOutputs names the Rust half already built by Build-RustOutputs.ps1, it builds that first, which also needs the x64, x86 and ARM64 Rust MSVC targets, pnpm and clang on PATH (ring builds its ARM64 assembly with it). With -Arm64Dependencies it also builds the native ARM64 Server, watchdog, prepare tool, WinUI settings window and panel host that the installer puts on Windows on Arm instead of the x64 ones. This script never signs or installs.
+# 在具备 ARM64 和 ARM64EC 工具与原生依赖前缀的 MSVC 环境运行。提供 -RustOutputs 时复用已有 Rust 产物，否则需要对应的 Rust MSVC 目标和可供 ring 使用的 clang。提供 -Arm64Dependencies 时另编译原生 ARM64 Server、看门狗、准备程序、设置和面板。此入口只负责构建。
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$X64Dependencies,
@@ -62,7 +62,7 @@ $buildRoot = Join-Path $RepoRoot "target/windows-$Edition"
 foreach ($relative in @('Cargo.toml', 'crates/engine/Cargo.toml',
                          'platforms/windows/CMakeLists.txt', 'platforms/windows/tsf/CMakeLists.txt',
                          'platforms/windows/settings/MSIME.Settings.vcxproj',
-                         'apps/desktop/package.json', 'scripts/fetch_voice_runtime.py')) {
+                         'platforms/windows/panels/win7/CMakeLists.txt', 'scripts/fetch_voice_runtime.py')) {
     if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot $relative) -PathType Leaf)) {
         throw "Missing Client build source: $relative"
     }
@@ -155,13 +155,11 @@ try {
                     Remove-Item -LiteralPath $destination -Force
                 }
             }
-            # The Rust outputs: the MCP server and the shared Tauri panel shell, each with its PDB under the name the package wants.
+            # MCP 服务与符号文件一起收进 Server 的输出目录。
             Invoke-ClientBuild cmake (@('-E', 'copy_if_different') +
-                @('msime-mcp.exe', 'msime-mcp.pdb', 'MSIME.exe', 'MSIME.pdb' | ForEach-Object { Join-Path $release $_ }) + @($bin))
+                @('msime-mcp.exe', 'msime-mcp.pdb' | ForEach-Object { Join-Path $release $_ }) + @($bin))
 
-            # Windows settings are a native WinUI 3 app. Keep the shared Tauri
-            # shell below for the emoji/handwriting/keyboard panels, but do not
-            # use it as the settings product anymore.
+            # WinUI 3 设置窗口使用自带运行时的构建，与原生面板一起装进 Server 目录。
             $settingsProject = Join-Path $RepoRoot 'platforms/windows/settings/MSIME.Settings.vcxproj'
             $settingsIntermediate = Join-Path $output 'settings-obj'
             # -restore rather than /t:Restore,Build: restore writes obj\*.nuget.g.targets, where the CppWinRT and Windows App SDK build logic lives, and only a separate evaluation after it imports them. In one evaluation the build skips header generation, which only a previously restored obj directory hides.
@@ -178,7 +176,7 @@ try {
             if (-not (Test-Path -LiteralPath $settingsPdb -PathType Leaf)) {
                 throw "Expected one WinUI settings PDB output: $settingsPdb"
             }
-            # 原生面板宿主：与 Win7 包的 msime-client-panels-win7.exe 同一份 panels/win7 源码，这里以 MSIME_PANELS_MODERN_WINDOWS 编成 msime-client-panels.exe，连同 PDB 放在 Server 旁边。MSIME_WINDOWS_PANEL_HOST=native 时托盘、悬浮工具栏和设置窗口改由它打开面板，缺省仍是上面的 MSIME.exe。它和设置窗口链接同一个宿主导入库，不是 full 的版本是上面按版本改名生成的那份；不编它的测试。
+            # 现代面板由 panels/win7 的同源代码构建。它与设置窗口链接同一份普通宿主导入库。
             $panels = Join-Path $output 'panels'
             $panelConfigure = @('-S', (Join-Path $RepoRoot 'platforms/windows/panels/win7'), '-B', $panels,
                 '-G', $Generator, '-A', $platform,
@@ -263,7 +261,7 @@ try {
         Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $arm64Release 'msime_host_api.dll'), (Join-Path $arm64ServerBin $hostDll))
         Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $arm64Release 'msime_host_api.pdb'), (Join-Path $arm64ServerBin 'msime_host_api.pdb'))
         Invoke-ClientBuild cmake (@('-E', 'copy_if_different') +
-            @('msime-mcp.exe', 'msime-mcp.pdb', 'MSIME.exe', 'MSIME.pdb' | ForEach-Object { Join-Path $arm64Release $_ }) + @($arm64ServerBin))
+            @('msime-mcp.exe', 'msime-mcp.pdb' | ForEach-Object { Join-Path $arm64Release $_ }) + @($arm64ServerBin))
         $settingsVersion = if ($TargetVersion -ne '') { @("/p:MsimeVersion=$TargetVersion") } else { @() }
         Invoke-ClientBuild msbuild (@((Join-Path $RepoRoot 'platforms/windows/settings/MSIME.Settings.vcxproj'), '-restore', '/t:Build',
             '/p:Configuration=RelWithDebInfo', '/p:Platform=ARM64',
@@ -306,7 +304,7 @@ try {
             }
             foreach ($exe in @('MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe',
                 'msime-client-prepare.exe', 'msime-mcp.exe',
-                'msime-client-settings.exe', 'MSIME.exe', 'msime-client-panels.exe')) {
+                'msime-client-settings.exe', 'msime-client-panels.exe')) {
                 & (Join-Path $PSScriptRoot 'Test-PortableExecutable.ps1') -LiteralPath (Join-Path $bin $exe) -Architecture x64 -Kind exe
             }
         }
@@ -324,7 +322,7 @@ try {
         }
         foreach ($exe in @('MetasequoiaImeServer.exe', 'MetasequoiaImeWatchdog.exe',
             'msime-client-prepare.exe', 'msime-mcp.exe',
-            'msime-client-settings.exe', 'MSIME.exe', 'msime-client-panels.exe')) {
+            'msime-client-settings.exe', 'msime-client-panels.exe')) {
             & (Join-Path $PSScriptRoot 'Test-PortableExecutable.ps1') -LiteralPath (Join-Path $arm64ServerBin $exe) -Architecture arm64 -Kind exe
         }
     }

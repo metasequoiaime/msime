@@ -4353,6 +4353,15 @@ int main(int argc, char **argv) {
     page->candidate(0).select(&ic);
     require(ic.committed == oldCommit, "stale page must not commit");
     require(key(FcitxKey_Page_Up), "return to first page");
+    const auto originalRow = state->view_.at("candidates").at(0);
+    for (const auto &change : {Json{{"text", "合成错词"}}, Json{{"source", 18}}, Json{{"source", nullptr}}}) {
+      auto mismatchedRow = originalRow;
+      mismatchedRow.update(change);
+      FcitxCandidate mismatched(&engine.factory_, mismatchedRow, false, false, {});
+      mismatched.select(&ic);
+      require(ic.committed == oldCommit && state->view_.at("candidates").at(0) == originalRow,
+              "文字或来源不符的点选不应上屏或修改候选");
+    }
     bool selected = false;
     for (int pages = 0; pages < 100 && !selected; ++pages) {
       page = ic.inputPanel().candidateList();
@@ -4462,8 +4471,12 @@ int main(int argc, char **argv) {
       require(state->enterTranslationCandidates("一; 二; 三; 四; 五") && state->translationCandidatesActive() &&
                   candidatePage() == 0 && state->view_.value("page_count", size_t{0}) == 3,
               "translation senses open on a three-page overlay");
+      const auto firstSenses = ic.inputPanel().candidateList();
       require(key(FcitxKey_Tab) && state->translationCandidatesActive() && state->translation_page_ == 1 && candidatePage() == 1,
               "Tab pages the translation senses forward");
+      firstSenses->candidate(0).select(&ic);
+      require(ic.committed == beforeTab && state->translationCandidatesActive() && candidatePage() == 1,
+              "旧释义页的点选不应上屏");
       require(state->translation_saved_view_.value("page", size_t{1}) == 0,
               "Tab leaves the Engine's own candidate page alone");
       require(keyWith(FcitxKey_Tab, shiftState) && state->translationCandidatesActive() && state->translation_page_ == 0,
