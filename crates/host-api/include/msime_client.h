@@ -121,14 +121,14 @@ char *msime_client_cloud_clipboard_webdav_probe(const uint8_t *request, size_t l
 /* 「我的词条」经用户的 WebDAV 网盘同步（协议和网盘上的布局见 docs/dictionary-webdav-sync.md）。同步的是「我的词条」列表里的词和它们的删除，身份是（词库类别、编码、词），权重、候选顺序、主词库和集合元数据都不同步；网盘只见到密文，密钥来自词库自己的密钥串（云剪贴板端到端加密协议的另一个实例，放在网盘的 msime-dictionary/keyring/ 下），新设备要由已获准的设备批准，与云剪贴板分开批准。request 是 length 字节（最多 2 MiB）的 UTF-8 JSON {options: 宿主传给 msime_client_create 的 HostOptions 文档（要有绝对路径的 preferences_directory，Engine 的词库路径也从它来）, directory: 放本机同步状态的绝对路径目录, device_name: 可选，登记设备时给其他设备看的名称, create_identity: 可选，见下文, action}。网盘的地址、账号和应用密码从偏好的 dictionary_sync_webdav 读（规则与 cloud_clipboard_webdav 相同；应用密码在凭据清单里，整组不随设置导出、不进账号设置同步和 MCP，诊断里换成 <redacted>），没有配置时 error 是 dictionary_sync_not_configured。directory 在同一台设备上的输入法、设置应用和面板之间要相同（否则会登记成几台设备），里面有 dictionary-sync-state（同步状态，含词条明文，只放应用私有目录、不备份不导出）、cloud-clipboard-relay-keystore（词库密钥串，与云剪贴板的那份不是同一个文件）、cloud-clipboard-webdav-state（密钥串的日志缓存）和锁文件 dictionary-sync.lock、cloud-clipboard-relay.lock；整次同步持有前一把，密钥串的操作在里面再持有后一把。action 是下面之一：{operation:"run", trigger: "local_change"|"opened"|"periodic"|"manual", confirm_deletions?: bool, restore_deletions?: bool} 跑一次同步：local_change 在用户改词之后马上调（设置页、导入、MCP、候选栏删除之后），记录本机改动，通常不联网、按防抖稍后发送；但发送已经到期时（本机改动从第一处没发出去的算起已满 10 分钟，即一直在改、一分钟的防抖总被推迟时的上限，并且离上一次发送已满 5 分钟），这一次就联网拉取并发送，所以它也要当作联网的调用（工作线程、需要用户授权的平台要先授权）；opened 是打开设置应用或词库页；periodic 是宿主按上一次给的 next_check_ms 定时再调；manual 是用户点「立即同步」，不受防抖和间隔限制。是否联网由 Rust 按额度决定（每台设备每 30 分钟一共最多 60 个请求，其中自动同步自己发的最多 40 个；manual，以及本机还没加入共享词库时不论哪个触发的那一轮，是用户的操作，只占 60 个的总数，见 docs/dictionary-webdav-sync.md 的「请求量」）。Value 是 {network, next_check_ms, status, report?|error?}：next_check_ms 是宿主下一次该在多少毫秒后用 periodic 再调；report 是 {captured, received_events, applied, deferred, published_ops, pending_key, compacted, rejoined}，deferred 为真表示输入法正占着词库、远端改动这一轮没写进去（不联网的重试由 next_check_ms 安排）；同步失败时没有 report，error 是下面的错误码之一，status 照样给出。confirm_deletions 和 restore_deletions 是用户对被挡下的大批删除（status.held_deletions）的选择：同步删除，或者从网盘把这些词写回本机。{operation:"status"} 不联网的概况 status：{device_id, code, approved, joined, words, pending_upload, pending_apply, held_deletions, clock_skew, last_success_ms, last_error, budget_wait_until}，device_id 和 code 是本机在词库密钥串里的编号和核对码，还没用过网盘时为 null；budget_wait_until 是自动同步因请求额度在等时什么时候继续（Unix 毫秒，本机额度不够一轮或被限流之后都算，没在等时为 null），期间 local_change、opened、periodic 不联网、改词照常记下，宿主据此显示「额度用完，将于某时继续同步」，manual 不受它限制。{operation:"devices"}、{operation:"approve"|"reject", device_id} 是词库密钥串的设备管理，结果形状与云剪贴板的 devices 相同 {enabled,status,device_id,code,devices:[{device_id,name,created_at,approved,current,code}]}；device_id 是 32 位小写十六进制。{operation:"remove", device_id} 移除一台设备并换钥（其他设备要重新批准），随后同步一次、把共享词库用新密钥重写，Value 是 {devices, run}，run 与 run 动作的 Value 相同；{operation:"reset"} 换一把只给本机的新密钥，同样答 {devices, run}；{operation:"restart"} 以本机为准重新开始（持有旧密钥的设备都不在了时由用户选择，其他设备的词随后合并进来，不删词），Value 是 status。{operation:"probe", url, username, password, trust_remote?: bool} 是保存 dictionary_sync_webdav 之前的「测试连接」，用设置页里还没保存的草稿，不读 options 里的偏好（options 照样要给）：与云剪贴板的测试连接相同的几项网盘行为，探测目录建在 msime-dictionary/keyring/ 下、测完删掉；通过时 Value 是 {}，默认不改本机同步状态、待发改动或防回退记录。只有用户明确确认恢复、传 trust_remote:true 时，才让 directory 里的本机状态从网盘现状重新开始（忘掉同步位置和待发改动，下一次按第一次加入，本机的词全部保留，但未上传删除可能重新合并回来）；这是用户自己清理过网盘文件夹之后、本机报 dictionary_sync_rollback 时的恢复办法。action 不合法时 error 是 invalid_dictionary_sync，不联网。其余错误码：dictionary_sync_unauthorized（网盘拒绝了账号或应用密码）、dictionary_sync_unavailable（连不上、超时或网盘答得不对）、dictionary_sync_rate_limited（网盘一直限流或本机额度用完）、dictionary_sync_too_large（响应超过上限）、dictionary_sync_rollback（网盘上的日志比本机读过的旧或被删改过）、dictionary_sync_unsupported（网盘上的格式是更新的版本，或测试连接不合格）、dictionary_sync_corrupt（日志被写坏了）、dictionary_sync_storage（本机状态读写失败），以及密钥串驱动给的码（例如 not_found、clipboard_key_conflict）。写本机词库一次一批（最多 128 项），每批之前取 Engine 的独占维护权、写完就放，从不跨网络请求持有；拿不到时 Linux、macOS、Windows 在 manual、opened、remove、reset、restart 时请输入法让出词库（50 毫秒间隔、2500 毫秒预算、租约 30 秒，写完这一轮就撤），其余情况和移动端直接留到下一次。除 status 外都会阻塞联网：放在工作线程上调用，不要在输入线程上等它。可选 create_identity 为 false 时只用 directory 里已有的、绑定这个网盘地址和账号的词库密钥串（与云剪贴板入口的同名字段相同）：一个安装只有一个设备身份，只由设置应用在第一次配置时生成。本机还没有时 run 答 {network: false, error: "clipboard_identity_missing", ...}（不建 directory、不记录本机改动、不联网），devices、approve、reject、remove、reset、restart 的 error 是 clipboard_identity_missing，同样不生成身份、不登记、不联网；status 和 probe 照常。不给或为 true 时与以前相同，第一次联网时生成并登记。给与设置应用共用同一个 directory 的输入法进程、键盘扩展用。 */
 char *msime_client_dictionary_sync(const uint8_t *request, size_t length);
 /* 设置与可移植主题的独立 WebDAV 同步。request 是最多 64 KiB 的 UTF-8 JSON：
- * {preferences_directory: 绝对路径, config?: {url, username, password}, device_name?: 字符串,
- *  create_identity?: bool, action: {operation, ...}}。
+ * {preferences_directory: 绝对路径, sync_state_root?: 私有目录绝对路径,
+ *  config?: {url, username, password}, device_name?: 字符串, create_identity?: bool, action: {operation, ...}}。
  * 省略 config 时读取本机 settings_sync_webdav，未配置返回 settings_sync_not_configured。
  * configuration 返回 {revision, configured, url, username, password_saved}，不含应用密码；
  * configure 携带 expected_revision 并保存请求的 config，三项全空表示停止，旧修订返回 conflict。
  * configure 的 keep_password 默认 false，显式为 true 时只允许密码留空且地址、账号与已存连接一致。
- * 状态、密钥和锁存于 preferences_directory/settings-sync。
- * create_identity 默认 false，只有用户首次配置时由设置应用显式传 true。
+ * 状态、密钥和锁存于 sync_state_root/settings-sync，省略时用 preferences_directory/settings-sync。
+ * create_identity 默认 false，只有用户首次登记时由设置应用显式传 true。
  * configuration、configure、status、schedule_status 不联网、不生成身份；调用均在工作线程执行。
  * run 返回 {revision, uploaded, downloaded, conflicts: [字段名]}；有冲突时保留双方，不自动覆盖。
  * scheduled 携带 trigger: local_change|opened|periodic|manual，返回 {network, report, next_check_ms, status}；
@@ -139,10 +139,10 @@ char *msime_client_dictionary_sync(const uint8_t *request, size_t length);
  * settings_sync_log_full 以及 WebDAV/设备批准错误码。布局、限制和未实现范围见 docs/settings-webdav-sync.md。
  */
 char *msime_client_settings_sync(const uint8_t *request, size_t length);
-/* 后台设置同步：最多 64 KiB 的 {preferences_directory: 绝对路径}，返回 {}。
+/* 后台设置同步：最多 64 KiB 的 {preferences_directory: 绝对路径, sync_state_root?: 私有目录绝对路径}，返回 {}。
  * 调用线程不读文件或联网；后台每 5 秒检查本机修订，保存后用 local_change 报告，
  * 其余轮次按共享 next_check_ms 调 periodic。只用已登记身份，不配置、不配对、不上传默认安装。
- * 同一目录重复启动无动作；换目录时旧轮次未结束返回 settings_sync_busy。
+ * 偏好与同步状态目录都相同时重复启动无动作；换目录时旧轮次未结束返回 settings_sync_busy。
  * stop 返回线程是否已退出；超时后仍可再次等待，UINT32_MAX 等待当前轮次结束。 */
 char *msime_client_settings_sync_start(const uint8_t *request, size_t length);
 bool msime_client_settings_sync_stop(uint32_t timeout_ms);
@@ -973,7 +973,7 @@ char *msime_client_set_nine_key_mode(uint64_t session, bool enabled);
 /* 切换引擎的组码网格：0 关闭，1 九键（同 msime_client_set_nine_key_mode），2 当前全拼、双拼或五笔方案的 14 键（QWERTY 上相邻两个字母一个键，L、M 单独一键），3 九键双拼（表按已应用的 nine_key_shuangpin_profile 取），4 十八键全拼，5 十八键双拼（Q WE RT Y U IO P / A SD FG H JK L / Z XC V BN M）。只在组字结束后调用；14 键只给全拼、双拼或五笔，九键双拼和网格 4 只给全拼，网格 5 只给双拼。对其他方案开启、在组字中切换都会被拒绝，其他取值报错，会话不变。返回值中的 View 反映结果。
  * View.key_grid 是权威状态："none"、"nine_key"、"fourteen_key"、"eighteen_key" 或 "nine_key_shuangpin"；两种十八键均为 "eighteen_key"，按 scheme 区分。View.nine_key 只在九键下为真。Android 和 iOS 双拼会话在创建和重建时按 touch_shuangpin_layout 选择 26、14 或 18 键，五笔会话按 touch_wubi_layout 选择 26 或 14 键（鸿蒙的五笔 14 键由宿主自己调用本函数开启网格 2），touch_keyboard_layout 为 eighteen_key 的全拼会话在这两个宿主上开启网格 4；其他宿主创建会话时不据这两个 18 键偏好开网格（鸿蒙的全拼 18 键由宿主自己按偏好调用本函数开启网格 4）。字母双拼网格从已应用的 shuangpin_profile 及自定义表派生，分号与 L 共键。五笔 14 键不经九宫格会话：组码由五笔方案按组展开码表，没有拼音选择、单字和笔画筛选，nine_key_spellings 为空，nine_key_reading 是首选编码的前几位（同 preedit），候选按五笔照常选择；View.key_grid 仍是 "fourteen_key"，按 scheme 区分。其余几种网格共用 View.nine_key_spellings、nine_key_reading、nine_key_single_character、nine_key_strokes，以及 msime_client_choose_nine_key_spelling 和 msime_client_set_nine_key_filter；字母网格的分词键照九键送 '\''。字母网格下数字不是输入，照常是选词键。九键双拼的数字从 msime_client_character 进来（方案用到的数字，可以有 1 和 0），和九键一样不当选词键，没有英文九键；创建和重建会话时 touch_keyboard_layout 为 nine_key_shuangpin 的全拼会话自动开启它。View.grid_composing 说这次组字是不是在网格里打的（九宫格会话或五笔 14 键在组字）：网格开着时硬件键盘的字母照样走 26 键，这时它为假，没有组字时也为假。宿主要按当前组字实际走哪种退格、哪种编辑来画（例如光标隔着读音行里的显示分隔画在哪一侧）时看它，不看 View.key_grid。 */
 char *msime_client_set_key_grid(uint64_t session, uint8_t grid);
-/* 字母网格的一键：letter 是这一组里的任一小写字母，引擎归成这一组，宿主约定送当前网格各组的首字母。14 键和 18 键的全拼与双拼另接受 A-Z，表示同一网格里的精确小写字母（五笔 14 键不接受）；editing_text 保留大写标记用于编辑和恢复，它不是 Shift 或英文字母上屏。返回与 msime_client_character 相同的输入响应。不在 14 或 18 键下、方案不支持当前网格、在本地模式或专用英文里、26 键正在组字、或 letter 不在上述范围（双拼另接受分号）时 handled=false，会话不变。
+/* 网格字母键：全拼九键从此入口只接收 A-Z 精确字母，点按数字继续走 msime_client_character。14 键和 18 键的点按 letter 是这一组里的任一小写字母，引擎归成这一组。14 键和 18 键的全拼与双拼也接受 A-Z，表示同一网格里的精确小写字母（五笔 14 键不接受）；editing_text 保留大写标记用于编辑和恢复，它不是 Shift 或英文字母上屏。返回与 msime_client_character 相同的输入响应。不在受支持的网格下、方案不支持当前网格、在本地模式或专用英文里、26 键正在组字、或 letter 不在上述范围（双拼另接受分号）时 handled=false，会话不变。
  * 五笔 14 键最多四码：四码之后的一键先把首选顶上屏，再开始下一组编码，组码里没有 z，所以 z 通配、z 拼音反查和混输拼音都不作用于它；四码唯一时与 26 键一样按偏好自动上屏。
  * 硬件键盘的字母照常经 msime_client_character 走当前方案的 26 键：字母网格组字进行中它们 handled=false，同九键。 */
 char *msime_client_grid_key(uint64_t session, uint8_t letter);
@@ -1095,6 +1095,8 @@ char *msime_client_set_nine_key_filter(uint64_t session, bool single_character,
 /* 请求可选 bilingual 布尔值（缺省 false）：开启时同笔提供全拼和英文完整词候选。
  * View.requires_candidate_selection 为 true 时，组字等待用户明确选词；缺省 false。
  * 宿主确认键可发送 MSIME_COMMIT_CANDIDATE 选择高亮项，不能发送原文提交或结束组字代替选词。 */
+/* 粤语双拼宿主附加 "semicolon":[x,y]，坐标与 keys 一致。会话须已选择粤语双拼。
+ * 这一笔按粤语双拼码表写入组字，不得同时启用 bilingual。 */
 char *msime_client_glide(uint64_t session, const uint8_t *request, size_t length);
 enum MsimeCandidateEdge { MSIME_FIRST_HAN = 0, MSIME_LAST_HAN = 1 };
 /* Engine selects one Han character and clears composition on success.

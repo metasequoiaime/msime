@@ -266,6 +266,7 @@ impl Edition {
             )),
             "pinyin" => Some(include_str!("../../../resources/editions/pinyin.lock.json")),
             "wubi" => Some(include_str!("../../../resources/editions/wubi.lock.json")),
+            "zhuyin" => Some(include_str!("../../../resources/editions/zhuyin.lock.json")),
             "japanese" => Some(include_str!(
                 "../../../resources/editions/japanese.lock.json"
             )),
@@ -316,9 +317,9 @@ impl Edition {
                 InputScheme::Japanese
             }
             TouchKeyboardScheme::Korean => InputScheme::Korean,
-            TouchKeyboardScheme::Cantonese | TouchKeyboardScheme::CantoneseShuangpin => {
-                InputScheme::Cantonese
-            }
+            TouchKeyboardScheme::Cantonese
+            | TouchKeyboardScheme::CantoneseShuangpin
+            | TouchKeyboardScheme::CantoneseNineKey => InputScheme::Cantonese,
             TouchKeyboardScheme::Zhuyin | TouchKeyboardScheme::ZhuyinNineKey => InputScheme::Zhuyin,
             TouchKeyboardScheme::Vietnamese => InputScheme::Vietnamese,
             TouchKeyboardScheme::Tibetan => InputScheme::Tibetan,
@@ -612,6 +613,7 @@ mod tests {
                 "full",
                 "pinyin",
                 "wubi",
+                "zhuyin",
                 "japanese",
                 "vietnamese",
                 "tibetan"
@@ -667,6 +669,44 @@ mod tests {
         assert!(!wubi.offers(InputScheme::Quanpin));
         assert_eq!(wubi.display_name.zh_hans, "水杉五笔");
         assert_eq!(wubi.display_name.en, "MSIME Wubi");
+    }
+
+    /// 注音版只提供注音方案和非英文离线释义，不提供手写；不带拼音主词库，随包附带独立的注音词库。
+    #[test]
+    fn zhuyin_offers_only_zhuyin_without_handwriting_and_with_zhuyin_dictionary() {
+        let zhuyin = Edition::by_id("zhuyin").unwrap();
+        assert_eq!(zhuyin.input_schemes, [InputScheme::Zhuyin]);
+        assert_eq!(zhuyin.default_scheme, InputScheme::Zhuyin);
+        assert_eq!(zhuyin.preference_defaults, PreferenceDefaults::default());
+        assert_eq!(
+            zhuyin.features,
+            EditionFeatures {
+                temporary_japanese: false,
+                neural_keyboard: false,
+                offline_glosses: true,
+                handwriting: false,
+            }
+        );
+        assert_eq!(zhuyin.language_dictionaries, ["msime-zhuyin.db"]);
+        assert_eq!(zhuyin.resources.components, ["core"]);
+        assert!(zhuyin.offers(InputScheme::Zhuyin));
+        assert!(!zhuyin.offers(InputScheme::Quanpin));
+        assert_eq!(zhuyin.display_name.zh_hans, "水杉注音");
+        assert_eq!(zhuyin.display_name.en, "MSIME Zhuyin");
+        let offered: Vec<_> = TouchKeyboardScheme::ALL
+            .into_iter()
+            .filter(|scheme| zhuyin.offers_touch_scheme(*scheme))
+            .collect();
+        assert_eq!(
+            offered,
+            [
+                TouchKeyboardScheme::Zhuyin,
+                TouchKeyboardScheme::ZhuyinNineKey,
+            ]
+        );
+        assert!(zhuyin.macos().is_none());
+        assert!(zhuyin.windows().is_none());
+        assert!(zhuyin.linux().is_none());
     }
 
     /// 日文、越南文和藏文各是只有一个方案的版本：默认方案就是它，不带临时日文和键盘神经联想，也没有任何版本默认值。
@@ -727,7 +767,7 @@ mod tests {
         }
     }
 
-    /// 离线释义和手写只认中文：两者都等于版本是否提供中文方案，与 `scripts/test-editions.py` 对版本表的检查是同一条规则。
+    /// 离线释义只认中文，手写默认随中文方案提供；注音版因当前简体手写模型不适合繁体输出而关闭手写。
     #[test]
     fn chinese_only_features_follow_the_chinese_schemes() {
         for edition in Edition::all() {
@@ -740,14 +780,15 @@ mod tests {
                 "{}",
                 edition.id
             );
+            let offers_handwriting = writes_chinese && edition.id != "zhuyin";
             assert_eq!(
-                edition.features.handwriting, writes_chinese,
+                edition.features.handwriting, offers_handwriting,
                 "{}",
                 edition.id
             );
             assert_eq!(
                 edition.offers_touch_scheme(TouchKeyboardScheme::Handwriting),
-                writes_chinese,
+                offers_handwriting,
                 "{}",
                 edition.id
             );

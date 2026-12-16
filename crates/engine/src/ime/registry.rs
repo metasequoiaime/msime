@@ -657,7 +657,7 @@ fn fill_cantonese_candidates(
     if let Some(conversion) = conversion {
         originals.convert(source, conversion);
         // 發、髮都转成「发」后，同一读音段里只留排在前面的那条。
-        deduplicate_candidates(source);
+        deduplicate_candidates(source, scheme.grid_composing());
     }
     let input = scheme.input();
     let common = source.len().min(destination.len());

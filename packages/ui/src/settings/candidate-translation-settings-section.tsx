@@ -10,6 +10,7 @@ import {
   type TranslationProvider,
 } from "./translation-service-selector-section";
 import { SettingsGroupBlock } from "./settings-group-block";
+import { useSettingsText } from "./settings-language";
 
 export interface CandidateTranslationSettingsSectionProps extends CandidateTranslationOptionsSectionProps {
   grouped?: boolean;
@@ -40,6 +41,7 @@ export function CandidateTranslationSettingsSection({
   onTranslationProviderChange,
   ...options
 }: CandidateTranslationSettingsSectionProps) {
+  const text = useSettingsText();
   const content = (
     <>
       <CandidateTranslationOptionsSection {...options} />
@@ -73,5 +75,9 @@ export function CandidateTranslationSettingsSection({
     </>
   );
 
-  return grouped ? <GroupList title="候选词翻译">{content}</GroupList> : content;
+  return grouped ? (
+    <GroupList title={text("候选词翻译", "Candidate translation")}>{content}</GroupList>
+  ) : (
+    content
+  );
 }

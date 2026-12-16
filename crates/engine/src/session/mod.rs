@@ -186,7 +186,8 @@ impl Session {
             _ => false,
         };
         if grid_digit
-            && self.input.scheme() == SchemeType::Quanpin
+            && (self.input.scheme() == SchemeType::Quanpin
+                || (self.input.is_cantonese() && self.input.dedicated_english))
             && self.input.local_mode == LocalInputMode::None
             && self.input.preedit().is_empty()
         {
@@ -230,8 +231,11 @@ impl Session {
         self.input.engine.set_touch_tuning(tuning);
     }
 
-    /// 滑过字母键的一笔：它最可能拼出的全拼字母写到光标处，与已有组字之间用 `'` 隔开。不是全拼、在本地模式或专用英文里、九键数字正在组字，以及没有串跟得上这一笔时，不处理。
+    /// 滑过 26 键字母区的一笔：把当前全拼或普通话双拼方案解码的组码写到光标处，与已有组字之间用 `'` 隔开。本地模式、专用英文、字母组网格和九键数字组字不处理。
     pub fn glide(&mut self, keyboard: &GlideKeyboard, points: &[GlidePoint]) -> KeyResult {
+        if self.key_grid.is_some() {
+            return KeyResult::unhandled();
+        }
         self.candidates_may_change();
         self.prediction.clear();
         self.input.pending_touch = None;
@@ -239,6 +243,22 @@ impl Session {
             return KeyResult::unhandled();
         }
         self.input.glide(keyboard, points)
+    }
+
+    /// 带分号韵母键的一笔，按当前双拼方案的码表写入组字。
+    pub fn glide_with_final_key(
+        &mut self,
+        keyboard: &GlideKeyboard,
+        semicolon: (f32, f32),
+        points: &[GlidePoint],
+    ) -> KeyResult {
+        if self.key_grid.is_some() || self.nine_key.active() {
+            return KeyResult::unhandled();
+        }
+        self.candidates_may_change();
+        self.prediction.clear();
+        self.input.pending_touch = None;
+        self.input.glide_with_final_key(keyboard, semicolon, points)
     }
 
     /// 一笔同时提供全拼与英文的完整候选；只在全拼字母层使用，不改变会话模式。
@@ -266,9 +286,11 @@ impl Session {
         self.key_grid
     }
 
-    /// 字母网格正在组字：九宫格会话（九键、14 键、18 键）在组字，快照、命令和上屏都来自它；或者五笔 14 键在组字，组码不是确定的字母。两种情况下的原样上屏都不是用户逐个打出的字母。
+    /// 九宫格会话、五笔 14 键或粤拼九键正在用组码输入。原始组码可包含数字或代表多个字母。
     pub fn grid_composing(&self) -> bool {
-        self.nine_key.active() || self.input.wubi_grid_composing()
+        self.nine_key.active()
+            || self.input.wubi_grid_composing()
+            || self.input.engine.cantonese_grid_composing()
     }
 
     /// `set_key_grid` 的九键开关：开是九键，关是不用网格。
@@ -291,15 +313,17 @@ impl Session {
         self.nine_key
             .set_english_only(nine_key && self.input.dedicated_english);
         self.input.set_zhuyin_nine_key(nine_key);
+        self.input.set_cantonese_nine_key(nine_key);
     }
 
-    /// 字母网格的一键：小写字母由 `KeyGrid::code_of` 归成整组，十四键和十八键的全拼与双拼另收大写 ASCII 标记精确字母（五笔十四键不收）。标记保留在组码里，不复用硬件键盘的 `character`。全拼和双拼分别使用自己的分组表，五笔在 14 键下按组展开码表（`wubi::grid`）；本地模式、专用英文或已有 26 键组字时不处理，状态不变。
+    /// 字母网格的一键：全拼九键只收大写 ASCII 精确字母。十四键和十八键的小写字母由 `KeyGrid::code_of` 归成整组，全拼与双拼的大写标记精确字母（五笔十四键不收）。标记保留在组码里，不复用硬件键盘的 `character`。全拼和双拼分别使用自己的分组表，五笔在 14 键下按组展开码表（`wubi::grid`）；本地模式、专用英文或已有 26 键组字时不处理，状态不变。
     pub fn grid_key(&mut self, letter: u8) -> KeyResult {
         self.candidates_may_change();
         self.prediction.clear();
         self.input.pending_touch = None;
         let Some(
-            grid @ (KeyGrid::FourteenKey
+            grid @ (KeyGrid::NineKey
+            | KeyGrid::FourteenKey
             | KeyGrid::EighteenKey
             | KeyGrid::FourteenKeyShuangpin(_)
             | KeyGrid::EighteenKeyShuangpin(_)),
@@ -307,6 +331,9 @@ impl Session {
         else {
             return KeyResult::unhandled();
         };
+        if grid == KeyGrid::NineKey && !letter.is_ascii_uppercase() {
+            return KeyResult::unhandled();
+        }
         let Some(code) = grid.code_of(letter) else {
             return KeyResult::unhandled();
         };
@@ -318,7 +345,7 @@ impl Session {
             return self.input.handle_wubi_grid_key(representative);
         }
         let supported = match grid {
-            KeyGrid::FourteenKey | KeyGrid::EighteenKey => {
+            KeyGrid::NineKey | KeyGrid::FourteenKey | KeyGrid::EighteenKey => {
                 self.input.scheme() == SchemeType::Quanpin
             }
             KeyGrid::FourteenKeyShuangpin(_) | KeyGrid::EighteenKeyShuangpin(_) => {
@@ -353,7 +380,7 @@ impl Session {
         self.after_nine_key(result)
     }
 
-    /// 九宫格组码已经到上限时，这一键能不能先选掉首选、再接着打（`NineKeySession::limit_pick_ready`）。`grid_key` 为真时 `value` 是 `grid_key` 收到的归组字母，否则是 `character` 收到的九键或九键双拼数字；两条路由各自只认自己的网格。
+    /// 九宫格组码已经到上限时，这一键能不能先选掉首选、再接着打（`NineKeySession::limit_pick_ready`）。`grid_key` 为真时 `value` 是 `grid_key` 收到的归组字母，否则是 `character` 收到的九键或九键双拼数字；全拼九键同时支持两条路由，前者只认精确大写字母，后者只认组码数字。
     pub fn grid_limit_pick_ready(&self, value: u8, grid_key: bool) -> bool {
         let code = match self.key_grid {
             Some(
@@ -362,7 +389,9 @@ impl Session {
                 | KeyGrid::FourteenKeyShuangpin(_)
                 | KeyGrid::EighteenKeyShuangpin(_)),
             ) if grid_key => grid.code_of(value),
-            Some(KeyGrid::NineKey | KeyGrid::NineKeyShuangpin(_)) if !grid_key => Some(value),
+            Some(KeyGrid::NineKey) if grid_key && value.is_ascii_uppercase() => Some(value),
+            Some(KeyGrid::NineKey) if !grid_key && (b'2'..=b'9').contains(&value) => Some(value),
+            Some(KeyGrid::NineKeyShuangpin(_)) if !grid_key => Some(value),
             _ => None,
         };
         code.is_some_and(|code| self.nine_key.limit_pick_ready(code))
@@ -561,7 +590,11 @@ impl Session {
                 return KeyResult::unhandled();
             };
             let diagnostic = self.input.record_personal_context(Some(&row), false, false);
-            self.show_prediction(&word, &reading, &row.word, &row.word);
+            if self.prediction.once {
+                self.prediction.clear();
+            } else {
+                self.show_prediction(&word, &reading, &row.word, &row.word);
+            }
             return KeyResult::committed(row.word.to_string()).with_diagnostic(diagnostic);
         }
         let selected = self.prediction_candidate(index);
@@ -794,6 +827,11 @@ impl Session {
         self.prediction.clear();
         self.input.pending_touch = None;
         self.input.reset_commit_context();
+    }
+
+    /// 只控制选中联想行后是否继续续词，保留当前候选及个人词序的记录。
+    pub fn set_prediction_once(&mut self, once: bool) {
+        self.prediction.once = once;
     }
 
     /// 宿主的即时隐私门禁；关闭时清掉建议，用户偏好仍保留。
@@ -1047,8 +1085,19 @@ impl Session {
             caret_position: input.caret_position(),
             helpcode_trigger,
             nine_key_spellings: input.zhuyin_spellings(),
-            // 五笔 14 键的读音行显示首选的编码（就是预编辑），宿主 14 键的读音行照常读这一项。
-            nine_key_reading: if input.wubi_grid_composing() {
+            // 五笔 14 键显示首选编码，粤拼九键显示首选读音及尚未覆盖的组码。
+            nine_key_reading: if input.engine.cantonese_grid_composing() {
+                let raw = input.preedit();
+                candidates.first().map_or_else(
+                    || raw.clone(),
+                    |candidate| {
+                        let mut reading = candidate.canonical_pinyin.replace(' ', "'");
+                        let suffix = &raw[candidate.pinyin.len().min(raw.len())..];
+                        reading.push_str(suffix);
+                        reading
+                    },
+                )
+            } else if input.wubi_grid_composing() {
                 input.preedit()
             } else {
                 String::new()

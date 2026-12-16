@@ -57,6 +57,14 @@
       "title": "阿里云百炼 · 千问"
     },
     {
+      "documentation": "https://ai.google.dev/gemini-api/docs/openai",
+      "endpoint": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      "id": "gemini",
+      "model": "gemini-4-hydrogen",
+      "models": ["gemini-4-hydrogen"],
+      "title": "Google Gemini"
+    },
+    {
       "documentation": "https://docs.bigmodel.cn/cn/guide/models/sound-and-video/glm-asr",
       "endpoint": "https://open.bigmodel.cn/api/paas/v4/audio/transcriptions",
       "id": "zhipu",

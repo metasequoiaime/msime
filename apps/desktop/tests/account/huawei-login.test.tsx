@@ -5,10 +5,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, expect, test, vi } from "vitest";
 import {
   AccountPage,
+  SettingsPage,
   type AccountClient,
   type AccountProviders,
   type AccountUser,
 } from "@msime/ui";
+import { testHost } from "../support/host";
+import { termsUrl, privacyUrl } from "../../../../packages/ui/src/settings/app-resources";
+import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 import { LoginSheet } from "../../../../packages/ui/src/account/login-sheet";
 
 afterEach(cleanup);
@@ -69,6 +73,66 @@ function sheet(account: AccountClient, providers: AccountProviders = bothEnabled
   );
   return { onSignedIn, dialog: within(screen.getByRole("dialog", { name: "登录水杉" })) };
 }
+
+test("英语登录保留同意状态、验证码挑战和原宿主请求", async () => {
+  const account = harmonyClient({
+    requestCode: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "account_rate_limited" })
+      .mockResolvedValueOnce({ challengeId: "synthetic-challenge", expiresIn: 300 }),
+  });
+  const onSignedIn = vi.fn();
+  const onOpenUrl = vi.fn();
+  const view = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <LoginSheet
+        client={account}
+        providers={bothEnabled}
+        onProvidersChange={vi.fn()}
+        onSignedIn={onSignedIn}
+        onClearedExpired={vi.fn()}
+        onClose={vi.fn()}
+        onOpenUrl={onOpenUrl}
+      />
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(view("en"));
+  const dialog = within(screen.getByRole("dialog", { name: "Sign in to Metasequoia" }));
+  expect(dialog.getByRole("button", { name: "Sign in with HUAWEI ID" })).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: "Terms of Service" }));
+  fireEvent.click(dialog.getByRole("button", { name: "Privacy Policy" }));
+  expect(onOpenUrl.mock.calls).toEqual([[termsUrl], [privacyUrl]]);
+  fireEvent.click(dialog.getByRole("button", { name: "Continue with email" }));
+  fireEvent.change(dialog.getByRole("textbox", { name: "Email address" }), {
+    target: { value: "synthetic@example.test" },
+  });
+  fireEvent.click(dialog.getByRole("button", { name: "Send code" }));
+  expect(dialog.getByRole("alert").textContent).toContain(
+    "Read and accept the Terms of Service and Privacy Policy",
+  );
+  expect(account.requestCode).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(dialog.getByRole("checkbox"));
+
+  fireEvent.click(dialog.getByRole("checkbox"));
+  fireEvent.click(dialog.getByRole("button", { name: "Send code" }));
+  expect(await dialog.findByText("Too many requests. Try again later.")).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: "Send code" }));
+  const code = await dialog.findByRole("textbox", { name: "6-digit code" });
+  expect(dialog.getByText("Check your messages for the verification code.")).toBeTruthy();
+  fireEvent.change(code, { target: { value: "123456" } });
+  expect(account.requestCode).toHaveBeenLastCalledWith("email", "synthetic@example.test");
+
+  rerender(view("zh-CN"));
+  const chinese = within(screen.getByRole("dialog", { name: "登录水杉" }));
+  expect((chinese.getByRole("checkbox") as HTMLInputElement).checked).toBe(true);
+  expect((chinese.getByRole("textbox", { name: "6 位验证码" }) as HTMLInputElement).value).toBe(
+    "123456",
+  );
+  expect(account.requestCode).toHaveBeenCalledTimes(2);
+  fireEvent.click(chinese.getByRole("button", { name: "登录" }));
+  await waitFor(() => expect(onSignedIn).toHaveBeenCalledWith(user));
+  expect(account.login).toHaveBeenCalledExactlyOnceWith("synthetic-challenge", "123456");
+});
 
 test("鸿蒙登录面板给出「华为账号登录」，不再给 Google 登录", () => {
   const { dialog } = sheet(harmonyClient());
@@ -131,6 +195,41 @@ test("别的平台不变：没有 huaweiLogin 的宿主即使服务端开着华�
   const { dialog } = sheet(desktopClient());
   expect(dialog.queryByRole("button", { name: "华为账号登录" })).toBeNull();
   expect(dialog.getByRole("button", { name: "使用 Google 登录" })).not.toBeNull();
+});
+
+test("鸿蒙二合一的英文账号入口按已有能力显示并沿用同意门", async () => {
+  const account = harmonyClient();
+  render(
+    <SettingsPage
+      initialPage="account"
+      language="en"
+      client={{
+        host: testHost({ platform: "harmony", mobile_settings: false, panel_windows: true }),
+        load: vi.fn().mockResolvedValue({ format_version: 1, revision: 1, preferences: {} }),
+        save: vi.fn(),
+        account,
+      }}
+    />,
+  );
+  expect(await screen.findByRole("heading", { name: "Welcome to Metasequoia" })).toBeTruthy();
+  expect(screen.getByText("Manage your account and sync settings across devices.")).toBeTruthy();
+  expect(screen.getByText("Sign in to sync dictionaries across devices.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Continue with email" }));
+  expect(screen.getByRole("heading", { name: "Email sign-in" })).toBeTruthy();
+  fireEvent.change(screen.getByRole("textbox", { name: "Email address" }), {
+    target: { value: "synthetic@example.test" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Get code" }));
+  expect(account.requestCode).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("checkbox"));
+  fireEvent.click(screen.getByRole("button", { name: "Get code" }));
+  const code = await screen.findByRole("textbox", { name: "6-digit code" });
+  fireEvent.change(code, { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(await screen.findByRole("button", { name: "Edit profile" })).toBeTruthy();
+  expect(account.requestCode).toHaveBeenCalledExactlyOnceWith("email", "synthetic@example.test");
+  expect(account.login).toHaveBeenCalledExactlyOnceWith("synthetic-challenge", "123456");
 });
 
 test("桌面式账号页（鸿蒙 2in1）同样给出华为账号登录、要先勾选同意，登录后读个人资料", async () => {

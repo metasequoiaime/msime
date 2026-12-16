@@ -8,7 +8,7 @@ package app.msime.android;
 public enum OverlayLayer {
     /** 键盘面板本身（{@code keyboardSurface}）。 */
     PANEL(Host.IME_WINDOW),
-    /** 浮在面板上沿之上的读音条。还没有用到，先占住它在顺序里的位置。 */
+    /** 浮在面板上沿之上的读音条。 */
     READING_STRIP(Host.IME_WINDOW),
     /** 浮动键盘上沿外的设置入口和实时预览控件。 */
     FLOATING_APPEARANCE(Host.IME_WINDOW),

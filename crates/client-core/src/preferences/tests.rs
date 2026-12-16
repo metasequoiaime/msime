@@ -1020,6 +1020,24 @@ fn nine_key_swipe_digits_wire_strings_are_pinned_and_unknown_strings_read_as_off
 }
 
 #[test]
+fn eighteen_key_swipe_options_preserve_legacy_behavior_until_disabled() {
+    let key = "touch_eighteen_key_swipe_options";
+    let mut legacy = serde_json::to_value(Preferences::default()).unwrap();
+    assert!(legacy.get(key).is_none());
+    let mut preferences = serde_json::from_value::<Preferences>(legacy.clone()).unwrap();
+    assert!(preferences.touch_eighteen_key_swipe_options);
+    preferences.touch_eighteen_key_swipe_options = false;
+    let stored = serde_json::to_value(&preferences).unwrap();
+    assert_eq!(stored[key], false);
+    assert_eq!(
+        serde_json::from_value::<Preferences>(stored).unwrap(),
+        preferences
+    );
+    legacy[key] = "false".into();
+    assert!(serde_json::from_value::<Preferences>(legacy).is_err());
+}
+
+#[test]
 fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
     let defaults = Preferences::default();
     assert_eq!(defaults.touch_nine_key_flick_threshold, 24);
@@ -1027,7 +1045,7 @@ fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
         .unwrap()
         .get("touch_nine_key_flick_threshold")
         .is_none());
-    for value in [14, 26, 48] {
+    for value in [14, 26, 48, 64] {
         let configured = Preferences {
             touch_nine_key_flick_threshold: value,
             ..Preferences::default()
@@ -1039,13 +1057,50 @@ fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
         );
         assert!(configured.validate().is_ok());
     }
-    for value in [13, 15, 49] {
+    for value in [13, 15, 65] {
         let configured = Preferences {
             touch_nine_key_flick_threshold: value,
             ..Preferences::default()
         };
         assert!(configured.validate().is_err());
     }
+}
+
+#[test]
+fn android_nine_key_flick_settings_are_opt_in_and_round_trip() {
+    let defaults = Preferences::default();
+    let stored = serde_json::to_value(&defaults).unwrap();
+    assert!(!defaults.android_nine_key_flick_pinyin);
+    assert_eq!(
+        defaults.android_nine_key_flick_layout,
+        AndroidNineKeyFlickLayout::Standard
+    );
+    assert!(stored.get("android_nine_key_flick_pinyin").is_none());
+    assert!(stored.get("android_nine_key_flick_layout").is_none());
+
+    for (layout, wire) in [
+        (AndroidNineKeyFlickLayout::Ios, "ios"),
+        (AndroidNineKeyFlickLayout::Gboard, "gboard"),
+    ] {
+        let mut document = stored.clone();
+        document["android_nine_key_flick_pinyin"] = true.into();
+        document["android_nine_key_flick_layout"] = wire.into();
+        let preferences: Preferences = serde_json::from_value(document).unwrap();
+        assert!(preferences.android_nine_key_flick_pinyin);
+        assert_eq!(preferences.android_nine_key_flick_layout, layout);
+        assert_eq!(
+            serde_json::to_value(&preferences).unwrap()["android_nine_key_flick_layout"],
+            wire
+        );
+    }
+
+    let mut unknown = stored;
+    unknown["android_nine_key_flick_layout"] = "unknown".into();
+    let preferences: Preferences = serde_json::from_value(unknown).unwrap();
+    assert_eq!(
+        preferences.android_nine_key_flick_layout,
+        AndroidNineKeyFlickLayout::Standard
+    );
 }
 
 #[test]
@@ -5868,9 +5923,10 @@ fn cantonese_zhuyin_and_vietnamese_touch_schemes_are_appended_and_opt_in() {
             TouchKeyboardScheme::Jiajia,
             TouchKeyboardScheme::Ziguang,
             TouchKeyboardScheme::Guobiao,
+            TouchKeyboardScheme::CantoneseNineKey,
         ]
     );
-    assert_eq!(TouchKeyboardScheme::ALL.len(), 26);
+    assert_eq!(TouchKeyboardScheme::ALL.len(), 27);
     // 全拼 14 键和九键双拼也不在以前的默认列表里，没存列表的旧文档不会凭空多出它们。
     for scheme in [
         TouchKeyboardScheme::FourteenKey,
@@ -5880,6 +5936,7 @@ fn cantonese_zhuyin_and_vietnamese_touch_schemes_are_appended_and_opt_in() {
     }
     for (scheme, id) in [
         (TouchKeyboardScheme::Cantonese, "cantonese"),
+        (TouchKeyboardScheme::CantoneseNineKey, "cantonese_nine_key"),
         (
             TouchKeyboardScheme::CantoneseShuangpin,
             "cantonese_shuangpin",

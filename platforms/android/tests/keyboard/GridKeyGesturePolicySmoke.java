@@ -58,6 +58,26 @@ public final class GridKeyGesturePolicySmoke {
         g.move(1, 1, 100, 80);
         check(g.mode() == Mode.OPTIONS, "下滑设置：上滑打开选项");
 
+        // 18 键可以只关掉反方向的选项，保留输入符号的方向（#12063）。
+        check(GridKeyGesturePolicy.oppositeOptions(true, null)
+            && GridKeyGesturePolicy.oppositeOptions(true, true), "18 键缺省与开启时反向滑动弹出选项");
+        check(GridKeyGesturePolicy.oppositeOptions(false, false), "18 键设置不影响 14 键");
+        for (String direction : new String[] {UP, DOWN}) {
+            float dy = UP.equals(direction) ? -24 : 24;
+            g = new GridKeyGesturePolicy.Gesture("we", true, GridKeyGesturePolicy.oppositeOptions(true, false));
+            g.start(1, 100, 100, direction, DISTANCE, false);
+            g.move(1, 1, 100, 100 - dy);
+            check(g.mode() == Mode.PENDING && g.forcesTap(), "关掉反向滑动选项后反向只点按");
+            g.start(1, 100, 100, direction, DISTANCE, false);
+            g.move(1, 1, 100, 100 + dy);
+            check(g.mode() == Mode.SYMBOL, "设定方向仍滑出符号");
+            g.start(1, 100, 100, direction, DISTANCE, false);
+            check(g.hold() && g.mode() == Mode.OPTIONS, "长按仍弹出选项");
+            g.start(1, 100, 100, direction, DISTANCE, false);
+            g.move(1, 1, 126, 100);
+            check(g.mode() == Mode.LETTER && g.selected() == 'E', "横滑仍限定字母");
+        }
+
         // 开关关闭：两种纵滑都不响应，长按照旧。
         g = gesture(null, null, false);
         g.move(1, 1, 100, 95);

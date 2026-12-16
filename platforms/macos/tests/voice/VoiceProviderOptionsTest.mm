@@ -9,7 +9,7 @@ int main() {
         NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
         // Every provider offered as an HTTPS multipart preset must use the batch request path.
         // Falling through starts macOS Speech and silently ignores the selected endpoint and token.
-        for (NSString *provider in @[@"openai", @"groq", @"siliconflow", @"everyapi", @"mistral", @"bailian"])
+        for (NSString *provider in @[@"openai", @"groq", @"siliconflow", @"everyapi", @"mistral", @"bailian", @"gemini"])
             assert(MSIMEVoiceUsesNativeHTTPProvider(provider, NO));
         for (NSString *provider in @[@"doubao", @"system", @"unknown", @"", @"local", @"cloud"])
             assert(!MSIMEVoiceUsesNativeHTTPProvider(provider, NO));
@@ -28,7 +28,7 @@ int main() {
             assert(!MSIMEVoiceLocalModelMissing(provider, NO, NO));
         assert(!MSIMEVoiceUsesNativeHTTPProvider(@"local", NO) && !MSIMEVoiceUsesLocalModelHelper(@"local", NO, NO));
         // 本宿主带 Token 调用的服务在录音前都要求先填 Token；未设置的服务是出厂默认的本地模型，不要 Token。
-        for (NSString *provider in @[@"openai", @"groq", @"siliconflow", @"everyapi", @"mistral", @"bailian", @"doubao", @"Doubao"]) {
+        for (NSString *provider in @[@"openai", @"groq", @"siliconflow", @"everyapi", @"mistral", @"bailian", @"gemini", @"doubao", @"Doubao"]) {
             assert(MSIMEVoiceASRTokenMissing(provider, nil, NO) && MSIMEVoiceASRTokenMissing(provider, @"", NO));
             assert(!MSIMEVoiceASRTokenMissing(provider, @"synthetic-token", NO));
             assert(!MSIMEVoiceASRTokenMissing(provider, nil, YES));

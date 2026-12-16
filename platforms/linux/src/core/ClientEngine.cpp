@@ -36,6 +36,7 @@
 #include "ReplacedProgram.h"
 #include "SmartPunctuationSpace.h"
 #include "SmartPunctuationChoice.h"
+#include "SmartPunctuationContext.h"
 #include "SpellingSymbols.h"
 #include "PreparePaths.h"
 #include "LocalModeSwitches.h"
@@ -78,6 +79,7 @@
 #include "../candidates/CandidateRowText.h"
 #include "../candidates/CandidatePronunciation.h"
 #include "../candidates/CandidateSources.h"
+#include "ShiftCandidateTap.h"
 #include "CharacterSetTogglePolicy.h"
 #include "../candidates/CandidateTranslationPolicy.h"
 #include "../candidates/CandidateTranslationScope.h"
@@ -471,6 +473,8 @@ struct State {
   bool smart_punctuation_direct_letter = true;
   bool paired_punctuation = true;
   bool pure_shift_candidate = false;
+  msime::linux_host::ShiftCandidateTap shift_candidate_tap;
+  bool shift_tap_select_candidates = false;
   bool pure_ctrl_candidate = false;
   bool shift_down = false;
   // Wayland 下 Shift 还按着时不能转发方向键，排到松开 Shift 再发。
@@ -487,6 +491,7 @@ struct State {
   gint64 modifier_toggle_deadline = 0;
   void reset_mode_modifiers() {
     pure_shift_candidate = false;
+    shift_candidate_tap = {};
     pure_ctrl_candidate = false;
     shift_down = false;
     ctrl_down = false;
@@ -559,15 +564,54 @@ struct State {
   bool smart_punctuation_shadow_valid = false;
   // 最近一次转发给应用的 ASCII 字母或数字，只保留到紧接着的智能标点，用来覆盖客户端发布的过期光标位置。
   std::optional<unsigned char> smart_punctuation_passthrough;
+  // 最近一次由输入法自己上屏文本的末字节。Firefox 可能在提交后继续发布旧 surrounding，临时值用来识别这类过期前文并保留数字/字母直出区分。
+  std::optional<unsigned char> smart_punctuation_commit_last;
+  // 提交前输入框发布的 surrounding 快照。只有后续仍收到同一份内容和光标位置时，才把它视为客户端尚未刷新的旧前文。
+  bool smart_punctuation_commit_snapshot_valid = false;
+  std::string smart_punctuation_commit_snapshot;
+  guint smart_punctuation_commit_snapshot_cursor = 0;
+  guint smart_punctuation_commit_snapshot_anchor = 0;
+  std::string smart_punctuation_inline_preedit;
+  std::optional<msime::linux_host::StalePreeditSurrounding> smart_punctuation_stale_preedit;
   void forget_smart_punctuation_passthrough() {
     smart_punctuation_passthrough.reset();
+  }
+  void forget_smart_punctuation_commit() {
+    smart_punctuation_commit_last.reset();
+    smart_punctuation_commit_snapshot_valid = false;
+    smart_punctuation_commit_snapshot.clear();
+    smart_punctuation_commit_snapshot_cursor = 0;
+    smart_punctuation_commit_snapshot_anchor = 0;
+    smart_punctuation_stale_preedit.reset();
   }
   void remember_smart_punctuation_commit(const std::string &text) {
     forget_smart_punctuation_passthrough();
     if (!focused || blocked || private_input) {
       smart_punctuation_shadow.clear();
       smart_punctuation_shadow_valid = false;
+      forget_smart_punctuation_commit();
       return;
+    }
+    if (!text.empty()) {
+      smart_punctuation_commit_snapshot_valid = surrounding_valid;
+      if (surrounding_valid) {
+        smart_punctuation_commit_snapshot = surrounding_text;
+        smart_punctuation_commit_snapshot_cursor = surrounding_cursor;
+        smart_punctuation_commit_snapshot_anchor = surrounding_anchor;
+      } else {
+        smart_punctuation_commit_snapshot.clear();
+        smart_punctuation_commit_snapshot_cursor = 0;
+        smart_punctuation_commit_snapshot_anchor = 0;
+      }
+      smart_punctuation_commit_last = static_cast<unsigned char>(text.back());
+      smart_punctuation_stale_preedit =
+          smart_punctuation && surrounding_valid && !surrounding_utf16
+              ? msime::linux_host::stale_preedit_surrounding(
+                    surrounding_text, surrounding_cursor, surrounding_anchor,
+                    smart_punctuation_inline_preedit, text)
+              : std::nullopt;
+    } else {
+      forget_smart_punctuation_commit();
     }
     smart_punctuation_shadow += text;
     if (smart_punctuation_shadow.size() > 1024) {
@@ -590,11 +634,13 @@ struct State {
       forget_smart_punctuation_shadow();
       return;
     }
+    forget_smart_punctuation_commit();
     smart_punctuation_passthrough = static_cast<unsigned char>(key);
   }
   void forget_smart_punctuation_shadow() {
     smart_punctuation_shadow.clear();
     smart_punctuation_shadow_valid = false;
+    forget_smart_punctuation_commit();
     forget_smart_punctuation_passthrough();
   }
   void erase_smart_punctuation_shadow_last() {
@@ -1018,6 +1064,7 @@ struct State {
     const auto keybindings = preferences.value("keybindings", Json::object());
     mode_ctrl_space_enabled = keybindings.value("switch_language_ctrl_space", true);
     mode_shift_enabled = keybindings.value("switch_language_shift", true);
+    shift_tap_select_candidates = keybindings.value("shift_tap_select_candidates", false);
     mode_ctrl_enabled = keybindings.value("switch_language_ctrl", false);
     mode_ctrl_alt_space_enabled =
         keybindings.value("switch_language_ctrl_alt_space", true);
@@ -1316,6 +1363,7 @@ struct State {
     const auto keybindings = preferences.value("keybindings", Json::object());
     mode_ctrl_space_enabled = keybindings.value("switch_language_ctrl_space", true);
     mode_shift_enabled = keybindings.value("switch_language_shift", true);
+    shift_tap_select_candidates = keybindings.value("shift_tap_select_candidates", false);
     mode_ctrl_enabled = keybindings.value("switch_language_ctrl", false);
     mode_ctrl_alt_space_enabled =
         keybindings.value("switch_language_ctrl_alt_space", true);
@@ -2184,6 +2232,10 @@ bool smart_punctuation_preceded_by_ascii_alphanumeric(const State &s) {
       return false;
     const auto last = static_cast<unsigned char>(s.smart_punctuation_shadow.back());
     return smart_punctuation_keeps_ascii_after(s, last);
+  }
+  // 客户端尚未更新 surrounding（或重复发布提交前快照）时，暂以内存中最近一次由输入法上屏的末字节为准，同时遵守数字/字母直出开关。
+  if (s.smart_punctuation_commit_last) {
+    return smart_punctuation_keeps_ascii_after(s, *s.smart_punctuation_commit_last);
   }
   const auto &surrounding = s.surrounding_text;
   // A commit replaces the selection, so inspect the character before its start.
@@ -4241,6 +4293,7 @@ void clear(IBusEngine *engine) {
   s.translation_options.clear();
   s.translation_page = 0;
   s.translation_cursor = 0;
+  s.smart_punctuation_inline_preedit.clear();
   ibus_engine_update_preedit_text_with_mode(
       engine, ibus_text_new_from_static_string(""), 0, FALSE,
       IBUS_ENGINE_PREEDIT_CLEAR);
@@ -4460,6 +4513,7 @@ void hide_wave_overlay(IBusEngine *engine) {
   sync_wave_overlay_sources(engine);
 }
 void render(IBusEngine *engine, const Json &view) {
+  state(engine).smart_punctuation_inline_preedit.clear();
   sync_shuangpin_keymap(engine, view);
   sync_vocabulary_row(engine);
   // 每一帧渲染都收起右键自绘菜单：选择动作、翻页或输入变化都会触发渲染，菜单与组字一起消失。
@@ -4568,13 +4622,16 @@ void render(IBusEngine *engine, const Json &view) {
     } else if (style != "empty" || always_inline) {
       underline_preedit(preedit_text, preedit_length);
     }
+    const bool show_inline = (style != "empty" || always_inline) && !text.empty();
     ibus_engine_update_preedit_text_with_mode(
         engine, preedit_text,
         static_cast<guint>(style == "raw" && !always_inline
                                ? composed.caret_scalars
                                : msime::linux_host::utf8_scalar_count(text)),
-        (style != "empty" || always_inline) && !text.empty(),
-        always_inline ? IBUS_ENGINE_PREEDIT_COMMIT : IBUS_ENGINE_PREEDIT_CLEAR);
+        show_inline, always_inline ? IBUS_ENGINE_PREEDIT_COMMIT : IBUS_ENGINE_PREEDIT_CLEAR);
+    if (show_inline && state(engine).smart_punctuation &&
+        !state(engine).blocked && !state(engine).private_input)
+      state(engine).smart_punctuation_inline_preedit = std::move(text);
   }
   // 云候选的占位席位（来源 15）选不中，不画也不占序号：它后面每一行的数字都往前挪一位（CandidateSources.h）。这里画出来的就是这一页看得见的行，`rendered_candidates` 也存这一份，点选、数字键和右键动作都按它。
   const auto candidates =
@@ -5432,6 +5489,19 @@ void set_surrounding(IBusEngine *engine, IBusText *text, guint cursor, guint anc
     s.smart_punctuation_shadow.clear();
     s.smart_punctuation_shadow_valid = false;
     // 保留刚转发的字母或数字到下一次智能标点；部分客户端在按键后重复发布旧的 surrounding text。
+    const auto *value = ibus_text_get_text(text);
+    const std::string incoming = value ? value : "";
+    const bool same_as_commit_snapshot =
+        s.smart_punctuation_commit_snapshot_valid &&
+        s.smart_punctuation_commit_snapshot == incoming &&
+        s.smart_punctuation_commit_snapshot_cursor == cursor &&
+        s.smart_punctuation_commit_snapshot_anchor == anchor;
+    const bool old_marked_text = s.smart_punctuation_stale_preedit &&
+        s.smart_punctuation_stale_preedit->matches(incoming, cursor, anchor);
+    if (!same_as_commit_snapshot && !old_marked_text)
+      s.forget_smart_punctuation_commit();
+  } else {
+    s.forget_smart_punctuation_commit();
   }
   s.surrounding_valid = text != nullptr;
   s.surrounding_text = text && ibus_text_get_text(text) ? ibus_text_get_text(text) : "";
@@ -6900,6 +6970,7 @@ void property_activate(IBusEngine *engine, const gchar *name, guint value) {
 void reset(IBusEngine *engine) {
   guarded(engine, "reset", [&] {
     state(engine).host_shortcut_strokes.clear();
+    state(engine).shift_candidate_tap.interrupt();
     state(engine).candidate_menu.release();
     // A chord release that never arrives must not swallow the next stroke of the same key.
     state(engine).mode_chord_held = false;
@@ -7496,6 +7567,28 @@ bool toggle_japanese_scheme(IBusEngine *engine) {
                        Json{{"scheme", next}, {"last_chinese_scheme", leaving_chinese ? running : next}});
   return true;
 }
+void select_shift_candidate(IBusEngine *engine, size_t slot) {
+  auto &s = state(engine);
+  if ((s.content_hints & IBUS_INPUT_HINT_PRIVATE) || !s.session ||
+      s.rendered_session != s.session || slot >= s.rendered_candidates.size() || !s.rendered_view.is_object() ||
+      !s.view.is_object() ||
+      s.rendered_view.value("generation", uint64_t{0}) != s.view.value("generation", uint64_t{0}))
+    return;
+  const auto &id = s.rendered_candidates.at(slot).at("id");
+  const auto generation = id.at("generation").get<uint64_t>();
+  if (id.at("session").get<uint64_t>() != s.session ||
+      generation != s.rendered_view.value("generation", uint64_t{0}))
+    return;
+  const auto index = id.at("index").get<size_t>();
+  if (s.translation_candidates_active) {
+    if (s.rendered_view.value("translation_page", SIZE_MAX) == s.translation_page &&
+        index < s.translation_options.size())
+      commit_translation_candidate(engine, index);
+    return;
+  }
+  apply(engine, msime_client_select(s.session, generation, index));
+}
+
 gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) {
   auto &s = state(engine);
   // A router lease cannot be issued before engine construction completes.
@@ -7517,6 +7610,10 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
   const bool shift_key = key == IBUS_Shift_L || key == IBUS_Shift_R;
   const bool ctrl_key = key == IBUS_Control_L || key == IBUS_Control_R;
   const bool release = (flags & IBUS_RELEASE_MASK) != 0;
+  using msime::linux_host::ShiftSide;
+  const auto shift_slot = s.shift_candidate_tap.observe(
+      shift_key ? std::optional{key == IBUS_Shift_L ? ShiftSide::Left : ShiftSide::Right} : std::nullopt,
+      release);
   // Wayland 下排队的方向键在 Shift 松开时补发，避免被应用当成选中文字；放在所有提前返回之前，免得 Shift 松开被别的分支吞掉后队列残留。
   if (shift_key && release) flush_paired_caret(engine);
   // Esc 收起语音失败提示，与 macOS 一样，这个键照常交给编辑器或当前组字。
@@ -7595,16 +7692,20 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
       (IBUS_CONTROL_MASK | IBUS_MOD1_MASK | IBUS_MOD4_MASK | IBUS_SUPER_MASK |
        IBUS_META_MASK | IBUS_HYPER_MASK | IBUS_MOD5_MASK);
   if (shift_key && (flags & IBUS_RELEASE_MASK)) {
-    if (!s.mode_shift_enabled || !s.pure_shift_candidate || chord_modifiers ||
+    if (!s.pure_shift_candidate || chord_modifiers ||
         g_get_monotonic_time() >= s.modifier_toggle_deadline) {
       s.pure_shift_candidate = false;
       return FALSE;
     }
     s.pure_shift_candidate = false;
-    if (!s.focused || s.blocked)
+    if (!s.focused || s.blocked || (s.shift_tap_select_candidates && !shift_slot))
       return FALSE;
     guarded(engine, "process_key", [&] {
-      toggle_input_mode(engine);
+      if (s.shift_tap_select_candidates && s.input_enabled && !s.rendered_candidates.empty()) {
+        select_shift_candidate(engine, *shift_slot);
+      } else if (s.mode_shift_enabled) {
+        toggle_input_mode(engine);
+      }
     });
     // Windows toggles on the bare modifier release but still lets the application see it, so a program tracking Shift state does not keep it latched.
     return FALSE;
@@ -7617,7 +7718,8 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
     // Ignore Caps/Num Lock; IBus includes Shift in the modifier mask for
     // the Shift key event itself.
     s.pure_shift_candidate =
-        s.mode_shift_enabled && s.focused && !s.blocked && chord_modifiers == 0;
+        (s.mode_shift_enabled || s.shift_tap_select_candidates) &&
+        s.focused && !s.blocked && chord_modifiers == 0;
     return FALSE;
   }
   if (ctrl_key && (flags & IBUS_RELEASE_MASK)) {
@@ -7964,9 +8066,9 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
   const bool narrow_scheme = korean_scheme || vietnamese_scheme || tibetan_scheme;
   const bool without_host_punctuation = korean_scheme || zhuyin_scheme || vietnamese_scheme || tibetan_scheme;
   if (!release &&
-      (!s.smart_punctuation_passthrough ||
-       !(modifiers == 0 && is_smart_punctuation_key(key)))) {
+      !((modifiers & ~IBUS_SHIFT_MASK) == 0 && is_smart_punctuation_key(key))) {
     s.forget_smart_punctuation_passthrough();
+    s.forget_smart_punctuation_commit();
   }
   const auto fullwidth_idle_commit = [&](guint value) {
     if (!s.fullwidth || narrow_scheme || value < 0x21 || value > 0x7e)
@@ -8965,6 +9067,7 @@ void show_candidate_menu_hint(IBusEngine *engine, uint64_t generation, const std
 // 指针点选和翻页同样先开启新的一轮（msime_client.h 的顺序契约）：MSIME_KEY_POINTER 不出声、不画。
 void pointer_turn(IBusEngine *engine) {
   auto &s = state(engine);
+  s.shift_candidate_tap.interrupt();
   if (!s.session)
     return;
   s.report_field_traits();

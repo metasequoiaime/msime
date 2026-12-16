@@ -23,8 +23,10 @@ theme=false
 key_faces=false
 spelling_editor=false
 clipboard_selection=false
+clipboard_large_history=false
 voice_empty=false
 grid_direct_helpcode=false
+cantonese_glide=false
 # 单次 instrumentation 默认不设上限：完整套件里 NumberPadDeviceSmoke 一项就要跑约 6.5 分钟，整套的总时长由 workflow 的 timeout-minutes 兜底。需要给单次运行加上限时设置 MSIME_DEVICE_INSTRUMENTATION_TIMEOUT_SECONDS（秒）。
 instrumentation_timeout_seconds=${MSIME_DEVICE_INSTRUMENTATION_TIMEOUT_SECONDS:-}
 [[ -z "$instrumentation_timeout_seconds" || "$instrumentation_timeout_seconds" =~ ^[1-9][0-9]*$ ]] || { echo "MSIME_DEVICE_INSTRUMENTATION_TIMEOUT_SECONDS must be a positive integer" >&2; exit 1; }
@@ -49,9 +51,11 @@ for option in "${@:2}"; do
     --key-faces) key_faces=true ;;
     --spelling-editor) spelling_editor=true ;;
     --clipboard-selection) clipboard_selection=true ;;
+    --clipboard-large-history) clipboard_large_history=true ;;
     --voice-empty) voice_empty=true ;;
     --grid-direct-helpcode) grid_direct_helpcode=true ;;
-    *) echo "usage: smoke.sh [emulator-5580] [--core] [--risk] [--settings] [--handwriting] [--statistics] [--feedback] [--diagnostics] [--text-edit-layout] [--trackpad-layout] [--oobe] [--crash-only] [--pr] [--release] [--space-copy] [--theme] [--key-faces] [--spelling-editor] [--voice-empty] [--clipboard-selection] [--grid-direct-helpcode]" >&2; exit 1 ;;
+    --cantonese-glide) cantonese_glide=true ;;
+    *) echo "usage: smoke.sh [emulator-5580] [--core] [--risk] [--settings] [--handwriting] [--statistics] [--feedback] [--diagnostics] [--text-edit-layout] [--trackpad-layout] [--oobe] [--crash-only] [--pr] [--release] [--space-copy] [--theme] [--key-faces] [--spelling-editor] [--voice-empty] [--clipboard-selection] [--clipboard-large-history] [--grid-direct-helpcode] [--cantonese-glide]" >&2; exit 1 ;;
   esac
 done
 [[ "$serial" == emulator-* ]] || { echo "Only the dedicated emulator is supported" >&2; exit 1; }
@@ -219,6 +223,30 @@ check_script() {
 }
 # ---- 前置条件：这里失败，后面的检查都跑不起来 ----
 device_alive || stop "Test AVD has not booted"
+# API 37 镜像报告实体键盘，系统关闭「使用实体键盘时显示虚拟键盘」时，
+# 产品按约定只显示工具栏。剪贴板专项需要触屏字母键，在装包及绑定输入法前临时打开键区。
+if (( api_level == 37 )) && [[ "$clipboard_large_history" == true && "$crash_only" == false ]]; then
+  soft_keyboard_setting=show_ime_with_hard_keyboard
+  previous_soft_keyboard=$("$adb" -s "$serial" shell settings get secure "$soft_keyboard_setting" | tr -d '\r') \
+    || stop "reading the touch keyboard setting failed"
+  restore_soft_keyboard() {
+    if [[ "$previous_soft_keyboard" == null ]]; then
+      "$adb" -s "$serial" shell settings delete secure "$soft_keyboard_setting" >/dev/null
+    else
+      "$adb" -s "$serial" shell settings put secure "$soft_keyboard_setting" "$previous_soft_keyboard" >/dev/null
+    fi
+  }
+  case "$previous_soft_keyboard" in
+    1) ;;
+    null|0)
+      trap 'restore_soft_keyboard || echo "Could not restore the touch keyboard setting" >&2' EXIT
+      "$adb" -s "$serial" shell settings put secure "$soft_keyboard_setting" 1 \
+        || stop "showing the touch keyboard failed"
+      ;;
+    *) stop "unexpected touch keyboard setting" ;;
+  esac
+  echo "API 37 touch keyboard enabled for clipboard acceptance (previous setting: $previous_soft_keyboard)"
+fi
 if [[ "$crash_only" == true ]]; then
   MSIME_ANDROID_CRASH_REPORTING=1 bash platforms/android/tests/device/build-editor.sh || stop "building the crash reporting test APK failed"
 elif [[ "$oobe" == true ]]; then
@@ -314,6 +342,10 @@ run_instrumentation() {
 "$adb" -s "$serial" shell ime set "$ime_id" || stop "selecting $ime_id failed"
 confirm_ime || stop "$ime_id did not stay selected"
 "$adb" -s "$serial" shell am force-stop app.msime.android.test
+if [[ "$cantonese_glide" == true ]]; then
+  check "粤语双拼滑行验收失败" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.MicrosoftShuangpinDeviceSmoke -e cantonese-glide true
+  finish "Android 专用模拟器的粤语双拼滑行验收通过"
+fi
 # 崩溃专项只准备真实产品进程和测试夹具；完整输入套件会覆盖同一批 instrumentation，既浪费设备时间，也会让 UI 套件的已知问题遮住崩溃链路。
 if [[ "$crash_only" == true ]]; then
   python3 platforms/android/tests/device/telemetry-watch.py "$serial" || stop "Android telemetry watch acceptance failed"
@@ -332,6 +364,9 @@ check "自定义双拼保存与输入验收失败" MSIME_DEVICE_SMOKE_PASSED run
 check "社区皮肤完整照片传输验收失败" MSIME_SKIN_DOWNLOAD_STREAM_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.AccountStorageDeviceSmoke -e skin-download true
 if [[ "$spelling_editor" == true ]]; then
   check "Spelling editor switch acceptance failed" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.CompositionRestartDeviceSmoke -e spelling-editor-switch true
+  if (( api_level >= 30 )); then
+    check "外置拼写条验收失败" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.CompositionRestartDeviceSmoke -e above-keyboard-spelling true
+  fi
   finish "Dedicated Android AVD: spelling editor switch acceptance passed"
 fi
 if [[ "$space_copy" == true ]]; then
@@ -350,6 +385,10 @@ fi
 if [[ "$clipboard_selection" == true ]]; then
   check "Clipboard selection acceptance failed" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.ClipboardSegmentDragDeviceSmoke -e selection-only true
   finish "Dedicated Android AVD: clipboard selection acceptance passed"
+fi
+if [[ "$clipboard_large_history" == true ]]; then
+  check "大量剪贴板记录首屏与滚动验收失败" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.ClipboardSegmentDragDeviceSmoke -e large-history true
+  finish "Dedicated Android AVD: large clipboard history acceptance passed"
 fi
 if [[ "$voice_empty" == true ]]; then
   check_script "空语音顶部提示验收失败" platforms/android/tests/device/voice-lifecycle.sh "$serial" empty
@@ -656,7 +695,7 @@ if [[ "$settings" == true ]]; then
   for suite in OptionSheetDeviceSmoke SettingsDeviceSmoke SettingsLifecycleSmoke AccountStorageDeviceSmoke CloudClipboardKeystoreDeviceSmoke CloudClipboardDriverDeviceSmoke CloudClipboardRelayDeviceSmoke; do
     check "Shared settings acceptance failed: $suite" MSIME_DEVICE_SMOKE_PASSED "$adb" -s "$serial" shell am instrument -w "app.msime.android.test/app.msime.android.test.$suite"
   done
-  # 「我的词条」网盘同步的 JNI 入口和本机目录，借自建中继那一项的 instrumentation 跑（测试包的 instrumentation 已满 100 个）。
+  # 词库和设置的 WebDAV 同步共用这项 instrumentation，覆盖 JNI 和不备份目录。
   check "Dictionary sync acceptance failed" MSIME_DEVICE_SMOKE_PASSED "$adb" -s "$serial" shell am instrument -w -e dictionary-sync true app.msime.android.test/app.msime.android.test.CloudClipboardRelayDeviceSmoke
   check "Account session binding acceptance failed" MSIME_DEVICE_SMOKE_PASSED "$adb" -s "$serial" shell am instrument -w app.msime.android.test/app.msime.android.BackendAccountSessionDeviceSmoke
 fi

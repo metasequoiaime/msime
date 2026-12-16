@@ -513,7 +513,7 @@ inline constexpr float kSelectedGlossMinContrast = 4.5f;
 Rgba SelectedRowGloss(const SkinTokens &tokens);
 // A resolved candidate skin with the user's style laid over it, for the candidate window and its preview only: the floating toolbar and the colour wells keep the skin as resolved.
 //
-// The radius goes user value, then the package's corner_radius_dip (already in tokens.radius), then the native card radius, and a row is never rounder than the card it sits in. The opacity reaches the card surface, its border and the package background image and nothing else, so text, numbers and the selected fill stay as legible as the theme made them. The scale multiplies every length the skin carries, the radii, the inset and the package's decoration and minimum width, so the card keeps its proportions at any size; the hairline border keeps its width.
+// 用户圆角依次覆盖皮肤包的 corner_radius_dip（已在 tokens.radius 中）、再覆盖原生卡片圆角，候选行圆角不会超过所在卡片。窗口不透明度只作用于卡片底色、边框和皮肤背景图，100% 时卡片底色完全不透明，文字、编号和选中底色保持主题原有的可读性。整体缩放会按比例调整皮肤携带的长度、圆角、内边距、装饰图和最小宽度，细边框宽度保持不变。
 ResolvedSkin StyledCandidateSkin(ResolvedSkin skin, const CandidateWindowStyle &style);
 // The seven global themes in picker order, read once from msime_client_theme_catalog.
 const std::vector<ThemeCatalogEntry> &ThemeCatalog();

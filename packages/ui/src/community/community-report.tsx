@@ -3,6 +3,7 @@ import * as style from "./community-style";
 import { CommunityTextareaField } from "./community-textarea-field";
 import { CommunityConfirmationActions } from "./community-confirmation-actions";
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "../settings/settings-language";
 
 import {
   communityReportReasons,
@@ -19,7 +20,7 @@ export {
   communityReportedNotice,
 } from "./community-report-model";
 
-/** The 已下架 badge on the owner's own item that moderators removed. Nothing else about moderation is shown: no reason and no pending state. */
+/** 管理员下架的作品只在作者自己的列表显示「已下架」徽标。 */
 export function CommunityRemovedBadge({
   owned,
   moderation,
@@ -27,10 +28,17 @@ export function CommunityRemovedBadge({
   owned: boolean;
   moderation?: CommunityModeration | null;
 }) {
+  const text = useSettingsText();
   if (!owned || moderation !== "removed") return null;
   return (
-    <span className={style.detailBadge} title="已被管理员下架，其他用户看不到这个作品">
-      已下架
+    <span
+      className={style.detailBadge}
+      title={text(
+        "已被管理员下架，其他用户看不到这个作品",
+        "Removed by moderators and hidden from other users",
+      )}
+    >
+      {text("已下架", "Removed")}
     </span>
   );
 }
@@ -41,8 +49,18 @@ export interface CommunityReportSectionProps {
   onReport: (reason: CommunityReportReason, detail: string) => Promise<boolean>;
 }
 
-/** The 举报 entry under another user's item: a reason from the fixed list and an optional detail. */
+const englishReportReasons: Record<CommunityReportReason, string> = {
+  "侵权/抄袭": "Infringement or plagiarism",
+  色情低俗: "Sexual or obscene content",
+  违法违规: "Illegal content or rule violation",
+  垃圾广告: "Spam or advertising",
+  恶意插件: "Malicious plugin",
+  其他: "Other",
+};
+
+/** 举报他人作品时选择固定的原因，另可填写补充说明。 */
 export function CommunityReportSection({ actionBusy, onReport }: CommunityReportSectionProps) {
+  const text = useSettingsText();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<CommunityReportReason | "">("");
   const [detail, setDetail] = useState("");
@@ -57,14 +75,18 @@ export function CommunityReportSection({ actionBusy, onReport }: CommunityReport
         action={() => setOpen(true)}
         className="danger-text self-start pt-0"
         disabled={actionBusy}
-        label="举报"
+        label={text("举报", "Report")}
       />
     );
   }
   return (
-    <div className={style.confirmation} role="alertdialog" aria-label="举报作品">
+    <div
+      className={style.confirmation}
+      role="alertdialog"
+      aria-label={text("举报作品", "Report post")}
+    >
       <fieldset className="m-0 flex flex-col gap-1.5 border-0 p-0" disabled={actionBusy}>
-        <legend className="mb-1.5 p-0">请选择举报原因</legend>
+        <legend className="mb-1.5 p-0">{text("请选择举报原因", "Select a reason")}</legend>
         {communityReportReasons.map((item) => (
           <label key={item} className="flex items-center gap-2">
             <input
@@ -74,13 +96,13 @@ export function CommunityReportSection({ actionBusy, onReport }: CommunityReport
               checked={reason === item}
               onChange={() => setReason(item)}
             />
-            {item}
+            {text(item, englishReportReasons[item])}
           </label>
         ))}
       </fieldset>
       <CommunityTextareaField
-        label="补充说明（选填）"
-        ariaLabel="举报补充说明"
+        label={text("补充说明（选填）", "Additional details (optional)")}
+        ariaLabel={text("举报补充说明", "Report details")}
         maxLength={communityReportDetailLimit}
         rows={3}
         value={detail}
@@ -98,9 +120,9 @@ export function CommunityReportSection({ actionBusy, onReport }: CommunityReport
           className="danger"
           disabled={actionBusy || !reason}
           ariaBusy={actionBusy}
-          label="提交举报"
+          label={text("提交举报", "Submit report")}
         />
-        <ActionButton action={close} disabled={actionBusy} label="取消" />
+        <ActionButton action={close} disabled={actionBusy} label={text("取消", "Cancel")} />
       </CommunityConfirmationActions>
     </div>
   );

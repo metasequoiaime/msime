@@ -25,6 +25,7 @@
 #import "../dictionary/DictionaryCollectionsWindow.h"
 #import "../core/ClientDictionaryRuntime.h"
 #import "../settings/AppearancePreferences.h"
+#import "../candidate/CandidateCorrectionDisplay.h"
 #import "InputMenu.h"
 #import "../core/NativeSettingsLauncher.h"
 #import "../settings/PreferencesWindowController.h"
@@ -72,6 +73,7 @@
 #include "../core/CandidateBadgePolicy.h"
 #include "../core/FullWidthInput.h"
 #include "InputControllerPhysicalKeys.h"
+#include "InputControllerKeyRouting.h"
 #include "InputSchemeTraits.h"
 #include "CharacterSetOutput.h"
 #include "../core/ModifierTap.h"
@@ -699,6 +701,7 @@ struct MSIMEExpandedGridGeometry {
     CGFloat rowVisibleWidth = 0;
     CGFloat maxWidth = 0;
     NSUInteger columns = 0;
+    NSString *correctionDisplay = @"full";
     std::shared_ptr<std::vector<MSIMECandidatePageGeometry>> layouts;
     std::vector<CGFloat> rowOffsets;
     CGFloat rowsWidth = 0;
@@ -716,7 +719,7 @@ struct MSIMEExpandedGridGeometry {
         return entries == other.entries && [font isEqual:other.font] && [glossFont isEqual:other.glossFont] &&
             skin == other.skin && dark == other.dark && adaptive == other.adaptive && scale == other.scale &&
             inset == other.inset && toggleColumn == other.toggleColumn && rowVisibleWidth == other.rowVisibleWidth &&
-            maxWidth == other.maxWidth && columns == other.columns;
+            maxWidth == other.maxWidth && columns == other.columns && [correctionDisplay isEqualToString:other.correctionDisplay];
     }
 };
 
@@ -3126,6 +3129,16 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
                 [self closeExpandedCandidates];
                 return YES;
             default: {
+                // 展开网格时，这两个键可以收起候选。日语、拼写符号和以词定字沿用各自的路由。
+                if (msime::mac::IsCandidateExpandCollapseShortcut(
+                        event.keyCode, [_appearance navigationEnabled:@"minus_equal"], modifiers != 0,
+                        MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"]) &&
+                    !MSIMESpellingSymbolString(_view, event.charactersIgnoringModifiers) &&
+                    !([_view[@"local_mode"] isEqual:@"unicode"] && [event.charactersIgnoringModifiers isEqual:@"+"]) &&
+                    ![self wordCharacterClaimsEvent:event]) {
+                    [self closeExpandedCandidates];
+                    return YES;
+                }
                 // 字符翻页键（- =、[ ]、, .）按「翻页方式」里打开的那几组；它们是拼写输入（表达式模式）、日语的长音 -，或被以词定字占用时不算翻页，和普通候选窗的判断一致。
                 const int direction = msime::mac::PhysicalCandidatePageDirection(event.keyCode);
                 NSString *binding = event.keyCode == 27 || event.keyCode == 24 ? @"minus_equal"
@@ -8902,6 +8915,17 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         return YES;
     }
     // Candidate paging is keyed by the physical ANSI key, matching Windows even when the current keyboard layout produces a different glyph (or no text at all). Unicode '+' is an Engine code-sequence character, the Japanese long-vowel minus remains composition input, and so does any key the Engine spells with (expression mode's '-' and '.'). 日语的 = 不在此列：开着「减号/等号翻页」时它翻到下一页，关掉时落到下面的引擎分派（#12004）。
+    // 候选窗收起时，减号和等号尝试打开网格；日语的减号和等号继续走下方原有路由。
+    if (_panel.isVisible && msime::mac::IsCandidateExpandCollapseShortcut(
+            event.keyCode, [_appearance navigationEnabled:@"minus_equal"],
+            (event.modifierFlags & (NSEventModifierFlagShift | NSEventModifierFlagControl |
+                                    NSEventModifierFlagOption | NSEventModifierFlagCommand)) != 0,
+            MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"]) &&
+        !MSIMESpellingSymbolString(_view, event.charactersIgnoringModifiers) &&
+        !([_view[@"local_mode"] isEqual:@"unicode"] && [event.charactersIgnoringModifiers isEqual:@"+"]) &&
+        ![self wordCharacterClaimsEvent:event]) {
+        if ([self openExpandedCandidates]) return YES;
+    }
     const int physicalPageDirection = msime::mac::PhysicalCandidatePageDirection(event.keyCode);
     const BOOL japaneseLongVowel = msime::mac::IsJapaneseLongVowelKey(
         MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"],
@@ -9755,11 +9779,14 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     }
     CGFloat numberWidth = 0;
     NSUInteger index = 0;
+    NSString *correctionDisplay = _appearance.candidateCorrectionDisplay;
     for (NSDictionary *candidate in candidates) {
+        NSDictionary *displayCandidate = MSIMECandidateForCorrectionDisplay(candidate, _view, correctionDisplay,
+                                                                           MSIMEStrictBoolean(candidate[@"corrected"]));
         NSString *hint = MSIMEWubiCodeHint(candidate, _view, _wubiCodeHintEnabled);
         const BOOL convertRow = traditional && !MSIMEKeepWubiForm(_view, candidate);
-        NSString *text = CandidateTextRun(candidate, convertRow, traditionalVariant, _aiBadgeString, _fixedBadgeString);
-        NSString *annotation = CandidateAnnotationRun(candidate, traditional, traditionalVariant, hint);
+        NSString *text = CandidateTextRun(displayCandidate, convertRow, traditionalVariant, _aiBadgeString, _fixedBadgeString);
+        NSString *annotation = CandidateAnnotationRun(displayCandidate, traditional, traditionalVariant, hint);
         NSString *reading = @"";
         if (hanjaReadings) {
             reading = annotation;
@@ -9773,7 +9800,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         NSString *gloss = MSIMECandidateGlossRun(reading, translation);
         // The tooltip and the accessibility label keep the reading apart from the Hanja rather than running the two together.
         NSString *display = hanjaReadings ? (reading.length ? [NSString stringWithFormat:@"%@ %@", text, reading] : text)
-                                          : CandidateDisplayWithWubiHint(candidate, convertRow, traditionalVariant, hint, _aiBadgeString, _fixedBadgeString);
+                                          : CandidateDisplayWithWubiHint(displayCandidate, convertRow, traditionalVariant, hint, _aiBadgeString, _fixedBadgeString);
         [texts addObject:text];
         [annotations addObject:annotation];
         [displays addObject:display];
@@ -10545,6 +10572,7 @@ static const char *MSIMEMotionPresetName(msime::mac::SkinAnimationPreset preset)
     grid.rowVisibleWidth = rowVisible.size.width;
     grid.maxWidth = adaptive ? _appearance.candidateMaxWidth : 0;
     grid.columns = adaptive ? _appearance.candidateColumns : columns;
+    grid.correctionDisplay = _appearance.candidateCorrectionDisplay ?: @"full";
     if (_expandedGridMovesCursor && _expandedGridGeometry && _expandedGridGeometry->sameInputs(grid)) {
         grid = *_expandedGridGeometry;
     } else {

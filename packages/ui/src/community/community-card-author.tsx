@@ -1,4 +1,5 @@
 import * as style from "./community-style";
+import { useSettingsText } from "../settings/settings-language";
 
 export interface CommunityCardAuthorProps {
   prefix?: string;
@@ -19,13 +20,14 @@ export function CommunityCardAuthor({
   removed = false,
   reviewing = false,
 }: CommunityCardAuthorProps) {
+  const text = useSettingsText();
   return (
     <span className={style.cardAuthor}>
       {prefix && `${prefix} · `}
-      {owned ? "我的作品" : author}
-      {isPrivate && " · 私有"}
-      {owned && removed && " · 已下架"}
-      {owned && !removed && reviewing && " · 审核中"}
+      {owned ? text("我的作品", "My post") : author}
+      {isPrivate && text(" · 私有", " · Private")}
+      {owned && removed && text(" · 已下架", " · Removed")}
+      {owned && !removed && reviewing && text(" · 审核中", " · Under review")}
     </span>
   );
 }

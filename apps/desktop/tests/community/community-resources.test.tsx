@@ -4,9 +4,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import {
   CommunityHomePage,
   CommunityResourcesPage,
+  ToastProvider,
   type CommunityResource,
   type CommunityResourceClient,
 } from "@msime/ui";
+import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 
 afterEach(() => {
   cleanup();
@@ -57,6 +59,77 @@ function deferred<T>() {
   });
   return { promise, resolve };
 }
+
+test("鸿蒙英语图库按原范围、查询和偏移分页，已有加载错误随语言切换", async () => {
+  const first = base("dictionary");
+  const list = vi
+    .fn()
+    .mockResolvedValueOnce({ items: [first], has_more: true })
+    .mockResolvedValueOnce({ items: [first], has_more: true })
+    .mockResolvedValueOnce({ items: [], has_more: false })
+    .mockRejectedValueOnce({ code: "community_unauthorized" });
+  const resources = client({ list });
+  const tree = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <CommunityResourcesPage client={resources} kind="dictionary" look="harmony" />
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(tree("en"));
+  expect(screen.getByRole("status").textContent).toBe("Loading community posts…");
+  expect(await screen.findByText("@示例作者 · 1 entry")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open 开发词包" })).toBeTruthy();
+  const search = screen.getByRole("textbox", { name: "Search dictionaries" });
+  fireEvent.change(search, { target: { value: " 合成词 " } });
+  fireEvent.submit(search.closest("form")!);
+  await waitFor(() => expect(list).toHaveBeenLastCalledWith("dictionary", "", " 合成词 ", 0));
+  fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
+  await waitFor(() => expect(list).toHaveBeenLastCalledWith("dictionary", "", " 合成词 ", 1));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Load more" })).toBeNull());
+  const filters = within(screen.getByRole("group", { name: "Filter dictionaries" }));
+  fireEvent.click(filters.getByRole("button", { name: "Saved" }));
+  expect(await screen.findByText("Sign in to continue.")).toBeTruthy();
+  expect(list).toHaveBeenLastCalledWith("dictionary", "saved", " 合成词 ", 0);
+  rerender(tree("zh-CN"));
+  expect(screen.getByText("请先登录后执行此操作。")).toBeTruthy();
+  expect(list).toHaveBeenCalledTimes(4);
+});
+
+test("鸿蒙英语图库添加词库时使用最新详情和当前语言", async () => {
+  const first = base("dictionary");
+  const detail = deferred<CommunityResource>();
+  const installCollection = vi.fn().mockResolvedValue(undefined);
+  const resources = client({
+    list: vi.fn().mockResolvedValue({ items: [first], has_more: false }),
+    detail: vi.fn(() => detail.promise),
+  });
+  const localDictionary = { installCollection };
+  const tree = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <ToastProvider>
+        <CommunityResourcesPage
+          client={resources}
+          kind="dictionary"
+          look="harmony"
+          localDictionary={localDictionary}
+        />
+      </ToastProvider>
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(tree("zh-CN"));
+  fireEvent.click(await screen.findByRole("button", { name: "添加词库 开发词包" }));
+  rerender(tree("en"));
+  expect(screen.getByRole("button", { name: "Adding… 开发词包" })).toHaveProperty("disabled", true);
+  const latest = { ...first, revision: 5, name: "新版合成词包" };
+  await act(async () => detail.resolve(latest));
+  expect(installCollection).toHaveBeenCalledExactlyOnceWith(latest);
+  expect(await screen.findByRole("button", { name: "Added 开发词包" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  expect(
+    screen.getByText("Added “新版合成词包”. Manage it under Installed dictionaries."),
+  ).toBeTruthy();
+});
 
 test("loads a resource kind with exact search and scope, then removes duplicate pages", async () => {
   const first = base("dictionary");

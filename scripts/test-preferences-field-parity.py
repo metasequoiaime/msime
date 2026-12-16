@@ -37,26 +37,39 @@ RUST_ONLY: dict[str, set[str]] = {
         "keyboard_reranker_migrated",
         # 快捷符号当前只有 iOS 原生设置页提供编辑，其他宿主保留共享字段，不在 React 设置页重复增加入口。
         "touch_quick_punctuation_symbols",
+        # 英文 26 键滑动符号只在 Android 原生键盘手势页编辑。
+        "touch_english_swipe_symbols",
         # 「输入后返回主键盘」只在 iOS 原生键盘页提供编辑，其他宿主没有这组符号页，React 设置页不显示。
         "touch_return_to_letters_symbols",
         # 分离式键盘右侧重复 G、V 只由 iOS 原生「键盘」设置提供，其他宿主保留该共享字段。
         "touch_keyboard_split_letter_duplicates",
         # 日语九键连点切换只在 Android 原生输入设置页提供，其他宿主保留共享字段，React 设置页不显示。
         "touch_japanese_toggle_input",
+        # 「空格选联想词」只在 Android 原生表达页提供，其他平台沿用原规则，React 设置页不显示。
+        "next_word_prediction_space_selects",
         # 文本编辑触控板仅由 Android 原生设置页呈现，其他宿主保留文档字段，不在 React 页提供无效入口。
         "android_text_trackpad",
+        # 九键滑动拼音和方向仅由 Android 原生键盘设置页提供。
+        "android_nine_key_flick_pinyin",
+        "android_nine_key_flick_layout",
         # 拼写编辑只由 Android 原生键盘设置页提供，React 页不承载该面板。
         "touch_spelling_editor",
+        "touch_spelling_editor_above_keyboard",
+        # 「仅联想一次」只在 Android 原生表达页提供，其他平台沿用原规则，React 设置页不显示。
+        "next_word_prediction_once",
         # 键盘浅色与深色皮肤只在 Android 原生皮肤页编辑，React 设置页不承载 Android 键盘。
         "android_keyboard_skin_light",
         "android_keyboard_skin_dark",
         # 组字时保留 Shift 只由 Android 与 iOS 的原生键盘设置页提供，其他宿主没有触屏全拼 26 键，React 设置页不显示。
         "touch_quanpin_shift",
         # 全拼九键精确拼写只在 Android 与 iOS 的原生键盘设置页提供。
+        "touch_pinyin_alternate_hints",
         "touch_nine_key_precise",
         # 浮动键盘外观只在 Android 原生键盘设置页提供。
         "android_floating_keyboard",
         "touch_space_double_tap_period",  # iOS 与鸿蒙原生触屏键盘设置。
+        # 18 键反向滑动选项只由 Android 原生键盘设置页提供。
+        "touch_eighteen_key_swipe_options",
         # 词库 WebDAV 同步（#9880）的核心先合入，各平台的设置界面随之后的平台 PR 接入。
         "dictionary_sync_webdav",
         # 五笔自造词落库位置（#11863）：共享 Rust 与 host-api 先行，AGENTS.md 禁止向 React 新增设置；控件在 Windows、iOS 的原生设置页，以及 macOS 输入菜单「更多设置…」打开的原生设置窗口（shared/settings-ui）的「输入」组里，冻结的 AppKit 回退窗口不加，其余宿主随各自原生设置页接入。

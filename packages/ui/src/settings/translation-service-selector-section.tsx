@@ -1,6 +1,7 @@
 import { SettingsRowStack } from "./settings-row-stack";
 import { SelectSettingField } from "./select-setting-field";
 import { SelectRow } from "./select-row";
+import { useSettingsText, type SettingsText } from "./settings-language";
 
 export type TranslationProvider = "none" | "custom" | "tencent" | "niutrans" | "account" | "ai";
 
@@ -38,17 +39,21 @@ export interface TranslationServiceSelectorSectionProps {
 
 const offlineFallbackCopy: Record<
   TranslationOfflineFallback,
-  { label: string; description: string }
+  { label: readonly [string, string]; description: readonly [string, string] }
 > = {
   system: {
-    label: "离线翻译（不联网）",
-    description:
+    label: ["离线翻译（不联网）", "Offline translation"],
+    description: [
       "离线翻译用随输入法打包的离线词库，macOS 26 起词库查不到的候选再由系统在本机翻译，都不联网；选择在线服务后由该服务翻译",
+      "Use bundled offline dictionaries. On macOS 26 or later, system translation runs on-device for candidates missing from the dictionaries. Choose an online service to use that service instead.",
+    ],
   },
   dictionary: {
-    label: "不使用在线服务",
-    description:
+    label: ["不使用在线服务", "No online service"],
+    description: [
       "不联网，候选只显示离线词库查得到的释义：英文来自「显示英文释义」，其他语言要装有对应的离线词库；选择在线服务后由该服务翻译",
+      "Show definitions from offline dictionaries. Enable Show English definitions for English, and install the matching offline dictionaries for other languages. Choose an online service to translate with that service.",
+    ],
   },
 };
 
@@ -57,18 +62,28 @@ function translationServiceOptions(
   showAccountProvider: boolean,
   showAiProvider: boolean,
   offlineFallback: TranslationOfflineFallback | undefined,
+  text: SettingsText,
 ) {
   return (
     <>
       <option value="none">
-        {offlineFallback ? offlineFallbackCopy[offlineFallback].label : "关闭"}
+        {offlineFallback
+          ? text(...offlineFallbackCopy[offlineFallback].label)
+          : text("关闭", "Off")}
       </option>
-      <option value="tencent">腾讯云机器翻译</option>
-      <option value="niutrans">小牛翻译（NiuTrans）</option>
-      <option value="custom">自定义（DeepLX 或 DeepL API）</option>
-      {showAiProvider && <option value="ai">AI 辅助</option>}
+      <option value="tencent">{text("腾讯云机器翻译", "Tencent Cloud Machine Translation")}</option>
+      <option value="niutrans">{text("小牛翻译（NiuTrans）", "NiuTrans")}</option>
+      <option value="custom">
+        {text("自定义（DeepLX 或 DeepL API）", "Custom (DeepLX or DeepL API)")}
+      </option>
+      {showAiProvider && <option value="ai">{text("AI 辅助", "AI assistance")}</option>}
       {showAccountProvider && (
-        <option value="account">水杉账号（候选词发送到 api.msime.app）</option>
+        <option value="account">
+          {text(
+            "水杉账号（候选词发送到 api.msime.app）",
+            "Metasequoia account (sends candidates to api.msime.app)",
+          )}
+        </option>
       )}
     </>
   );
@@ -84,38 +99,44 @@ export function TranslationServiceSelectorSection({
   offlineFallback,
   onChange,
 }: TranslationServiceSelectorSectionProps) {
+  const text = useSettingsText();
+  const label = text("翻译服务", "Translation service");
+  const groupLabel = text("候选词翻译服务", "Candidate translation service");
   // 选中 AI 辅助时换成复用说明与成本提示（与 Windows 设置页「复用 AI 辅助配置」一致）；
   // AI 模型逐条生成释义，按 token 计费且比专用翻译接口慢。
   const description =
     provider === "ai"
-      ? "复用「AI 与云联想」页当前服务商的接口地址、Token 与模型，无需在此重复填写；AI 模型逐条生成释义，成本与延迟高于专用翻译服务"
+      ? text(
+          "复用「AI 与云联想」页当前服务商的接口地址、Token 与模型，无需在此重复填写；AI 模型逐条生成释义，成本与延迟高于专用翻译服务",
+          "Reuses the endpoint, token, and model configured for AI and cloud suggestions. The model generates each definition separately, so it costs more and takes longer than a dedicated translation service.",
+        )
       : offlineFallback
-        ? offlineFallbackCopy[offlineFallback].description
+        ? text(...offlineFallbackCopy[offlineFallback].description)
         : undefined;
   return grouped ? (
-    <SettingsRowStack role="group" aria-label="候选词翻译服务">
+    <SettingsRowStack role="group" aria-label={groupLabel}>
       <SelectRow
-        title="翻译服务"
+        title={label}
         description={description}
-        aria-label="候选词翻译服务"
+        aria-label={groupLabel}
         disabled={!available}
         value={provider}
         onChange={(event) => onChange(event.target.value as TranslationProvider)}
       >
-        {translationServiceOptions(showAccountProvider, showAiProvider, offlineFallback)}
+        {translationServiceOptions(showAccountProvider, showAiProvider, offlineFallback, text)}
       </SelectRow>
     </SettingsRowStack>
   ) : (
-    <div className="section" role="group" aria-label="候选词翻译服务">
+    <div className="section" role="group" aria-label={groupLabel}>
       <SelectSettingField
-        label="翻译服务"
-        inputLabel="候选词翻译服务"
+        label={label}
+        inputLabel={groupLabel}
         description={description}
         disabled={!available}
         value={provider}
         onChange={(value) => onChange(value as TranslationProvider)}
       >
-        {translationServiceOptions(showAccountProvider, showAiProvider, offlineFallback)}
+        {translationServiceOptions(showAccountProvider, showAiProvider, offlineFallback, text)}
       </SelectSettingField>
     </div>
   );

@@ -23,7 +23,7 @@ impl GlideMatcher {
                 time_ms: point.time_ms,
             })
             .collect();
-        let samples = resample(&points);
+        let samples = resample(&points, DWELL_RADIUS);
         (samples.len() >= 2).then(|| Self(Decoder::new(keyboard.normalized_centers(), &samples)))
     }
 

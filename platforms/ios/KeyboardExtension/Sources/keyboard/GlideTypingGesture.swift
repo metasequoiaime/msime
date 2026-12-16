@@ -2,13 +2,15 @@ import UIKit
 
 /// 键区上的滑行输入手势（#5347）。挂在 `KeyAreaStackView` 上，看得到键区里每一根手指的整个触摸序列。
 ///
-/// 一根落在字母键上的手指在滑到另一个字母键、且横向走过足够距离之前（`GlideTyping.startsGlide`），手势一直停在 `.possible`，按键照常收到全部触摸，轻点、键帽放大等都不受影响；`delaysTouchesEnded` 关掉，所以抬手也不会被推迟。一旦判定为滑行，手势进入 `.began`，`cancelsTouchesInView` 让 UIKit 取消原来那个键的触摸：它不上屏、不留高亮，放大预览也随之收起。滑行开始前第二根手指落下，这次手势失败，两根手指照常打字；滑行开始后落下的手指一律忽略。
+/// 一根落在字母键上的手指在滑到另一枚编码键、且横向走过足够距离之前（`GlideTyping.startsGlide`），手势一直停在 `.possible`，按键照常收到全部触摸，轻点、键帽放大等都不受影响；`delaysTouchesEnded` 关掉，所以抬手也不会被推迟。一旦判定为滑行，手势进入 `.began`，`cancelsTouchesInView` 让 UIKit 取消原来那个键的触摸：它不上屏、不留高亮，放大预览也随之收起。滑行开始前第二根手指落下，这次手势失败，两根手指照常打字；滑行开始后落下的手指一律忽略。
 final class GlideTypingGestureRecognizer: UIGestureRecognizer {
-  /// 此刻能否开始滑行（设置打开、显示的是全拼 26 键字母层等），手指按下时问一次。
+  /// 此刻能否开始滑行（设置打开、显示受支持的 26 键字母层等），手指按下时问一次。
   var isArmed: @MainActor () -> Bool = { false }
+  /// 方案和码表标识，防止一笔轨迹在切方案后送进另一套码表。
+  var schemeIdentifier: @MainActor () -> String = { "" }
   /// 触摸命中的视图属于哪个字母键（`GlideTyping.letters` 里的下标），不是字母键时为 nil。
   var letterIndex: @MainActor (UIView) -> Int? = { _ in nil }
-  /// 二十六个字母键在手势所在视图坐标里的布局矩形，按 a..z 排列；按下时取一次，整笔滑行都用它。
+  /// 以手势所在视图为坐标系，按 a..z 排列二十六个字母键矩形；键面有分号韵母键时附在末尾。整笔使用按下时取得的矩形。
   var keyFrames: @MainActor () -> [CGRect] = { [] }
   var onBegan: @MainActor () -> Void = {}
   /// 滑行开始后每次移动都带着到目前为止的全部采样，用来画轨迹。
@@ -22,6 +24,7 @@ final class GlideTypingGestureRecognizer: UIGestureRecognizer {
   private var downKey = 0
   private var downLocation = CGPoint.zero
   private var downTime: TimeInterval = 0
+  private var schemeAtDown = ""
   private var frames: [CGRect] = []
   private var samples: [GlideTyping.Sample] = []
   /// 滑行已经开始、还没有交给 `onEnded` 或 `onCancelled`。手势不经过抬手或系统取消就被重置时（例如被停用）据此补一次 `onCancelled`，键区不会一直挡着新的手指。
@@ -53,7 +56,7 @@ final class GlideTypingGestureRecognizer: UIGestureRecognizer {
       return
     }
     let frames = keyFrames()
-    guard frames.count == GlideTyping.letters.count else {
+    guard frames.count == GlideTyping.letters.count || frames.count == GlideTyping.keyCountWithSemicolon else {
       state = .failed
       return
     }
@@ -61,6 +64,7 @@ final class GlideTypingGestureRecognizer: UIGestureRecognizer {
     downKey = key
     downLocation = touch.location(in: view)
     downTime = touch.timestamp
+    schemeAtDown = schemeIdentifier()
     self.frames = frames
     samples = [GlideTyping.Sample(x: downLocation.x, y: downLocation.y, milliseconds: 0)]
   }
@@ -89,6 +93,12 @@ final class GlideTypingGestureRecognizer: UIGestureRecognizer {
       state = .failed
       return
     }
+    guard schemeAtDown == schemeIdentifier() else {
+      state = .cancelled
+      unfinished = false
+      onCancelled()
+      return
+    }
     if let view { record(touch, in: view) }
     state = .ended
     unfinished = false
@@ -114,6 +124,7 @@ final class GlideTypingGestureRecognizer: UIGestureRecognizer {
       onCancelled()
     }
     tracked = nil
+    schemeAtDown = ""
     frames = []
     samples = []
   }

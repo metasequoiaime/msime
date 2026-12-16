@@ -8,7 +8,7 @@ package app.msime.android;
  *   <li>反方向同样的纵移，或空闲时长按，打开这个键的字母和符号选项，并可继续拖选；26 键只有中文的反方向打开选项，英文和按大小写写字的方案（越南语、藏文）反方向只是一次点按（{@link Gesture#Gesture(String, boolean, boolean)}），后者的长按直接输入角标（{@link Gesture#holdSymbol}）；
  *   <li>18 键双拼的两字母键另有横滑限定字母，阈值和方向照旧（{@link EighteenKeySwipePolicy}）；
  *   <li>「滑动输入符号」关闭时两种纵滑都不响应，长按照旧；
- *   <li>纵移超过 {@link SwipeHintPolicy#THRESHOLD_DP}（「滑动距离」的出厂值，固定）却没触发手势时——关掉了「滑动输入符号」、调大了「滑动距离」而没滑到，或 26 键反方向不开选项——松手仍是这个键的一次点按，即使手指已经移出键帽、按钮自己取消了点击；
+ *   <li>纵移超过 {@link SwipeHintPolicy#THRESHOLD_DP}（「滑动距离」的出厂值，固定）却没触发手势时——关掉了「滑动输入符号」、调大了「滑动距离」而没滑到，或 18/26 键反方向不开选项——松手仍是这个键的一次点按，即使手指已经移出键帽、按钮自己取消了点击；
  *   <li>组字中（14/18 键看 Engine 的 `editing_text` 不空，26 键看候选栏，见 {@link SwipeHintPolicy#tapsOnly}；由调用方经 {@link Gesture#start} 和 {@link Gesture#composing} 传入）纵滑和长按都按一次普通点按处理，免得组字时误出符号或先结束组字；横滑限定字母照常可用。上屏后联想不算组字。
  * </ul>
  *
@@ -31,7 +31,14 @@ public final class GridKeyGesturePolicy {
         CANCELLED
     }
 
+    public static final String EIGHTEEN_SWIPE_OPTIONS = "touch_eighteen_key_swipe_options";
+
     private GridKeyGesturePolicy() {}
+
+    /** 只有 18 键可以单独关闭反方向滑动选项；旧文档和 14 键沿用原行为。 */
+    public static boolean oppositeOptions(boolean eighteen, Object stored) {
+        return !eighteen || !Boolean.FALSE.equals(stored);
+    }
 
     /**
      * 是否已沿 `direction` 构成纵滑。
@@ -78,7 +85,7 @@ public final class GridKeyGesturePolicy {
         /**
          * @param exactLetters 同 {@link #Gesture(String, boolean)}
          * @param hasSymbol 同 {@link #Gesture(String, boolean)}
-         * @param oppositeOptions 反方向纵滑打开选项（14/18 键、26 键中文）；为 false 时反方向的纵移只是一次点按（26 键英文和按大小写写字的方案）
+         * @param oppositeOptions 反方向纵滑打开选项（14/18 键、26 键中文）；为 false 时反方向的纵移只是一次点按（18 键关闭反向选项、26 键英文和按大小写写字的方案）
          */
         public Gesture(String exactLetters, boolean hasSymbol, boolean oppositeOptions) {
             this.exactLetters = exactLetters;

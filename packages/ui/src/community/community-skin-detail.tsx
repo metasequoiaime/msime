@@ -1,4 +1,5 @@
 import { ScreenKeyboardPreview } from "../keyboard/screen-keyboard-preview";
+import { useSettingsText } from "../settings/settings-language";
 import type { PreviewKey } from "../keyboard/keyboard-layouts";
 import { ActionButton } from "../core/action-button";
 import { CommunityDetailFrame } from "./community-detail-frame";
@@ -67,6 +68,7 @@ export function CommunitySkinDetail({
   onReport,
   onBlocked,
 }: CommunitySkinDetailProps) {
+  const text = useSettingsText();
   return (
     <CommunityDetailFrame
       backDisabled={actionBusy}
@@ -86,7 +88,7 @@ export function CommunitySkinDetail({
       </div>
       <CommunityDetailSummary
         title={skin.name}
-        noteParts={[communitySkinCategoryLabel(skin.category), skin.author]}
+        noteParts={[communitySkinCategoryLabel(skin.category, text), skin.author]}
         owned={skin.owned}
         moderation={skin.moderation}
         description={skin.description}
@@ -96,39 +98,39 @@ export function CommunitySkinDetail({
         myRating={skin.my_rating}
         detailBusy={detailBusy}
         actionNotice={actionNotice}
-        loadingText="正在读取皮肤详情…"
+        loadingText={text("正在读取皮肤详情…", "Loading skin details…")}
       />
       {!trial && (
         <ActionButton
           action={onDownload}
           className={`primary ${style.action}`}
           disabled={actionBusy || detailBusy}
-          label="下载并试用"
+          label={text("下载并试用", "Download and try")}
         />
       )}
       {trial && (
         <div
           className={`${style.divided} grid grid-cols-2 gap-2 [&>p]:col-span-full [&>p]:mt-0 [&>p]:mb-2.5 [&>p]:text-xs [&>p]:text-secondary`}
-          aria-label="皮肤试用"
+          aria-label={text("皮肤试用", "Skin trial")}
         >
-          <p>正在试用：{trial.name}</p>
+          <p>{text(`正在试用：${trial.name}`, `Trying ${trial.name}`)}</p>
           <ActionButton
             action={() => onFinishTrial(false)}
             className="secondary"
             disabled={actionBusy}
-            label="恢复原皮肤"
+            label={text("恢复原皮肤", "Restore previous skin")}
           />
           <ActionButton
             action={() => onFinishTrial(true)}
             className="primary"
             disabled={actionBusy}
-            label="保留使用"
+            label={text("保留使用", "Keep skin")}
           />
         </div>
       )}
       {skin.owned && onChangeCategory && (
         <CommunitySkinCategorySelect
-          ariaLabel="修改分类"
+          ariaLabel={text("修改分类", "Change category")}
           value={skin.category ?? "other"}
           disabled={actionBusy || detailBusy}
           onChange={onChangeCategory}
@@ -137,8 +139,16 @@ export function CommunitySkinDetail({
       <CommunityModerationSection
         owned={skin.owned}
         actionBusy={actionBusy}
-        ratingDescription="我的评分（下载后可评，可重新选择）"
-        unpublishMessage={`下架后其他用户无法再下载，已下载的本地皮肤会保留。确定下架“${skin.name}”吗？`}
+        ratingDescription={text(
+          "我的评分（下载后可评，可重新选择）",
+          "You can rate a skin after downloading it and change your rating later.",
+        )}
+        unpublishMessage={text(
+          `下架后其他用户无法再下载，已下载的本地皮肤会保留。确定下架“${skin.name}”吗？`,
+          `Remove “${skin.name}” from the community? People who downloaded it will keep their copies.`,
+        )}
+        unpublishLabel={text("下架这款皮肤", "Remove this skin")}
+        unpublishConfirmLabel={text("确认下架皮肤", "Remove skin")}
         unpublishDisabled={Boolean(trial)}
         confirmUnpublish={confirmUnpublish}
         onRate={onRate}

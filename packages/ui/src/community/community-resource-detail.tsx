@@ -1,4 +1,5 @@
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "../settings/settings-language";
 import { CommunityMetrics } from "./community-metrics";
 import { CommunityDetailFrame } from "./community-detail-frame";
 import { CommunityDetailHeader } from "./community-detail-header";
@@ -32,6 +33,7 @@ export function CommunityResourceDetail({
   contributions = true,
   onBlocked,
 }: CommunityResourceDetailProps) {
+  const text = useSettingsText();
   const {
     item,
     error,
@@ -53,8 +55,14 @@ export function CommunityResourceDetail({
     cancelUnpublish,
     onPublished,
   } = useCommunityResourceDetail({ client, initial, onClose, localDictionary });
+  const entries = item.content.entries ?? [];
   return (
-    <CommunityDetailFrame backDisabled={busy} onBack={onClose} backAriaLabel="← 社区" error={error}>
+    <CommunityDetailFrame
+      backDisabled={busy}
+      onBack={onClose}
+      backAriaLabel={text("← 社区", "Back to community")}
+      error={error}
+    >
       <CommunityDetailHeader
         title={item.name}
         note={`${item.author} · v${item.revision}`}
@@ -70,9 +78,16 @@ export function CommunityResourceDetail({
       />
       {item.kind === "dictionary" ? (
         <>
-          <h3>词条预览 · {(item.content.entries ?? []).length} 条</h3>
+          <h3>
+            {text(
+              `词条预览 · ${entries.length} 条`,
+              entries.length === 1
+                ? "Entry preview · 1 entry"
+                : `Entry preview · ${entries.length} entries`,
+            )}
+          </h3>
           <div className={style.entryPreview}>
-            {(item.content.entries ?? []).map((entry, index) => (
+            {entries.map((entry, index) => (
               <div key={`${entry.kind}-${entry.code}-${index}`}>
                 <span>{entry.word}</span>
                 <code>{entry.code}</code>
@@ -84,29 +99,32 @@ export function CommunityResourceDetail({
               action={applyLocal}
               className={`primary ${style.action}`}
               disabled={busy}
-              label="导入这版词库到本机"
+              label={text("导入这版词库到本机", "Import this version to this device")}
             />
           )}
           <ActionButton
             action={apply}
             className={`secondary ${style.action}`}
             disabled={busy}
-            label="导入这版词库到云端"
+            label={text("导入这版词库到云端", "Import this version to the cloud")}
           />
           <CommunityMetrics className={style.divided}>
-            本机导入只更新当前设备；云端导入会合并到账号云词库。版本发生变化时云端导入会停止并要求重新查看。
+            {text(
+              "本机导入只更新当前设备；云端导入会合并到账号云词库。版本发生变化时云端导入会停止并要求重新查看。",
+              "Local import updates this device. Cloud import merges entries into your account’s cloud dictionary. If the version changes, review it before importing again.",
+            )}
           </CommunityMetrics>
         </>
       ) : (
         <>
-          <h3>提示词预览</h3>
+          <h3>{text("提示词预览", "Prompt preview")}</h3>
           <pre className={style.promptPreview}>{item.content.prompt}</pre>
           {client.storeReply && (
             <ActionButton
               action={storeReply}
               className={`primary ${style.action}`}
               disabled={busy}
-              label="添加到高情商回复键盘"
+              label={text("添加到高情商回复键盘", "Add to the Smart Replies keyboard")}
             />
           )}
           {client.removeReply && (
@@ -114,7 +132,10 @@ export function CommunityResourceDetail({
               action={removeReply}
               className={`secondary ${style.action}`}
               disabled={busy}
-              label="从本机高情商回复键盘移除"
+              label={text(
+                "从本机高情商回复键盘移除",
+                "Remove from this device’s Smart Replies keyboard",
+              )}
             />
           )}
         </>
@@ -124,34 +145,36 @@ export function CommunityResourceDetail({
         action={save}
         className={`secondary ${style.action}`}
         disabled={busy}
-        label={item.saved ? "取消收藏" : "收藏，关注后续更新"}
+        label={
+          item.saved
+            ? text("取消收藏", "Remove from saved")
+            : text("收藏，关注后续更新", "Save for updates")
+        }
       />
       {item.owned && contributions && (
         <ActionButton
           action={openEditor}
           className={`secondary ${style.action}`}
           disabled={busy}
-          label="编辑并发布新版本"
+          label={text("编辑并发布新版本", "Edit and publish a new version")}
         />
       )}
       <CommunityModerationSection
         owned={item.owned}
         actionBusy={busy}
-        ratingDescription="我的评分（可重新选择）"
-        unpublishMessage={
-          <>
-            下架后其他用户无法获取此作品，已有本地回复模板和云词库副本不会被删除。确定下架“
-            {item.name}”吗？
-          </>
-        }
+        ratingDescription={text("我的评分（可重新选择）", "Your rating (you can change it)")}
+        unpublishMessage={text(
+          `下架后其他用户无法获取此作品，已有本地回复模板和云词库副本不会被删除。确定下架“${item.name}”吗？`,
+          `Remove “${item.name}” from the community? Existing local reply templates and cloud dictionary copies will remain available.`,
+        )}
         confirmUnpublish={confirmDelete}
         onRate={contributions ? rateResource : undefined}
         onRequestUnpublish={requestUnpublish}
         onUnpublish={unpublish}
         onCancelUnpublish={cancelUnpublish}
         unpublishButtonClassName="danger-text community-unpublish"
-        unpublishLabel="下架作品"
-        unpublishConfirmLabel="确认下架作品"
+        unpublishLabel={text("下架作品", "Remove post")}
+        unpublishConfirmLabel={text("确认下架作品", "Confirm post removal")}
       />
       {!item.owned && contributions && client.report && (
         <CommunityReportSection actionBusy={busy} onReport={report} />

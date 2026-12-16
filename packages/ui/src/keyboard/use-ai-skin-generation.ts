@@ -3,10 +3,11 @@ import { errorCode } from "../core/error-code";
 import { randomRequestId } from "../core/random-id";
 import { trackAsyncSubscription } from "../core/async-subscription";
 import { useAsyncActionRunner } from "../core/use-async-action";
+import { useSettingsText } from "../settings/settings-language";
 import { useAsyncGeneration } from "../settings/use-async-generation";
 import type { CommunitySkinClient } from "../community/community-skin-model";
 import type { CommunitySkinCategory } from "../community/community-skin-category-model";
-import { aiSkinMessage, libraryError } from "./touch-keyboard-skin-errors";
+import { aiSkinMessage, libraryError, skinLibraryNotice } from "./touch-keyboard-skin-errors";
 import { createAiSkinPrompt } from "./touch-keyboard-skin-ai";
 import { boundTouchSkinArtwork } from "./touch-skin-images";
 import {
@@ -30,6 +31,7 @@ export function useAiSkinGeneration({
   library,
   communitySkins,
 }: UseAiSkinGenerationOptions) {
+  const text = useSettingsText();
   const [proposals, setProposals] = useState<AiSkinProposal[]>([]);
   const [completed, setCompleted] = useState(0);
   const [message, setMessage] = useState("");
@@ -242,7 +244,7 @@ export function useAiSkinGeneration({
     proposals,
     busy,
     completed,
-    message,
+    message: skinLibraryNotice(message, text),
     saved,
     saveBusy,
     publishing,

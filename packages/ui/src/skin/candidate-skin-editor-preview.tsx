@@ -7,6 +7,7 @@ import { SkinPreviewSurface } from "./skin-preview-surface";
 import { skinDecorationGeometry } from "./skin-preview-geometry";
 import { useSelectedBarPalette } from "./skin-palette";
 import { StatusMessage } from "../core/status-message";
+import { useSettingsText } from "../settings/settings-language";
 import * as settings from "../settings/settings-style";
 import {
   draftImageUrl,
@@ -84,6 +85,7 @@ export function CandidateSkinModePreview({
   phase: MotionPhase;
   reducedMotion: boolean;
 }) {
+  const text = useSettingsText();
   const scope = `skin-editor-preview-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const skin = draftSkin(draft);
   const dark = mode === "dark";
@@ -91,15 +93,22 @@ export function CandidateSkinModePreview({
   const drawn = skinDrawsIn(skin.base, dark) && (fixed !== null || draft.modes.includes(mode));
   const palette = drawnPackagePalette(skin, mode);
   const paletteFailed = useSelectedBarPalette(scope, drawn && palette?.showSelectedBar === false);
-  const title = dark ? "深色" : "浅色";
+  const title = dark ? text("深色", "Dark") : text("浅色", "Light");
+  const previewLabel = text(`${title}预览`, `${title} preview`);
   if (!drawn)
     return (
-      <div className={settings.skinEditorPreviewEmpty} role="group" aria-label={`${title}预览`}>
+      <div className={settings.skinEditorPreviewEmpty} role="group" aria-label={previewLabel}>
         <span className={settings.skinEditorPreviewLabel}>{title}</span>
         <StatusMessage className={settings.skinCardDescription}>
           {fixed
-            ? `底色是${fixed === "dark" ? "深色" : "浅色"}主题，这款皮肤只用在${fixed === "dark" ? "深色" : "浅色"}模式。`
-            : `没有勾选${title}模式，${title}模式下不使用这款皮肤。`}
+            ? text(
+                `底色是${fixed === "dark" ? "深色" : "浅色"}主题，这款皮肤只用在${fixed === "dark" ? "深色" : "浅色"}模式。`,
+                `The base theme uses ${fixed} colors. This skin is used in ${fixed} mode.`,
+              )
+            : text(
+                `没有勾选${title}模式，${title}模式下不使用这款皮肤。`,
+                `This skin is inactive in ${mode} mode.`,
+              )}
         </StatusMessage>
       </div>
     );
@@ -117,7 +126,7 @@ export function CandidateSkinModePreview({
   return (
     <div
       role="group"
-      aria-label={`${title}预览`}
+      aria-label={previewLabel}
       className={`${settings.skinEditorPreviewCard}${decorated ? " external-skin-decorated" : ""}`}
     >
       <span className={settings.skinEditorPreviewLabel}>{title}</span>
@@ -154,7 +163,10 @@ export function CandidateSkinModePreview({
       </SkinPreviewSurface>
       {paletteFailed && (
         <StatusMessage role="status" className={settings.skinCardDescription}>
-          当前浏览器无法隐藏选中竖条，其余配色照常预览。
+          {text(
+            "当前浏览器无法隐藏选中竖条，其余配色照常预览。",
+            "This browser cannot hide the selection bar. The other preview colors are still applied.",
+          )}
         </StatusMessage>
       )}
     </div>

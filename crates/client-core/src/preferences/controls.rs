@@ -25,6 +25,8 @@ pub const ADD_SELECTED_WORD: &str = "keybindings.add_selected_word";
 pub const OPEN_CLOUD_CLIPBOARD: &str = "keybindings.open_cloud_clipboard";
 /// 「打开本地剪贴板」快捷键（#11390）。
 pub const OPEN_LOCAL_CLIPBOARD: &str = "keybindings.open_local_clipboard";
+/// 「候选纠错标注」（#12068）。
+pub const CANDIDATE_CORRECTION_DISPLAY: &str = "candidate_correction_display";
 
 /// 算规则要用到的宿主状态。
 #[derive(Debug, Clone, Copy)]
@@ -56,7 +58,7 @@ pub struct PreservableKey {
 /// 原生设置页要的全部规则结果。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ControlsView {
-    /// 固定顺序：#11804、#11846、#11859、#11863、#11890、#11681、#11949、#11677、#11390、#12401。
+    /// 固定顺序为 #11804、#11846、#11859、#11863、#11890、#11681、#11949、#11677、#11390、#12401、#12068。
     pub controls: Vec<ControlState>,
     /// 标点契约 `preserveEnglish` 段的全部键，按契约顺序，见 [`crate::punctuation::preservable_english_catalog`]。
     pub preserve_english_keys: Vec<PreservableKey>,
@@ -123,6 +125,13 @@ pub fn settings_controls(preferences: &Preferences, host: &SettingsHost<'_>) -> 
             row(OPEN_LOCAL_CLIPBOARD, macos, true),
             // Windows 使用自己的原生页面。macOS 的选词和模式切换彼此独立。
             row(SHIFT_TAP_SELECT_CANDIDATES, macos, true),
+            row(
+                CANDIDATE_CORRECTION_DISPLAY,
+                macos
+                    && (host.edition.offers(InputScheme::Quanpin)
+                        || host.edition.offers(InputScheme::Shuangpin)),
+                true,
+            ),
         ],
         preserve_english_keys: crate::punctuation::preservable_english_catalog()
             .map(|(key, chinese)| PreservableKey {
@@ -213,8 +222,23 @@ mod tests {
                 OPEN_CLOUD_CLIPBOARD,
                 OPEN_LOCAL_CLIPBOARD,
                 SHIFT_TAP_SELECT_CANDIDATES,
+                CANDIDATE_CORRECTION_DISPLAY,
             ]
         );
+    }
+
+    #[test]
+    fn correction_display_is_offered_for_mac_pinyin_editions() {
+        for (id, offered) in [("full", true), ("pinyin", true), ("japanese", false)] {
+            let edition = Edition::by_id(id).unwrap();
+            for platform in PLATFORMS {
+                let control = view(&Preferences::for_edition(edition), platform, edition, &[])
+                    .control(CANDIDATE_CORRECTION_DISPLAY)
+                    .unwrap();
+                assert_eq!(control.offered, offered && platform == HostPlatform::Macos);
+                assert_eq!(control.enabled, control.offered);
+            }
+        }
     }
 
     #[test]

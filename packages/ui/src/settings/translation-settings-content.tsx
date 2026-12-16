@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { GroupList } from "../core/platform-controls";
+import { useSettingsText } from "./settings-language";
 import { TranslationServiceSelectorSection } from "./translation-service-selector-section";
 import {
   CandidateTranslationSettingsSection,
@@ -26,6 +27,7 @@ export function TranslationSettingsContent({
   serviceInOwnGroup = false,
   renderGroup = (_tab, children) => children,
 }: TranslationSettingsContentProps) {
+  const text = useSettingsText();
   return (
     <>
       {renderGroup(
@@ -42,7 +44,7 @@ export function TranslationSettingsContent({
             {serviceInOwnGroup &&
               candidate.showTranslationService &&
               candidate.onTranslationProviderChange && (
-                <GroupList title="翻译服务">
+                <GroupList title={text("翻译服务", "Translation services")}>
                   <TranslationServiceSelectorSection
                     grouped
                     available={candidate.enabled}
