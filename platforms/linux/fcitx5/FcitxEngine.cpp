@@ -4927,6 +4927,7 @@ public:
   uint64_t generation() const { return generation_; }
   size_t index() const { return index_; }
   uint64_t source() const { return source_.value_or(0); }
+  bool hasSource() const { return source_.has_value(); }
   const std::string &text() const { return text_; }
   uint8_t fixedPosition() const { return fixed_position_; }
 private:
@@ -9724,8 +9725,9 @@ void FcitxState::selectShiftCandidate(const fcitx::CandidateList *page, size_t s
 #endif
   if (!page || slot >= static_cast<size_t>(page->size())) return;
   const auto *candidate = dynamic_cast<const FcitxCandidate *>(&page->candidate(static_cast<int>(slot)));
-  if (!candidate) return;
-  select(candidate->session(), candidate->generation(), candidate->index());
+  if (!candidate || !candidate->hasSource()) return;
+  select(candidate->session(), candidate->generation(), candidate->index(), candidate->text(),
+         static_cast<uint8_t>(candidate->source()));
 }
 
 bool FcitxState::key(fcitx::KeyEvent &event) {
