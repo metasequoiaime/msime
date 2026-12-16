@@ -51,6 +51,7 @@ RUST_ONLY: dict[str, set[str]] = {
         "android_text_trackpad",
         # 拼写编辑只由 Android 原生键盘设置页提供，React 页不承载该面板。
         "touch_spelling_editor",
+        "touch_spelling_editor_above_keyboard",
         # 「仅联想一次」只在 Android 原生表达页提供，其他平台沿用原规则，React 设置页不显示。
         "next_word_prediction_once",
         # 键盘浅色与深色皮肤只在 Android 原生皮肤页编辑，React 设置页不承载 Android 键盘。
