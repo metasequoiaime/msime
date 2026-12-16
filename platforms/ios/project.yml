@@ -418,6 +418,7 @@ targets:
       - path: App/Sources/settings/SettingsSaveFailure.swift
       - path: App/Sources/settings/SettingsScenePhaseReload.swift
       - path: App/Sources/settings/SharedPreferenceBinding.swift
+      - path: App/Sources/settings/QuanpinAutocorrectPreference.swift
       # CandidateOptionsSettingsView 的保存失败提示。
       - path: App/Sources/settings/SettingsSaveFailure.swift
       - path: App/Sources/settings/CandidatePreviewCard.swift

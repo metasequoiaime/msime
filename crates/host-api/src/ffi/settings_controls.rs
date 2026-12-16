@@ -34,18 +34,23 @@ struct PatchRequest {
     preferences_directory: String,
     expected_revision: u64,
     patch: Value,
+    #[serde(default)]
+    preserve_quanpin_autocorrect: bool,
 }
 
 fn patch(bytes: &[u8]) -> Result<Value, String> {
     let request: PatchRequest =
         serde_json::from_slice(bytes).map_err(|_| "invalid preferences patch request")?;
     let store = PreferencesStore::new(preferences_directory(&request.preferences_directory)?);
-    let saved = store
-        .apply_patch(request.expected_revision, &request.patch)
-        .map_err(|error| match error {
-            PreferencesError::Conflict => "conflict".to_owned(),
-            other => other.to_string(),
-        })?;
+    let saved = if request.preserve_quanpin_autocorrect {
+        store.apply_quanpin_autocorrect_patch(request.expected_revision, &request.patch)
+    } else {
+        store.apply_patch(request.expected_revision, &request.patch)
+    }
+    .map_err(|error| match error {
+        PreferencesError::Conflict => "conflict".to_owned(),
+        other => other.to_string(),
+    })?;
     // 与 msime_client_save_preferences 相同：关掉剪贴板历史的那次写入同时清空已存的历史。
     if !saved.preferences.clipboard_history {
         store
@@ -139,5 +144,50 @@ pub unsafe extern "C" fn msime_client_settings_controls(
 }
 
 // 测试单独放在 tests.rs：platforms/macos/tests/settings/preference_coverage.py 跳过名为 tests.rs 的文件，测试里写到的偏好名不会被当成宿主在读它。
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QuanpinAutocorrectRequest {
+    quanpin: msime_client_core::preferences::QuanpinPreferences,
+    edit: Option<QuanpinAutocorrectEdit>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct QuanpinAutocorrectEdit {
+    key: String,
+    enabled: bool,
+}
+
+/// 读取全拼纠错的有效值，并为宿主的现有按修订号保存流程构造局部修改。
+/// # Safety
+/// `request` 指向 `length` 个可读字节，响应用 `msime_client_string_free` 释放。
+#[no_mangle]
+pub unsafe extern "C" fn msime_client_quanpin_autocorrect(
+    request: *const u8,
+    length: usize,
+) -> *mut c_char {
+    use msime_client_core::preferences::quanpin_autocorrect::{effective_values, update};
+
+    response(|| unsafe {
+        with_bounded_bytes(
+            request,
+            length,
+            2048,
+            "invalid quanpin autocorrect request",
+            |bytes| {
+                let request: QuanpinAutocorrectRequest = serde_json::from_slice(bytes)
+                    .map_err(|_| "invalid quanpin autocorrect request")?;
+                let patch = request
+                    .edit
+                    .map(|edit| update(&request.quanpin, &edit.key, edit.enabled))
+                    .transpose()
+                    .map_err(|error| error.to_string())?
+                    .unwrap_or_default();
+                Ok(json!({"effective": effective_values(&request.quanpin), "patch": patch}))
+            },
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests;

@@ -4,6 +4,7 @@
 #include "SettingsWindow.h"
 #include "ControlText.h"
 #include "HelpcodeForm.h"
+#include "QuanpinAutocorrectForm.h"
 #include "../InputSettingsModel.h"
 #include "../TranslationServiceSettings.h"
 #include "../../../../shared/contracts/msime_edition.h"
@@ -23,7 +24,7 @@ public:
     bool reset_confirmation = false;
   };
 
-  int create(const Row& row) {
+  int create(const Row& row, const QuanpinAutocorrectForm::Help& help, bool offers_quanpin) {
     int top = 0;
     row(L"STATIC", L"快捷模式", SS_LEFT, -1, top, 28);
     shift_ = row(L"BUTTON", L"Shift+字母进入快捷模式", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY,
@@ -56,6 +57,7 @@ public:
     }
     reset_ = row(L"BUTTON", L"重置模糊音配置…", WS_TABSTOP | BS_PUSHBUTTON, fuzzy_reset, top + 12, 32);
     top += 76;
+    if (offers_quanpin) top = quanpin_autocorrect_.create(row, help, top);
     top = helpcode_.create(row, top);
     row(L"STATIC", L"拼音方案调频", SS_LEFT, -1, top, 28);
     row(L"STATIC", L"学习选词习惯开启时生效；关闭学习会保留调频配置。", SS_LEFT, -1, top + 36, 48);
@@ -106,6 +108,7 @@ public:
     frequency_value_ = preferences.at("frequency");
     learning_ = preferences.at("learning").get<bool>();
     helpcode_.refresh(preferences, sources);
+    quanpin_autocorrect_.refresh(preferences);
     SendMessageW(shift_, BM_SETCHECK, modes_value_.at("shift_letter_entry").get<bool>() ? BST_CHECKED : BST_UNCHECKED, 0);
     const bool translation = translation_available(preferences);
     for (size_t index = 0; index < input::local_modes.size(); ++index) {
@@ -138,6 +141,7 @@ public:
   void enable(bool enabled) {
     enabled_ = enabled;
     helpcode_.enable(enabled);
+    quanpin_autocorrect_.enable(enabled);
     EnableWindow(shift_, enabled);
     const bool shift = modes_value_.value("shift_letter_entry", true);
     const bool mention = modes_value_.value("mention", false);
@@ -156,6 +160,8 @@ public:
 
   Command command(WPARAM event) const {
     const int control = LOWORD(event);
+    if (auto changes = quanpin_autocorrect_.command(event))
+      return {true, std::move(*changes), false};
     if (HelpcodeForm::owns(control))
       return {true, helpcode_.command(event), false};
     const int notification = HIWORD(event);
@@ -231,6 +237,7 @@ private:
 
   static constexpr std::array<const char*, 5> frequency_values{{"disabled", "pin", "halve", "linear", "promote"}};
   HelpcodeForm helpcode_;
+  QuanpinAutocorrectForm quanpin_autocorrect_;
   HWND shift_ = nullptr;
   HWND fuzzy_ = nullptr;
   HWND reset_ = nullptr;

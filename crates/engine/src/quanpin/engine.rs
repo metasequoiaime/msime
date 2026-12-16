@@ -13,7 +13,7 @@ use crate::local::chaizi::component_filter;
 use crate::paths::RuntimePaths;
 use crate::pinyin::active_helpcode::{detect_active_helpcode_length, strip_active_helpcodes};
 use crate::pinyin::segment::{cut_pinyin_by_mode, join_segments, split_segments, CutMode};
-use crate::types::{request_autocorrect_mask, CandidateSource, QueryRequest, SchemeType, WordItem};
+use crate::types::{CandidateSource, QueryRequest, SchemeType, WordItem};
 
 use super::QuanpinDictionary;
 
@@ -71,10 +71,7 @@ impl QuanpinEngine {
             self.dictionary.complete_initial_candidates(
                 &request.raw_input,
                 &request.segmentation,
-                request_autocorrect_mask(
-                    request.enable_quanpin_autocorrect_transposition,
-                    request.enable_quanpin_autocorrect_neighbor,
-                ),
+                request.quanpin_autocorrect_mask(),
                 &mut rows,
             );
         }
@@ -87,10 +84,7 @@ impl QuanpinEngine {
         request: &QueryRequest,
         keymap: Option<&HelpcodeKeymap>,
     ) -> Vec<WordItem> {
-        let types = request_autocorrect_mask(
-            request.enable_quanpin_autocorrect_transposition,
-            request.enable_quanpin_autocorrect_neighbor,
-        );
+        let types = request.quanpin_autocorrect_mask();
         let helpcode_length = if request.enable_quanpin_helpcode {
             detect_active_helpcode_length(&request.raw_input, &request.raw_input_with_cases)
         } else {
@@ -106,13 +100,8 @@ impl QuanpinEngine {
         }
 
         let base = strip_active_helpcodes(&request.raw_input, &request.raw_input_with_cases);
-        // 有效辅助码跟在完整拼音后，基础段一定有切分；纠错关闭时改用字面切分，不启用纠错别名。
-        let base_cut_mode = if types == 0 {
-            CutMode::Greedy
-        } else {
-            CutMode::Correction
-        };
-        let base_segmentation = cut_pinyin_by_mode(&base, base_cut_mode)
+        // 基础拼音与其候选查询使用同一个纠错掩码。
+        let base_segmentation = cut_pinyin_by_mode(&base, CutMode::for_autocorrect_types(types))
             .first()
             .map(|segments| join_segments(segments))
             .unwrap_or_default();
@@ -160,10 +149,7 @@ impl QuanpinEngine {
             Some(first) if first.len() == 1 => self.dictionary.expand_initial_candidates(
                 &request.raw_input,
                 &request.segmentation,
-                request_autocorrect_mask(
-                    request.enable_quanpin_autocorrect_transposition,
-                    request.enable_quanpin_autocorrect_neighbor,
-                ),
+                request.quanpin_autocorrect_mask(),
                 first,
                 candidates,
             ),
@@ -181,10 +167,7 @@ impl QuanpinEngine {
         self.dictionary.insert_online_words(
             &request.raw_input,
             &request.segmentation,
-            request_autocorrect_mask(
-                request.enable_quanpin_autocorrect_transposition,
-                request.enable_quanpin_autocorrect_neighbor,
-            ),
+            request.quanpin_autocorrect_mask(),
             words,
             source,
         )

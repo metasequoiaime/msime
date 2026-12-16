@@ -4551,6 +4551,31 @@ fn a_rebuilt_session_corrects_with_its_new_profile() {
     }
 }
 
+#[test]
+fn quanpin_disabling_transposition_keeps_only_the_extra_letter_alias() {
+    use crate::types::autocorrect_type::{NEIGHBOR, TRANSPOSITION};
+
+    let fixture = Fixture::new(
+        "CREATE TABLE tbl_1_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_1_s VALUES('shang','s','上',200),('sang','s','桑',200);",
+    );
+    let mut session = fixture.session_with(|options| options.autocorrect_types = NEIGHBOR);
+
+    type_text(&mut session, "sahng");
+    assert_eq!(session.snapshot().raw_segmentation, "sang");
+    assert_eq!(session.online_query().unwrap().query_text, "sang");
+    assert!(words(&session).contains(&"桑".to_owned()));
+    assert!(!words(&session).contains(&"上".to_owned()));
+
+    let mut both = fixture.session_with(|options| {
+        options.autocorrect_types = NEIGHBOR | TRANSPOSITION;
+    });
+    type_text(&mut both, "sahng");
+    assert_eq!(both.snapshot().raw_segmentation, "shang");
+    assert_eq!(both.online_query().unwrap().query_text, "shang");
+    assert!(words(&both).contains(&"上".to_owned()));
+}
+
 /// #12067：全拼关闭全部纠错开关后，主切分与线上查询均改走字面切分，不再触发 `on->ong`/`ahng->hang` 别名纠错，
 /// 开启模糊音也不绕过；同时保留出厂默认（纠错开启）对照行为。
 #[test]

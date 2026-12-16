@@ -61,6 +61,46 @@
       "value": "Custom Double Pinyin"
     },
     {
+      "name": "settings_quanpin_autocorrect",
+      "value": "Quanpin autocorrection"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_neighbor",
+      "value": "Adjacent keys"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_neighbor_help",
+      "value": "Correct mistyped adjacent keys, such as kia → jia."
+    },
+    {
+      "name": "settings_quanpin_autocorrect_transposition",
+      "value": "Swapped letters"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_transposition_help",
+      "value": "Correct adjacent letters typed in the wrong order, such as agn → ang."
+    },
+    {
+      "name": "settings_quanpin_autocorrect_missing",
+      "value": "Missing letters"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_missing_help",
+      "value": "Restore missing letters, including syllable endings, such as shng → shang or on → ong."
+    },
+    {
+      "name": "settings_quanpin_autocorrect_extra",
+      "value": "Extra letters"
+    },
+    {
+      "name": "settings_quanpin_autocorrect_extra_help",
+      "value": "Remove extra letters, such as shangg → shang."
+    },
+    {
+      "name": "settings_quanpin_autocorrect_conflict",
+      "value": "Settings changed elsewhere. The current values have been loaded. Please select again."
+    },
+    {
       "name": "settings_nine_key_swipes",
       "value": "9-Key Swipe"
     },

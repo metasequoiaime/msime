@@ -46,6 +46,8 @@ export const nineKeyShuangpinLayout: (request: string) => string;
 export const shuangpinCustomLayout: (request: string) => string;
 /** 共享触屏双拼目录和选择事务，不落盘。 */
 export const touchShuangpinSettings: (request: string) => string;
+/** 计算全拼纠错有效值和单项编辑的字段补丁，不读写文件。 */
+export const quanpinAutocorrect: (request: string) => string;
 /** JSON resource request; returns a structured response containing contentType and byte values. */
 export const skinResource: (request: string) => string;
 export const skinToolbarImageLayout: (request: string) => string;
