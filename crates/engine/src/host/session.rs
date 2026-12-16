@@ -750,7 +750,7 @@ impl Session {
         Ok(())
     }
 
-    /// 14 键的一键，见 [`crate::Session::grid_key`]；不是当前网格的字母时不处理，状态不变。
+    /// 网格字母键，见 [`crate::Session::grid_key`]；全拼九键只接受大写精确字母。
     pub fn grid_key(&mut self, letter: u8) -> Result<EngineResult> {
         Ok(result_for(self.inner.grid_key(letter)))
     }

@@ -423,6 +423,7 @@ export function useSettingsPageModel({
     busy: updateBusy,
     checkForUpdate,
     installerDetailsStale: updateInstallerDetailsStale,
+    isCurrentVersion: updateIsCurrentVersion,
     status: updateStatus,
     supported: updateCheckSupported,
   } = useUpdateCheck({
@@ -853,6 +854,7 @@ export function useSettingsPageModel({
     settingsContentRef,
     communityDestination,
     updateStatus,
+    updateIsCurrentVersion,
     updateBusy,
     updateCheckSupported,
     availableUpdate,

@@ -1,5 +1,6 @@
 import type { HostCapabilities } from "../core/host-capabilities";
 
+import type { SettingsLanguage } from "./settings-language";
 import type { ThemeCatalogEntry } from "../theme/global-theme";
 export { logo } from "./app-resources";
 export {
@@ -30,8 +31,21 @@ export const candidatePanelLimitNotes: Record<
 };
 
 // The last column is the description on a host whose skin reaches only the candidate window (Linux presents the toolbar as an input method menu).
-/** A theme card's one-line description. `candidateOnly` is for hosts without a floating toolbar. */
-export function globalThemeDescription(entry: ThemeCatalogEntry, candidateOnly = false): string {
+/** 主题卡片的描述。没有悬浮工具栏的宿主用 `candidateOnly` 隐去工具栏。 */
+export function globalThemeDescription(
+  entry: ThemeCatalogEntry,
+  candidateOnly = false,
+  language: SettingsLanguage = "zh-CN",
+): string {
+  if (language === "en") {
+    if (entry.id === "native") return "The iOS keyboard appearance, following system color mode";
+    if (entry.id === "custom") return "External skins, candidate colors, and a custom keyboard";
+    const surfaces = candidateOnly
+      ? "candidate window and keyboard"
+      : "candidate window, floating toolbar, and keyboard";
+    if (entry.id === "system") return `System colors for the ${surfaces}`;
+    return `${entry.appearance === "dark" ? "Dark" : "Light"} colors for the ${surfaces}`;
+  }
   if (entry.id === "system")
     return candidateOnly
       ? "候选窗口与键盘使用平台自带配色"

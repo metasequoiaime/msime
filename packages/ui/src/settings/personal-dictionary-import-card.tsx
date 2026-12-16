@@ -5,6 +5,7 @@ import { InfoTip } from "../core/info-tip";
 import { SettingsManagerActions } from "./settings-manager-actions";
 import { useRef, useState } from "react";
 import { useAsyncActionRunner } from "../core/use-async-action";
+import { useLatestRef } from "../core/use-latest-ref";
 import {
   parsePersonalDictionaryImport,
   personalDictionaryExample,
@@ -14,12 +15,14 @@ import {
 import { GroupList } from "../core/platform-controls";
 import { rowTitle } from "../core/platform-controls-style";
 import { personalDictionaryKindTitle } from "../dictionary/dictionary-messages";
+import { dictionaryErrorMessage } from "../dictionary/dictionary-errors";
 import * as settings from "./settings-style";
 import { SettingsManagerBlock } from "./settings-manager-block";
 import { ActionButton } from "./action-button";
 import { ErrorAlert } from "../core/error-alert";
 import { SettingsNotice } from "./settings-notice";
 import { StatusMessage } from "../core/status-message";
+import { useSettingsText, type SettingsText } from "./settings-language";
 
 export interface PersonalDictionaryImportClient {
   importPersonal?: (
@@ -41,6 +44,10 @@ export function PersonalDictionaryImportCard({
   platform,
   embedded = false,
 }: PersonalDictionaryImportCardProps) {
+  const text = useSettingsText();
+  const currentText = useLatestRef(text);
+  const liveText: SettingsText = (chinese, english) => currentText.current(chinese, english);
+  const title = text("个人词库文件", "Personal dictionary file");
   const input = useRef<HTMLInputElement>(null);
   const [fileName, setFileName] = useState("");
   const [entries, setEntries] = useState<PersonalDictionaryImportEntry[] | null>(null);
@@ -54,13 +61,20 @@ export function PersonalDictionaryImportCard({
     setFileName(file.name);
     await runDictionaryAction(
       async (isCurrent) => {
-        // The Apple-compatible personal dictionary file is at most 1 MiB.
-        const parsed = parsePersonalDictionaryImport(await readDictionaryFile(file, 1_048_576));
+        // Apple 兼容的个人词库文件不超过 1 MiB。
+        const parsed = parsePersonalDictionaryImport(
+          await readDictionaryFile(file, 1_048_576, liveText),
+          liveText,
+        );
         if (!isCurrent()) return;
         setEntries(parsed);
       },
       {
-        formatError: (cause) => exceptionMessage(cause, "无法读取所选文件，请重新选择。"),
+        formatError: (cause) =>
+          exceptionMessage(
+            cause,
+            liveText("无法读取所选文件，请重新选择。", "Could not read the file. Select it again."),
+          ),
       },
     );
   };
@@ -74,13 +88,25 @@ export function PersonalDictionaryImportCard({
         const result = await importPersonal(text, `ui-personal-import-${Date.now()}`);
         if (!isCurrent()) return;
         setNotice(
-          `已加入本机同步队列，共 ${entries.length} 条；当前等待同步 ${result.pending_count} 条。`,
+          liveText(
+            `已加入本机同步队列，共 ${entries.length} 条；当前等待同步 ${result.pending_count} 条。`,
+            `Queued entries: ${entries.length}. Total pending sync: ${result.pending_count}.`,
+          ),
         );
         setEntries(null);
         setFileName("");
       },
       {
-        formatError: (cause) => exceptionMessage(cause, "导入失败，请稍后重试。"),
+        formatError: (cause) =>
+          liveText(
+            exceptionMessage(cause, "导入失败，请稍后重试。"),
+            dictionaryErrorMessage(
+              cause,
+              "Could not import the dictionary. Try again later.",
+              undefined,
+              liveText,
+            ),
+          ),
       },
     );
   };
@@ -94,19 +120,17 @@ export function PersonalDictionaryImportCard({
 
   const countByKind = entries
     ? Array.from(new Set(entries.map((entry) => entry.kind)))
-        .map(
-          (kind) =>
-            `${personalDictionaryKindTitle(kind)} ${entries.filter((entry) => entry.kind === kind).length} 条`,
-        )
+        .map((kind) => {
+          const count = entries.filter((entry) => entry.kind === kind).length;
+          return `${personalDictionaryKindTitle(kind, text)} ${text(`${count} 条`, String(count))}`;
+        })
         .join(" · ")
     : "";
 
-  const note = (
-    <>
-      导入 Apple 兼容的 JSON 词条，确认后加入
-      {platform === "ios" ? " iOS " : platform === "android" ? " Android " : ""}
-      键盘同步队列；文件内容不会上传。
-    </>
+  const os = platform === "ios" ? " iOS " : platform === "android" ? " Android " : "";
+  const note = text(
+    `导入 Apple 兼容的 JSON 词条，确认后加入${os}键盘同步队列；文件内容不会上传。`,
+    `Import Apple-compatible JSON entries into the${os || " "}keyboard sync queue. The file stays on this device.`,
   );
   const content = (
     <>
@@ -114,14 +138,18 @@ export function PersonalDictionaryImportCard({
         <ActionButton
           action={() => input.current?.click()}
           disabled={busy}
-          label="选择 JSON 文件"
+          label={text("选择 JSON 文件", "Choose JSON file")}
         />
-        <ActionButton action={saveExample} disabled={busy} label="保存示例文件" />
+        <ActionButton
+          action={saveExample}
+          disabled={busy}
+          label={text("保存示例文件", "Save example file")}
+        />
         <input
           ref={input}
           hidden
           type="file"
-          aria-label="选择个人词库 JSON 文件"
+          aria-label={text("选择个人词库 JSON 文件", "Choose personal dictionary JSON file")}
           accept=".json,application/json"
           onChange={(event) => {
             void chooseFile(event.currentTarget.files?.[0]);
@@ -129,18 +157,25 @@ export function PersonalDictionaryImportCard({
           }}
         />
       </SettingsManagerActions>
-      {busy && <StatusMessage role="status">正在读取或加入同步队列…</StatusMessage>}
+      {busy && (
+        <StatusMessage role="status">
+          {text("正在读取或加入同步队列…", "Reading or queuing entries…")}
+        </StatusMessage>
+      )}
       {fileName && entries && (
         <div className={settings.importPreview}>
           <strong>{fileName}</strong>
           <span>
-            已校验 {entries.length} 条（{countByKind}），确认后逐条同步。
+            {text(
+              `已校验 ${entries.length} 条（${countByKind}），确认后逐条同步。`,
+              `Validated entries: ${entries.length} (${countByKind}). Confirm to queue them for sync.`,
+            )}
           </span>
           {entries.map((entry, index) => (
             <div key={`${entry.kind}-${entry.key}-${index}`}>
               <span>{entry.value}</span>
               <code>
-                {personalDictionaryKindTitle(entry.kind)} · {entry.key}
+                {personalDictionaryKindTitle(entry.kind, text)} · {entry.key}
               </code>
             </div>
           ))}
@@ -153,27 +188,27 @@ export function PersonalDictionaryImportCard({
           action={() => void importEntries()}
           className="primary"
           disabled={busy}
-          label="确认导入"
+          label={text("确认导入", "Confirm import")}
         />
       )}
     </>
   );
   if (embedded) {
     return (
-      <SettingsManagerBlock role="group" aria-label="个人词库文件">
+      <SettingsManagerBlock role="group" aria-label={title}>
         {/* 嵌在别的组里时没有组名可挂，「?」跟在这一块的标题后面。 */}
         <div className="flex items-center gap-1">
           <span className={rowTitle} data-row-title="">
-            个人词库文件
+            {title}
           </span>
-          <InfoTip subject="个人词库文件">{note}</InfoTip>
+          <InfoTip subject={title}>{note}</InfoTip>
         </div>
         {content}
       </SettingsManagerBlock>
     );
   }
   return (
-    <GroupList title="个人词库文件">
+    <GroupList title={title}>
       <SettingsGroupNote>{note}</SettingsGroupNote>
       <SettingsManagerBlock>{content}</SettingsManagerBlock>
     </GroupList>

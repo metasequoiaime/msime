@@ -21,12 +21,17 @@ import { describeUpdateVersion, mirrorDownloadUrl, updateChannelOf } from "../up
 import { SelectRow } from "../select-row";
 import { SystemInfoSection } from "../system-info-section";
 import { harmonyOsName, schemeTitle } from "../label-helpers";
-import { aboutTabs } from "../about-tabs";
+import { aboutTabs, type AboutTab } from "../about-tabs";
+import { useSettingsText } from "../settings-language";
 import { useSettingsTabs } from "../use-settings-tabs";
 import { formatAppVersion } from "../use-app-release-date";
 
-/** 当前运行的版本已是最新时 `useUpdateCheck` 报告的内容。 */
-const latestStatus = "已是最新版本";
+const englishAboutTabs: Record<AboutTab, string> = {
+  version: "Version & Updates",
+  feedback: "Help & Feedback",
+  system: "System Information",
+  privacy: "Licenses & Privacy",
+};
 
 /**
  * 「关于」页页首的平台标签：系统名（宿主报的 `os_name`，缺省 HarmonyOS）后接桌面级真实形态
@@ -46,6 +51,7 @@ function aboutPlatformLabel(
 
 /** 桌面关于页按功能分成顶部标签，手机保留直列；鸿蒙沿用自己的品牌头部与法律信息布局。 */
 export function AboutSettingsPage() {
+  const text = useSettingsText();
   const {
     client,
     linuxPlatform,
@@ -63,6 +69,7 @@ export function AboutSettingsPage() {
     confirmUninstall,
     page,
     updateStatus,
+    updateIsCurrentVersion,
     updateBusy,
     updateCheckSupported,
     availableUpdate,
@@ -101,30 +108,47 @@ export function AboutSettingsPage() {
       : desktopDownloadUrl;
   const updateResult = availableUpdate && (
     <div className={doc.updateResult}>
-      <p>水杉 IME {describeUpdateVersion(availableUpdate)} 已发布。</p>
+      <p>
+        {text(
+          `水杉 IME ${describeUpdateVersion(availableUpdate)} 已发布。`,
+          `Metasequoia IME ${describeUpdateVersion(availableUpdate, text)} has been released.`,
+        )}
+      </p>
       {updateInstallerDetailsStale && (
         <p>
-          这是之前在后台检查时找到的版本，发布页上的安装包可能已经更新。请点「检查更新」获取当前的安装包和校验值。
+          {text(
+            "这是之前在后台检查时找到的版本，发布页上的安装包可能已经更新。请点「检查更新」获取当前的安装包和校验值。",
+            "An earlier background check found this release. Check for updates again to get the current installer and checksum.",
+          )}
         </p>
       )}
       {installerTrust?.warning && <p className={doc.updateWarning}>{installerTrust.warning}</p>}
       {installerTrust?.verify && (
         <>
           <p>
-            下载后请核对 SHA256：<code>{installerTrust.verify.sha256}</code>
+            {text("下载后请核对 SHA256：", "Verify SHA-256 after downloading: ")}
+            <code>{installerTrust.verify.sha256}</code>
           </p>
           <p>
-            核对命令：<code>{installerTrust.verify.command}</code>
+            {text("核对命令：", "Verification command: ")}
+            <code>{installerTrust.verify.command}</code>
           </p>
         </>
       )}
       {/* 国内连 GitHub 发布页常常只有几十 KB/s，镜像是同一个文件，上面的 SHA256 照样适用。 */}
       {mirrorUrl && (
-        <ActionButton action={() => void openExternalUrl(mirrorUrl)} label="国内镜像下载" />
+        <ActionButton
+          action={() => void openExternalUrl(mirrorUrl)}
+          label={text("国内镜像下载", "Download from China mirror")}
+        />
       )}
       <ActionButton
         action={() => void openExternalUrl(releasePageUrl)}
-        label={releasePageUrl === desktopDownloadUrl ? "前往下载" : "前往发布页"}
+        label={
+          releasePageUrl === desktopDownloadUrl
+            ? text("前往下载", "Open downloads")
+            : text("前往发布页", "Open release")
+        }
       />
     </div>
   );
@@ -135,16 +159,22 @@ export function AboutSettingsPage() {
   const blocks = useCommunityBlocks();
   const blockedAuthorsRow = blocks && !mobilePlatform;
   const { tabList, panel } = useSettingsTabs(
-    aboutTabs.filter((tab) => tab.id !== "system" || !harmony),
-    "关于设置分类",
+    aboutTabs
+      .filter((tab) => tab.id !== "system" || !harmony)
+      .map((tab) => ({ ...tab, title: text(tab.title, englishAboutTabs[tab.id]) })),
+    text("关于设置分类", "About sections"),
     !mobilePlatform,
     aboutTab,
     setAboutTab,
   );
   // 最新版本并入鸿蒙的检查按钮，其余检查结果仍单独显示。
-  const latest = !updateBusy && updateStatus === latestStatus;
+  const latest = !updateBusy && updateIsCurrentVersion;
   return (
-    <SettingsPageFieldset disabled={busy} hidden={page !== "about"} ariaLabel="关于">
+    <SettingsPageFieldset
+      disabled={busy}
+      hidden={page !== "about"}
+      ariaLabel={text("关于", "About")}
+    >
       {tabList}
       {panel(
         "version",
@@ -164,11 +194,11 @@ export function AboutSettingsPage() {
             )}
           </GroupList>
           {(!harmony || updateResult || !mobilePlatform) && (
-            <GroupList title="版本与更新">
+            <GroupList title={text("版本与更新", "Version and updates")}>
               {!harmony && (
                 <div className={`${doc.linkRow} ${doc.versionRow}`}>
                   <div>
-                    <div className={doc.linkTitle}>当前版本</div>
+                    <div className={doc.linkTitle}>{text("当前版本", "Current version")}</div>
                     <div className={doc.version}>
                       {formatAppVersion(currentAppVersion, appReleaseDate)}
                     </div>
@@ -184,25 +214,35 @@ export function AboutSettingsPage() {
                       action={onCheckForUpdate}
                       className={`secondary ${doc.updateButton}`}
                       disabled={updateBusy}
-                      label={updateBusy ? "正在检查…" : "检查更新"}
+                      label={
+                        updateBusy
+                          ? text("正在检查…", "Checking…")
+                          : text("检查更新", "Check for updates")
+                      }
                     />
                   )}
                 </div>
               )}
               {showUpdateChannel && (
                 <SelectRow
-                  title="更新通道"
+                  title={text("更新通道", "Update channel")}
                   description={
                     linuxPlatform
-                      ? "测试版先于正式版推送，每日构建每天从开发分支自动生成、可能不稳定。测试版和每日构建不经包管理器分发，需要从发布页下载安装。"
-                      : "测试版先于正式版推送，每日构建每天从开发分支自动生成、可能不稳定。"
+                      ? text(
+                          "测试版先于正式版推送，每日构建每天从开发分支自动生成、可能不稳定。测试版和每日构建不经包管理器分发，需要从发布页下载安装。",
+                          "Betas come before stable releases. Nightly builds follow the development branch and may be unstable. Download betas and nightlies from the releases page.",
+                        )
+                      : text(
+                          "测试版先于正式版推送，每日构建每天从开发分支自动生成、可能不稳定。",
+                          "Betas come before stable releases. Nightly builds follow the development branch and may be unstable.",
+                        )
                   }
                   value={updateChannelOf(draft.update_channel)}
                   onChange={(event) => onUpdateChannelChange(updateChannelOf(event.target.value))}
                 >
-                  <option value="stable">稳定版</option>
-                  <option value="beta">测试版</option>
-                  <option value="nightly">每日构建</option>
+                  <option value="stable">{text("稳定版", "Stable")}</option>
+                  <option value="beta">{text("测试版", "Beta")}</option>
+                  <option value="nightly">{text("每日构建", "Nightly")}</option>
                 </SelectRow>
               )}
               {updateResult}
@@ -228,22 +268,22 @@ export function AboutSettingsPage() {
         "privacy",
         harmony ? (
           <>
-            <GroupList title="法律信息">
-              <Row title="隐私政策">
+            <GroupList title={text("法律信息", "Legal information")}>
+              <Row title={text("隐私政策", "Privacy policy")}>
                 <ActionButton
                   action={openPrivacy}
                   className={doc.rowButton}
-                  ariaLabel="查看隐私政策"
-                  label="查看"
+                  ariaLabel={text("查看隐私政策", "View privacy policy")}
+                  label={text("查看", "View")}
                 />
               </Row>
               <PrivacyConsentRow consent={client.privacyConsent} />
-              <Row title="开源许可">
+              <Row title={text("开源许可", "Open-source licenses")}>
                 <ActionButton
                   action={() => void openExternalUrl(platformLicenseUrl)}
                   className={doc.rowButton}
-                  ariaLabel="查看开源许可"
-                  label="查看"
+                  ariaLabel={text("查看开源许可", "View open-source licenses")}
+                  label={text("查看", "View")}
                 />
               </Row>
               <CantoneseShuangpinCreditRow harmony openExternalUrl={openExternalUrl} />
@@ -256,7 +296,7 @@ export function AboutSettingsPage() {
             {/* 2in1 没有「我的 › 隐私」，「防止截屏」只能在这里；这一页常驻，设置搜索也靠它找到这一项。 */}
             <ScreenCaptureProtectionGroup client={client.screenCaptureProtection} />
             {blockedAuthorsRow && (
-              <GroupList title="社区">
+              <GroupList title={text("社区", "Community")}>
                 <CommunityBlockedAuthorsRow />
               </GroupList>
             )}

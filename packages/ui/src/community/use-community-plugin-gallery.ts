@@ -1,5 +1,7 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useLatestRef } from "../core/use-latest-ref";
 import type { PluginCatalogResult, PluginPackage } from "../settings/plugin-types";
+import { useSettingsText } from "../settings/settings-language";
 import { communityNeedsSignIn, communityPluginMessage } from "./community-helpers";
 import {
   createCommunityGalleryClient,
@@ -39,6 +41,7 @@ export function useCommunityPluginGallery({
   kinds,
   mobile = false,
 }: UseCommunityPluginGalleryOptions) {
+  const text = useLatestRef(useSettingsText());
   // 图库按偏移量和搜索词分页；类型保存在 ref 中，让「加载更多」沿用首屏的类型。
   const kindFilter = useRef<CommunityPluginKind | null>(null);
   // 只按内容比较，调用方每次渲染给一个新数组时不重建图库客户端。
@@ -63,9 +66,13 @@ export function useCommunityPluginGallery({
       ),
     [client, allowedKinds],
   );
+  const errorMessage = useCallback(
+    (failure: unknown) => communityPluginMessage(failure, false, text.current),
+    [text],
+  );
   const gallery = useCommunityGallery({
     client: galleryClient,
-    errorMessage: communityPluginMessage,
+    errorMessage,
     needsSignIn: communityNeedsSignIn,
   });
   const {

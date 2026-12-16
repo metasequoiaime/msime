@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FluentIcon, type FluentIconName } from "../core/fluent-icons";
 import { ChevronGlyph } from "../core/chevron-glyph";
 import { useToast } from "../core/toast";
+import { useSettingsText } from "../settings/settings-language";
 import { useMountedRef } from "../settings/use-mounted-ref";
 import * as account from "./account-style";
 import { AccountMeSection } from "./account-me-components";
@@ -18,17 +19,18 @@ export function MeSubpageHeader({
   onBack: () => void;
   backDisabled?: boolean;
 }) {
+  const text = useSettingsText();
   return (
     <div className={account.subpageHeader}>
       <button
         type="button"
         className={account.subpageBack}
-        aria-label="返回我的"
+        aria-label={text("返回我的", "Back to Me")}
         disabled={backDisabled}
         onClick={onBack}
       >
         <ChevronGlyph variant="subpage-back" />
-        <span aria-hidden="true">我的</span>
+        <span aria-hidden="true">{text("我的", "Me")}</span>
       </button>
       <h2 className={account.subpageTitle}>{title}</h2>
     </div>

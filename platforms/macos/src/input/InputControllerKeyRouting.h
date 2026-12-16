@@ -7,7 +7,7 @@
 
 #include "InputControllerPhysicalKeys.h"
 
-namespace metasequoia::mac
+namespace msime::mac
 {
 enum class ControllerKeyAction
 {
@@ -44,6 +44,14 @@ constexpr CandidatePageShortcut NormalizeCandidatePageShortcut(int value)
     default:
         return CandidatePageShortcut::MinusEqual;
     }
+}
+
+// 日语长音用减号，日语候选翻页用等号。两种输入入口都保留原来的按键处理。
+constexpr bool IsCandidateExpandCollapseShortcut(unsigned short keyCode, bool enabled, bool modified,
+                                                  int scheme, bool temporaryJapanese)
+{
+    return enabled && !modified && (keyCode == kVK_ANSI_Minus || keyCode == kVK_ANSI_Equal) &&
+           !IsJapaneseMinusEqualKey(scheme, temporaryJapanese, keyCode, 0);
 }
 
 // Candidate paging is a physical-key binding.  The character is still
@@ -142,4 +150,4 @@ constexpr ControllerKeyAction ClassifyControllerKey(
         return ControllerKeyAction::Character;
     }
 }
-} // namespace metasequoia::mac
+} // namespace msime::mac

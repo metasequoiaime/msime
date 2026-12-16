@@ -23,6 +23,7 @@ theme=false
 key_faces=false
 spelling_editor=false
 clipboard_selection=false
+clipboard_large_history=false
 voice_empty=false
 grid_direct_helpcode=false
 cantonese_glide=false
@@ -50,10 +51,11 @@ for option in "${@:2}"; do
     --key-faces) key_faces=true ;;
     --spelling-editor) spelling_editor=true ;;
     --clipboard-selection) clipboard_selection=true ;;
+    --clipboard-large-history) clipboard_large_history=true ;;
     --voice-empty) voice_empty=true ;;
     --grid-direct-helpcode) grid_direct_helpcode=true ;;
     --cantonese-glide) cantonese_glide=true ;;
-    *) echo "usage: smoke.sh [emulator-5580] [--core] [--risk] [--settings] [--handwriting] [--statistics] [--feedback] [--diagnostics] [--text-edit-layout] [--trackpad-layout] [--oobe] [--crash-only] [--pr] [--release] [--space-copy] [--theme] [--key-faces] [--spelling-editor] [--voice-empty] [--clipboard-selection] [--grid-direct-helpcode] [--cantonese-glide]" >&2; exit 1 ;;
+    *) echo "usage: smoke.sh [emulator-5580] [--core] [--risk] [--settings] [--handwriting] [--statistics] [--feedback] [--diagnostics] [--text-edit-layout] [--trackpad-layout] [--oobe] [--crash-only] [--pr] [--release] [--space-copy] [--theme] [--key-faces] [--spelling-editor] [--voice-empty] [--clipboard-selection] [--clipboard-large-history] [--grid-direct-helpcode] [--cantonese-glide]" >&2; exit 1 ;;
   esac
 done
 [[ "$serial" == emulator-* ]] || { echo "Only the dedicated emulator is supported" >&2; exit 1; }
@@ -221,6 +223,30 @@ check_script() {
 }
 # ---- 前置条件：这里失败，后面的检查都跑不起来 ----
 device_alive || stop "Test AVD has not booted"
+# API 37 镜像报告实体键盘，系统关闭「使用实体键盘时显示虚拟键盘」时，
+# 产品按约定只显示工具栏。剪贴板专项需要触屏字母键，在装包及绑定输入法前临时打开键区。
+if (( api_level == 37 )) && [[ "$clipboard_large_history" == true && "$crash_only" == false ]]; then
+  soft_keyboard_setting=show_ime_with_hard_keyboard
+  previous_soft_keyboard=$("$adb" -s "$serial" shell settings get secure "$soft_keyboard_setting" | tr -d '\r') \
+    || stop "reading the touch keyboard setting failed"
+  restore_soft_keyboard() {
+    if [[ "$previous_soft_keyboard" == null ]]; then
+      "$adb" -s "$serial" shell settings delete secure "$soft_keyboard_setting" >/dev/null
+    else
+      "$adb" -s "$serial" shell settings put secure "$soft_keyboard_setting" "$previous_soft_keyboard" >/dev/null
+    fi
+  }
+  case "$previous_soft_keyboard" in
+    1) ;;
+    null|0)
+      trap 'restore_soft_keyboard || echo "Could not restore the touch keyboard setting" >&2' EXIT
+      "$adb" -s "$serial" shell settings put secure "$soft_keyboard_setting" 1 \
+        || stop "showing the touch keyboard failed"
+      ;;
+    *) stop "unexpected touch keyboard setting" ;;
+  esac
+  echo "API 37 touch keyboard enabled for clipboard acceptance (previous setting: $previous_soft_keyboard)"
+fi
 if [[ "$crash_only" == true ]]; then
   MSIME_ANDROID_CRASH_REPORTING=1 bash platforms/android/tests/device/build-editor.sh || stop "building the crash reporting test APK failed"
 elif [[ "$oobe" == true ]]; then
@@ -360,6 +386,10 @@ fi
 if [[ "$clipboard_selection" == true ]]; then
   check "Clipboard selection acceptance failed" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.ClipboardSegmentDragDeviceSmoke -e selection-only true
   finish "Dedicated Android AVD: clipboard selection acceptance passed"
+fi
+if [[ "$clipboard_large_history" == true ]]; then
+  check "大量剪贴板记录首屏与滚动验收失败" MSIME_DEVICE_SMOKE_PASSED run_instrumentation app.msime.android.test/app.msime.android.test.ClipboardSegmentDragDeviceSmoke -e large-history true
+  finish "Dedicated Android AVD: large clipboard history acceptance passed"
 fi
 if [[ "$voice_empty" == true ]]; then
   check_script "空语音顶部提示验收失败" platforms/android/tests/device/voice-lifecycle.sh "$serial" empty

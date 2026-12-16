@@ -2,6 +2,7 @@ import { createContext, useContext } from "react";
 import type { SettingsPageId } from "./settings-page-registry";
 
 export type SettingsLanguage = "zh-CN" | "en";
+export type SettingsText = (chinese: string, translated: string) => string;
 export const SettingsLanguageContext = createContext<SettingsLanguage>("zh-CN");
 
 /** 由宿主读取系统语言；其他宿主和尚无资源的语言继续使用简体中文。 */
@@ -9,7 +10,7 @@ export function settingsLanguage(tag: unknown): SettingsLanguage {
   return typeof tag === "string" && /^en(?:-[a-z0-9]{2,8})*$/i.test(tag.trim()) ? "en" : "zh-CN";
 }
 
-export function useSettingsText() {
+export function useSettingsText(): SettingsText {
   const english = useContext(SettingsLanguageContext) === "en";
   return (chinese: string, translated: string) => (english ? translated : chinese);
 }

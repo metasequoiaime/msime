@@ -18,8 +18,8 @@ export function communityGalleryPage(
 
 /** 触屏「社区」标签根页顶部的两类图库，皮肤在前。回复模板不在其中：它是 AI 高情商回复用的，仍在「AI 辅助」页上打开。 */
 export const communityTabCategories = [
-  { id: "skin", title: "皮肤" },
-  { id: "dictionary", title: "词库" },
+  { id: "skin", title: "皮肤", englishTitle: "Skins" },
+  { id: "dictionary", title: "词库", englishTitle: "Dictionaries" },
 ] as const;
 
 function galleryView(value: unknown): CommunityGalleryView | null {

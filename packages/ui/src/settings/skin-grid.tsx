@@ -4,6 +4,7 @@ import { ActionButton } from "../core/action-button";
 import { CheckGlyph } from "../core/check-glyph";
 import { deepEqual } from "../core/deep-equal";
 import { FluentIcon } from "../core/fluent-icons";
+import { useSettingsText, type SettingsText } from "./settings-language";
 import { ScreenKeyboardPreview } from "../keyboard/screen-keyboard-preview";
 import type { PreviewKey } from "../keyboard/keyboard-layouts";
 import type {
@@ -13,6 +14,7 @@ import type {
 import type { ExternalSkin } from "../skin/external-skins";
 import {
   applyCandidateSkin,
+  globalThemeTitle,
   keyboardThemeId,
   removeCandidateSkin,
   themeEntry,
@@ -112,17 +114,20 @@ function Check() {
 }
 
 /** 按顺序排列的卡片：目录里的主题、我的皮肤、皮肤库的设计，然后是外部皮肤包；各自的 `section` 决定落在「内置」还是「我的」。皮肤包分浅色、深色两个槽位，所以最多同时选中两张皮肤包卡片；没有皮肤包在使用时，最多选中一张：自定义主题正在绘制其设计时的我的皮肤，否则是选中的主题。在有编辑器的宿主上，既没有皮肤包也没有设计的自定义主题没有自己的卡片。 */
-function skinGridCards({
-  themes,
-  globalTheme,
-  customTheme,
-  packages,
-  customDesign,
-  savedDesigns = [],
-  onSelectSavedDesign,
-  keyboardTheme,
-  onApply,
-}: SkinGridProps): Card[] {
+function skinGridCards(
+  {
+    themes,
+    globalTheme,
+    customTheme,
+    packages,
+    customDesign,
+    savedDesigns = [],
+    onSelectSavedDesign,
+    keyboardTheme,
+    onApply,
+  }: SkinGridProps,
+  text: SettingsText,
+): Card[] {
   const {
     skinsInUse,
     packageInUse: packageIndex,
@@ -168,7 +173,7 @@ function skinGridCards({
       cards.push({
         key: `theme:${id}`,
         section: "builtin",
-        title: entry.title,
+        title: text(entry.title, "Custom"),
         selected: globalTheme === "custom" && !packageInUse,
         ...customKeyboard(customTheme?.base),
         statisticsId: "custom",
@@ -184,7 +189,7 @@ function skinGridCards({
     cards.push({
       key: `theme:${id}`,
       section: "builtin",
-      title: entry.title,
+      title: text(entry.title, globalThemeTitle(id, "en")),
       selected: effectiveTheme === id,
       theme: entry.appearance ?? keyboardTheme,
       skin: id,
@@ -196,7 +201,7 @@ function skinGridCards({
     cards.push({
       key: "design",
       section: "mine",
-      title: "我的皮肤",
+      title: text("我的皮肤", globalThemeTitle("custom", "en")),
       selected: designInUse,
       theme: keyboardTheme,
       skin: "custom",
@@ -246,7 +251,8 @@ function skinGridCards({
 
 /** HarmonyOS 手机皮肤页一个分类里的皮肤网格：两列键盘缩略图，点击即应用。「我的」最前面是一张进入 AI 皮肤抽卡的虚线卡片，与 Android 皮肤页一致；分类名由所在的标签页给出，网格不再另画标题。 */
 export function SkinGrid(props: SkinGridProps) {
-  const cards = skinGridCards(props).filter((card) => card.section === props.section);
+  const text = useSettingsText();
+  const cards = skinGridCards(props, text).filter((card) => card.section === props.section);
   return (
     <div className={grid} data-skin-grid={props.section}>
       {props.section === "mine" && props.onOpenAi && (

@@ -5,6 +5,7 @@ import type { useSettingsCommunityViews } from "./use-settings-community-views";
 import type { PluginPackage } from "./plugin-types";
 import { touchPluginKinds } from "./plugin-catalog-helpers";
 import type { SettingsShellView } from "./use-settings-shell-state";
+import { useSettingsText } from "./settings-language";
 
 export interface SettingsPluginCommunitySectionProps {
   model: Pick<SettingsPageModel, "client" | "page" | "openAccountLogin"> &
@@ -35,6 +36,7 @@ export function SettingsPluginCommunitySection({
   onPluginViewChange,
   onOpenPlugin,
 }: SettingsPluginCommunitySectionProps) {
+  const text = useSettingsText();
   const { client, page, openAccountLogin, host } = model;
   // 和「我的插件」显示脚本插件分组用同一个条件：宿主声明运行脚本插件，并且接了授权命令。
   const scriptPlugins = host?.script_plugins === true && Boolean(client.plugins?.scriptGrants);
@@ -51,14 +53,18 @@ export function SettingsPluginCommunitySection({
   return (
     <>
       {page === "plugins" && client.communityPlugins && (
-        <div className={communityStyle.categoryTabsPair} role="tablist" aria-label="插件来源">
+        <div
+          className={communityStyle.categoryTabsPair}
+          role="tablist"
+          aria-label={text("插件来源", "Plugin sources")}
+        >
           <button
             type="button"
             role="tab"
             aria-selected={pluginView === "mine"}
             onClick={() => onPluginViewChange("mine")}
           >
-            我的插件
+            {text("我的插件", "My plugins")}
           </button>
           <button
             type="button"
@@ -66,7 +72,7 @@ export function SettingsPluginCommunitySection({
             aria-selected={pluginView === "community"}
             onClick={() => onPluginViewChange("community")}
           >
-            社区插件
+            {text("社区插件", "Community plugins")}
           </button>
         </div>
       )}

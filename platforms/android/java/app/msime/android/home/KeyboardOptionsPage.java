@@ -358,7 +358,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
                 checked -> savePreference(PinyinSymbolLayout.PREFERENCE, checked))
                 .help(UiText.label("A、S、D 改为 ~、！、@，H、J 分别输入左右双引号，Z、X 输入括号。底行的逗号、句号及符号键顺序可在「按键布局」调整"));
         }
-        // 九键字母 flick 只在拼音九键可用；方向和阈值三端共用，数字改由长按输入。旧的数字滑动字段继续保留以兼容旧文档，但不再作为设置入口。
+        // 九键字母 flick 只在拼音九键可用；阈值三端共用，数字由长按输入。
         boolean quanpinNineKey = KeyboardScheme.QUANPIN_NINE_KEY.offeredBy(edition);
         if (quanpinNineKey) {
             gestures.toggle(UiText.label("九键精确拼写"), null, preferences.optBoolean("touch_nine_key_precise"),
@@ -368,14 +368,24 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             gestures.toggle(UiText.label("九键滑动输入字母"), null, flickLetters,
                 checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.NINE_KEY_FLICK_LETTERS,
                     checked, this::reload, this::reload))
-                .help(UiText.label("空闲时上滑、左滑、右滑输入字母。关闭后滑动按点按处理，长按仍可选数字或字母"));
+                .help(UiText.label("空闲时按所选方向滑动输入字母。关闭后滑动按点按处理，长按仍可选数字或字母"));
             // 与键盘同一套读法（NineKeyFlickPolicy.threshold），设置页显示的就是键盘实际用的阈值。
             int threshold = NineKeyFlickPolicy.threshold(preferences.opt(NineKeyFlickPolicy.PREFERENCE));
             gestures.slider(UiText.label("九键 flick 阈值"), null,
                 NineKeyFlickPolicy.MIN_THRESHOLD_DP, NineKeyFlickPolicy.MAX_THRESHOLD_DP,
                 NineKeyFlickPolicy.THRESHOLD_STEP_DP, threshold,
                 value -> value + " dp", value -> savePreference(NineKeyFlickPolicy.PREFERENCE, value))
-                .help(UiText.label("手指移动超过这个距离才输入上、左或右方向对应的字母；数字请长按输入"))
+                .help(UiText.label("手指移动超过这个距离才按所选方向输入字母；数字请长按输入"))
+                .setEnabled(flickLetters);
+            gestures.toggle(UiText.label("九键滑动拼音"), null,
+                preferences.optBoolean(NineKeyFlickPolicy.PINYIN_PREFERENCE),
+                enabled -> savePreference(NineKeyFlickPolicy.PINYIN_PREFERENCE, enabled))
+                .help(UiText.label("在中文九键滑出的字母加入当前拼音。关闭时，空闲滑动直接输入字母，组字中滑动按点按处理。"))
+                .setEnabled(flickLetters);
+            NineKeyFlickPolicy.Layout flickLayout = NineKeyFlickPolicy.Layout.from(
+                preferences.optString(NineKeyFlickPolicy.LAYOUT_PREFERENCE));
+            gestures.nav(UiText.label("九键滑动方向"), null, flickLayout.label(), () -> pickNineKeyFlickLayout(flickLayout))
+                .help(UiText.label("默认按上、左、右取字母。iOS 风格按左、上、右、下取字母；Gboard 风格在四字母键把下、右交换。"))
                 .setEnabled(flickLetters);
             String compositionAction = settings.choice(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION);
             GroupCard.Row[] compositionActionRow = new GroupCard.Row[1];
@@ -717,6 +727,15 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
 
     private static String spellingPositionLabel(String value) {
         return CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(value) ? "候选栏" : "输入框";
+    }
+
+    private void pickNineKeyFlickLayout(NineKeyFlickPolicy.Layout current) {
+        OptionSheet sheet = new OptionSheet(requireContext(), "九键滑动方向", null);
+        for (NineKeyFlickPolicy.Layout layout : NineKeyFlickPolicy.Layout.values()) {
+            sheet.option(layout.label(), layout == current,
+                () -> savePreference(NineKeyFlickPolicy.LAYOUT_PREFERENCE, layout.value()));
+        }
+        sheet.show();
     }
 
     private void pickSpellingPosition(String current) {

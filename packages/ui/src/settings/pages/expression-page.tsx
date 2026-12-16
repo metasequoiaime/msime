@@ -91,6 +91,7 @@ export function ExpressionSettingsPage() {
     },
   );
   const translation = createTranslationSettingsBindings({
+    text,
     grouped: true,
     client,
     candidateTranslations,

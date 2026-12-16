@@ -2,6 +2,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QqLinkCard, qqLinkMessage } from "../../../../packages/ui/src/account/qq-link-card";
+import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 import type { AccountQqLink } from "@msime/ui";
 
 afterEach(cleanup);
@@ -74,6 +75,35 @@ test("refusals are explained in plain words", async () => {
   expect(qqLinkMessage({ code: "account_qq_link_limit" })).toContain("10 个");
   expect(qqLinkMessage({ code: "account_invalid" })).toContain("8 位数字");
   expect(qqLinkMessage({ code: "account_rate_limited" })).toContain("一小时");
+});
+
+test("QQ 群助手切换语言保留绑定码和错误，绑定及解绑使用原参数", async () => {
+  const links = client();
+  links.redeem.mockRejectedValueOnce({ code: "account_qq_link_code_not_found" });
+  const view = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <QqLinkCard client={links} userId="synthetic-user" />
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(view("en"));
+  const input = await screen.findByRole("textbox", { name: "Linking code" });
+  fireEvent.change(input, { target: { value: "1234 5678" } });
+  fireEvent.click(screen.getByRole("button", { name: "Link" }));
+  await screen.findByText(/Send \/bind again/);
+
+  rerender(view("zh-CN"));
+  expect(screen.getByRole("textbox", { name: "绑定码" })).toHaveProperty("value", "1234 5678");
+  expect(screen.getByText(/重新发 \/bind/)).toBeTruthy();
+  expect(links.list).toHaveBeenCalledOnce();
+
+  rerender(view("en"));
+  fireEvent.click(screen.getByRole("button", { name: "Link" }));
+  const unlink = await screen.findByRole("button", { name: "Unlink" });
+  expect(links.redeem.mock.calls).toEqual([["12345678"], ["12345678"]]);
+  expect(screen.getByText("QQ account linked.")).toBeTruthy();
+  fireEvent.click(unlink);
+  await screen.findByText("QQ account unlinked.");
+  expect(links.remove).toHaveBeenCalledExactlyOnceWith("1");
 });
 
 test("已有绑定时直接显示绑定状态，读取期间不闪现绑定表单", async () => {

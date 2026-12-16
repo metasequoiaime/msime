@@ -10,6 +10,8 @@ import {
   type PluginPackage,
   type Snapshot,
 } from "@msime/ui";
+import type { SettingsLanguage } from "../../../../packages/ui/src/settings/settings-language";
+import type { MentionEntry } from "../../../../packages/ui/src/settings/plugin-types";
 
 afterEach(() => {
   cleanup();
@@ -100,12 +102,16 @@ function renderSettings({
   mobile = true,
   capability = mobile,
   sound = true,
+  language,
+  mentions = [],
   preferences,
 }: {
   mobile?: boolean;
   /** 宿主报告 `touch_plugin_packs`；鸿蒙的设置桥只在手机和平板上报告。 */
   capability?: boolean;
   sound?: boolean;
+  language?: SettingsLanguage;
+  mentions?: MentionEntry[];
   preferences?: Record<string, unknown>;
 } = {}) {
   const save = vi.fn().mockImplementation(async (_revision: number, next: unknown) => ({
@@ -115,6 +121,8 @@ function renderSettings({
   }));
   const saveFeedback = vi.fn(async (next: MobileKeyboardFeedback) => next);
   const importPack = vi.fn().mockResolvedValue(null);
+  const remove = vi.fn().mockResolvedValue(undefined);
+  const saveMentions = vi.fn().mockResolvedValue(undefined);
   const list = vi.fn().mockResolvedValue({
     plugins: [
       communityPlugin("c-music", "music", "社区音乐"),
@@ -127,6 +135,7 @@ function renderSettings({
   render(
     <SettingsPage
       initialPage="plugins"
+      language={language}
       client={{
         load: vi.fn().mockResolvedValue(snapshot(preferences)),
         save,
@@ -153,9 +162,9 @@ function renderSettings({
         plugins: {
           catalog: vi.fn().mockResolvedValue({ packages: catalogPackages, issues: [] }),
           importPack,
-          remove: vi.fn(),
-          loadMentions: vi.fn().mockResolvedValue([]),
-          saveMentions: vi.fn(),
+          remove,
+          loadMentions: vi.fn().mockResolvedValue(mentions),
+          saveMentions,
           loadAuthoredPack: vi.fn(),
           saveAuthoredPack: vi.fn(),
         },
@@ -171,7 +180,7 @@ function renderSettings({
       }}
     />,
   );
-  return { save, saveFeedback, importPack, list };
+  return { save, saveFeedback, importPack, list, remove, saveMentions };
 }
 
 async function installedList() {
@@ -222,6 +231,94 @@ test("a phone without touch_plugin_packs keeps the plugin page hidden", async ()
   await settingsFormReady();
   // 页面仍挂载在表单里，只是隐藏：按角色找不到它。
   expect(screen.queryByRole("group", { name: "插件" })).toBeNull();
+});
+
+test("English plugin lists keep plugin names and the phone ZIP import contract", async () => {
+  const { importPack } = renderSettings({ language: "en", sound: false });
+  await settingsFormReady();
+  const list = await screen.findByLabelText("Installed plugins");
+  expect(await within(list).findByText("合成按键")).toBeTruthy();
+  expect(within(list).getByText("Selected · Key sounds are off")).toBeTruthy();
+  expect(within(list).getByRole("region", { name: "Sound packs" })).toBeTruthy();
+  expect(within(list).queryByText("合成音乐")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Import folder" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Import ZIP" }));
+  await waitFor(() => expect(importPack).toHaveBeenCalledExactlyOnceWith("archive"));
+});
+
+test("English two-in-one plugin labels enable the original command table id", async () => {
+  const { save, importPack } = renderSettings({ language: "en", mobile: false });
+  await settingsFormReady();
+  const list = await screen.findByLabelText("Installed plugins");
+  expect(await within(list).findByText("合成音乐")).toBeTruthy();
+  expect(screen.getByText("Sound & effects")).toBeTruthy();
+  expect(screen.getByText("Mention list")).toBeTruthy();
+  fireEvent.click(within(list).getByRole("switch", { name: "Enable 合成指令" }));
+  expect((await savedPreferences(save)).plugins.command_tables).toEqual(["work"]);
+  expect(within(list).getByText("Enabled · / commands are off")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Import folder" }));
+  await waitFor(() => expect(importPack).toHaveBeenCalledExactlyOnceWith("folder"));
+});
+
+test("English plugin details keep metadata and the original sound and removal actions", async () => {
+  const { save, saveFeedback, remove } = renderSettings({ language: "en", sound: false });
+  await settingsFormReady();
+  const list = await screen.findByLabelText("Installed plugins");
+  fireEvent.click(await within(list).findByRole("button", { name: "合成按键" }));
+  expect(screen.getByText("CC0-1.0")).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Information" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Use for key sounds" }));
+  expect((await savedPreferences(save)).plugins.key_sound.pack).toBe("user-keys");
+  expect(saveFeedback).toHaveBeenCalledExactlyOnceWith({ ...feedback, soundEnabled: true });
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete 合成按键" }));
+  const dialog = screen.getByRole("alertdialog", { name: "Delete 合成按键" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(remove).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Delete 合成按键" }));
+  fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith("sound", "user-keys"));
+});
+
+test("English two-in-one sound settings save the original sound mode and music pack", async () => {
+  const { save } = renderSettings({ language: "en", mobile: false });
+  await settingsFormReady();
+  fireEvent.click(await screen.findByRole("button", { name: "Sound & effects" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Key sound" }));
+  fireEvent.click(screen.getByRole("radio", { name: "Typing melody" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Background music" }));
+  const next = await savedPreferences(save);
+  expect(next.plugins.key_sound).toMatchObject({ enabled: true, mode: "melody" });
+  expect(next.plugins.music).toMatchObject({ enabled: true, pack: "lofi" });
+});
+
+test("English mention validation keeps the existing phone field when saving an edited entry", async () => {
+  const { saveMentions } = renderSettings({
+    language: "en",
+    mobile: false,
+    mentions: [{ text: "Example person", key: "example", phone: "0000000000" }],
+  });
+  await settingsFormReady();
+  fireEvent.click(await screen.findByRole("button", { name: "Mention list" }));
+  const names = within(screen.getByRole("region", { name: "Names and places" }));
+  fireEvent.change(names.getByRole("textbox", { name: "Name or place" }), {
+    target: { value: " Example place " },
+  });
+  fireEvent.change(names.getByRole("textbox", { name: "Pinyin" }), {
+    target: { value: "Invalid" },
+  });
+  expect(names.getByRole("alert").textContent).toContain("Row 1 needs lowercase Pinyin");
+  const saveList = names.getByRole("button", { name: "Save list" });
+  expect(saveList).toHaveProperty("disabled", true);
+  fireEvent.change(names.getByRole("textbox", { name: "Pinyin" }), {
+    target: { value: "example'place" },
+  });
+  fireEvent.click(saveList);
+  await waitFor(() =>
+    expect(saveMentions).toHaveBeenCalledExactlyOnceWith([
+      { text: "Example place", key: "example'place", phone: "0000000000" },
+    ]),
+  );
 });
 
 test("the 2-in-1 keeps the desktop plugin page with every kind and folder import", async () => {

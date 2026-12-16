@@ -1,4 +1,5 @@
 import { CLOUD_CLIPBOARD_MAX_UTF16 } from "../settings/cloud-clipboard-send";
+import { useSettingsText } from "../settings/settings-language";
 import * as cloud from "./cloud-panel-style";
 
 export interface CloudClipboardComposerProps {
@@ -17,16 +18,17 @@ export function CloudClipboardComposer({
   onDraftChange,
   onUpload,
 }: CloudClipboardComposerProps) {
+  const text = useSettingsText();
   return (
     <div className={cloud.clipboardAddRow}>
       <textarea
         className={cloud.clipboardTextArea}
-        aria-label="待上传文本"
+        aria-label={text("待上传文本", "Text to upload")}
         value={draft}
         onChange={(event) => {
           onDraftChange(event.target.value);
         }}
-        placeholder="输入要上传的文本"
+        placeholder={text("输入要上传的文本", "Enter text to upload")}
         rows={3}
       />
       <small className={cloud.clipboardCount(draft.length > CLOUD_CLIPBOARD_MAX_UTF16)}>
@@ -40,7 +42,7 @@ export function CloudClipboardComposer({
           !enabled || draft.trim().length === 0 || draft.length > CLOUD_CLIPBOARD_MAX_UTF16 || busy
         }
       >
-        上传明确选择的文本
+        {text("上传明确选择的文本", "Upload text")}
       </button>
     </div>
   );

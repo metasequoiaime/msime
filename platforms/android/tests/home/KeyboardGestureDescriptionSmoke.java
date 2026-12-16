@@ -3,7 +3,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-/** 设置页的手势说明必须解释方向、开关关系和九键滑动距离的含义。 */
+/** 设置页的滑动说明要解释方向和开关关系。 */
 public final class KeyboardGestureDescriptionSmoke {
     public static void main(String[] args) throws Exception {
         Path source = repoRoot().resolve("platforms/android/java/app/msime/android/home/KeyboardOptionsPage.java");
