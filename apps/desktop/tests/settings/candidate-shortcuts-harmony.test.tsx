@@ -11,6 +11,7 @@ import {
 } from "../../../../packages/ui/src/settings/navigation-section";
 import { AppearanceSettingsPage } from "../../../../packages/ui/src/settings/pages/appearance-page";
 import { ShortcutSettingsPage } from "../../../../packages/ui/src/settings/pages/shortcuts-page";
+import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 import {
   defaultKeybindings,
   defaultNumberRowSelection,
@@ -431,6 +432,31 @@ test("HarmonyOS 2in1 keeps the desktop shortcuts page", () => {
   expect(groupTitled("候选操作")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "恢复默认" })).toBeNull();
   expect(screen.getByRole("switch", { name: /Ctrl\+Shift\+F 切换繁体输出/ })).toBeTruthy();
+});
+
+test("英语二合一速查保留宿主提供的按键和原中英文切换字段", () => {
+  const props = shortcuts({ mobile: false }, (node) => (
+    <SettingsLanguageContext.Provider value="en">{node}</SettingsLanguageContext.Provider>
+  ));
+  const language = screen.getByRole("combobox", { name: "Switch between Chinese and English" });
+  expect(within(language).getByRole("option", { name: "Tap Ctrl" })).toHaveProperty(
+    "value",
+    "ctrl",
+  );
+  fireEvent.change(language, { target: { value: "ctrl" } });
+  expect(props.onKeybindingsChange).toHaveBeenCalledExactlyOnceWith({
+    switch_language_shift: false,
+    switch_language_ctrl: true,
+    switch_language_ctrl_alt_space: false,
+  });
+  fireEvent.click(screen.getByRole("tab", { name: "Shortcut reference" }));
+  const reference = screen.getByRole("tabpanel", { name: "Shortcut reference" });
+  expect(within(reference).getByText("Select a candidate")).toBeTruthy();
+  expect(within(reference).getByText("Space or 1–9")).toBeTruthy();
+  expect(within(reference).getByText("Shift+Tab / Tab")).toBeTruthy();
+  expect(within(reference).getByText("Page Up / Page Down")).toBeTruthy();
+  expect(within(reference).getByText("Home / End")).toBeTruthy();
+  expect(props.onNumberRowSelectionChange).not.toHaveBeenCalled();
 });
 
 test("the HarmonyOS phone shortcuts page carries the external keyboard paging keys between 候选 and 按键速查", () => {

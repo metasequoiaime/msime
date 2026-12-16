@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { GroupList, Row, Switch } from "../core/platform-controls";
 import { useToast } from "../core/toast";
+import { useLatestRef } from "../core/use-latest-ref";
+import { useSettingsText, type SettingsText } from "./settings-language";
 import type { ScreenCaptureProtectionClient } from "../core/host-contracts";
 
 /** 宿主拒绝切换的错误码：设备没有可用的系统认证（没设锁屏密码），打开以后会再也关不掉，所以一律不许切换。 */
@@ -13,18 +15,36 @@ export const SCREEN_CAPTURE_AUTHENTICATION_FAILED = "screen_capture_authenticati
 const changedEvent = "msime-screen-capture-protection-changed";
 
 /** 切换没成功时给用户看的话；措辞与 Android 隐私页相同。 */
-export function screenCaptureProtectionRefusal(error: unknown, next: boolean): string {
+export function screenCaptureProtectionRefusal(
+  error: unknown,
+  next: boolean,
+  text: SettingsText = (chinese) => chinese,
+): string {
   const code =
     typeof error === "object" && error !== null && "code" in error
       ? (error as { code: unknown }).code
       : undefined;
   if (code === SCREEN_CAPTURE_AUTHENTICATION_UNAVAILABLE)
     return next
-      ? "这台设备没有可用的系统认证，设置锁屏密码后才能打开防止截屏"
-      : "这台设备没有可用的系统认证，防止截屏保持开启";
+      ? text(
+          "这台设备没有可用的系统认证，设置锁屏密码后才能打开防止截屏",
+          "Set a screen lock password before you turn on screen capture protection.",
+        )
+      : text(
+          "这台设备没有可用的系统认证，防止截屏保持开启",
+          "System authentication is unavailable. Screen capture protection stays on.",
+        );
   if (code === SCREEN_CAPTURE_AUTHENTICATION_FAILED)
-    return next ? "未通过系统认证，防止截屏保持关闭" : "未通过系统认证，防止截屏保持开启";
-  return "没有保存，请重试";
+    return next
+      ? text(
+          "未通过系统认证，防止截屏保持关闭",
+          "Authentication failed. Screen capture protection stays off.",
+        )
+      : text(
+          "未通过系统认证，防止截屏保持开启",
+          "Authentication failed. Screen capture protection stays on.",
+        );
+  return text("没有保存，请重试", "Could not save the setting. Try again.");
 }
 
 /**
@@ -39,10 +59,12 @@ export function ScreenCaptureProtectionGroup({
 }: {
   client: ScreenCaptureProtectionClient | undefined;
 }) {
+  const text = useSettingsText();
   if (!client) return null;
+  const title = text("截屏与录屏", "Screenshots and screen recording");
   return (
-    <div className="contents" data-settings-search-label="截屏与录屏">
-      <GroupList title="截屏与录屏">
+    <div className="contents" data-settings-search-label={title}>
+      <GroupList title={title}>
         <ScreenCaptureProtectionRow client={client} />
       </GroupList>
     </div>
@@ -50,20 +72,22 @@ export function ScreenCaptureProtectionGroup({
 }
 
 function ScreenCaptureProtectionRow({ client }: { client: ScreenCaptureProtectionClient }) {
+  const text = useSettingsText();
+  const currentText = useLatestRef(text);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
   const toast = useToast();
   useEffect(() => {
     let current = true;
     setEnabled(null);
-    setError("");
+    setLoadFailed(false);
     void client.load().then(
       (value) => {
         if (current) setEnabled(value);
       },
       () => {
-        if (current) setError("防止截屏的设置读取失败，请重新打开此页。");
+        if (current) setLoadFailed(true);
       },
     );
     const changed = (event: Event) => {
@@ -82,16 +106,26 @@ function ScreenCaptureProtectionRow({ client }: { client: ScreenCaptureProtectio
       setEnabled(saved);
       window.dispatchEvent(new CustomEvent<boolean>(changedEvent, { detail: saved }));
     } catch (refusal) {
-      toast(screenCaptureProtectionRefusal(refusal, next));
+      toast(screenCaptureProtectionRefusal(refusal, next, currentText.current));
     } finally {
       setBusy(false);
     }
   }
   return (
     <Row
-      title="防止截屏"
-      description="打开后，设置页面和弹出的键盘在截屏、录屏里显示为黑色。第一次打开不需要验证；打开过以后，再打开或关闭都要通过锁屏密码或生物识别验证。"
-      detail={error || undefined}
+      title={text("防止截屏", "Screen capture protection")}
+      description={text(
+        "打开后，设置页面和弹出的键盘在截屏、录屏里显示为黑色。第一次打开不需要验证；打开过以后，再打开或关闭都要通过锁屏密码或生物识别验证。",
+        "Screenshots and screen recordings show the settings and keyboard in black. After the first time, changing this setting requires your screen lock password or biometrics.",
+      )}
+      detail={
+        loadFailed
+          ? text(
+              "防止截屏的设置读取失败，请重新打开此页。",
+              "Could not read screen capture protection. Reopen this page.",
+            )
+          : undefined
+      }
     >
       <Switch
         checked={enabled ?? false}

@@ -6,6 +6,11 @@ import type { CommunityResource, DictionaryClient } from "@msime/ui";
 import { ToastProvider } from "../../../../packages/ui/src/core/toast";
 import { DictionarySettingsPage } from "../../../../packages/ui/src/settings/pages/dictionary-page";
 import {
+  englishSettingsPageTitle,
+  SettingsLanguageContext,
+  type SettingsLanguage,
+} from "../../../../packages/ui/src/settings/settings-language";
+import {
   SettingsFormContext,
   type SettingsFormModel,
 } from "../../../../packages/ui/src/settings/settings-form-context";
@@ -59,7 +64,15 @@ function resource(id: string, name: string): CommunityResource {
   } as unknown as CommunityResource;
 }
 
-function setup({ harmonyPhone = true, scel = false, importBytes = false, strict = false } = {}) {
+function setup({
+  harmonyPhone = true,
+  harmonyDesktop = false,
+  contribution = false,
+  scel = false,
+  importBytes = false,
+  strict = false,
+  language = "zh-CN" as SettingsLanguage,
+} = {}) {
   const accepted = scel ? [...formats, "scel"] : formats;
   let current = viewOf([work, slang], accepted);
   const respond = (next: DictionaryCollection[]) => {
@@ -127,29 +140,45 @@ function setup({ harmonyPhone = true, scel = false, importBytes = false, strict 
     detail: vi.fn(async (id: string) => resource(id, id === "r-game" ? "游戏术语" : "网络流行语")),
   };
   const saveExport = vi.fn().mockResolvedValue("/synthetic/export.txt");
+  const openCloudDictionary = vi.fn();
+  const openExternalUrl = vi.fn();
+  const openPanel = vi.fn();
   const setDraft = vi.fn();
   const selectPage = vi.fn();
   const openCommunityGallery = vi.fn();
+  let currentLanguage = language;
   const model = {
     client: {
       dictionary,
       saveExport,
       dictionaryCollections: collections,
       communityResources,
-      openCloudDictionary: vi.fn(),
+      openCloudDictionary,
+      openExternalUrl: contribution ? openExternalUrl : undefined,
     },
     draft: { learning: true },
     setDraft,
     busy: false,
     page: "dictionary",
-    harmonyPlatform: harmonyPhone,
+    harmonyPlatform: harmonyPhone || harmonyDesktop,
     mobilePlatform: harmonyPhone,
-    openPanel: vi.fn(),
-    pageEntry: (id: string) => (id === "vocabulary" ? { id, title: "背单词" } : undefined),
+    openPanel,
+    openExternalUrl,
+    pageEntry: (id: string) =>
+      id === "vocabulary"
+        ? {
+            id,
+            title:
+              currentLanguage === "en"
+                ? englishSettingsPageTitle(id, harmonyPhone, false)
+                : "背单词",
+          }
+        : undefined,
     selectPage,
     communityGallery: null,
     openCommunityGallery,
     phrases: [],
+    clearPhraseFeedback: vi.fn(),
     phrasePage: { offset: 0, hasMore: false, status: "" },
     dictionaryFailures: [],
     loadPhrases: vi.fn(),
@@ -159,11 +188,13 @@ function setup({ harmonyPhone = true, scel = false, importBytes = false, strict 
     dictionaryFormat: "standard",
   } as unknown as SettingsFormModel;
   const tree = (value: SettingsFormModel) => (
-    <SettingsFormContext.Provider value={value}>
-      <ToastProvider>
-        <DictionarySettingsPage />
-      </ToastProvider>
-    </SettingsFormContext.Provider>
+    <SettingsLanguageContext.Provider value={currentLanguage}>
+      <SettingsFormContext.Provider value={value}>
+        <ToastProvider>
+          <DictionarySettingsPage />
+        </ToastProvider>
+      </SettingsFormContext.Provider>
+    </SettingsLanguageContext.Provider>
   );
   const wrapped = (value: SettingsFormModel) =>
     strict ? <StrictMode>{tree(value)}</StrictMode> : tree(value);
@@ -175,6 +206,10 @@ function setup({ harmonyPhone = true, scel = false, importBytes = false, strict 
     view.rerender(wrapped({ ...model, client: { ...model.client, dictionary } }));
   const changeCollections = (dictionaryCollections: DictionaryCollectionsClient) =>
     view.rerender(wrapped({ ...model, client: { ...model.client, dictionaryCollections } }));
+  const changeLanguage = (next: SettingsLanguage) => {
+    currentLanguage = next;
+    view.rerender(wrapped(model));
+  };
   return {
     collections,
     dictionary,
@@ -182,10 +217,14 @@ function setup({ harmonyPhone = true, scel = false, importBytes = false, strict 
     saveExport,
     setDraft,
     selectPage,
+    openCloudDictionary,
+    openExternalUrl,
+    openPanel,
     openCommunityGallery,
     showGallery,
     changeDictionary,
     changeCollections,
+    changeLanguage,
   };
 }
 
@@ -290,6 +329,42 @@ test.each(["成功", "失败"])("图库打开期间忽略旧刷新和计数的%s
   expect(screen.queryByText("旧列表")).toBeNull();
   expect(screen.getByText("内置词库 · 123,456 条自己的词")).toBeTruthy();
   expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test.each([
+  ["pinyin", "Pinyin", "Shui Shan", "shui'shan"],
+  ["cantonese", "Cantonese", "NEI HOU", "nei hou"],
+] as const)("英语内置词库按原编码查询并导出 %s", async (kind, label, query, code) => {
+  const { dictionary, saveExport, changeLanguage } = setup({ language: "en" });
+  dictionary.list.mockResolvedValue({ entries: [], has_more: false });
+  fireEvent.click(await screen.findByText(`${label} dictionary`));
+  expect(screen.getByRole("switch", { name: "Enable this dictionary" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  const search = screen.getByRole("searchbox", { name: "Search entries" });
+  fireEvent.change(search, { target: { value: query } });
+  await waitFor(() => expect(dictionary.list).toHaveBeenLastCalledWith(0, 100, kind, code));
+  expect(await screen.findByText("No matching entries.")).toBeTruthy();
+  changeLanguage("zh-CN");
+  expect(screen.getByRole("searchbox", { name: "搜索词条" })).toHaveProperty("value", query);
+  changeLanguage("en");
+  expect(screen.getByRole("searchbox", { name: "Search entries" })).toHaveProperty("value", query);
+
+  const exportButton = screen.getByRole("button", { name: /Export dictionary/ });
+  fireEvent.click(exportButton);
+  expect(await screen.findByText(`No personal ${label} entries to export.`)).toBeTruthy();
+  expect(saveExport).not.toHaveBeenCalled();
+
+  const entry = `合成词\t${code}\t2\n`;
+  dictionary.export.mockResolvedValue({ text: entry, has_more: false });
+  fireEvent.click(exportButton);
+  expect(await screen.findByText("Exported 1 entry.")).toBeTruthy();
+  expect(dictionary.export).toHaveBeenLastCalledWith(kind, "standard", 0, 1000);
+  expect(saveExport).toHaveBeenCalledExactlyOnceWith(
+    `Metasequoia IME - Personal ${label} dictionary.txt`,
+    `\ufeff${entry}`,
+  );
 });
 
 test.each(["成功", "失败"])(
@@ -458,6 +533,96 @@ test("新建词库 checks the name, creates the dictionary and opens it", async 
   expect(await screen.findByRole("heading", { name: "游戏" })).toBeTruthy();
 });
 
+test("英语新建词库处理空名称、取消、失败与成功", async () => {
+  const { collections, changeLanguage } = setup({ language: "en" });
+  const open = async () => {
+    fireEvent.click(await screen.findByText("Add dictionary", { exact: true }));
+    const sheet = screen.getByRole("dialog", { name: "Add dictionary" });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Create empty dictionary" }));
+    return screen.getByRole("dialog", { name: "New dictionary" });
+  };
+  let dialog = await open();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(collections.create).not.toHaveBeenCalled();
+  dialog = await open();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+  expect((await within(dialog).findByRole("alert")).textContent).toBe(
+    "Use 1–32 characters for the dictionary name.",
+  );
+  expect(collections.create).not.toHaveBeenCalled();
+  changeLanguage("zh-CN");
+  expect(within(dialog).getByRole("alert").textContent).toBe("词库名需要 1–32 个字。");
+  changeLanguage("en");
+  const field = within(dialog).getByRole("textbox", { name: "Dictionary name" });
+  fireEvent.change(field, { target: { value: "  合成示例  " } });
+  vi.mocked(collections.create).mockRejectedValueOnce({ code: "collections_limit" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+  expect(await screen.findByText("The dictionary limit has been reached.")).toBeTruthy();
+  expect(field).toHaveProperty("value", "  合成示例  ");
+  await waitFor(() =>
+    expect(within(dialog).getByRole("button", { name: "Create" })).toHaveProperty(
+      "disabled",
+      false,
+    ),
+  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "Create" }));
+  expect(await screen.findByRole("heading", { name: "合成示例" })).toBeTruthy();
+  expect(await screen.findByText("Created “合成示例”")).toBeTruthy();
+  expect(vi.mocked(collections.create).mock.calls).toEqual([["合成示例"], ["合成示例"]]);
+});
+
+test("英语命名词库详情保留表单、原编码和操作语义", async () => {
+  const { collections, changeLanguage } = setup({ language: "en" });
+  const installed = await screen.findByRole("region", { name: "Installed dictionaries" });
+  expect(within(installed).getByText("Entries: 3 · Pending sync: 2")).toBeTruthy();
+  fireEvent.click(within(installed).getByText("工作"));
+  const enabled = await screen.findByRole("switch", { name: "Enable this dictionary" });
+  fireEvent.click(enabled);
+  await waitFor(() => expect(collections.setEnabled).toHaveBeenCalledWith("work", true));
+  expect(await screen.findByText("Enabled")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Add entry" }));
+  const dialog = screen.getByRole("dialog", { name: "Add entry" });
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Word" }), {
+    target: { value: "示例词" },
+  });
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Pinyin" }), {
+    target: { value: "1" },
+  });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+  expect((await within(dialog).findByRole("alert")).textContent).toMatch(/Use letters for Pinyin/);
+  changeLanguage("zh-CN");
+  expect(within(dialog).getByRole("alert").textContent).toMatch(/拼音只能是字母/);
+  expect(within(dialog).getByRole("textbox", { name: "词语" })).toHaveProperty("value", "示例词");
+  changeLanguage("en");
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Pinyin" }), {
+    target: { value: "shi li ci" },
+  });
+  vi.mocked(collections.addWords).mockRejectedValueOnce({ code: "personal_dictionary_busy" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+  await screen.findByText("The keyboard is updating the dictionary. Try again in a moment.");
+  await waitFor(() =>
+    expect(within(dialog).getByRole("button", { name: "Add" })).toHaveProperty("disabled", false),
+  );
+  fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add entry" })).toBeNull());
+  expect(collections.addWords).toHaveBeenCalledTimes(2);
+  expect(collections.addWords).toHaveBeenLastCalledWith("work", [
+    { kind: "pinyin", key: "shi'li'ci", value: "示例词", weight: 10 },
+  ]);
+  expect(await screen.findByText("Entry added")).toBeTruthy();
+
+  const deletion = screen.getByRole("button", { name: "Delete this dictionary" });
+  fireEvent.click(deletion);
+  let confirm = screen.getByRole("alertdialog", { name: "Delete “工作”?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+  expect(collections.delete).not.toHaveBeenCalled();
+  fireEvent.click(deletion);
+  confirm = screen.getByRole("alertdialog", { name: "Delete “工作”?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Delete" }));
+  await waitFor(() => expect(collections.delete).toHaveBeenCalledExactlyOnceWith("work"));
+});
+
 test.each(
   ["新建词库", "添加词条"].flatMap((title) =>
     ["Enter", "Escape"].flatMap((key) =>
@@ -526,6 +691,43 @@ test("a community dictionary is added as its own dictionary, from its latest det
   await waitFor(() => expect(collections.installCommunity).toHaveBeenCalledTimes(1));
   expect(vi.mocked(collections.installCommunity).mock.calls[0][0].id).toBe("r-game");
   await waitFor(() => expect(add.textContent).toBe("已添加"));
+});
+
+test("英语发现词库区显示安装状态，并保留服务端详情和图库路由", async () => {
+  const { collections, communityResources, openCommunityGallery } = setup({ language: "en" });
+  const discover = group("Discover dictionaries");
+  const alreadyAdded = await within(discover).findByRole("button", { name: "Added 网络流行语" });
+  expect(alreadyAdded).toHaveProperty("disabled", true);
+  expect(within(discover).getAllByText("@小莫 · 1 entry")).toHaveLength(2);
+  const getAddButton = () => within(discover).getByRole("button", { name: "Add 游戏术语" });
+  communityResources.detail.mockRejectedValueOnce({ code: "collections_limit" });
+  fireEvent.click(getAddButton());
+  expect(await screen.findByText("The dictionary limit has been reached.")).toBeTruthy();
+  expect(collections.installCommunity).not.toHaveBeenCalled();
+
+  const detail = deferred<CommunityResource>();
+  communityResources.detail.mockReturnValueOnce(detail.promise);
+  fireEvent.click(await within(discover).findByRole("button", { name: "Add 游戏术语" }));
+  expect(within(discover).getByRole("button", { name: "Adding… 游戏术语" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  const fresh = { ...resource("r-game", "新游戏术语"), revision: 4 };
+  await act(async () => detail.resolve(fresh));
+  expect(collections.installCommunity).toHaveBeenCalledExactlyOnceWith(fresh);
+  expect(within(discover).getByRole("button", { name: "Added 游戏术语" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  expect(
+    await screen.findByText("Added “新游戏术语”. Manage it under Installed dictionaries."),
+  ).toBeTruthy();
+  fireEvent.click(within(discover).getByRole("button", { name: "Browse more dictionaries" }));
+  expect(openCommunityGallery).toHaveBeenCalledWith({
+    category: "dictionary",
+    scope: "",
+    initialMine: false,
+  });
 });
 
 test.each(["成功", "失败"])(
@@ -720,6 +922,58 @@ test("学习 writes the preference and 更多 opens 背单词 and 云词库", as
   expect(screen.getByText("云词库")).toBeTruthy();
 });
 
+test("英语手机词库的学习开关保持原字段，更多和投稿使用原入口", async () => {
+  const { setDraft, selectPage, openPanel, openCloudDictionary, openExternalUrl, changeLanguage } =
+    setup({ language: "en", contribution: true });
+  const learning = within(group("Learning"));
+  const toggle = learning.getByRole("switch", { name: "Learn new words" });
+  expect(toggle).toHaveProperty("checked", true);
+  expect(
+    learning.getByRole("button", {
+      name: /Prioritize words you select\. Learning stays on this device\./,
+    }),
+  ).toBeTruthy();
+  fireEvent.click(toggle);
+  const original = { learning: true, custom_phrases: [] };
+  expect(setDraft).toHaveBeenCalledOnce();
+  expect(setDraft.mock.lastCall?.[0](original)).toEqual({ ...original, learning: false });
+  changeLanguage("zh-CN");
+  expect(within(group("学习")).getByRole("switch", { name: "记忆新词" })).toBe(toggle);
+  expect(setDraft).toHaveBeenCalledOnce();
+  changeLanguage("en");
+  const more = within(group("More"));
+  const vocabulary = more.getByRole("button", { name: "Vocabulary Practice" });
+  expect(vocabulary.getAttribute("aria-describedby")).toBeTruthy();
+  expect(more.getByText("Review English words you have typed")).toBeTruthy();
+  fireEvent.click(vocabulary);
+  expect(selectPage).toHaveBeenCalledWith("vocabulary");
+  fireEvent.click(more.getByRole("button", { name: "Cloud dictionary" }));
+  expect(openPanel).toHaveBeenCalledWith(openCloudDictionary);
+  fireEvent.click(
+    within(group("Improve the public dictionary")).getByRole("button", {
+      name: "Open submission form",
+    }),
+  );
+  expect(openExternalUrl).toHaveBeenCalledWith("https://msime.app/words/");
+});
+
+test("英语鸿蒙二合一词库保留管理标签里的云词库和词汇练习入口", () => {
+  const { selectPage, openPanel, openCloudDictionary } = setup({
+    harmonyPhone: false,
+    harmonyDesktop: true,
+    language: "en",
+  });
+  fireEvent.click(screen.getByRole("tab", { name: "Manage dictionaries" }));
+  const more = within(group("More"));
+  expect(more.getByText("Review English words you have typed")).toBeTruthy();
+  fireEvent.click(more.getByRole("button", { name: /Vocabulary Practice/ }));
+  expect(selectPage).toHaveBeenCalledWith("vocabulary");
+  fireEvent.click(
+    within(group("Cloud dictionary")).getByRole("button", { name: "Open cloud dictionary" }),
+  );
+  expect(openPanel).toHaveBeenCalledWith(openCloudDictionary);
+});
+
 test("other hosts keep the desktop dictionary form", () => {
   setup({ harmonyPhone: false });
   expect(screen.getByText("词条或编码")).toBeTruthy();
@@ -758,6 +1012,56 @@ test("a host that cannot send bytes does not offer the Sogou cell dictionary", a
   fireEvent.click(await screen.findByText("添加词库"));
   const sheet = await screen.findByRole("dialog", { name: "添加词库" });
   expect(within(sheet).queryByRole("button", { name: "导入搜狗细胞词库" })).toBeNull();
+});
+
+test("英语导入取消不提交，失败和成功提示保留原文本与二进制内容", async () => {
+  const { collections, changeLanguage } = setup({ language: "en", scel: true, importBytes: true });
+  const pick = async (source: string, file?: File) => {
+    fireEvent.click(await screen.findByText("Add dictionary", { exact: true }));
+    const sheet = screen.getByRole("dialog", { name: "Add dictionary" });
+    fireEvent.click(within(sheet).getByRole("button", { name: source }));
+    const input = screen.getByLabelText("Choose dictionary file");
+    Object.defineProperty(input, "files", { configurable: true, value: file ? [file] : [] });
+    fireEvent.change(input);
+  };
+  await pick("Import text file");
+  expect(collections.importFile).not.toHaveBeenCalled();
+
+  vi.mocked(collections.importFile).mockRejectedValueOnce({ code: "import_empty" });
+  await pick("Import text file", new File([], "Empty.txt"));
+  expect(await screen.findByText("The file is empty.")).toBeTruthy();
+  expect(collections.importFile).toHaveBeenCalledWith("Empty", "txt", "");
+
+  const data = "合成\thecheng\t10\n";
+  const result = deferred<DictionaryCollectionsView>();
+  vi.mocked(collections.importFile).mockReturnValueOnce(result.promise);
+  await pick("Import text file", new File([data], "Example.dict.yaml"));
+  await waitFor(() =>
+    expect(collections.importFile).toHaveBeenLastCalledWith("Example", "rime", data),
+  );
+  changeLanguage("zh-CN");
+  changeLanguage("en");
+  await act(async () =>
+    result.resolve({
+      ...viewOf([work, slang], [...formats, "scel"]),
+      import: { imported: 2, duplicates: 1, failed: 3, truncated: true, swapped: false },
+    }),
+  );
+  expect(
+    await screen.findByText(
+      "Imported “Example”. Entries imported: 2. Duplicates skipped: 1. Unreadable lines: 3. The dictionary is full.",
+    ),
+  ).toBeTruthy();
+  expect(collections.importFile).toHaveBeenCalledTimes(2);
+
+  const bytes = new Uint8Array([0x40, 0x15, 0, 0, 0xff]);
+  await pick("Import Sogou .scel dictionary", new File([bytes], "Example.scel"));
+  expect(
+    await screen.findByText(
+      /Imported “Example”. Entries imported: 2. Unreadable lines: 1.*for personal use on this device/,
+    ),
+  ).toBeTruthy();
+  expect(collections.importBytes).toHaveBeenCalledExactlyOnceWith("Example", "scel", "QBUAAP8=");
 });
 
 test("细胞词库导入保留客户端方法接收者", async () => {

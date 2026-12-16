@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
+import { SettingsLanguageContext } from "@msime/ui";
 import { TouchKeyboardSkinEditor } from "../../../../packages/ui/src/keyboard/touch-keyboard-skin-editor";
 import {
   defaultTouchKeyboardSkinDesign,
@@ -130,4 +131,76 @@ test("ignores a stale save while the replacement library is loading", async () =
   expect((screen.getByRole("button", { name: "确认保存" }) as HTMLButtonElement).disabled).toBe(
     false,
   );
+});
+
+test("英语皮肤编辑器切换语言后保留命名表单、提交错误和原设计", async () => {
+  const design = { ...defaultTouchKeyboardSkinDesign, background: 0x4a615e };
+  const item = { id: "synthetic-skin", name: "合成设计", design };
+  const library = {
+    load: vi.fn().mockResolvedValue([]),
+    mutate: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "custom_skin_duplicate_name" })
+      .mockResolvedValue([item]),
+  };
+  const onUse = vi.fn();
+  const onChange = vi.fn();
+  const onClose = vi.fn();
+  const tree = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <TouchKeyboardSkinEditor
+        fullScreen
+        design={design}
+        selected={false}
+        theme="light"
+        library={library}
+        onChange={onChange}
+        onUse={onUse}
+        onClose={onClose}
+      />
+    </SettingsLanguageContext.Provider>
+  );
+  const view = render(tree("en"));
+  const editor = screen.getByRole("dialog", { name: "Design My Skin" });
+  expect(within(editor).getByRole("button", { name: "Background preset Pure White" })).toBeTruthy();
+  const tabs = within(editor).getByRole("tablist", { name: "Skin editor categories" });
+  fireEvent.click(within(tabs).getByRole("tab", { name: "Keys" }));
+  const shape = within(editor).getByRole("combobox", { name: "Keycap shape" });
+  expect(within(shape).getByRole("option", { name: "Pill" })).toHaveProperty("value", "capsule");
+  fireEvent.change(shape, { target: { value: "capsule" } });
+  expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ keyShape: "capsule" }));
+  fireEvent.click(within(tabs).getByRole("tab", { name: "Design" }));
+  expect(within(editor).getByRole("button", { name: "Skin template Mint Sunrise" })).toBeTruthy();
+
+  const save = within(editor).getByRole("button", { name: "Save design" });
+  await waitFor(() => expect(save).toHaveProperty("disabled", false));
+  fireEvent.click(save);
+  const dialog = within(editor).getByRole("dialog", { name: "Save My Skin" });
+  const name = within(dialog).getByRole("textbox", { name: "Skin name" });
+  expect(name).toHaveProperty("value", "我的设计 1");
+  fireEvent.change(name, { target: { value: item.name } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await within(editor).findByText("A skin already has this name. Choose another name.");
+  view.rerender(tree("zh-CN"));
+  expect(screen.getByText("已经有同名皮肤，请换一个名称。")).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "皮肤名称" })).toBe(name);
+  expect(name).toHaveProperty("value", item.name);
+  expect(library.load).toHaveBeenCalledTimes(1);
+  expect(library.mutate).toHaveBeenCalledTimes(1);
+
+  view.rerender(tree("en"));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+  await within(editor).findByRole("button", { name: `Load saved skin ${item.name}` });
+  expect(onUse).toHaveBeenCalledTimes(1);
+  const command = { operation: "create", name: item.name, design };
+  expect(library.mutate.mock.calls).toEqual([[command], [command]]);
+  expect(within(tabs).getByRole("tab", { name: "My Skins" }).getAttribute("aria-selected")).toBe(
+    "true",
+  );
+
+  fireEvent.click(within(editor).getByRole("button", { name: `Delete ${item.name}` }));
+  const confirmation = within(editor).getByRole("alertdialog", { name: "Delete saved skin" });
+  expect(within(confirmation).getByText(`Delete “${item.name}”?`)).toBeTruthy();
+  fireEvent.click(within(confirmation).getByRole("button", { name: "Cancel" }));
+  expect(library.mutate.mock.calls).toEqual([[command], [command]]);
 });

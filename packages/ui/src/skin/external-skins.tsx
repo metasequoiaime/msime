@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { useLatestRef } from "../core/use-latest-ref";
 import { subscribeToWindowResume } from "../core/window-focus";
 import { SkinCandidatePreview } from "./skin-candidate-preview";
@@ -27,6 +35,11 @@ import { clamp } from "../core/number";
 import { ActionButton } from "../core/action-button";
 import { StatusMessage } from "../core/status-message";
 import { subscribeSkinCatalogChanges } from "./skin-catalog-changes";
+import {
+  SettingsLanguageContext,
+  useSettingsText,
+  type SettingsLanguage,
+} from "../settings/settings-language";
 import { useAsyncGeneration } from "../settings/use-async-generation";
 import {
   customCandidateStyle,
@@ -174,8 +187,13 @@ export function drawnPackagePalette(
 }
 
 /** 皮肤放在哪个槽位、用在哪种明暗下，写给用户看：浅色皮肤只用在浅色模式，深色皮肤只用在深色模式，`system` 底的两种都能用（`skinSlot`）。 */
-export function skinSlotLabel(base: BaseGlobalTheme): string {
+export function skinSlotLabel(base: BaseGlobalTheme, language: SettingsLanguage = "zh-CN"): string {
   const slot = skinSlot(base);
+  if (language === "en") {
+    if (slot === "light") return "Used in light mode";
+    if (slot === "dark") return "Used in dark mode";
+    return "Used in both light and dark modes";
+  }
   return slot === "light"
     ? "浅色皮肤，用在浅色模式"
     : slot === "dark"
@@ -266,6 +284,8 @@ export function ExternalSkinCard({
   /** 用户在「候选窗口」页设的窗口圆角和不透明度，卡片和候选窗一样画在包的几何之上；不传时按包自己的画。 */
   windowStyle?: CandidateWindowStylePreferences;
 }) {
+  const language = useContext(SettingsLanguageContext);
+  const text = useSettingsText();
   const [override, setOverride] = useState<"dark" | "light" | null>(null);
   useEffect(() => setOverride(null), [activeTheme]);
   // A built-in base fixes the mode whatever the host draws in, as `resolve()` does: the package palette for that mode is used when the package declares it, and the base alone is drawn when it does not.
@@ -340,11 +360,16 @@ export function ExternalSkinCard({
         description={
           compatible
             ? undefined
-            : `当前布局或明暗模式不受支持（${skin.layouts.join("/")}，${skin.themes.join("/")}）`
+            : text(
+                `当前布局或明暗模式不受支持（${skin.layouts.join("/")}，${skin.themes.join("/")}）`,
+                `This skin does not support the current layout or color mode (${skin.layouts.join("/")}, ${skin.themes.join("/")}).`,
+              )
         }
         details={
           <>
-            <SettingsExternalMeta as="span">{skinSlotLabel(skin.base)}</SettingsExternalMeta>
+            <SettingsExternalMeta as="span">
+              {skinSlotLabel(skin.base, language)}
+            </SettingsExternalMeta>
             <SettingsExternalMeta as="span">
               {[skin.id, skin.version && `v${skin.version}`, skin.author]
                 .filter(Boolean)
@@ -367,21 +392,25 @@ export function ExternalSkinCard({
               <ActionButton
                 action={() => setOverride(theme === "dark" ? "light" : "dark")}
                 className={settings.skinPreviewSwitch}
-                label={theme === "dark" ? "预览浅色" : "预览深色"}
+                label={
+                  theme === "dark"
+                    ? text("预览浅色", "Preview light")
+                    : text("预览深色", "Preview dark")
+                }
               />
             )}
             {onPublish && (
               <ActionButton
                 action={() => onPublish(skin.id)}
                 className={settings.skinPreviewSwitch}
-                label="发布到社区"
+                label={text("发布到社区", "Publish to community")}
               />
             )}
             {onDelete && (
               <ActionButton
                 action={() => onDelete(skin.id)}
                 className={settings.skinPreviewSwitch}
-                label="删除"
+                label={text("删除", "Delete")}
               />
             )}
           </>
@@ -446,28 +475,47 @@ export function ExternalSkinCard({
       </SkinPreviewSurface>
       {paletteFailed && (
         <StatusMessage role="status" className={note}>
-          当前浏览器无法隐藏皮肤的选中条，其余配色照常预览。
+          {text(
+            "当前浏览器无法隐藏皮肤的选中条，其余配色照常预览。",
+            "This preview shows the selection bar because the browser cannot hide it. The other colors are still applied.",
+          )}
         </StatusMessage>
       )}
       {(image?.failed || decodeFailed || background.failed) && (
         <StatusMessage role="status" className={note}>
-          皮肤图片加载失败，保留基础预览。可刷新皮肤重试。
+          {text(
+            "皮肤图片加载失败，保留基础预览。可刷新皮肤重试。",
+            "The skin image could not load. Refresh skins to retry. The base preview is still shown.",
+          )}
         </StatusMessage>
       )}
       {(decoration || skin.background) && !readImage && (
-        <p className={note}>当前宿主不支持皮肤图片预览。</p>
+        <p className={note}>
+          {text("当前宿主不支持皮肤图片预览。", "This platform cannot preview skin images.")}
+        </p>
       )}
       {toolbarPreview && skin.toolbarStylesheet && !readToolbarCss && (
-        <p className={note}>当前宿主不支持外部工具栏样式。</p>
+        <p className={note}>
+          {text(
+            "当前宿主不支持外部工具栏样式。",
+            "This platform does not support external toolbar styles.",
+          )}
+        </p>
       )}
       {toolbarState === "failed" && (
         <StatusMessage role="status" className={note}>
-          工具栏样式加载失败，保留基础预览。可刷新皮肤重试。
+          {text(
+            "工具栏样式加载失败，保留基础预览。可刷新皮肤重试。",
+            "The toolbar style could not load. Refresh skins to retry. The base preview is still shown.",
+          )}
         </StatusMessage>
       )}
       {toolbarState === "partial" && (
         <StatusMessage role="status" className={note}>
-          已应用工具栏基础样式；关联资源及部分规则尚未支持。
+          {text(
+            "已应用工具栏基础样式；关联资源及部分规则尚未支持。",
+            "The basic toolbar style is applied. Some rules and linked resources are unavailable.",
+          )}
         </StatusMessage>
       )}
     </article>
@@ -633,26 +681,40 @@ export function ExternalSkinDirectoryRow({
   /** More about the directory under the scan result, such as how it last synced with the user's library. */
   status?: ReactNode;
 }) {
+  const text = useSettingsText();
+  const issueCount = skins.catalog?.issues.length ?? 0;
   return (
     <>
       <Row
-        title="外部皮肤"
+        title={text("外部皮肤", "External skins")}
         description={
           importsSkin
-            ? "点“导入皮肤”，选中包含 skin.toml 的皮肤文件夹。文件夹名只能用小写字母、数字和 . _ -，同名皮肤会被替换。"
-            : "把包含 skin.toml 的皮肤文件夹复制到下面的目录，回到这个窗口时会自动列出。"
+            ? text(
+                "点“导入皮肤”，选中包含 skin.toml 的皮肤文件夹。文件夹名只能用小写字母、数字和 . _ -，同名皮肤会被替换。",
+                "Choose Import skin and select the folder containing skin.toml. Folder names can contain lowercase letters, digits, periods, underscores, and hyphens. A skin with the same folder name is replaced.",
+              )
+            : text(
+                "把包含 skin.toml 的皮肤文件夹复制到下面的目录，回到这个窗口时会自动列出。",
+                "Copy the folder containing skin.toml to the directory below. It appears when you return to this window.",
+              )
         }
         detail={
           <>
             <span role="status" className="block">
               {!scannable
-                ? "当前宿主不支持扫描外部皮肤。"
+                ? text(
+                    "当前宿主不支持扫描外部皮肤。",
+                    "This platform cannot scan for external skins.",
+                  )
                 : skins.busy
-                  ? "正在读取皮肤目录。"
+                  ? text("正在读取皮肤目录。", "Reading skin directory…")
                   : !skins.catalog
-                    ? "尚未扫描。点击“刷新皮肤”读取皮肤目录。"
+                    ? text(
+                        "尚未扫描。点击“刷新皮肤”读取皮肤目录。",
+                        "Choose Refresh skins to scan the directory.",
+                      )
                     : !skins.catalog.packages.length
-                      ? "没有发现外部皮肤。"
+                      ? text("没有发现外部皮肤。", "No external skins found.")
                       : ""}
             </span>
             {status}
@@ -672,35 +734,47 @@ export function ExternalSkinDirectoryRow({
           label={
             skins.opening
               ? importsSkin
-                ? "正在导入…"
-                : "正在打开…"
+                ? text("正在导入…", "Importing…")
+                : text("正在打开…", "Opening…")
               : importsSkin
-                ? "导入皮肤"
-                : "打开目录"
+                ? text("导入皮肤", "Import skin")
+                : text("打开目录", "Open directory")
           }
         />
         <ActionButton
           action={() => void skins.refresh()}
           className="secondary"
           disabled={!scannable || skins.busy}
-          label={skins.busy ? "正在扫描…" : "刷新皮肤"}
+          label={skins.busy ? text("正在扫描…", "Scanning…") : text("刷新皮肤", "Refresh skins")}
         />
       </Row>
       {(skins.openFailed || skins.failed || !!skins.catalog?.issues.length) && (
         <SettingsGroupBlock>
           {skins.openFailed && (
             <SettingsExternalMeta role="alert">
-              {importsSkin ? "导入皮肤失败，请重试。" : "无法打开皮肤目录，请重试。"}
+              {importsSkin
+                ? text("导入皮肤失败，请重试。", "Could not import the skin. Try again.")
+                : text(
+                    "无法打开皮肤目录，请重试。",
+                    "Could not open the skin directory. Try again.",
+                  )}
             </SettingsExternalMeta>
           )}
           {skins.failed && (
             <SettingsExternalMeta role="alert">
-              读取皮肤目录失败，请重试。{skins.catalog && "仍显示上次扫描结果。"}
+              {text("读取皮肤目录失败，请重试。", "Could not read the skin directory. Try again.")}
+              {skins.catalog &&
+                text("仍显示上次扫描结果。", " Results from the last scan are still shown.")}
             </SettingsExternalMeta>
           )}
           {!!skins.catalog?.issues.length && (
             <details className={settings.externalDiagnostics}>
-              <summary>已忽略 {skins.catalog.issues.length} 个无效皮肤目录</summary>
+              <summary>
+                {text(
+                  `已忽略 ${issueCount} 个无效皮肤目录`,
+                  `Skipped ${issueCount} invalid skin ${issueCount === 1 ? "folder" : "folders"}`,
+                )}
+              </summary>
               <ul>
                 {skins.catalog.issues.map((issue, index) => (
                   <li key={index}>

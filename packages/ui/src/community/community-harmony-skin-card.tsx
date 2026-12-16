@@ -1,4 +1,5 @@
 import { ScreenKeyboardPreview } from "../keyboard/screen-keyboard-preview";
+import { useSettingsText } from "../settings/settings-language";
 import type { PreviewKey } from "../keyboard/keyboard-layouts";
 import { CommunityCardMetrics } from "./community-card-metrics";
 import { communitySkinCategoryLabel } from "./community-skin-category-model";
@@ -20,6 +21,14 @@ const skinPillLabels: Record<CommunitySkinPillState, string> = {
   "in-use": "使用中",
 };
 
+const englishSkinPillLabels: Record<CommunitySkinPillState, string> = {
+  get: "Get",
+  getting: "Getting…",
+  use: "Use",
+  using: "Applying…",
+  "in-use": "In use",
+};
+
 /** HarmonyOS 手机上的皮肤卡片：预览图、名称、作者和使用次数，以及一个「获取 / 使用 / 使用中」胶囊按钮。点胶囊以外的任何位置打开详情，评分、举报和试用仍在详情里。 */
 export function CommunityHarmonySkinCard({
   skin,
@@ -29,10 +38,11 @@ export function CommunityHarmonySkinCard({
   act,
   touchRows,
 }: CommunityHarmonySkinCardProps) {
+  const text = useSettingsText();
   const author = [
-    communitySkinCategoryLabel(skin.category),
-    skin.owned ? "我的作品" : skin.author,
-    skin.owned && skin.moderation === "removed" ? "已下架" : "",
+    communitySkinCategoryLabel(skin.category, text),
+    skin.owned ? text("我的作品", "My post") : skin.author,
+    skin.owned && skin.moderation === "removed" ? text("已下架", "Removed") : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -55,7 +65,7 @@ export function CommunityHarmonySkinCard({
         <button
           type="button"
           className={style.harmonySkinText}
-          aria-label={`查看皮肤 ${skin.name}`}
+          aria-label={text(`查看皮肤 ${skin.name}`, `View skin ${skin.name}`)}
         >
           <span className={style.harmonySkinName}>{skin.name}</span>
           {author && <span className={style.harmonySkinMeta}>{author}</span>}
@@ -69,7 +79,10 @@ export function CommunityHarmonySkinCard({
         <button
           type="button"
           className={`${style.harmonySkinPill} ${settled ? style.harmonyPillDone : style.harmonyPillTonal}`}
-          aria-label={`${skinPillLabels[pill]}皮肤 ${skin.name}`}
+          aria-label={text(
+            `${skinPillLabels[pill]}皮肤 ${skin.name}`,
+            `${englishSkinPillLabels[pill]}: ${skin.name}`,
+          )}
           disabled={pill !== "get" && pill !== "use"}
           onClick={(event) => {
             // 胶囊按钮直接作用于卡片的皮肤，不打开详情。
@@ -77,7 +90,7 @@ export function CommunityHarmonySkinCard({
             act();
           }}
         >
-          {skinPillLabels[pill]}
+          {text(skinPillLabels[pill], englishSkinPillLabels[pill])}
         </button>
       </div>
     </div>

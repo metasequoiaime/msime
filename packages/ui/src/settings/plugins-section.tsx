@@ -18,6 +18,7 @@ import { PluginSoundEffectsView } from "./plugin-sound-effects-view";
 import { PluginMentionsView } from "./plugin-mentions-view";
 import { PluginEditorView } from "./plugin-editor-view";
 import { authoredSaveNote, isAuthoredKind } from "./plugin-editor-model";
+import { useSettingsText } from "./settings-language";
 import { usePluginsSection } from "./use-plugins-section";
 
 export type {
@@ -159,6 +160,7 @@ export function PluginsSection({
   onError,
   confirm,
 }: PluginsSectionProps) {
+  const text = useSettingsText();
   const {
     root,
     view,
@@ -275,6 +277,7 @@ export function PluginsSection({
                 : preferences.command_tables
               ).includes(pack.id),
               pack.kind === "phrase_table" ? quickPhraseMode : commandMode,
+              text,
             )
           : undefined;
         const back = () => {

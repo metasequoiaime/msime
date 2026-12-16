@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { resourceScopeTitle } from "./community-helpers";
 import * as style from "./community-style";
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "../settings/settings-language";
 
 import type { CommunityResourceScope } from "./community-resource-model";
 export type { CommunityResourceScope } from "./community-resource-model";
@@ -18,45 +19,46 @@ export function CommunityResourceScopeButtons({
   scope,
   onScopeChange,
 }: CommunityResourceScopeButtonsProps) {
-  const options: { scope: CommunityResourceScope; label: string }[] = [
-    { scope: "", label: "全部" },
-    { scope: "saved", label: "收藏" },
-    { scope: "mine", label: "我的作品" },
-  ];
+  const text = useSettingsText();
+  const options: CommunityResourceScope[] = ["", "saved", "mine"];
+  const menuLabel = text(`${resourceLabel}筛选范围`, `Filter ${resourceLabel}`);
   const menuRef = useRef<HTMLDetailsElement>(null);
   return (
     <>
       <div
         className={style.scopeButtonsCollapsing}
         role="group"
-        aria-label={`${resourceLabel}范围`}
+        aria-label={text(`${resourceLabel}范围`, menuLabel)}
       >
         {options.map((option) => (
           <ActionButton
-            key={option.scope || "all"}
-            action={() => onScopeChange(option.scope)}
-            className={scope === option.scope ? "primary" : "secondary"}
-            ariaPressed={scope === option.scope}
-            label={option.label}
+            key={option || "all"}
+            action={() => onScopeChange(option)}
+            className={scope === option ? "primary" : "secondary"}
+            ariaPressed={scope === option}
+            label={resourceScopeTitle(option, text)}
           />
         ))}
       </div>
       <details ref={menuRef} className={style.scopeMenu}>
-        <summary className={style.scopeMenuSummary} aria-label={`${resourceLabel}筛选范围`}>
-          {resourceScopeTitle(scope)}
+        <summary className={style.scopeMenuSummary} aria-label={menuLabel}>
+          {resourceScopeTitle(scope, text)}
         </summary>
-        <div className={style.scopeMenuList} role="group" aria-label={`${resourceLabel}筛选范围`}>
+        <div className={style.scopeMenuList} role="group" aria-label={menuLabel}>
           {options.map((option) => (
             <ActionButton
-              key={option.scope || "all"}
+              key={option || "all"}
               action={() => {
-                onScopeChange(option.scope);
+                onScopeChange(option);
                 menuRef.current?.removeAttribute("open");
               }}
               className={style.scopeMenuItem}
-              ariaLabel={`筛选范围：${option.label}`}
-              ariaPressed={scope === option.scope}
-              label={option.label}
+              ariaLabel={text(
+                `筛选范围：${resourceScopeTitle(option)}`,
+                `Filter: ${resourceScopeTitle(option, text)}`,
+              )}
+              ariaPressed={scope === option}
+              label={resourceScopeTitle(option, text)}
             />
           ))}
         </div>

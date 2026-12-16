@@ -1,3 +1,5 @@
+import type { SettingsText } from "../settings/settings-language";
+
 /** 社区皮肤的发布分类，键盘皮肤和候选窗口皮肤共用，与服务端的固定 id 一致；只是发布元数据，不写进皮肤内容。 */
 export type CommunitySkinCategory =
   | "nature"
@@ -32,7 +34,25 @@ export const communitySkinCategoryLabels: Record<CommunitySkinCategory, string> 
   other: "其他",
 };
 
+const englishCommunitySkinCategoryLabels: Record<CommunitySkinCategory, string> = {
+  nature: "Nature",
+  guofeng: "Chinese Style",
+  acg: "Anime & Games",
+  cute: "Cute",
+  food: "Food",
+  tech: "Night Tech",
+  minimal: "Minimal",
+  other: "Other",
+};
+
 /** 条目的分类名称；早于分类功能的服务端不返回分类，此时为 `""`。宿主已把未知的新分类读作 `other`。 */
-export function communitySkinCategoryLabel(category: CommunitySkinCategory | undefined): string {
-  return category ? (communitySkinCategoryLabels[category] ?? "") : "";
+export function communitySkinCategoryLabel(
+  category: CommunitySkinCategory | undefined,
+  text: SettingsText = (chinese) => chinese,
+): string {
+  if (!category) return "";
+  return text(
+    communitySkinCategoryLabels[category] ?? "",
+    englishCommunitySkinCategoryLabels[category] ?? "",
+  );
 }

@@ -1,4 +1,5 @@
 import { ScreenKeyboardPreview } from "../keyboard/screen-keyboard-preview";
+import { useSettingsText } from "../settings/settings-language";
 import type { PreviewKey } from "../keyboard/keyboard-layouts";
 import { CommunityCard } from "./community-card";
 import { CommunityCardAuthor } from "./community-card-author";
@@ -22,8 +23,12 @@ export function CommunitySkinCard({
   phonePreview = false,
   touchRows,
 }: CommunitySkinCardProps) {
+  const text = useSettingsText();
   return (
-    <CommunityCard aria-label={`查看皮肤 ${skin.name}`} onClick={open}>
+    <CommunityCard
+      aria-label={text(`查看皮肤 ${skin.name}`, `View skin ${skin.name}`)}
+      onClick={open}
+    >
       <span className={style.cardStage}>
         <ScreenKeyboardPreview
           theme={theme}
@@ -36,7 +41,7 @@ export function CommunitySkinCard({
       </span>
       <strong>{skin.name}</strong>
       <CommunityCardAuthor
-        prefix={communitySkinCategoryLabel(skin.category) ?? undefined}
+        prefix={communitySkinCategoryLabel(skin.category, text)}
         author={skin.author}
         owned={skin.owned}
         removed={skin.moderation === "removed"}

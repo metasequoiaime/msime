@@ -13,6 +13,10 @@ import type {
   TypingSummary,
 } from "../../../../packages/ui/src/settings/typing-summary";
 import { summaryMethods } from "../../../../packages/ui/src/settings/typing-breakdown";
+import {
+  SettingsLanguageContext,
+  type SettingsLanguage,
+} from "../../../../packages/ui/src/settings/settings-language";
 import { answerConfirm } from "../support/confirm";
 
 afterEach(() => {
@@ -167,7 +171,7 @@ function renderPage(value: TypingStatisticsClient, look: "harmony" | "hm2" = "ha
   );
 }
 
-const footer = "统计只保存在本机，不包含输入内容";
+const footer = "新的统计只保存在本机，不包含输入内容";
 
 function tile(name: string): HTMLElement {
   return screen.getByRole("group", { name: new RegExp(`^${name} `) });
@@ -219,6 +223,80 @@ test("missing figures read as a dash rather than zero", async () => {
   expect(tile("单次最长").getAttribute("aria-label")).toBe("单次最长 —，还没有记录");
   expect(screen.queryByRole("heading", { name: "选词位置" })).toBeNull();
 });
+
+test("English badges use the host's progress and keep unknown badge names", async () => {
+  const data = summary();
+  data.achievements.push(badge("future_badge", "新", "新徽章", "宿主说明", "fun", 1, 4, null));
+  const value = client({ summary: vi.fn().mockResolvedValue(data) });
+  const page = (language: SettingsLanguage) => (
+    <SettingsLanguageContext.Provider value={language}>
+      <ToastProvider>
+        <TypingStatisticsPage client={value} mobile look="harmony" />
+      </ToastProvider>
+    </SettingsLanguageContext.Provider>
+  );
+  const view = render(page("en"));
+  fireEvent.click(await screen.findByRole("tab", { name: "Badges" }));
+  expect(screen.getByRole("region", { name: "1 of 4 badges unlocked" })).toBeTruthy();
+  const earned = screen.getByRole("button", {
+    name: "First 10,000, Unlocked, Type 10,000 characters in total",
+  });
+  expect(within(earned).getByText("10K")).toBeTruthy();
+  const working = screen.getByRole("button", {
+    name: "One Million, Locked, 517,000 more characters",
+  });
+  expect(within(working).getByText("48%")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "新徽章, Locked, 宿主说明" })).toBeTruthy();
+  fireEvent.click(earned);
+  await screen.findByText("Unlocked First 10,000 · Type 10,000 characters in total");
+
+  view.rerender(page("zh-CN"));
+  expect(screen.getByRole("tab", { name: "成就" }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("button", { name: "著作等身，未解锁，还差 51.7 万字" })).toBeTruthy();
+  expect(value.summary).toHaveBeenCalledOnce();
+});
+
+test.each(["harmony", "hm2"] as const)(
+  "%s rewords the same statistics without reloading them",
+  async (look) => {
+    const value = client();
+    const page = (language: SettingsLanguage) => (
+      <SettingsLanguageContext.Provider value={language}>
+        <ToastProvider>
+          <TypingStatisticsPage client={value} mobile={look === "harmony"} look={look} />
+        </ToastProvider>
+      </SettingsLanguageContext.Provider>
+    );
+    const view = render(page("en"));
+    const hero = await screen.findByRole("region", { name: "7-day overview" });
+    expect(within(hero).getByText("12,846")).toBeTruthy();
+    expect(within(hero).getByText("Up 18% from last week")).toBeTruthy();
+    expect(
+      within(hero).getByRole("img", { name: /Daily characters.*1,286 characters/ }),
+    ).toBeTruthy();
+    expect(tile("Average speed").getAttribute("aria-label")).toBe(
+      "Average speed 52 chars/min, Up 4 chars/min from last week",
+    );
+
+    fireEvent.click(screen.getByRole("tab", { name: "Habits" }));
+    expect(
+      screen.getByRole("img", { name: /Typing heatmap.*56 active days/ }).children,
+    ).toHaveLength(84);
+    expect(screen.getByText("Peak: 21:00–23:00")).toBeTruthy();
+    expect(
+      screen.getByRole("img", {
+        name: "Character breakdown: Han characters 82%, Latin letters 11%, Symbols 5%, Emoji 2%",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText("New counts stay on this device and exclude typed text.")).toBeTruthy();
+
+    view.rerender(page("zh-CN"));
+    expect(screen.getByRole("tab", { name: "习惯" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByText("最常在 晚上 9–11 点")).toBeTruthy();
+    expect(value.load).toHaveBeenCalledOnce();
+    expect(value.summary).toHaveBeenCalledOnce();
+  },
+);
 
 test("习惯 and 按键 draw the summary's habits and key figures", async () => {
   renderPage(client());
@@ -417,6 +495,53 @@ test("the summary is read again with the statistics and the menu keeps retention
   await answerConfirm("confirm");
   await waitFor(() => expect(value.reset).toHaveBeenCalledOnce());
   await waitFor(() => expect(value.summary).toHaveBeenCalledTimes(3));
+});
+
+test("English statistics keep authentication, retention and clear actions under user control", async () => {
+  const authenticate = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("cancelled"))
+    .mockResolvedValue(undefined);
+  const value = client({
+    authentication: {
+      authenticate,
+      cancel: vi.fn(),
+      onLock: () => () => {},
+      onResume: () => () => {},
+    },
+  });
+  render(
+    <SettingsLanguageContext.Provider value="en">
+      <ToastProvider>
+        <TypingStatisticsPage client={value} mobile look="harmony" />
+      </ToastProvider>
+    </SettingsLanguageContext.Provider>,
+  );
+
+  await screen.findByText("Verification was not completed. Try again.");
+  expect(value.load).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Verify identity" }));
+  await screen.findByRole("region", { name: "7-day overview" });
+  expect(authenticate).toHaveBeenCalledTimes(2);
+
+  const menu = screen.getByLabelText("Statistics options", { selector: "summary" });
+  fireEvent.click(menu);
+  expect(screen.getByRole("option", { name: "Last 90 days" }).getAttribute("value")).toBe("90d");
+  fireEvent.change(screen.getByRole("combobox", { name: "Keep history for" }), {
+    target: { value: "90d" },
+  });
+  await waitFor(() => expect(value.setRetention).toHaveBeenCalledWith("90d"));
+
+  const clear = screen.getByRole("menuitem", { name: "Clear statistics" });
+  fireEvent.click(clear);
+  const dialog = screen.getByRole("alertdialog", { name: "Clear typing statistics" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(value.reset).not.toHaveBeenCalled();
+  fireEvent.click(clear);
+  fireEvent.click(
+    within(screen.getByRole("alertdialog")).getByRole("button", { name: "Clear" }),
+  );
+  await waitFor(() => expect(value.reset).toHaveBeenCalledOnce());
 });
 
 test("a recording switch that is off says so above the summary", async () => {

@@ -9,6 +9,7 @@ import type {
 import { TencentTranslationSection } from "./tencent-translation-section";
 import type { CredentialStatusMessageValue } from "./credential-status-message";
 import type { TranslationOfflineFallback } from "./translation-service-selector-section";
+import { useSettingsText } from "./settings-language";
 
 export interface TencentTranslationSettingsSectionProps {
   grouped?: boolean;
@@ -63,6 +64,7 @@ export function TencentTranslationSettingsSection({
   linuxCredentialTest,
   serviceCredentialTest,
 }: TencentTranslationSettingsSectionProps) {
+  const text = useSettingsText();
   const content = linux ? (
     <LinuxTencentCredentialsSection
       available={linuxCredentialsAvailable}
@@ -94,5 +96,11 @@ export function TencentTranslationSettingsSection({
     </TencentTranslationSection>
   );
 
-  return grouped ? <GroupList title="腾讯云机器翻译">{content}</GroupList> : content;
+  return grouped ? (
+    <GroupList title={text("腾讯云机器翻译", "Tencent Cloud Machine Translation")}>
+      {content}
+    </GroupList>
+  ) : (
+    content
+  );
 }

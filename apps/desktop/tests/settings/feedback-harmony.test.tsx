@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { testHost } from "../support/host";
 import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { SettingsPage, type EditionInfo, type FeedbackClient, type Snapshot } from "@msime/ui";
 import { feedbackDiagnostics } from "../../../../packages/ui/src/settings/feedback-report-fields";
 
@@ -38,36 +38,44 @@ const fullEdition: EditionInfo = {
 function renderFeedback({
   feedback,
   host = {},
+  language = "zh-CN",
 }: {
   feedback?: FeedbackClient;
   host?: Record<string, unknown>;
+  language?: "en" | "zh-CN";
 }) {
-  render(
-    <SettingsPage
-      initialPage="feedback"
-      client={{
-        load: vi.fn().mockResolvedValue(initial),
-        save: vi.fn(),
-        readAppVersion: vi.fn().mockResolvedValue("1.4.2"),
-        openExternalUrl: vi.fn(),
-        copyText: vi.fn(),
-        host: testHost({
-          platform: "harmony",
-          os_version: "5.0.1",
-          edition: fullEdition,
-          ...host,
-        }),
-        home: {
-          openSystemKeyboardSettings: vi.fn(),
-          setup: {
-            read: () => ({ enabled: true, current: false }),
-            subscribe: () => () => {},
-          },
-        },
-        feedback,
-      }}
-    />,
+  const openExternalUrl = vi.fn<(url: string) => Promise<void>>().mockResolvedValue(undefined);
+  const copyText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+  const client = {
+    load: vi.fn().mockResolvedValue(initial),
+    save: vi.fn(),
+    readAppVersion: vi.fn().mockResolvedValue("1.4.2"),
+    openExternalUrl,
+    copyText,
+    host: testHost({
+      platform: "harmony",
+      os_version: "5.0.1",
+      edition: fullEdition,
+      ...host,
+    }),
+    home: {
+      openSystemKeyboardSettings: vi.fn(),
+      setup: {
+        read: () => ({ enabled: true, current: false }),
+        subscribe: () => () => {},
+      },
+    },
+    feedback,
+  };
+  const tree = (locale: "en" | "zh-CN") => (
+    <SettingsPage initialPage="feedback" client={client} language={locale} />
   );
+  const view = render(tree(language));
+  return {
+    setLanguage: (locale: "en" | "zh-CN") => view.rerender(tree(locale)),
+    openExternalUrl,
+    copyText,
+  };
 }
 
 async function feedbackPage() {
@@ -226,4 +234,97 @@ test("diagnostics leave out what the host cannot answer instead of sending it em
       setup: { enabled: null, current: true },
     }),
   ).toEqual({ app_version: "1.4.2", scheme: "shuangpin", ime_default: "true" });
+});
+
+test("鸿蒙英语反馈切换语言保留报告和错误，重试仍发送原诊断字段", async () => {
+  let rejectFirst!: (error: unknown) => void;
+  const submit = vi
+    .fn<FeedbackClient["submit"]>()
+    .mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectFirst = reject;
+        }),
+    )
+    .mockResolvedValue(undefined);
+  const { setLanguage } = renderFeedback({ feedback: { submit }, language: "en" });
+  const page = await screen.findByRole("group", { name: "Help & Feedback" });
+  fireEvent.change(page.querySelector("select")!, { target: { value: "dictionary" } });
+  fireEvent.click(within(page).getByRole("switch", { name: "Include diagnostics" }));
+  const field = within(page).getByRole("textbox", { name: "Feedback description" });
+  fireEvent.change(field, { target: { value: "  Synthetic feedback  " } });
+  fireEvent.click(within(page).getByRole("button", { name: "Send feedback" }));
+  await within(page).findByRole("button", { name: "Sending…" });
+
+  setLanguage("zh-CN");
+  await act(async () =>
+    rejectFirst({ code: "account_rate_limited", detail: "synthetic private payload" }),
+  );
+  expect(within(page).getByRole("alert").textContent).toBe("提交得太频繁了，请过一会儿再试");
+  setLanguage("en");
+  expect(within(page).getByRole("alert").textContent).toBe(
+    "Too many submissions. Try again in a moment.",
+  );
+  expect(field).toHaveProperty("value", "  Synthetic feedback  ");
+  expect(page.querySelector("select")).toHaveProperty("value", "dictionary");
+  expect(within(page).getByRole("switch", { name: "Include diagnostics" })).toHaveProperty(
+    "checked",
+    true,
+  );
+
+  fireEvent.click(within(page).getByRole("button", { name: "Send feedback" }));
+  expect(await within(page).findByRole("button", { name: "Sent" })).toHaveProperty(
+    "disabled",
+    true,
+  );
+  expect(await screen.findByText("Feedback sent. Thank you.")).toBeTruthy();
+  expect(submit.mock.calls[1][0]).toEqual(submit.mock.calls[0][0]);
+  expect(submit.mock.calls[1][0]).toEqual({
+    type: "dictionary",
+    text: "Synthetic feedback",
+    diagnostics: {
+      os: "HarmonyOS 5.0.1",
+      app_version: "1.4.2",
+      edition: "full",
+      scheme: "quanpin",
+      keyboard_layout: "nine_key",
+      skin: "paper",
+      ime_enabled: "true",
+      ime_default: "false",
+    },
+  });
+});
+
+test("英语二合一在关于页保留 GitHub 报告模板、内容和原反馈链接", async () => {
+  const { copyText, openExternalUrl } = renderFeedback({
+    language: "en",
+    host: { mobile_settings: false, panel_windows: true },
+  });
+  const page = await screen.findByRole("group", { name: "About" });
+  expect(within(page).getByRole("tab", { name: "Help & Feedback" })).toHaveProperty(
+    "ariaSelected",
+    "true",
+  );
+  const field = await within(page).findByRole("textbox", { name: "Feedback description" });
+  await waitFor(() => expect(field).toHaveProperty("disabled", false));
+  const select = within(page).getByRole("combobox", { name: "Feedback type" });
+  expect(within(select).getByRole("option", { name: "Incorrect suggestions" })).toHaveProperty(
+    "value",
+    "候选词不对",
+  );
+  fireEvent.change(select, { target: { value: "候选词不对" } });
+  fireEvent.change(field, { target: { value: "Synthetic feedback" } });
+  fireEvent.click(within(page).getByRole("button", { name: "Copy report" }));
+  await within(page).findByRole("button", { name: "Report copied" });
+  const report = copyText.mock.calls[0][0];
+  expect(report).toContain("### 类型\n候选词不对\n\n### 描述\nSynthetic feedback");
+  fireEvent.click(within(page).getByRole("button", { name: "Open GitHub report" }));
+  await waitFor(() => expect(openExternalUrl).toHaveBeenCalledOnce());
+  const url = new URL(openExternalUrl.mock.calls[0][0]);
+  expect(url.origin).toBe("https://github.com");
+  expect(url.pathname).toBe("/metasequoiaime/msime/issues/new");
+  expect(url.searchParams.get("title")).toBe("候选词不对");
+  expect(url.searchParams.get("body")).toBe(report);
+  fireEvent.click(within(page).getByRole("button", { name: "Copy group ID" }));
+  await waitFor(() => expect(copyText).toHaveBeenLastCalledWith("829919142"));
 });

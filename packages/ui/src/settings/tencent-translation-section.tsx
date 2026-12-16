@@ -8,14 +8,25 @@ import { SettingsRowStack } from "./settings-row-stack";
 import { MoreOptions } from "../core/platform-controls";
 import { tencentCredentialIssue } from "./translation-validation";
 import type { TranslationOfflineFallback } from "./translation-service-selector-section";
+import { useSettingsText } from "./settings-language";
 
 /** 缺凭据时的警告，按 `TranslationOfflineFallback` 照实说：macOS 仍有离线翻译，Windows 和 HarmonyOS 只是不请求在线翻译（离线词库照样有释义），其余宿主沿用原来的说法。 */
-const missingCredentialsWarning: Record<TranslationOfflineFallback | "none", string> = {
-  system:
+const missingCredentialsWarning: Record<
+  TranslationOfflineFallback | "none",
+  readonly [string, string]
+> = {
+  system: [
     "未填写腾讯云凭据，填好之前候选仍用离线翻译。请填入 SecretId 与 SecretKey，或在上面的翻译服务中改选其他服务。",
-  dictionary:
+    "Offline translation remains available. Enter your Tencent Cloud SecretId and SecretKey, or select a different service.",
+  ],
+  dictionary: [
     "未填写腾讯云凭据，填好之前不会请求在线翻译。请填入 SecretId 与 SecretKey，或在上面的翻译服务中改选其他服务。",
-  none: "未填写腾讯云凭据，候选词翻译不会有任何结果。请填入 SecretId 与 SecretKey，或在上面的翻译服务中改选其他服务。",
+    "Online translation requires a Tencent Cloud SecretId and SecretKey. Enter both or select a different service.",
+  ],
+  none: [
+    "未填写腾讯云凭据，候选词翻译不会有任何结果。请填入 SecretId 与 SecretKey，或在上面的翻译服务中改选其他服务。",
+    "Candidates cannot be translated without Tencent Cloud credentials. Enter both SecretId and SecretKey or select a different service.",
+  ],
 };
 
 export interface TencentTranslationSectionProps {
@@ -50,10 +61,11 @@ export function TencentTranslationSection({
   onRegionChange,
   children,
 }: TencentTranslationSectionProps) {
+  const text = useSettingsText();
   const regionRow = (
     <TextInputRow
-      title="地域"
-      label="腾讯云地域"
+      title={text("地域", "Region")}
+      label={text("腾讯云地域", "Tencent Cloud region")}
       type="text"
       autoComplete="off"
       spellCheck={false}
@@ -64,11 +76,16 @@ export function TencentTranslationSection({
     />
   );
   return (
-    <SettingsRowStack role="group" aria-label="腾讯云机器翻译">
-      <SettingsGroupNote>需要填入你自己的腾讯云 API 凭据。</SettingsGroupNote>
+    <SettingsRowStack
+      role="group"
+      aria-label={text("腾讯云机器翻译", "Tencent Cloud Machine Translation")}
+    >
+      <SettingsGroupNote>
+        {text("需要填入你自己的腾讯云 API 凭据。", "Use your own Tencent Cloud API credentials.")}
+      </SettingsGroupNote>
       <TextInputRow
         title="SecretId"
-        label="腾讯云 SecretId"
+        label={text("腾讯云 SecretId", "Tencent Cloud SecretId")}
         type="text"
         autoComplete="off"
         spellCheck={false}
@@ -79,7 +96,7 @@ export function TencentTranslationSection({
       />
       <SecretSettingRow
         title="SecretKey"
-        label="腾讯云 SecretKey"
+        label={text("腾讯云 SecretKey", "Tencent Cloud SecretKey")}
         value={secretKey}
         disabled={!available}
         onChange={onSecretKeyChange}
@@ -100,7 +117,9 @@ export function TencentTranslationSection({
       )}
       {available && !credentialIssue && showMissingCredentialsWarning && (
         <SettingsGroupBlock>
-          <SettingsWarning>{missingCredentialsWarning[offlineFallback ?? "none"]}</SettingsWarning>
+          <SettingsWarning>
+            {text(...missingCredentialsWarning[offlineFallback ?? "none"])}
+          </SettingsWarning>
         </SettingsGroupBlock>
       )}
     </SettingsRowStack>
