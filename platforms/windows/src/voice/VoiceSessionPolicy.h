@@ -4,12 +4,18 @@
 #include "../../../../shared/voice/VoiceProviders.h"
 #include "AudioCapture.h"
 
+#include <chrono>
 #include <cstddef>
 #include <exception>
 #include <string>
 #include <string_view>
 
 namespace msime::windows {
+// 短按仍然安静退出；录音持续够久却连一帧都没有，才报采集失败。
+constexpr bool voice_capture_missing(std::size_t frames, std::chrono::steady_clock::duration elapsed) {
+  return frames == 0 && elapsed >= std::chrono::milliseconds(250);
+}
+
 // What a batch recording keeps of one capture callback. `keep` frames are appended; `full` means the buffer has reached `limit` and the recording should finish now and submit what it holds, the way the macOS host does, rather than keep listening to audio it would drop.
 struct VoiceBatchCapture {
   std::size_t keep = 0;

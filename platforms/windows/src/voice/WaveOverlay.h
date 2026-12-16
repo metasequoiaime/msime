@@ -3,6 +3,7 @@
 #include "VoiceTheme.h"
 #include <windows.h>
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <mutex>
 #include <string>
@@ -21,6 +22,7 @@ class WaveOverlay
     {
         Cancel,
         Confirm,
+        Retry,
     };
 
     WaveOverlay();
@@ -46,7 +48,7 @@ class WaveOverlay
     void set_compact_status(CompactStatus status);
     void set_actions_visible(bool visible);
     // 失败提示，对应 macOS VoiceWaveOverlay 的 showFailure:detail:。`headline` 是分类标题，14pt 居中画在顶行，不画波形；`detail` 为空时浮层是 40 高的药丸，不为空时按转写排版画在标题下面。宽度不小于标题宽加两边各 14。空 `headline` 收起失败态并清空详情。
-    void set_failure(const std::wstring &headline, const std::wstring &detail);
+    void set_failure(const std::wstring &headline, const std::wstring &detail, uint64_t retry_session = 0);
     HWND handle() const { return hwnd_; }
 
   private:
@@ -86,12 +88,15 @@ class WaveOverlay
     std::atomic<CompactStatus> compact_status_{CompactStatus::None};
     std::atomic<bool> actions_visible_{false};
     Action pressed_action_ = Action::Confirm;
+    uint64_t pressed_retry_ = 0;
+    uint64_t drawn_retry_ = 0;
     bool action_pressed_ = false;
     std::function<void(Action)> action_handler_;
     std::mutex transcript_mutex_;
     std::wstring transcript_;
     // Non-empty while a failure is shown; guarded by transcript_mutex_ like the detail in transcript_.
     std::wstring failure_headline_;
+    uint64_t retry_session_ = 0;
     float levels_[kLevelCount] = {};
     float amplitudes_[kLevelCount] = {};
     float phases_[kLevelCount] = {};

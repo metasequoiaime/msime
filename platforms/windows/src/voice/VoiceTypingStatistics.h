@@ -8,7 +8,7 @@
 #include <string_view>
 
 namespace msime::windows {
-// 流式识别不保留整份音频，时长来自实际采集帧数，不含识别与润色等待。
+// 时长只看实际采集帧数，不含重发、识别与润色等待。
 inline uint64_t voice_statistics_milliseconds(std::size_t frames,
                                               std::size_t sample_rate) {
   if (sample_rate == 0 ||

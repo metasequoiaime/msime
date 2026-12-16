@@ -215,15 +215,19 @@ void WaveOverlay::set_transcript(const std::wstring &text)
         PostMessageW(hwnd_, kTranscriptChangedMessage, 0, 0);
 }
 
-void WaveOverlay::set_failure(const std::wstring &headline, const std::wstring &detail)
+void WaveOverlay::set_failure(const std::wstring &headline, const std::wstring &detail, uint64_t retry_session)
 {
+    // 普通失败不能继承识别中的按钮；只有明确绑定了录音代次的失败才能点击重发。
+    if (!headline.empty())
+        set_actions_visible(retry_session != 0);
     {
         std::lock_guard<std::mutex> lock(transcript_mutex_);
         // 收起失败态时详情一起清掉，转写区不留上一次失败的原因。
         std::wstring shown = headline.empty() ? std::wstring() : detail;
-        if (failure_headline_ == headline && transcript_ == shown)
+        if (failure_headline_ == headline && transcript_ == shown && retry_session_ == retry_session)
             return;
         failure_headline_ = headline;
+        retry_session_ = retry_session;
         transcript_ = std::move(shown);
     }
     if (hwnd_)
@@ -351,6 +355,7 @@ LRESULT WaveOverlay::handle_message(HWND hwnd, UINT message, WPARAM wParam, LPAR
                             static_cast<float>(GET_Y_LPARAM(lParam)) / scale_y_, action))
         {
             pressed_action_ = action;
+            pressed_retry_ = drawn_retry_;
             action_pressed_ = true;
             SetCapture(hwnd);
             return 0;
@@ -366,7 +371,15 @@ LRESULT WaveOverlay::handle_message(HWND hwnd, UINT message, WPARAM wParam, LPAR
         if (hit_test_action(static_cast<float>(GET_X_LPARAM(lParam)) / scale_x_,
                             static_cast<float>(GET_Y_LPARAM(lParam)) / scale_y_, action) &&
             action == pressed_action_ && action_handler_)
+        {
+            if (action == Action::Retry)
+            {
+                std::lock_guard<std::mutex> lock(transcript_mutex_);
+                if (!pressed_retry_ || pressed_retry_ != drawn_retry_ || drawn_retry_ != retry_session_)
+                    return 0;
+            }
             action_handler_(action);
+        }
         return 0;
     }
     case WM_CAPTURECHANGED:
@@ -641,7 +654,7 @@ float WaveOverlay::headline_width(const std::wstring &headline) const
     return measured ? metrics.widthIncludingTrailingWhitespace : 0.0f;
 }
 
-// 只有显示取消、确认两个圆钮时浮层才接收鼠标，和 macOS 的 ignoresMouseEvents = !actions 相同；紧凑态、转写、识别中和失败提示上的点击都穿过浮层，落到下面的窗口。WM_NCHITTEST 返回 HTTRANSPARENT 只把点击交给同一线程的窗口，下面是别的进程的窗口时要靠分层窗口的 WS_EX_TRANSPARENT，所以按状态加上或去掉这个样式。
+// 只有显示操作按钮时浮层才接收鼠标。普通失败提示也要加 WS_EX_TRANSPARENT，单靠 HTTRANSPARENT 无法穿透到其他进程。
 void WaveOverlay::release_action_capture(HWND hwnd)
 {
     if (GetCapture() == hwnd)
@@ -681,7 +694,7 @@ bool WaveOverlay::hit_test_action(float x, float y, Action &action) const
     }
     if (inside(width - kActionCenterInset))
     {
-        action = Action::Confirm;
+        action = drawn_retry_ ? Action::Retry : Action::Confirm;
         return true;
     }
     return false;
@@ -738,6 +751,7 @@ void WaveOverlay::draw()
     const float w = static_cast<float>(rc.right - rc.left) / scale_x_;
     const float h = static_cast<float>(rc.bottom - rc.top) / scale_y_;
     std::wstring transcript;
+    uint64_t retry_session = 0;
     std::wstring failure_headline;
     const bool show_transcript = show_transcript_.load();
     {
@@ -745,6 +759,7 @@ void WaveOverlay::draw()
         if (show_transcript)
             transcript = transcript_;
         failure_headline = failure_headline_;
+        retry_session = retry_session_;
     }
     const bool failure = !failure_headline.empty();
     const CompactStatus compact_status = compact_status_.load();
@@ -773,7 +788,7 @@ void WaveOverlay::draw()
     render_target_->Clear(D2D1::ColorF(0, 0, 0, 0));
 
     const float corner =
-        (has_compact_status || has_actions || (failure && !has_transcript)) ? h * 0.5f : (has_transcript ? 16.0f : 10.0f);
+        (has_compact_status || (has_actions && !failure) || (failure && !has_transcript)) ? h * 0.5f : (has_transcript ? 16.0f : 10.0f);
     const D2D1_ROUNDED_RECT panel = D2D1::RoundedRect(D2D1::RectF(0.5f, 0.5f, w - 0.5f, h - 0.5f), corner, corner);
     render_target_->FillRoundedRectangle(panel, bg_brush_);
     render_target_->DrawRoundedRectangle(panel, border_brush_, 1.0f);
@@ -816,11 +831,12 @@ void WaveOverlay::draw()
 
     if (has_transcript && text_format_)
     {
-        const float text_width = w - 2.0f * kTranscriptHorizontalPadding;
+        const float inset = failure && has_actions ? content_left : kTranscriptHorizontalPadding;
+        const float text_width = w - 2.0f * inset;
         const float text_height = h - kTranscriptTextTop - kTranscriptTextBottom;
         if (ensure_text_layout(transcript, text_width, text_height))
         {
-            render_target_->DrawTextLayout(D2D1::Point2F(kTranscriptHorizontalPadding, kTranscriptTextTop),
+            render_target_->DrawTextLayout(D2D1::Point2F(inset, kTranscriptTextTop),
                                            text_layout_, text_brush_, D2D1_DRAW_TEXT_OPTIONS_CLIP);
         }
     }
@@ -847,6 +863,8 @@ void WaveOverlay::draw()
     }
 
     const HRESULT hr = render_target_->EndDraw();
+    // 按下和抬起必须都命中已经画出的重试提示；不能把收起「识别中」的点击当成重发同意。
+    drawn_retry_ = SUCCEEDED(hr) && failure && has_actions ? retry_session : 0;
     if (hr == static_cast<HRESULT>(D2DERR_RECREATE_TARGET))
     {
         release_render_target();
