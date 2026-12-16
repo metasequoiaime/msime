@@ -4197,13 +4197,14 @@ public final class MSIMEInputService extends InputMethodService {
         refreshModeSkinLibrary(preferences);
         imeTextEditPanel.applyPreferences(preferences);
         if (!clipboardHistoryEnabled && clipboardHistory != null) {
+            imePanels.invalidateClipboardHistoryLoad();
             clipboardHistory.clearQuietly();
             // The cloud half does not depend on this switch; only a panel left with nothing to show closes.
             if (imePanels.clipboardPanelOpen() && imePanels.cloudClipboardAllowed()) imePanels.renderClipboardHistory();
             else closeClipboardHistory();
         } else if (clipboardTurnedOn && imePanels.clipboardPanelOpen()) {
-            // A panel opened before the first live read says the history is off; replace that with the history.
-            imePanels.renderClipboardHistory();
+            if (clipboardTab == CloudClipboardPanelPolicy.Tab.LOCAL) imePanels.refreshClipboardHistoryAfterWrite();
+            else imePanels.renderClipboardHistory();
         }
         view = nextView;
         setChineseOutputChoice(nextTraditional, nextTraditionalVariant, nextCantoneseSimplified);
@@ -7721,6 +7722,7 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     void closeClipboardHistory() {
+        imePanels.invalidateClipboardHistoryLoad();
         imePanels.resetClipboardCategoryPicker();
         imePanels.dismissClipboardPreview();
         imePanels.clearClipboardDetail();
@@ -9229,7 +9231,7 @@ public final class MSIMEInputService extends InputMethodService {
                     ClipboardHistoryPolicy.rejectionFor(reason), clipboardHistory.limit()));
                 return;
             }
-            if (imePanels.clipboardPanelOpen()) imePanels.renderClipboardHistory();
+            imePanels.refreshClipboardHistoryAfterWrite();
         } catch (IllegalArgumentException | IllegalStateException | SecurityException error) {
             // 存储写不进去或系统拒绝读取时只有类型可记，异常信息可能带着内容。
             ImeLog.w("clipboard capture failed: " + error.getClass().getSimpleName());
@@ -9480,12 +9482,15 @@ public final class MSIMEInputService extends InputMethodService {
      */
     void setClipboardItemPinned(ClipboardHistory.Item item) {
         if (clipboardHistory == null) return;
+        boolean changed = false;
         try {
             clipboardHistory.setPinned(item.text(), !item.pinned());
+            changed = true;
         } catch (IllegalStateException error) {
             notice("无法修改剪贴板历史");
         }
-        imePanels.renderClipboardHistory();
+        if (changed) imePanels.refreshClipboardHistoryAfterWrite();
+        else imePanels.renderClipboardHistory();
     }
 
     /**
@@ -9501,12 +9506,14 @@ public final class MSIMEInputService extends InputMethodService {
 
     private void removeClipboardItemAfterAuthentication(ClipboardHistory.Item item, boolean restorePanel) {
         if (clipboardHistory == null) return;
+        boolean changed = false;
         try {
-            holdClipboardUndo(clipboardHistory.removeMany(java.util.List.of(item.text())));
-            forgetCurrentClip();
+            changed = holdClipboardUndo(clipboardHistory.removeMany(java.util.List.of(item.text())));
+            if (changed) forgetCurrentClip();
         } catch (IllegalStateException error) {
             notice("无法修改剪贴板历史");
         }
+        if (changed) imePanels.refreshClipboardHistoryAfterWrite();
         renderClipboardAfterDelete(restorePanel);
     }
 
@@ -9521,6 +9528,7 @@ public final class MSIMEInputService extends InputMethodService {
         boolean restorePanel = imePanels.clipboardPanelOpen();
         authenticateClipboardDelete(() -> {
             if (removeClipboardItemsAfterAuthentication(snapshot)) {
+                imePanels.refreshClipboardHistoryAfterWrite();
                 removed.run();
                 renderClipboardAfterDelete(restorePanel);
             } else {
@@ -9619,13 +9627,15 @@ public final class MSIMEInputService extends InputMethodService {
         java.util.List<ClipboardHistory.Item> restore = clipboardUndoTexts;
         clipboardUndoTexts = null;
         main.removeCallbacks(clipboardUndoTick);
+        boolean changed = false;
         try {
             clipboardHistory.restoreMany(restore);
+            changed = true;
             notice("已撤销删除");
         } catch (IllegalStateException error) {
             notice("无法撤销剪贴板删除");
         }
-        imePanels.renderClipboardHistory();
+        if (changed) imePanels.refreshClipboardHistoryAfterWrite();
     }
 
     /**
@@ -9822,13 +9832,17 @@ public final class MSIMEInputService extends InputMethodService {
 
     private void clearClipboardHistoryAfterAuthentication() {
         // 这是用户自己要求的清空，失败要说出来，不能吞掉。
+        boolean changed = false;
         try {
-            if (clipboardHistory != null) clipboardHistory.clear();
+            if (clipboardHistory != null) {
+                clipboardHistory.clear();
+                changed = true;
+            }
             forgetCurrentClip();
         } catch (IllegalStateException error) {
             notice("无法清空剪贴板历史");
         }
-        imePanels.renderClipboardHistory();
+        if (changed) imePanels.refreshClipboardHistoryAfterWrite();
     }
 
     void toggleSoundFromMoreTools() {
@@ -11693,7 +11707,12 @@ public final class MSIMEInputService extends InputMethodService {
         FrameLayout.LayoutParams moreOverlayParams = LayoutPolicy.frameMatchParentParams();
         moreOverlayParams.topMargin = pixels(32);
         clipboardSurface.addView(clipboardMoreOverlay, moreOverlayParams);
-        clipboardScroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> imePanels.updateClipboardBackToTop());
+        clipboardScroll.setOnScrollChangeListener((view, x, y, oldX, oldY) -> {
+            imePanels.updateClipboardBackToTop();
+            imePanels.clipboardCards.scheduleAppend();
+        });
+        clipboardPanel.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) ->
+            imePanels.clipboardCards.scheduleAppend());
         ViewPolicy.hide(clipboardSurface);
         keyboardSurface.addView(clipboardSurface, LayoutPolicy.frameMatchParentParams());
         schemePanel = LayoutPolicy.column(this);

@@ -1,7 +1,7 @@
 import type { SettingsLanguage } from "../settings/settings-language";
 import type { Preferences } from "../core/preferences-model";
 import type { FluentIconName } from "../core/fluent-icons";
-import { globalThemeTitle, themeEntry } from "../theme/global-theme";
+import { globalThemeTitle } from "../theme/global-theme";
 import { touchKeyboardSchemeTitle } from "../settings/touch-keyboard-scheme-helpers";
 import { voiceLanguageTitle } from "../voice/voice-language-options";
 
@@ -60,18 +60,7 @@ export function rootPageValue(
   const english = language === "en";
   switch (id) {
     case "skin":
-      return english
-        ? {
-            system: "System",
-            native: "Native",
-            shuishan: "Metasequoia",
-            light: "Light",
-            paper: "Paper",
-            night: "Night",
-            ink: "Ink",
-            custom: "My Skin",
-          }[themeEntry(preferences.global_theme).id]
-        : globalThemeTitle(preferences.global_theme);
+      return globalThemeTitle(preferences.global_theme, language);
     case "input":
       return touchKeyboardSchemeTitle(preferences, language);
     case "expression":

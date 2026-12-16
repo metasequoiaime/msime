@@ -25,6 +25,7 @@ import {
 } from "./input-scheme-selector-section";
 import {
   touchKeyboardSchemeInputScheme,
+  touchKeyboardSchemeOptionTitle,
   touchKeyboardSchemeOptions,
   wubiProfileTitle,
   type TouchKeyboardScheme,
@@ -157,7 +158,12 @@ export function InputSchemeSettingsContent({
     })
     .map(([scheme, title]): [TouchKeyboardScheme, string] => [
       scheme,
-      scheme === "wubi" ? wubiProfileTitle(preferences.wubi_profile) : title,
+      scheme === "wubi"
+        ? text(
+            wubiProfileTitle(preferences.wubi_profile),
+            wubiProfileTitle(preferences.wubi_profile, "en"),
+          )
+        : text(title, touchKeyboardSchemeOptionTitle(scheme, "en")),
     ]);
   const touchHasWubi = hasTouchKeyboardSchemes && touchKeyboardSchemes.enabled.includes("wubi");
   const showWubiSection = touchHasWubi || preferences.scheme === "wubi" || wubiEdition;

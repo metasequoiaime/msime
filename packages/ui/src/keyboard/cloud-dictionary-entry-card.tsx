@@ -1,4 +1,5 @@
 import { CloudDictionaryItem } from "./cloud-dictionary-item";
+import { useSettingsText } from "../settings/settings-language";
 
 export interface CloudDictionaryEntryCardEntry {
   code: string;
@@ -24,6 +25,7 @@ export function CloudDictionaryEntryCard({
   onRemove,
   onDownload,
 }: CloudDictionaryEntryCardProps) {
+  const text = useSettingsText();
   return (
     <CloudDictionaryItem
       ariaLabel={editLabel}
@@ -35,25 +37,25 @@ export function CloudDictionaryEntryCard({
             <button
               type="button"
               className="secondary"
-              aria-label={`下载到本机 ${entry.word}`}
+              aria-label={text(`下载到本机 ${entry.word}`, `Download ${entry.word} to this device`)}
               onClick={onDownload}
               disabled={busy}
             >
-              下载到本机
+              {text("下载到本机", "Download")}
             </button>
           )}
           <button type="button" className="secondary" onClick={onEdit} disabled={busy}>
-            编辑
+            {text("编辑", "Edit")}
           </button>
           <button type="button" className="secondary" onClick={onRemove} disabled={busy}>
-            删除
+            {text("删除", "Delete")}
           </button>
         </>
       }
     >
       <strong>{entry.word}</strong>
       <small>
-        {entry.code} · 权重 {entry.weight}
+        {entry.code} · {text(`权重 ${entry.weight}`, `Weight ${entry.weight}`)}
       </small>
     </CloudDictionaryItem>
   );

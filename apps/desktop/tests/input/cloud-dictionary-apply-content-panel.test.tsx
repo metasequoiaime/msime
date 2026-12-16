@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { CloudDictionaryApplyPanel, type CloudDictionaryPanelClient } from "@msime/ui";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  CloudDictionaryApplyPanel,
+  SettingsLanguageContext,
+  type CloudDictionaryPanelClient,
+} from "@msime/ui";
 
 const snapshot = {
   cloudRevision: 7,
@@ -95,4 +99,41 @@ test("状态读取慢于两秒时仍展示本机版本并允许下载", async ()
   expect(screen.getByText("synthetic-slow-version")).toBeTruthy();
   expect(downloadButton).toHaveProperty("disabled", false);
   expect(client.request).toHaveBeenCalledTimes(1);
+});
+
+test("英语快照预览保留原始元数据，确认后使用宿主令牌入列", async () => {
+  const request = vi.fn<CloudDictionaryPanelClient["request"]>(async ({ operation }) => {
+    if (operation === "snapshot_status") return { localVersion: "synthetic-local-version" };
+    if (operation === "snapshot_preview") return { snapshot, previewToken: "synthetic-token" };
+    return {
+      request: {
+        id: "synthetic-queue",
+        status: "queued",
+        fileSha256: snapshot.sha256,
+        cloudRevision: snapshot.cloudRevision,
+      },
+    };
+  });
+  render(
+    <SettingsLanguageContext.Provider value="en">
+      <CloudDictionaryApplyPanel client={{ close: vi.fn(), request }} />
+    </SettingsLanguageContext.Provider>,
+  );
+  await screen.findByText("synthetic-local-version");
+  fireEvent.click(screen.getByRole("button", { name: "Download and preview cloud dictionary" }));
+  const preview = await screen.findByRole("region", { name: "Confirm and apply" });
+  expect(within(preview).getByText("Cloud revision 7 · 4 records · 128 bytes")).toBeTruthy();
+  fireEvent.click(within(preview).getByRole("button", { name: "Replace local dictionary" }));
+  const dialog = await screen.findByRole("alertdialog", { name: "Replace local dictionary" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(request).not.toHaveBeenCalledWith(
+    expect.objectContaining({ operation: "snapshot_enqueue" }),
+  );
+
+  fireEvent.click(within(preview).getByRole("button", { name: "Replace local dictionary" }));
+  fireEvent.click(
+    within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Replace" }),
+  );
+  expect(await screen.findByText("Status: Queued · Cloud revision 7")).toBeTruthy();
+  expect(request).toHaveBeenCalledWith({ operation: "snapshot_enqueue", token: "synthetic-token" });
 });

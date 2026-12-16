@@ -35,6 +35,7 @@ case "$*" in
   "shell settings get secure default_input_method")
     if [[ -e "$state/ime-stuck" ]]; then echo com.android.inputmethod.latin/.LatinIME; else echo "$FAKE_IME"; fi
     exit 0 ;;
+  "shell settings get secure show_ime_with_hard_keyboard") echo "${FAKE_SOFT_KEYBOARD:-null}"; exit 0 ;;
   "shell locksettings verify") echo "Lock credential verified successfully"; exit 0 ;;
   install*) echo Success; exit 0 ;;
   "shell input tap 630 1447")
@@ -191,6 +192,21 @@ def main() -> None:
         run = Run(base, "unrelated-dialog", ["--core"], model_dialog="unrelated")
         run.expect(run.code == 1 and "Device bootstrap timed out" in run.stopped_line(), "未知弹窗仍须阻止验收")
         run.expect(not any("shell input tap" in c for c in run.calls), "不能盲点其他确认弹窗")
+
+        for setting, restore in (("null", "delete"), ("0", "put")):
+            run = Run(base, f"api37-touch-{setting}", ["--clipboard-large-history"], sdk="37", soft_keyboard=setting)
+            prefix = f"adb -s {SERIAL} shell settings"
+            enable = f"{prefix} put secure show_ime_with_hard_keyboard 1"
+            reset = f"{prefix} {restore} secure show_ime_with_hard_keyboard"
+            if setting == "0":
+                reset += " 0"
+            run.expect(run.code == 0, "触屏剪贴板专项应继续执行")
+            install = next(index for index, call in enumerate(run.calls) if call.startswith(f"adb -s {SERIAL} install "))
+            run.expect(run.calls.index(enable) < install < run.calls.index("instrument DeviceSmoke") < run.calls.index(reset), "装包前打开键区，结束后恢复系统值")
+
+        run = Run(base, "api37-failed-touch", ["--clipboard-large-history"], sdk="37", fail="DeviceSmoke")
+        run.expect(run.code == 1, "触屏输入失败仍使专项失败")
+        run.expect(run.calls[-1] == f"adb -s {SERIAL} shell settings delete secure show_ime_with_hard_keyboard", "失败后恢复原先未设置的系统值")
 
         run = Run(base, "full-pass", [])
         run.expect(run.code == 0, "全部通过时应以 0 退出")

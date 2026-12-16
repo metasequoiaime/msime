@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""专用 API 28/35 AVD：真实 :ime 存活期间的外部同意变化与故障落盘。"""
+"""专用 API 28/35/37 AVD：真实 :ime 存活期间的外部同意变化与故障落盘。"""
 
 import json
 import os
@@ -8,6 +8,8 @@ import shlex
 import subprocess
 import sys
 import time
+
+from telemetry_device import require_telemetry_avd
 
 # 夹具每 100ms 用临时文件加改名整份替换 status.json，读到的只会是完整文档；读空或读失败只能是这一次 adb shell 本身的问题，重试几次再下结论。
 STATUS_ATTEMPTS = 5
@@ -55,9 +57,6 @@ def main():
     sdk = Path(os.environ.get("ANDROID_SDK_ROOT", os.environ.get("ANDROID_HOME", "")))
     adb = str(sdk / "platform-tools/adb")
     serial = sys.argv[1] if len(sys.argv) == 2 else "emulator-5580"
-    expected = {"emulator-5580": "msime-client-test", "emulator-5566": "msime-client-test-api28"}
-    if serial not in expected:
-        raise RuntimeError("requires dedicated API 28/35 AVD")
 
     def execute(*args, data=None):
         return subprocess.run([adb, "-s", serial, *args], input=data, capture_output=True, timeout=60)
@@ -71,8 +70,7 @@ def main():
     def shell(command, **kwargs):
         return run("shell", command, **kwargs)
 
-    if run("emu", "avd", "name").splitlines()[0] != expected[serial]:
-        raise RuntimeError("requires repository-owned AVD")
+    require_telemetry_avd(serial, run)
     subprocess.run([adb, "-s", serial, "root"], check=True, timeout=60)
     run("wait-for-device")
     base = "/data/user/0/app.msime.android/files"

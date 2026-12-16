@@ -809,7 +809,8 @@ function accountClient(native: NativeBridge): AccountClient {
     // 宿主经 Account Kit 拉起华为账号授权页，challenge、nonce 和 ID token 都在原生层，页面只看到登录结果。
     // 非华为设备（KaihongOS 等，`huaweiAccountAvailable` 为 false）不提供 huaweiLogin，共享账号页据此不画
     // 「华为账号登录」；旧版 HAP 没有这个方法时照旧提供（华为渠道设备）。
-    ...(typeof native.huaweiAccountAvailable === "function" && native.huaweiAccountAvailable() === false
+    ...(typeof native.huaweiAccountAvailable === "function" &&
+    native.huaweiAccountAvailable() === false
       ? {}
       : {
           huaweiLogin: async () =>
@@ -2214,7 +2215,15 @@ function HarmonySettings({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={cloudClipboardOpen ? "云剪贴板" : "云词库"}
+          aria-label={
+            language === "en"
+              ? cloudClipboardOpen
+                ? "Cloud Clipboard"
+                : "Cloud dictionary"
+              : cloudClipboardOpen
+                ? "云剪贴板"
+                : "云词库"
+          }
           className="fixed inset-0 z-[500] overflow-y-auto bg-chrome"
         >
           {cloudClipboardOpen && <CloudClipboardPanel client={cloudClipboard} />}

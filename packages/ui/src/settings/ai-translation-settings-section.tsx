@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { GroupList } from "../core/platform-controls";
 import { SelectRow } from "./select-row";
+import { useSettingsText } from "./settings-language";
 
 export interface AiTranslationSettingsSectionProps {
   grouped?: boolean;
@@ -18,18 +19,31 @@ export function AiTranslationSettingsSection({
   ready,
   credentialTest,
 }: AiTranslationSettingsSectionProps) {
+  const text = useSettingsText();
+  const displayedSummary = summary || text("未配置", "Not configured");
   const content = (
     <>
       <SelectRow
-        title="当前服务商与模型"
-        detail={ready ? undefined : "请先在「AI 与云联想」页面填写接口地址、Token 和模型"}
-        value={summary || "未配置"}
+        title={text("当前服务商与模型", "Current provider and model")}
+        detail={
+          ready
+            ? undefined
+            : text(
+                "请先在「AI 与云联想」页面填写接口地址、Token 和模型",
+                "Enter an endpoint, token, and model in AI settings first.",
+              )
+        }
+        value={displayedSummary}
         disabled
       >
-        <option value="">{summary || "未配置"}</option>
+        <option value="">{displayedSummary}</option>
       </SelectRow>
       {credentialTest}
     </>
   );
-  return grouped ? <GroupList title="复用 AI 辅助配置">{content}</GroupList> : content;
+  return grouped ? (
+    <GroupList title={text("复用 AI 辅助配置", "Shared AI configuration")}>{content}</GroupList>
+  ) : (
+    content
+  );
 }

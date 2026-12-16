@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { useSettingsText } from "../settings/settings-language";
 import { privacyUrl, termsUrl } from "../settings/app-resources";
 import * as account from "./account-style";
 
@@ -45,6 +46,7 @@ export function LoginConsent({
   consent: LoginConsentState;
   onOpenUrl?: (url: string) => void;
 }) {
+  const text = useSettingsText();
   const promptId = useId();
   return (
     <div className={account.consent}>
@@ -54,19 +56,35 @@ export function LoginConsent({
             ref={consent.checkbox}
             type="checkbox"
             className={account.consentBox}
-            aria-label="我已阅读并同意《用户协议》和《隐私政策》"
+            aria-label={text(
+              "我已阅读并同意《用户协议》和《隐私政策》",
+              "I have read and agree to the Terms of Service and Privacy Policy",
+            )}
             aria-describedby={consent.prompting ? promptId : undefined}
             checked={consent.agreed}
             onChange={(event) => consent.setAgreed(event.target.checked)}
           />
-          我已阅读并同意
+          {text("我已阅读并同意", "I have read and agree to the")}
         </label>
-        <ConsentDocument title="《用户协议》" url={termsUrl} onOpenUrl={onOpenUrl} />和
-        <ConsentDocument title="《隐私政策》" url={privacyUrl} onOpenUrl={onOpenUrl} />
+        {text("", " ")}
+        <ConsentDocument
+          title={text("《用户协议》", "Terms of Service")}
+          url={termsUrl}
+          onOpenUrl={onOpenUrl}
+        />
+        {text("和", " and ")}
+        <ConsentDocument
+          title={text("《隐私政策》", "Privacy Policy")}
+          url={privacyUrl}
+          onOpenUrl={onOpenUrl}
+        />
       </p>
       {consent.prompting && (
         <p id={promptId} role="alert" className={account.consentPrompt}>
-          {LOGIN_CONSENT_PROMPT}
+          {text(
+            LOGIN_CONSENT_PROMPT,
+            "Read and accept the Terms of Service and Privacy Policy to continue.",
+          )}
         </p>
       )}
     </div>

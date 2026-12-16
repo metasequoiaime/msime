@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAsyncActionRunner } from "../core/use-async-action";
+import { useLatestRef } from "../core/use-latest-ref";
+import { useSettingsText } from "../settings/settings-language";
 import { resourceMessage } from "./community-helpers";
 import { communityReportedNotice, type CommunityReportReason } from "./community-report-model";
 import { installCommunityDictionaryLocally } from "./community-resource-actions";
@@ -26,6 +28,8 @@ export function useCommunityResourceDetail({
   onClose,
   localDictionary,
 }: CommunityResourceDetailOptions) {
+  const text = useSettingsText();
+  const currentText = useLatestRef(text);
   const [item, setItem] = useState(initial);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -54,7 +58,7 @@ export function useCommunityResourceDetail({
         refreshGeneration.current++;
         return action(generation);
       },
-      { formatError: resourceMessage },
+      { formatError: (error) => resourceMessage(error, currentText.current) },
     );
   };
   useEffect(() => {
@@ -66,9 +70,10 @@ export function useCommunityResourceDetail({
         if (isCurrentRefresh(generation, refresh)) setItem(value);
       })
       .catch((errorValue) => {
-        if (isCurrentRefresh(generation, refresh)) setError(resourceMessage(errorValue));
+        if (isCurrentRefresh(generation, refresh))
+          setError(resourceMessage(errorValue, currentText.current));
       });
-  }, [client, initial.id, clientGeneration, isCurrentRefresh]);
+  }, [client, initial.id, clientGeneration, currentText, isCurrentRefresh]);
   const save = () =>
     void run(async (generation) => {
       await client.save(item.id, !item.saved);
@@ -80,7 +85,12 @@ export function useCommunityResourceDetail({
     void run(async (generation) => {
       const result = await client.apply(item.id, item.revision);
       if (!mounted.current || generation !== clientGeneration.current) return;
-      setNotice(`已导入云端词库，新增或更新 ${result.imported} 个词条。`);
+      setNotice(
+        currentText.current(
+          `已导入云端词库，新增或更新 ${result.imported} 个词条。`,
+          `Imported to your cloud dictionary. Entries added or updated: ${result.imported}.`,
+        ),
+      );
     });
   const applyLocal = () =>
     void run(async (generation) => {
@@ -89,8 +99,14 @@ export function useCommunityResourceDetail({
       if (!mounted.current || generation !== clientGeneration.current || !result) return;
       setNotice(
         result.kind === "collection"
-          ? `已添加为词库「${item.name}」，可以在「词库」里停用或删除。`
-          : `已导入本机词库，应用 ${result.applied} 个词条。`,
+          ? currentText.current(
+              `已添加为词库「${item.name}」，可以在「词库」里停用或删除。`,
+              `Added “${item.name}”. Manage it under Installed dictionaries.`,
+            )
+          : currentText.current(
+              `已导入本机词库，应用 ${result.applied} 个词条。`,
+              `Imported to this device. Entries applied: ${result.applied}.`,
+            ),
       );
     });
   const storeReply = () =>
@@ -103,7 +119,12 @@ export function useCommunityResourceDetail({
       await client.storeReply(latest);
       if (!mounted.current || generation !== clientGeneration.current) return;
       setItem(latest);
-      setNotice("已添加到高情商回复键盘；只有点按生成时才会发送文字。");
+      setNotice(
+        currentText.current(
+          "已添加到高情商回复键盘；只有点按生成时才会发送文字。",
+          "Added to the Smart Replies keyboard. Text is only sent when you tap Generate.",
+        ),
+      );
     });
   const rateResource = (stars: number) =>
     void run(async (generation) => {
@@ -112,14 +133,24 @@ export function useCommunityResourceDetail({
       const updated = await client.detail(item.id);
       if (!mounted.current || generation !== clientGeneration.current) return;
       setItem(updated);
-      setNotice(`已评分：${stars} 星。`);
+      setNotice(
+        currentText.current(
+          `已评分：${stars} 星。`,
+          stars === 1 ? "Rated 1 star." : `Rated ${stars} stars.`,
+        ),
+      );
     });
   const removeReply = () =>
     void run(async (generation) => {
       if (!client.removeReply) return;
       await client.removeReply(item.id);
       if (!mounted.current || generation !== clientGeneration.current) return;
-      setNotice("已从本机高情商回复键盘移除，社区收藏保留。");
+      setNotice(
+        currentText.current(
+          "已从本机高情商回复键盘移除，社区收藏保留。",
+          "Removed from this device’s Smart Replies keyboard. It is still in your saved posts.",
+        ),
+      );
     });
   const unpublish = () =>
     void run(async (generation) => {
@@ -135,7 +166,9 @@ export function useCommunityResourceDetail({
       await client.report!(item.kind, item.id, reason, detail);
       if (!mounted.current || generation !== clientGeneration.current) return;
       reported = true;
-      setNotice(communityReportedNotice);
+      setNotice(
+        currentText.current(communityReportedNotice, "Report received. We’ll review it soon."),
+      );
     });
     return reported;
   };

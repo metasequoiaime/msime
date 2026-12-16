@@ -5,6 +5,7 @@ import {
   type PreviewKey,
 } from "../keyboard/keyboard-layouts";
 import { clamp } from "../core/number";
+import type { SettingsText } from "./settings-language";
 import {
   nineKeyBottomRows,
   numberRowKeys,
@@ -152,27 +153,55 @@ const fixedLabels: Record<string, string> = {
   SoftVoice: "语音",
 };
 
-/** The name a key is announced and listed under, e.g. `A`, `空格`, `左 Shift`; an id this page does not know is shown as itself. */
-export function keyLabel(code: string, platform?: string): string {
+const englishFixedLabels: Record<string, string> = {
+  Space: "Space",
+  Enter: "Enter",
+  Backspace: "Backspace",
+  ArrowUp: "Up Arrow",
+  ArrowDown: "Down Arrow",
+  ArrowLeft: "Left Arrow",
+  ArrowRight: "Right Arrow",
+  ShiftLeft: "Left Shift",
+  ShiftRight: "Right Shift",
+  ContextMenu: "Menu key",
+  NumpadDecimal: "Numpad decimal",
+  NumpadEnter: "Numpad Enter",
+  NumpadAdd: "Numpad +",
+  NumpadSubtract: "Numpad -",
+  NumpadMultiply: "Numpad *",
+  NumpadDivide: "Numpad /",
+  Nine1: "9-key 1 (punctuation)",
+  SoftPunctuation: "9-key side punctuation",
+  SoftSymbol: "Symbols",
+  SoftLanguage: "Chinese/English",
+  SoftGlobe: "Globe key",
+  SoftEmoji: "Emoji",
+  SoftVoice: "Voice input",
+};
+
+/** 读屏和列表使用的键名，例如 `A`、`空格`、`左 Shift`；未知的按键沿用原 ID。 */
+export function keyLabel(
+  code: string,
+  platform?: string,
+  text: SettingsText = (chinese) => chinese,
+): string {
   const fixed = fixedLabels[code];
-  if (fixed) return fixed;
+  if (fixed) return text(fixed, englishFixedLabels[code] ?? fixed);
   let match =
     /^Key([A-Z])$/.exec(code) ?? /^Digit([0-9])$/.exec(code) ?? /^(F[0-9]{1,2})$/.exec(code);
   if (match) return match[1];
   match = /^Numpad([0-9])$/.exec(code);
-  if (match) return `小键盘 ${match[1]}`;
+  if (match) return text(`小键盘 ${match[1]}`, `Numpad ${match[1]}`);
   match = /^Nine([0-9])$/.exec(code);
-  if (match) return `九宫格 ${match[1]}`;
+  if (match) return text(`九宫格 ${match[1]}`, `9-key ${match[1]}`);
   // 字母组网格按键面字母与键数命名，和各原生宿主的统计标签一致。
   match = /^Eighteen([A-Z]{1,2})$/.exec(code);
-  if (match) return `18 键 ${match[1]}`;
+  if (match) return text(`18 键 ${match[1]}`, `18-key ${match[1]}`);
   match = /^Fourteen([A-Z]{1,2})$/.exec(code);
-  if (match) return `14 键 ${match[1]}`;
-  match = /^Eighteen([A-Z]{1,2})$/.exec(code);
-  if (match) return `18 键 ${match[1]}`;
+  if (match) return text(`14 键 ${match[1]}`, `14-key ${match[1]}`);
   match = /^(Control|Alt|Meta)(Left|Right)$/.exec(code);
   if (match) {
-    const side = match[2] === "Left" ? "左" : "右";
+    const side = match[2] === "Left" ? text("左", "Left") : text("右", "Right");
     const name =
       match[1] === "Meta"
         ? metaName(platform)
@@ -419,11 +448,12 @@ export function phoneHeatmapOthers(
   counts: Record<string, number>,
   layout: PhoneHeatmapLayout,
   style?: TouchKeyLayoutStyle,
+  text?: SettingsText,
 ): KeyCount[] {
   const drawn = phoneHeatmapCodes(layout, style);
   return Object.entries(counts)
     .filter(([code, count]) => count > 0 && !drawn.has(code))
-    .map(([code, count]) => ({ code, label: keyLabel(code), count }))
+    .map(([code, count]) => ({ code, label: keyLabel(code, undefined, text), count }))
     .sort(byCount);
 }
 

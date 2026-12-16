@@ -36,6 +36,7 @@
 #include "ReplacedProgram.h"
 #include "SmartPunctuationSpace.h"
 #include "SmartPunctuationChoice.h"
+#include "SmartPunctuationContext.h"
 #include "SpellingSymbols.h"
 #include "PreparePaths.h"
 #include "LocalModeSwitches.h"
@@ -563,15 +564,54 @@ struct State {
   bool smart_punctuation_shadow_valid = false;
   // 最近一次转发给应用的 ASCII 字母或数字，只保留到紧接着的智能标点，用来覆盖客户端发布的过期光标位置。
   std::optional<unsigned char> smart_punctuation_passthrough;
+  // 最近一次由输入法自己上屏文本的末字节。Firefox 可能在提交后继续发布旧 surrounding，临时值用来识别这类过期前文并保留数字/字母直出区分。
+  std::optional<unsigned char> smart_punctuation_commit_last;
+  // 提交前输入框发布的 surrounding 快照。只有后续仍收到同一份内容和光标位置时，才把它视为客户端尚未刷新的旧前文。
+  bool smart_punctuation_commit_snapshot_valid = false;
+  std::string smart_punctuation_commit_snapshot;
+  guint smart_punctuation_commit_snapshot_cursor = 0;
+  guint smart_punctuation_commit_snapshot_anchor = 0;
+  std::string smart_punctuation_inline_preedit;
+  std::optional<msime::linux_host::StalePreeditSurrounding> smart_punctuation_stale_preedit;
   void forget_smart_punctuation_passthrough() {
     smart_punctuation_passthrough.reset();
+  }
+  void forget_smart_punctuation_commit() {
+    smart_punctuation_commit_last.reset();
+    smart_punctuation_commit_snapshot_valid = false;
+    smart_punctuation_commit_snapshot.clear();
+    smart_punctuation_commit_snapshot_cursor = 0;
+    smart_punctuation_commit_snapshot_anchor = 0;
+    smart_punctuation_stale_preedit.reset();
   }
   void remember_smart_punctuation_commit(const std::string &text) {
     forget_smart_punctuation_passthrough();
     if (!focused || blocked || private_input) {
       smart_punctuation_shadow.clear();
       smart_punctuation_shadow_valid = false;
+      forget_smart_punctuation_commit();
       return;
+    }
+    if (!text.empty()) {
+      smart_punctuation_commit_snapshot_valid = surrounding_valid;
+      if (surrounding_valid) {
+        smart_punctuation_commit_snapshot = surrounding_text;
+        smart_punctuation_commit_snapshot_cursor = surrounding_cursor;
+        smart_punctuation_commit_snapshot_anchor = surrounding_anchor;
+      } else {
+        smart_punctuation_commit_snapshot.clear();
+        smart_punctuation_commit_snapshot_cursor = 0;
+        smart_punctuation_commit_snapshot_anchor = 0;
+      }
+      smart_punctuation_commit_last = static_cast<unsigned char>(text.back());
+      smart_punctuation_stale_preedit =
+          smart_punctuation && surrounding_valid && !surrounding_utf16
+              ? msime::linux_host::stale_preedit_surrounding(
+                    surrounding_text, surrounding_cursor, surrounding_anchor,
+                    smart_punctuation_inline_preedit, text)
+              : std::nullopt;
+    } else {
+      forget_smart_punctuation_commit();
     }
     smart_punctuation_shadow += text;
     if (smart_punctuation_shadow.size() > 1024) {
@@ -594,11 +634,13 @@ struct State {
       forget_smart_punctuation_shadow();
       return;
     }
+    forget_smart_punctuation_commit();
     smart_punctuation_passthrough = static_cast<unsigned char>(key);
   }
   void forget_smart_punctuation_shadow() {
     smart_punctuation_shadow.clear();
     smart_punctuation_shadow_valid = false;
+    forget_smart_punctuation_commit();
     forget_smart_punctuation_passthrough();
   }
   void erase_smart_punctuation_shadow_last() {
@@ -2190,6 +2232,10 @@ bool smart_punctuation_preceded_by_ascii_alphanumeric(const State &s) {
       return false;
     const auto last = static_cast<unsigned char>(s.smart_punctuation_shadow.back());
     return smart_punctuation_keeps_ascii_after(s, last);
+  }
+  // 客户端尚未更新 surrounding（或重复发布提交前快照）时，暂以内存中最近一次由输入法上屏的末字节为准，同时遵守数字/字母直出开关。
+  if (s.smart_punctuation_commit_last) {
+    return smart_punctuation_keeps_ascii_after(s, *s.smart_punctuation_commit_last);
   }
   const auto &surrounding = s.surrounding_text;
   // A commit replaces the selection, so inspect the character before its start.
@@ -4247,6 +4293,7 @@ void clear(IBusEngine *engine) {
   s.translation_options.clear();
   s.translation_page = 0;
   s.translation_cursor = 0;
+  s.smart_punctuation_inline_preedit.clear();
   ibus_engine_update_preedit_text_with_mode(
       engine, ibus_text_new_from_static_string(""), 0, FALSE,
       IBUS_ENGINE_PREEDIT_CLEAR);
@@ -4466,6 +4513,7 @@ void hide_wave_overlay(IBusEngine *engine) {
   sync_wave_overlay_sources(engine);
 }
 void render(IBusEngine *engine, const Json &view) {
+  state(engine).smart_punctuation_inline_preedit.clear();
   sync_shuangpin_keymap(engine, view);
   sync_vocabulary_row(engine);
   // 每一帧渲染都收起右键自绘菜单：选择动作、翻页或输入变化都会触发渲染，菜单与组字一起消失。
@@ -4574,13 +4622,16 @@ void render(IBusEngine *engine, const Json &view) {
     } else if (style != "empty" || always_inline) {
       underline_preedit(preedit_text, preedit_length);
     }
+    const bool show_inline = (style != "empty" || always_inline) && !text.empty();
     ibus_engine_update_preedit_text_with_mode(
         engine, preedit_text,
         static_cast<guint>(style == "raw" && !always_inline
                                ? composed.caret_scalars
                                : msime::linux_host::utf8_scalar_count(text)),
-        (style != "empty" || always_inline) && !text.empty(),
-        always_inline ? IBUS_ENGINE_PREEDIT_COMMIT : IBUS_ENGINE_PREEDIT_CLEAR);
+        show_inline, always_inline ? IBUS_ENGINE_PREEDIT_COMMIT : IBUS_ENGINE_PREEDIT_CLEAR);
+    if (show_inline && state(engine).smart_punctuation &&
+        !state(engine).blocked && !state(engine).private_input)
+      state(engine).smart_punctuation_inline_preedit = std::move(text);
   }
   // 云候选的占位席位（来源 15）选不中，不画也不占序号：它后面每一行的数字都往前挪一位（CandidateSources.h）。这里画出来的就是这一页看得见的行，`rendered_candidates` 也存这一份，点选、数字键和右键动作都按它。
   const auto candidates =
@@ -5445,6 +5496,19 @@ void set_surrounding(IBusEngine *engine, IBusText *text, guint cursor, guint anc
     s.smart_punctuation_shadow.clear();
     s.smart_punctuation_shadow_valid = false;
     // 保留刚转发的字母或数字到下一次智能标点；部分客户端在按键后重复发布旧的 surrounding text。
+    const auto *value = ibus_text_get_text(text);
+    const std::string incoming = value ? value : "";
+    const bool same_as_commit_snapshot =
+        s.smart_punctuation_commit_snapshot_valid &&
+        s.smart_punctuation_commit_snapshot == incoming &&
+        s.smart_punctuation_commit_snapshot_cursor == cursor &&
+        s.smart_punctuation_commit_snapshot_anchor == anchor;
+    const bool old_marked_text = s.smart_punctuation_stale_preedit &&
+        s.smart_punctuation_stale_preedit->matches(incoming, cursor, anchor);
+    if (!same_as_commit_snapshot && !old_marked_text)
+      s.forget_smart_punctuation_commit();
+  } else {
+    s.forget_smart_punctuation_commit();
   }
   s.surrounding_valid = text != nullptr;
   s.surrounding_text = text && ibus_text_get_text(text) ? ibus_text_get_text(text) : "";
@@ -8009,9 +8073,9 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
   const bool narrow_scheme = korean_scheme || vietnamese_scheme || tibetan_scheme;
   const bool without_host_punctuation = korean_scheme || zhuyin_scheme || vietnamese_scheme || tibetan_scheme;
   if (!release &&
-      (!s.smart_punctuation_passthrough ||
-       !(modifiers == 0 && is_smart_punctuation_key(key)))) {
+      !((modifiers & ~IBUS_SHIFT_MASK) == 0 && is_smart_punctuation_key(key))) {
     s.forget_smart_punctuation_passthrough();
+    s.forget_smart_punctuation_commit();
   }
   const auto fullwidth_idle_commit = [&](guint value) {
     if (!s.fullwidth || narrow_scheme || value < 0x21 || value > 0x7e)

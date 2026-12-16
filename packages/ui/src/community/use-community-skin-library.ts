@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { deepEqual } from "../core/deep-equal";
+import { useLatestRef } from "../core/use-latest-ref";
+import { useSettingsText } from "../settings/settings-language";
 import type { Preferences } from "../core/preferences-model";
 import type {
   CustomSkinLibraryClient,
@@ -42,6 +44,7 @@ export function useCommunitySkinLibrary({
   onSkinApplied?: (id: string) => void;
   toast: (message: string) => void;
 }) {
+  const text = useLatestRef(useSettingsText());
   // 按小写 id 索引的自定义皮肤库。「获取」保存的皮肤以其社区 id 归档，卡片据此改为提供「使用」。
   const [library, setLibrary] = useState<ReadonlyMap<string, SavedTouchKeyboardSkin>>(
     () => new Map(),
@@ -118,10 +121,15 @@ export function useCommunitySkinLibrary({
       takingTrials.current.delete(key);
       libraryGeneration.current += 1;
       setLibrary((current) => new Map(current).set(skinKey(result.skin.id), result.skin));
-      toast(`已获取「${skin.name}」，点「使用」换上`);
+      toast(
+        text.current(
+          `已获取「${skin.name}」，点「使用」换上`,
+          `Got “${skin.name}”. Tap Use to apply it.`,
+        ),
+      );
     } catch (failure) {
       // `communitySkinMessage` 会写明皮肤库最多十二个设计的上限，这是用户能自己处理的失败。
-      toast(communitySkinMessage(failure));
+      toast(communitySkinMessage(failure, text.current));
     } finally {
       acting.current.delete(key);
       setPendingState(key, null);
@@ -138,9 +146,14 @@ export function useCommunitySkinLibrary({
     try {
       await onApplyPreferences(updateCustomKeyboard(preferences, saved.design));
       onSkinApplied?.(skin.id);
-      toast(`已换上「${skin.name}」`);
+      toast(text.current(`已换上「${skin.name}」`, `Applied “${skin.name}”.`));
     } catch {
-      toast("切换失败，保留当前皮肤");
+      toast(
+        text.current(
+          "切换失败，保留当前皮肤",
+          "Could not apply the skin. Your current skin is still active.",
+        ),
+      );
     } finally {
       acting.current.delete(key);
       setPendingState(key, null);

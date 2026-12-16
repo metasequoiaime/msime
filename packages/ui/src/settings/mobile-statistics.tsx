@@ -14,26 +14,34 @@ import {
 import { StatisticsBadges } from "./statistics-badges";
 import type { TypingSummary } from "./typing-summary";
 import type { TouchKeyLayoutStyle } from "../keyboard/touch-key-layout-styles";
+import { useSettingsText } from "./settings-language";
 
 export { statisticsCardClass, type StatisticsLook } from "./mobile-statistics-style";
 
 type StatisticsTab = "overview" | "habits" | "keys" | "achievements";
 
-const tabs: [StatisticsTab, string][] = [
-  ["overview", "概览"],
-  ["habits", "习惯"],
-  ["keys", "按键"],
-  ["achievements", "成就"],
+const tabs: [StatisticsTab, string, string][] = [
+  ["overview", "概览", "Overview"],
+  ["habits", "习惯", "Habits"],
+  ["keys", "按键", "Keys"],
+  ["achievements", "成就", "Badges"],
 ];
 
 /** 每个子标签页底部的那一行隐私说明。打开了「上传到云端」时不能再说只保存在本机。 */
 function StatisticsFooter({ uploading }: { uploading: boolean }) {
+  const text = useSettingsText();
   return (
     <p className={`m-0 flex items-center justify-center gap-1.5 text-[12px] ${subText}`}>
       <FluentIcon name="shield_lock" size={13} />
       {uploading
-        ? "统计不包含输入内容，每日计数会上传到你的水杉账号"
-        : "统计只保存在本机，不包含输入内容"}
+        ? text(
+            "统计不包含输入内容，每日计数会上传到你的水杉账号",
+            "Daily counts are uploaded to your Metasequoia account without typed text.",
+          )
+        : text(
+            "新的统计只保存在本机，不包含输入内容",
+            "New counts stay on this device and exclude typed text.",
+          )}
     </p>
   );
 }
@@ -58,6 +66,7 @@ export function MobileStatistics({
   /** 用户当前的按键布局样式与数字行，「按键」热力图照它画（HarmonyOS 手机）。 */
   layoutStyle?: TouchKeyLayoutStyle;
 }) {
+  const text = useSettingsText();
   const [tab, setTab] = useState<StatisticsTab>("overview");
   const id = useId();
   const card = statisticsCardClass(look);
@@ -72,9 +81,9 @@ export function MobileStatistics({
       <div
         className={`flex rounded-[9px] p-0.5 ${segmentTrack}`}
         role="tablist"
-        aria-label="统计内容"
+        aria-label={text("统计内容", "Typing statistics")}
       >
-        {tabs.map(([value, label]) => {
+        {tabs.map(([value, chinese, english]) => {
           const on = tab === value;
           return (
             <button
@@ -87,7 +96,7 @@ export function MobileStatistics({
               onClick={() => setTab(value)}
               key={value}
             >
-              {label}
+              {text(chinese, english)}
             </button>
           );
         })}

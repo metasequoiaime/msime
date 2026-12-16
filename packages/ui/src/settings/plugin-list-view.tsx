@@ -13,12 +13,13 @@ import {
   type PluginPreferences,
 } from "./plugin-preferences";
 import {
-  kindLabels,
   kindOrder,
   missingReason,
+  missingSelectionUses,
   missingTitle,
   packKindLabel,
   packMarker,
+  pluginKindTitle,
   touchLocalModeEntry,
   type MissingSelection,
   type PluginTableModes,
@@ -36,6 +37,7 @@ import { PluginNavRow } from "./plugin-nav-row";
 import { PluginListRow } from "./plugin-list-row";
 import { PluginLibraryView, type PluginLibraryFilter } from "./plugin-library-view";
 import { CREATE_DESCRIPTION } from "./plugin-editor-model";
+import { useSettingsText } from "./settings-language";
 
 /** 「脚本插件（实验）」分组要的东西：宿主运行脚本插件时才有。 */
 export type PluginListScripts = {
@@ -128,6 +130,7 @@ function GroupedPluginListView({
   onReorderPlugin,
   scripts = null,
 }: PluginListViewProps) {
+  const text = useSettingsText();
   // 组内按保存的展示顺序排；没提到的包保持目录里的先后（`orderedPluginKeys`）。
   const position = new Map(
     orderedPluginKeys(catalog.packages, preferences.plugin_order).map((key, index) => [key, index]),
@@ -148,14 +151,17 @@ function GroupedPluginListView({
     ? catalog.issues
     : catalog.issues.filter((issue) => issue.kind !== "script");
   // 不列出的包按类型说一句，例如「特效包、音效包·旋律」。
-  const unlistedKinds = [...new Set(unlisted.map((pack) => packKindLabel(pack)))].join("、");
+  const unlistedKinds = [...new Set(unlisted.map((pack) => packKindLabel(pack, text)))].join(
+    text("、", ", "),
+  );
+  const loadFailure = text("无法载入的插件", "Plugins that could not load");
   return (
     <>
       {(soundEffects || mentionsEditable) && (
         <GroupList>
           {soundEffects && (
             <PluginNavRow
-              title="声音与效果"
+              title={text("声音与效果", "Sound & effects")}
               description={soundEffectsDescription}
               rowKey="sound-effects"
               onOpen={() => onOpen("sound-effects")}
@@ -163,7 +169,7 @@ function GroupedPluginListView({
           )}
           {mentionsEditable && (
             <PluginNavRow
-              title="@ 名单"
+              title={text("@ 名单", "Mention list")}
               description={mentionsDescription}
               rowKey="mentions"
               onOpen={() => onOpen("mentions")}
@@ -171,30 +177,44 @@ function GroupedPluginListView({
           )}
         </GroupList>
       )}
-      <div className={settings.subViewStack} aria-label="已安装的插件">
+      <div className={settings.subViewStack} aria-label={text("已安装的插件", "Installed plugins")}>
         {hasClient && catalogState === "loading" && (
-          <SettingsEmptyMessage role="status">正在读取插件…</SettingsEmptyMessage>
+          <SettingsEmptyMessage role="status">
+            {text("正在读取插件…", "Loading plugins…")}
+          </SettingsEmptyMessage>
         )}
         {hasClient && catalogState === "failed" && (
           <SettingsEmptyMessage>
-            插件列表没有读取成功，重新打开这个页面会再试一次。
+            {text(
+              "插件列表没有读取成功，重新打开这个页面会再试一次。",
+              "Could not load the plugin list. Reopen this page to try again.",
+            )}
           </SettingsEmptyMessage>
         )}
         {hasClient &&
           catalogState === "loaded" &&
           groups.length === 0 &&
-          scriptPacks.length === 0 && <SettingsEmptyMessage>没有插件</SettingsEmptyMessage>}
+          scriptPacks.length === 0 && (
+            <SettingsEmptyMessage>{text("没有插件", "No plugins installed")}</SettingsEmptyMessage>
+          )}
         {groups.map(({ kind, packs, gone }) => (
           // 排序把手只在同一组里找落点，这一层标出组的范围，不参与布局。
           <div key={kind} className="contents" data-plugin-order-group={kind}>
-            <GroupList title={kindLabels[kind]}>
+            <GroupList title={pluginKindTitle(kind, text)}>
               {kind === "command_table" && triggers && (
                 <SettingsGroupNote>
-                  {touch
-                    ? `在「输入 → 快捷模式」打开 / 指令后，${touchLocalModeEntry("指令")}再输入指令字母即可使用。`
-                    : "在「输入 → 快捷模式」打开 / 指令后，按 / 再输入指令字母即可使用。"}
-                  启用的指令表按启用顺序排列，同一指令以靠前的表为准；最多启用 {MAX_COMMAND_TABLES}{" "}
-                  个。
+                  {text(
+                    touch
+                      ? `在「输入 → 快捷模式」打开 / 指令后，${touchLocalModeEntry("指令")}再输入指令字母即可使用。`
+                      : "在「输入 → 快捷模式」打开 / 指令后，按 / 再输入指令字母即可使用。",
+                    touch
+                      ? "Enable / commands under Input → Quick Modes. In the keyboard’s function panel, choose Commands under Local Input and type the command letters. "
+                      : "Enable / commands under Input → Quick Modes, then press / and type the command letters. ",
+                  )}
+                  {text(
+                    `启用的指令表按启用顺序排列，同一指令以靠前的表为准；最多启用 ${MAX_COMMAND_TABLES} 个。`,
+                    `Enable up to ${MAX_COMMAND_TABLES} tables. For duplicate commands, the first enabled table takes priority.`,
+                  )}
                 </SettingsGroupNote>
               )}
               {kind === "command_table" &&
@@ -204,8 +224,11 @@ function GroupedPluginListView({
                 (!hasClient || catalogState === "loaded") && (
                   <SettingsGroupNote inline>
                     {hasClient
-                      ? "还没有导入指令表。"
-                      : "这台设备还不能导入指令表，内置的 rq、sj、xq 指令照常可用。"}
+                      ? text("还没有导入指令表。", "No command tables imported yet.")
+                      : text(
+                          "这台设备还不能导入指令表，内置的 rq、sj、xq 指令照常可用。",
+                          "This device supports the built-in rq, sj, and xq commands; importing tables is unavailable.",
+                        )}
                   </SettingsGroupNote>
                 )}
               {packs.map((pack, index) => (
@@ -243,13 +266,17 @@ function GroupedPluginListView({
                   description={
                     [
                       pack.builtin ? null : pack.version,
-                      pack.kind === "sound" && pack.mode === "sequence" ? "按键旋律" : null,
-                      !pack.builtin && pack.author ? `作者 ${pack.author}` : null,
+                      pack.kind === "sound" && pack.mode === "sequence"
+                        ? text("按键旋律", "Typing melody")
+                        : null,
+                      !pack.builtin && pack.author
+                        ? text(`作者 ${pack.author}`, `By ${pack.author}`)
+                        : null,
                     ]
                       .filter(Boolean)
                       .join(" · ") || undefined
                   }
-                  marker={packMarker(pack, preferences, kinds, modes, touch)}
+                  marker={packMarker(pack, preferences, kinds, modes, touch, text)}
                   rowKey={`pack/${pack.kind}/${pack.id}`}
                   onOpen={() => onOpenPack(pack.kind, pack.id)}
                 />
@@ -257,8 +284,8 @@ function GroupedPluginListView({
               {gone.map((entry) => (
                 <PluginNavRow
                   key={`missing/${entry.id}`}
-                  title={missingTitle(entry)}
-                  description={`${entry.uses.join("、")}，${missingReason(entry)}`}
+                  title={missingTitle(entry, text)}
+                  description={`${missingSelectionUses(entry, text)}${text("，", ": ")}${missingReason(entry, text)}`}
                   rowKey={`missing/${entry.kind}/${entry.id}`}
                   onOpen={() => onOpenMissing(entry.kind, entry.id)}
                 />
@@ -290,29 +317,48 @@ function GroupedPluginListView({
         )}
         {unlisted.length > 0 && (
           <SettingsEmptyMessage>
-            另有 {unlisted.length} 个已安装的插件（{unlistedKinds}）在这台设备上用不到，没有列出。
+            {text(
+              `另有 ${unlisted.length} 个已安装的插件（${unlistedKinds}）在这台设备上用不到，没有列出。`,
+              `${unlisted.length} other installed ${unlisted.length === 1 ? "plugin is" : "plugins are"} unavailable on this device (${unlistedKinds}).`,
+            )}
           </SettingsEmptyMessage>
         )}
       </div>
       {hasClient && onCreate && (
-        <GroupList title="制作插件">
-          <Row title="自己制作" description={CREATE_DESCRIPTION}>
+        <GroupList title={text("制作插件", "Create plugins")}>
+          <Row
+            title={text("自己制作", "Make your own")}
+            description={text(
+              CREATE_DESCRIPTION,
+              "Create plugins from phrases, commands, symbols, or vocabulary. You can publish them to the community.",
+            )}
+          >
             <SettingsManagerActions as="span" className="shrink-0">
-              <ActionButton action={onCreate} disabled={working} label="新建插件" />
+              <ActionButton
+                action={onCreate}
+                disabled={working}
+                label={text("新建插件", "New plugin")}
+              />
             </SettingsManagerActions>
           </Row>
         </GroupList>
       )}
       {hasClient && (
-        <GroupList title="导入插件">
+        <GroupList title={text("导入插件", "Import plugins")}>
           <Row
-            title="从文件导入"
+            title={text("从文件导入", "Import from file")}
             description={
               scripts
                 ? "数据插件只含音频、指令模板等数据；脚本插件（实验）带可执行代码，导入后要经授权才会运行。每个包须声明许可证"
                 : touch
-                  ? "选一个插件的 .zip 压缩包。只含音频、指令模板等数据，不含可执行内容，每个包须声明许可证"
-                  : "只含音频、指令模板等数据，不含可执行内容，每个包须声明许可证"
+                  ? text(
+                      "选一个插件的 .zip 压缩包。只含音频、指令模板等数据，不含可执行内容，每个包须声明许可证",
+                      "Choose a plugin ZIP file containing data such as audio or command templates. Each package must declare a license.",
+                    )
+                  : text(
+                      "只含音频、指令模板等数据，不含可执行内容，每个包须声明许可证",
+                      "Packages may contain data such as audio and command templates. Each package must declare a license.",
+                    )
             }
           >
             <SettingsManagerActions as="span" className="shrink-0">
@@ -321,13 +367,13 @@ function GroupedPluginListView({
                 <ActionButton
                   action={() => onImport("folder")}
                   disabled={working}
-                  label="导入文件夹"
+                  label={text("导入文件夹", "Import folder")}
                 />
               )}
               <ActionButton
                 action={() => onImport("archive")}
                 disabled={working}
-                label="导入 .zip"
+                label={text("导入 .zip", "Import ZIP")}
               />
             </SettingsManagerActions>
           </Row>
@@ -335,11 +381,14 @@ function GroupedPluginListView({
         </GroupList>
       )}
       {issues.length > 0 && (
-        <GroupList title="无法载入的插件">
-          <SettingsManagerBlock role="list" aria-label="无法载入的插件">
+        <GroupList title={loadFailure}>
+          <SettingsManagerBlock role="list" aria-label={loadFailure}>
             {issues.map((issue) => (
               <SettingsManagerNote role="listitem" key={`${issue.kind}/${issue.folder}`}>
-                {kindLabels[issue.kind]} {issue.folder || "目录"} 无法载入：{issue.reason}
+                {text(
+                  `${pluginKindTitle(issue.kind, text)} ${issue.folder || "目录"} 无法载入：${issue.reason}`,
+                  `Could not load ${issue.folder || "folder"} (${pluginKindTitle(issue.kind, text)}): ${issue.reason}`,
+                )}
               </SettingsManagerNote>
             ))}
           </SettingsManagerBlock>
