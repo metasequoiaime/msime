@@ -11,8 +11,22 @@ public final class MicrosoftShuangpinKeyPolicy {
 
     public static boolean visible(boolean dedicatedEnglish, KeyboardScheme scheme,
             String localMode, boolean customSemicolon) {
-        return !dedicatedEnglish && (showsSemicolonFinal(scheme) || customSemicolon)
+        return !usesShiftSemicolon(dedicatedEnglish, scheme, localMode, customSemicolon)
+            && !dedicatedEnglish && (showsSemicolonFinal(scheme) || customSemicolon)
             && "none".equals(localMode);
+    }
+
+    /** 微软双拼把 `;` 并到 Shift，避免中文键盘第二行多出一个键。 */
+    public static boolean usesShiftSemicolon(boolean dedicatedEnglish, KeyboardScheme scheme,
+            String localMode, boolean customSemicolon) {
+        return !dedicatedEnglish && !customSemicolon && scheme == KeyboardScheme.MICROSOFT
+            && "none".equals(localMode);
+    }
+
+    /** 组字中的微软双拼 Shift 是否应当输入 `;`。 */
+    public static boolean shiftActsAsFinal(boolean dedicatedEnglish, KeyboardScheme scheme,
+            String localMode, boolean composing, boolean customSemicolon) {
+        return composing && usesShiftSemicolon(dedicatedEnglish, scheme, localMode, customSemicolon);
     }
 
     /** 第二排 L 右边带 `;` 韵母键的方案：微软、搜狗和紫光双拼（ing）以及粤语双拼（ing、ik）。其他方案的 `;` 不是编码键，不显示。 */
@@ -37,6 +51,7 @@ public final class MicrosoftShuangpinKeyPolicy {
 
     public static boolean routesAsFinal(char key, boolean composing, boolean dedicatedEnglish,
             KeyboardScheme scheme, String localMode, boolean customSemicolon) {
-        return key == ';' && composing && visible(dedicatedEnglish, scheme, localMode, customSemicolon);
+        return key == ';' && composing && (usesShiftSemicolon(dedicatedEnglish, scheme, localMode,
+            customSemicolon) || visible(dedicatedEnglish, scheme, localMode, customSemicolon));
     }
 }
