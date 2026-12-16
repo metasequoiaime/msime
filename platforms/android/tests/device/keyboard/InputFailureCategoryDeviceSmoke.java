@@ -93,7 +93,7 @@ public final class InputFailureCategoryDeviceSmoke extends Instrumentation {
             target.set(service, connection);
             Method apply = method(type, "apply", String.class);
             Throwable rejected = failure(apply, service, "{\"ok\":true,\"value\":{"
-                + "\"view\":{\"scheme\":0,\"editing_text\":\"synthetic\"},\"commit\":null}}");
+                + "\"handled\":true,\"view\":{\"scheme\":0,\"editing_text\":\"synthetic\"},\"commit\":null}}");
             stage = "editor rejection category: " + rejected.getClass().getSimpleName();
             checkCategory(loader, rejected, "editor_rejected");
             check(writes[0] == 1 && writes[1] == 1 && writes[2] == 1,

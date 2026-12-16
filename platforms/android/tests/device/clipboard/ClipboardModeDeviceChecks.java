@@ -71,7 +71,7 @@ final class ClipboardModeDeviceChecks {
                     check((next.equals("VISITOR") ? "TRASH" : "RETURN").equals(icon.getMethod("kind").invoke(enter).toString()),
                         "Immediate return-key transition icon was lost while rendering");
                     // 只绘制历史，不调用会补读系统剪贴板或联网的打开入口。
-                    render.invoke(panels);
+                    renderClipboard(panels);
                     surface.setVisibility(View.VISIBLE);
                     capture(context, type, service, next.toLowerCase(java.util.Locale.ROOT));
                     check(redrawn, "Gesture did not redraw the closed clipboard toolbar");
@@ -151,6 +151,14 @@ final class ClipboardModeDeviceChecks {
     }
     private static Method method(Class<?> type, String name, Class<?>... args) throws Exception {
         Method value = type.getDeclaredMethod(name, args); value.setAccessible(true); return value;
+    }
+    private static void renderClipboard(Object panels) throws Exception {
+        Object service = field(panels.getClass(), "s").get(panels);
+        Object history = field(service.getClass(), "clipboardHistory").get(service);
+        Object items = history == null ? null : history.getClass().getMethod("load").invoke(history);
+        field(panels.getClass(), "clipboardHistorySnapshot").set(panels, items);
+        field(panels.getClass(), "clipboardHistoryLoading").setBoolean(panels, false);
+        method(panels.getClass(), "renderClipboardHistory").invoke(panels);
     }
     private static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);

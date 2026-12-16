@@ -241,8 +241,12 @@ private:
       if (report.is_null()) {
         result.notice = L"本次同步尚未执行。";
       } else if (report.contains("Err")) {
-        if (report.at("Err") != result.schedule.at("last_error"))
-          result.error = report.at("Err").get<std::string>();
+        const auto &error = report.at("Err");
+        const auto &previous = result.schedule.at("last_error");
+        // 避免 `json != json` 与 `using namespace winrt` 引入的 guid 比较重载竞争，导致 MSVC 检查不完整的 _GUID。
+        if (!(error.is_string() && previous.is_string() &&
+              error.get<std::string>() == previous.get<std::string>()))
+          result.error = error.get<std::string>();
       } else if (!report.at("Ok").at("conflicts").empty()) {
         result.notice = webdav::error_message("settings_conflict");
       }

@@ -387,7 +387,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             field(type, "clipboardHistoryEnabled").setBoolean(service, true);
             deleteAuthentication.setBoolean(service, false);
             Object panels = field(type, "imePanels").get(service);
-            method(panels.getClass(), "renderClipboardHistory").invoke(panels);
+            renderClipboard(panels);
             ViewGroup surface = (ViewGroup) field(type, "clipboardSurface").get(service);
             ViewGroup header = (ViewGroup) field(type, "clipboardHeader").get(service);
             ScrollView scroll = (ScrollView) field(type, "clipboardScroll").get(service);
@@ -499,7 +499,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
         Method render = method(panels.getClass(), "renderClipboardHistory");
         pending.setBoolean(panels, true);
         try {
-            render.invoke(panels);
+            renderClipboard(panels);
             for (int widthDp : new int[] {240, 320, 600}) {
                 layout(surface, Math.round(widthDp * density), Math.round(300 * density));
                 View question = descendant(header, view -> view instanceof android.widget.TextView
@@ -537,7 +537,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
                 "clipboard clear cancel took the emphasized return key cap");
         } finally {
             pending.setBoolean(panels, false);
-            render.invoke(panels);
+            renderClipboard(panels);
         }
     }
     /**
@@ -554,7 +554,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
         Method render = method(panels.getClass(), "renderClipboardHistory");
         try {
             open.setBoolean(panels, false);
-            render.invoke(panels);
+            renderClipboard(panels);
             for (int widthDp : new int[] {360, 600}) {
                 layout(surface, Math.round(widthDp * density), Math.round(300 * density));
                 for (String moved : new String[] {"管理剪贴板分类", "导出全部剪贴板历史", "清空剪贴板历史"})
@@ -653,7 +653,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
                     && overlay.getVisibility() == View.GONE,
                 "clipboard more menu stayed open after choosing clear");
             pending.setBoolean(panels, false);
-            render.invoke(panels);
+            renderClipboard(panels);
             // 点菜单以外的浮层空白处：和系统溢出菜单一样只收起菜单。
             View reopen = descendant(header, view -> view instanceof Button && describedAs(view, "更多剪贴板操作"));
             check(reopen.performClick() && open.getBoolean(panels) && overlay.getVisibility() == View.VISIBLE,
@@ -665,7 +665,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
         } finally {
             open.setBoolean(panels, false);
             pending.setBoolean(panels, false);
-            render.invoke(panels);
+            renderClipboard(panels);
         }
     }
     /** 菜单开着时进入一条记录的详情再返回：菜单已收起，返回后刚看的那条要停在离开时的位置。 */
@@ -679,7 +679,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
         int target = 5;
         try {
             open.setBoolean(panels, true);
-            method(panels.getClass(), "renderClipboardHistory").invoke(panels);
+            renderClipboard(panels);
             layout(surface, width, height);
             check(descendant(surface, view -> describedAs(view, "管理剪贴板分类")) != null,
                 "clipboard more menu is not open before opening a record's details");
@@ -768,7 +768,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
                 "platform.android.clipboard_undo_enabled", false,
                 "platform.android.clipboard_categories_visible", false)));
             category.set(panels, "");
-            render.invoke(panels);
+            renderClipboard(panels);
             check(category.get(panels) == null, "hidden category still filters the history");
             check(descendant(header, view -> describedAs(view, "选择本机剪贴板分类")) == null,
                 "hidden category picker still visible");
@@ -786,7 +786,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             settings.set(service, original);
             if (item(load.invoke(history), target) == null)
                 history.getClass().getMethod("add", String.class).invoke(history, target);
-            render.invoke(panels);
+            renderClipboard(panels);
         }
         check(descendant(header, view -> describedAs(view, "选择本机剪贴板分类")) != null,
             "default category picker not restored");
@@ -810,7 +810,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
                 localSettings.set(service, constructor.newInstance(Map.of(
                     "platform.android.clipboard_detail_action_alignment", choice)));
                 apply.invoke(service);
-                render.invoke(panels);
+                renderClipboard(panels);
                 layout(surface, width, height);
                 java.util.List<View> records = clipboardCardViews(cards);
                 check(!records.isEmpty(), "clipboard detail alignment has no synthetic records");
@@ -847,7 +847,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
         } finally {
             localSettings.set(service, originalSettings);
             apply.invoke(service);
-            render.invoke(panels);
+            renderClipboard(panels);
         }
     }
 
@@ -872,7 +872,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             throws Exception {
         Method render = method(panels.getClass(), "renderClipboardHistory");
         try {
-            render.invoke(panels);
+            renderClipboard(panels);
             ViewGroup scroll = null;
             int widthDp = 240;
             for (; widthDp >= 120; widthDp -= 20) {
@@ -890,7 +890,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
                     && area.right <= header.getWidth() - header.getPaddingRight(),
                 "clipboard more button leaves the keyboard width at " + widthDp + "dp: " + area.toShortString());
         } finally {
-            render.invoke(panels);
+            renderClipboard(panels);
         }
     }
 
@@ -994,7 +994,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             field(type, "clipboardUndoTexts").set(service, null);
             android.os.Handler main = (android.os.Handler) field(type, "main").get(service);
             main.removeCallbacks((Runnable) field(type, "clipboardUndoTick").get(service));
-            method(panels.getClass(), "renderClipboardHistory").invoke(panels);
+            renderClipboard(panels);
         }
     }
 
@@ -1010,7 +1010,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
         check(before != null, "synthetic clipboard record for authentication restore is missing");
         try {
             surface.setVisibility(View.VISIBLE);
-            render.invoke(panels);
+            renderClipboard(panels);
             check(((View) surface).getVisibility() == View.VISIBLE,
                 "clipboard panel was not visible before authentication restore setup");
             surface.setVisibility(View.GONE);
@@ -1031,7 +1031,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             if (item(load.invoke(history), target) == null)
                 history.getClass().getMethod("add", String.class).invoke(history, target);
             surface.setVisibility(View.VISIBLE);
-            render.invoke(panels);
+            renderClipboard(panels);
         }
     }
 
@@ -1059,7 +1059,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
 
             // 左滑垃圾桶：渲染时按 clipboardSwipedText 把这一条画成打开着，只有打开的那一格垃圾桶可见。
             swiped.set(panels, target);
-            render.invoke(panels);
+            renderClipboard(panels);
             View trash = descendant(cards, view -> view.getVisibility() == View.VISIBLE
                 && describedAs(view, "删除这条剪贴板记录"));
             check(trash != null, "the swiped clipboard card shows no trash button");
@@ -1074,7 +1074,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
 
             // 长按后的操作行：渲染时按 clipboardActionText 在这一条下面画出操作行，点其中的「删除」。
             managed.set(panels, target);
-            render.invoke(panels);
+            renderClipboard(panels);
             View delete = actionRowDelete(cards);
             check(delete != null, "the clipboard action row has no delete button");
             check(delete.performClick(), "clipboard action row delete did not handle the click");
@@ -1088,7 +1088,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
 
             // 到期：再删一次，把截止时刻改到过去后走一次倒数，按钮收起，记录不回来。
             managed.set(panels, target);
-            render.invoke(panels);
+            renderClipboard(panels);
             check(actionRowDelete(cards).performClick(), "clipboard action row delete did not handle the second click");
             check(undo.getVisibility() == View.VISIBLE, "clipboard undo did not appear after the second single deletion");
             field(type, "clipboardUndoDeadline").setLong(service, android.os.SystemClock.uptimeMillis() - 1);
@@ -1105,7 +1105,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             if (item(load.invoke(history), target) == null)
                 history.getClass().getMethod("add", String.class).invoke(history, target);
             setPinned.invoke(history, target, false);
-            render.invoke(panels);
+            renderClipboard(panels);
         }
     }
 
@@ -1175,6 +1175,15 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
     }
     private static Method method(Class<?> type, String name, Class<?>... parameters) throws Exception {
         Method method = type.getDeclaredMethod(name, parameters); method.setAccessible(true); return method;
+    }
+    /** 异步读取后测试直接调用同步绘制：先按当前历史存储填入快照，再重画。 */
+    private static void renderClipboard(Object panels) throws Exception {
+        Object service = field(panels.getClass(), "s").get(panels);
+        Object history = field(service.getClass(), "clipboardHistory").get(service);
+        Object items = history == null ? null : history.getClass().getMethod("load").invoke(history);
+        field(panels.getClass(), "clipboardHistorySnapshot").set(panels, items);
+        field(panels.getClass(), "clipboardHistoryLoading").setBoolean(panels, false);
+        method(panels.getClass(), "renderClipboardHistory").invoke(panels);
     }
     private static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
