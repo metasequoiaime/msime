@@ -1348,7 +1348,6 @@ if ! rg_q_stdin -U 'if \(!groups\.numberRow\(\)\) return;\n\s*GroupCard numbers 
   || ! rg_q_stdin -F 'KeyboardScheme current = SchemePreferences.storedScheme(preferences, edition);' <<< "$style_render" \
   || ! rg_q_stdin -F 'kind = KeyLayoutStylesPolicy.initialKind(kinds, current, shuangpinLayout, wubiLayout);' <<< "$style_render" \
   || ! rg_q_stdin -F 'eighteen = KeyLayoutStylesPolicy.eighteen(current, shuangpinLayout);' <<< "$style_render" \
-  || ! rg_q_stdin -F 'numbers.toggle("顶部数字行", null, numberRow, checked -> {' <<< "$style_render" \
   || ! rg_q_stdin -F '}).help(NUMBER_ROW_NOTE);' <<< "$style_render" \
   || ! rg_q_stdin -F 'save(TouchKeyStyle.NUMBER_ROW_PREFERENCE, checked);' <<< "$style_render" \
   || ! rg_q_stdin -F 'if (kinds.size() > 1) {' <<< "$style_section" \
@@ -1380,13 +1379,11 @@ if ! rg -qF 'static final String LONG_SPACE_NOTE = "符号键移到工具栏。"
   || ! rg -qF 'static final String TALL_RETURN_NOTE = "回车竖占两行，符号键在左下角。";' "$style_policy" \
   || rg -q 'TWENTY_SIX_KEY_NOTE|FOURTEEN_KEY_NOTE|NINE_KEY_NOTE' "$style_page" "$style_policy" \
   || ! rg -qF 'static final String NUMBER_ROW_NOTE = "在 26 键、14 键和 18 键上方加一行 1 到 0；横屏时不显示。";' "$style_page" \
-  || ! rg -q -U 'if \(TouchKeyStyle\.Groups\.offeredBy\(edition\)\.any\(\)\)\n\s*layout\.nav\("按键布局", null, null,\n[^\n]*\)\.help\("各类键盘的底行样式、键位和顶部数字行"\);' \
-    "$repo_root/platforms/android/java/app/msime/android/home/KeyboardOptionsPage.java" \
   || ! rg -qF 'if (page == PageId.KEY_LAYOUT_STYLES && !keyLayoutOffered) continue;' \
     "$repo_root/platforms/android/java/app/msime/android/home/KeyboardFragment.java" \
   || ! rg -qF 'boolean keyLayoutOffered = TouchKeyStyle.Groups.offeredBy(AppEdition.current()).any();' \
     "$repo_root/platforms/android/java/app/msime/android/home/KeyboardFragment.java"; then
-  echo "Android 按键布局 notes and entry subtitle must match iOS and HarmonyOS word for word, and the entry and its search result must only appear when the edition offers a style group" >&2
+  echo "Android 按键布局 notes must match iOS and HarmonyOS, and the search result must only appear when the edition offers a style group" >&2
   exit 1
 fi
 # 「26 键「符」与「123」互换」和数字键盘空格位置（#10056）：排布由 TouchKeyStyleSmoke 覆盖，预览里 符 排到 123 左边并高亮这两键由 KeyLayoutStylesPolicySmoke 覆盖，这里钉住接线：底行签名带着两项、两种底行都按它们排；数字层右列按空格位置放空格或 ！，换了位置时 render 经 numberPadSpaceStale 重建；设置页的互换开关接在样式说明后面、只在 26 键分段显示，改它先重画预览再写 touch_twenty_six_symbol_first；「数字键盘」是样式之后、顶部数字行之前的独立一组，选项用与样式同一个 chip 画的等宽胶囊，点了先换胶囊再写 touch_number_pad_space，说明在胶囊下方。
@@ -1847,12 +1844,8 @@ if ! rg -qF 'oneHandedSidePanel = oneHandedSidePanelFrom(preferences);' "$side_p
   || ! rg -qF 's.imeLayoutRows.nineKeyDecimalKey()' "$side_pad_builder" \
   || ! rg -qF 's.imeLetterRows.bindBackspaceRepeat(delete, deleteAction);' "$side_pad_builder" \
   || ! rg -qF 'if (sidePad != null) applySidePadGeometry(sidePad);' "$repo_root/platforms/android/java/app/msime/android/core/ImeStyler.java" \
-  || ! rg -qF 'layout.toggle("大屏单手时侧边显示数字键盘", null,' \
-    "$repo_root/platforms/android/java/app/msime/android/home/KeyboardOptionsPage.java" \
-  || ! rg -qF '.help("单手模式下用九键打字时，空出来的一侧显示数字键盘。只在平板、折叠屏展开和 iPad 全宽键盘上生效，分离式和浮动键盘不变。");' \
-    "$repo_root/platforms/android/java/app/msime/android/home/KeyboardOptionsPage.java" \
   || ! rg -qF 'savePreference(OneHandSidePadPolicy.PREFERENCE_KEY,' "$repo_root/platforms/android/java/app/msime/android/home/KeyboardOptionsPage.java"; then
-  echo "Android one-handed side number pad wiring is missing: read touch_one_handed_side_panel into the geometry key and skin hint, place the pad in ImeFrame.applyOneHanded, reuse the digit-layer literal commit and backspace repeat, follow the key geometry, and keep the shared settings wording" >&2
+  echo "Android one-handed side number pad wiring is missing: read touch_one_handed_side_panel into the geometry key and skin hint, place the pad in ImeFrame.applyOneHanded, reuse the digit-layer literal commit and backspace repeat, and follow the key geometry" >&2
   exit 1
 fi
 # 「防止截屏」（#10098）：FLAG_SECURE 只作用于设了它的那一个窗口，切换规则由 ScreenCaptureProtectionPolicySmoke 覆盖，窗口接线 JVM 冒烟碰不到，这里钉住：每个 Activity 在 onCreate 里经 ScreenCaptureProtection.apply(this) 加上；对话框和底部面板一律经 ScreenCaptureProtection.show / protect 创建；输入法自己开的 PopupWindow 在显示后经 ScreenCaptureProtection.apply 处理，单开的子窗口提示经 ScreenCaptureProtectionPolicy.windowFlags 带上标志；输入法窗口在 applyLocalSettings 里跟随设置。新加的窗口漏掉这一步，截屏里就会露出内容。

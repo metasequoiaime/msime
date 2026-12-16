@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.text.InputType;
 import android.widget.LinearLayout;
 import app.msime.android.ClipboardHistoryStore;
@@ -20,21 +21,21 @@ public final class ClipboardCategoriesPage extends ReloadingDetailPage {
         if (target == null) return;
         catalog = value;
         target.removeAllViews();
-        GroupCard card = GroupCard.add(target, "手动分类");
+        GroupCard card = GroupCard.add(target, UiText.label("手动分类"));
         if (value == null) {
-            card.note("分类读取失败，请稍后重试");
-            card.button("重新读取", null, "重试", this::reload);
+            card.note(UiText.label("分类读取失败，请稍后重试"));
+            card.button(UiText.label("重新读取"), null, "重试", this::reload);
             return;
         }
         card.help("最多 " + value.maxCategories() + " 个分类，名称最多 " + value.maxNameCharacters()
             + " 字，不能重复或使用本机、云端、全部记录、未分类这些内置名称。新记录默认未分类；删除分类只把记录归回未分类，不删除正文。分类只保存在本机。");
         for (ClipboardHistoryStore.Category category : value.categories()) {
-            card.nav(category.name(), null, "改名", () -> edit(category)).help("点击修改分类名称");
+            card.nav(category.name(), null, "改名", () -> edit(category)).help(UiText.label("点击修改分类名称"));
             card.button("删除分类「" + category.name() + "」", "记录保留并归回未分类", "删除", () -> remove(category));
         }
         if (value.categories().size() < value.maxCategories())
-            card.button("添加分类", null, "添加", () -> edit(null));
-        else card.note("分类数量已达上限，可改名或删除已有分类。");
+            card.button(UiText.label("添加分类"), null, "添加", () -> edit(null));
+        else card.note(UiText.label("分类数量已达上限，可改名或删除已有分类。"));
     }
 
     private void edit(ClipboardHistoryStore.Category category) {

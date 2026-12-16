@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.ScreenCaptureProtection;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
@@ -195,31 +196,31 @@ public final class VoicePage extends ReloadingDetailPage {
         GroupCard recognition = GroupCard.add(sectionColumn(target, "识别"), "识别");
         String language = InputViewValuePolicy.textOr(voice, "language", "");
         GroupCard.Row[] languageRow = new GroupCard.Row[1];
-        languageRow[0] = recognition.nav("识别语言", null, languageLabel(language),
+        languageRow[0] = recognition.nav(UiText.label("识别语言"), null, languageLabel(language),
             () -> pickLanguage(language, languageRow[0]));
 
-        recognition.nav("语音翻译", null, null,
+        recognition.nav(UiText.label("语音翻译"), null, null,
             () -> startActivity(new android.content.Intent(requireContext(), app.msime.android.TranslationActivity.class)))
-            .help("识别后在独立窗口选择翻译语言、预览并插入译文");
+            .help(UiText.label("识别后在独立窗口选择翻译语言、预览并插入译文"));
 
         boolean punctuation = voice.optBoolean("doubao_enable_punc", true);
-        GroupCard.Row punctuationRow = recognition.toggle("自动添加标点",
+        GroupCard.Row punctuationRow = recognition.toggle(UiText.label("自动添加标点"),
             state.punctuationSupported() ? null : "只对豆包生效；其他识别服务的标点用下面的「语音标点」",
             punctuation, checked -> saveVoice("doubao_enable_punc", checked))
-            .help("只决定豆包识别要不要在结果里加标点。本地模型、系统识别和其他服务自己会加标点，要去掉或替换它们，用下面的「语音标点」");
+            .help(UiText.label("只决定豆包识别要不要在结果里加标点。本地模型、系统识别和其他服务自己会加标点，要去掉或替换它们，用下面的「语音标点」"));
         punctuationRow.setEnabled(state.punctuationSupported());
 
         String punctuationMode = VoicePunctuation.mode(voice.opt("punctuation_mode"));
         GroupCard.Row[] punctuationModeRow = new GroupCard.Row[1];
-        punctuationModeRow[0] = recognition.nav("语音标点", null, VoicePunctuation.label(punctuationMode),
+        punctuationModeRow[0] = recognition.nav(UiText.label("语音标点"), null, VoicePunctuation.label(punctuationMode),
             () -> pickPunctuationMode(punctuationMode, punctuationModeRow[0])).help(PUNCTUATION_MODE_HINT);
 
-        recognition.toggle("离线识别", null, offline,
+        recognition.toggle(UiText.label("离线识别"), null, offline,
             checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.VOICE_OFFLINE_FALLBACK, checked, () -> {
                 // 打开离线识别时先备好语音运行库，本地模型才跑得起来。
                 if (checked && !state.runtimeReady()) requestRuntime(state);
                 reload();
-            }, this::reload)).help("无网络时改用选用的本地模型，准确率略低");
+            }, this::reload)).help(UiText.label("无网络时改用选用的本地模型，准确率略低"));
 
         int trigger = trigger(local.bool(AndroidLocalSettings.SPACE_VOICE),
             preferences.optBoolean("touch_voice_shortcut", false));
@@ -228,28 +229,28 @@ public final class VoicePage extends ReloadingDetailPage {
         String triggerWarning = trigger != TRIGGER_NONE && preferences.optBoolean("touch_voice_shortcut", false)
             && local.bool(AndroidLocalSettings.TOOLBAR_HIDDEN) ? TRIGGER_TOOLBAR_HIDDEN_HINT : null;
         GroupCard.Row[] triggerRow = new GroupCard.Row[1];
-        triggerRow[0] = recognition.nav("启动方式", triggerWarning,
+        triggerRow[0] = recognition.nav(UiText.label("启动方式"), triggerWarning,
             TRIGGER_LABELS[trigger],
             () -> pickTrigger(trigger, triggerRow[0])).help(triggerHint);
 
-        recognition.slider("本地停顿时间", null,
+        recognition.slider(UiText.label("本地停顿时间"), null,
             AndroidLocalSettings.VOICE_PAUSE_MIN_MILLIS, AndroidLocalSettings.VOICE_PAUSE_MAX_MILLIS, 100,
             local.integer(AndroidLocalSettings.VOICE_PAUSE_MILLIS), value -> value + " 毫秒",
             value -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.VOICE_PAUSE_MILLIS,
-                value, this::reload, this::reload)).help("本地识别出字后停顿这么久就结束录音；按住说话时由松手结束，锁定录音时由发送或取消结束");
-        recognition.slider("判停灵敏度", null,
+                value, this::reload, this::reload)).help(UiText.label("本地识别出字后停顿这么久就结束录音；按住说话时由松手结束，锁定录音时由发送或取消结束"));
+        recognition.slider(UiText.label("判停灵敏度"), null,
             10, 90, 1, local.integer(AndroidLocalSettings.VOICE_VAD_SENSITIVITY), value -> value + "%",
             value -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.VOICE_VAD_SENSITIVITY,
-                value, this::reload, this::reload)).help("数值越高越容易判定说完、结束录音；调得太高，轻声说的字可能被当成停顿");
-        recognition.help("停顿时间仅用于键盘内的本地识别；灵敏度仅用于点按开始、带语音活动检测的本地整段模型，按住空格时不变。系统识别自行判停，云服务仍由「说完了」或松开空格结束。这两项只保存在本机，下次本地识别生效。");
+                value, this::reload, this::reload)).help(UiText.label("数值越高越容易判定说完、结束录音；调得太高，轻声说的字可能被当成停顿"));
+        recognition.help(UiText.label("停顿时间仅用于键盘内的本地识别；灵敏度仅用于点按开始、带语音活动检测的本地整段模型，按住空格时不变。系统识别自行判停，云服务仍由「说完了」或松开空格结束。这两项只保存在本机，下次本地识别生效。"));
 
         polishGroup(target, voice, state);
 
         GroupCard privacy = GroupCard.add(sectionColumn(target, "隐私"), "隐私");
         boolean contribute = local.bool(AndroidLocalSettings.VOICE_CONTRIBUTE_AUDIO);
-        contributeRow = privacy.toggle("上传语音以改进识别", null, contribute,
-            this::onContributeChanged).help("语音片段匿名处理，可随时关闭");
-        privacy.button("删除上传过的语音样本", "删掉这台设备之前上传的语音和识别文字，不需要登录", "删除",
+        contributeRow = privacy.toggle(UiText.label("上传语音以改进识别"), null, contribute,
+            this::onContributeChanged).help(UiText.label("语音片段匿名处理，可随时关闭"));
+        privacy.button(UiText.label("删除上传过的语音样本"), UiText.label("删掉这台设备之前上传的语音和识别文字，不需要登录"), "删除",
             this::confirmDeleteVoiceSamples);
     }
 
@@ -257,8 +258,8 @@ public final class VoicePage extends ReloadingDetailPage {
      * 删掉这台设备匿名账号名下上传过的语音样本（Rust 的 voice_delete，#8201 迁移计划 5c）：语音贡献只用匿名账号，从没登录过的用户也能删；注销账号或删除云端数据时那一步没做成的，也在这里重试。服务端要求最近登录，Rust 会用保存的匿名身份重新登录一次再删，这一次计入每天的匿名登录限额。
      */
     private void confirmDeleteVoiceSamples() {
-        MessageDialog.confirm(requireContext(), "删除上传过的语音样本？",
-            "这台设备之前上传的语音和识别出的文字会从水杉云删掉，无法恢复。以后是否继续上传由上面的开关决定。",
+        MessageDialog.confirm(requireContext(), UiText.label("删除上传过的语音样本？"),
+            UiText.label("这台设备之前上传的语音和识别出的文字会从水杉云删掉，无法恢复。以后是否继续上传由上面的开关决定。"),
             "删除", () -> HostTask.runNetwork(this, context -> {
                 try {
                     DeviceDataApi.deleteVoiceSamples(context);
@@ -277,8 +278,8 @@ public final class VoicePage extends ReloadingDetailPage {
         String status = VoiceProviderPolicy.LOCAL.equals(provider)
             ? VoiceProviderPolicy.localStatus(selectedModel(voice, state) != null, state.runtimeReady())
             : VoiceProviderPolicy.status(provider, state.resolvedProvider(), state.platformRecognizerAvailable());
-        if (!state.catalog().available()) service.note("服务目录暂不可用，请稍后返回重试。");
-        service.nav("识别服务", status, state.catalog().asrLabel(provider), () -> pickProvider(provider, state))
+        if (!state.catalog().available()) service.note(UiText.label("服务目录暂不可用，请稍后返回重试。"));
+        service.nav(UiText.label("识别服务"), status, state.catalog().asrLabel(provider), () -> pickProvider(provider, state))
             .setEnabled(state.catalog().available());
         if (!VoiceProviderPolicy.network(provider)) return;
 
@@ -288,7 +289,7 @@ public final class VoicePage extends ReloadingDetailPage {
         String endpoint = InputViewValuePolicy.textOr(voice, "asr_endpoint", "").trim();
         if (DoubaoAsrPolicy.isStreaming(provider)) {
             boolean legacy = VoiceProviderPolicy.legacyAuth(InputViewValuePolicy.textOr(voice, "doubao_auth_mode", ""));
-            service.nav("鉴权方式", null, legacy ? "App ID + Access Token" : "API Key", () -> pickAuthMode(legacy));
+            service.nav(UiText.label("鉴权方式"), null, legacy ? "App ID + Access Token" : "API Key", () -> pickAuthMode(legacy));
             if (legacy) {
                 String appId = TextPolicy.trimUnicodeWhitespace(InputViewValuePolicy.textOr(voice, "asr_app_key", ""));
                 service.nav("App ID", null, appId.isEmpty() ? "未设置" : "已设置",
@@ -298,26 +299,26 @@ public final class VoicePage extends ReloadingDetailPage {
             service.nav(tokenTitle, null, hasToken ? "已设置" : "未设置", () -> editToken("asr", provider, tokenTitle));
             String endpointLabel = state.catalog().available() ? state.catalog().doubaoEndpointLabel(endpoint)
                 : endpoint.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(endpoint);
-            service.nav("识别接口", VoiceProviderPolicy.endpointProblem(provider, endpoint),
+            service.nav(UiText.label("识别接口"), VoiceProviderPolicy.endpointProblem(provider, endpoint),
                 endpointLabel, () -> pickDoubaoEndpoint(provider, endpoint, state.catalog()))
                 .setEnabled(state.catalog().available());
             String resource = InputViewValuePolicy.textOr(voice, "asr_resource_id", "").trim();
-            service.nav("资源 ID", null, resource.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(resource), () -> editText("资源 ID",
+            service.nav(UiText.label("资源 ID"), null, resource.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(resource), () -> editText("资源 ID",
                 "火山引擎控制台里开通的识别资源；留空使用 volc.seedasr.sauc.duration", resource,
                 value -> saveVoice("asr_resource_id", value)));
             testRow(service, "voice.asr");
-            service.help("在火山引擎控制台开通豆包流式语音识别后获取密钥。密钥只保存在本机，不随设置同步。");
+            service.help(UiText.label("在火山引擎控制台开通豆包流式语音识别后获取密钥。密钥只保存在本机，不随设置同步。"));
             return;
         }
         service.nav("API Key", null, hasToken ? "已设置" : "未设置", () -> editToken("asr", provider, "API Key"));
         String model = InputViewValuePolicy.textOr(voice, "asr_model", "").trim();
-        service.nav("模型", null, model.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(model), () -> editText("模型",
+        service.nav(UiText.label("模型"), null, model.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(model), () -> editText("模型",
             "留空使用该服务的默认识别模型", model, value -> saveVoice("asr_model", value)));
         String problem = VoiceProviderPolicy.endpointProblem(provider, endpoint);
-        service.nav("接口地址", problem, endpoint.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(endpoint),
+        service.nav(UiText.label("接口地址"), problem, endpoint.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(endpoint),
             () -> editEndpoint("asr", provider, endpoint));
         testRow(service, "voice.asr");
-        service.help("说完后录音上传到所选服务识别。API Key 只保存在本机，不随设置同步。");
+        service.help(UiText.label("说完后录音上传到所选服务识别。API Key 只保存在本机，不随设置同步。"));
     }
 
     private void pickProvider(String selected, State state) {
@@ -355,24 +356,24 @@ public final class VoicePage extends ReloadingDetailPage {
     /** 「服务」分页里识别服务下面的本地识别部分：先说明本地识别缺哪一项，再列出模型的下载、取消、选用和删除。本地模型本身就是一种识别服务，和服务选择放在同一个分页，页面最多四个分页。 */
     private void modelsGroup(LinearLayout target, JSONObject voice, State state) {
         LinearLayout column = sectionColumn(target, "服务");
-        GroupCard preparation = GroupCard.add(column, "本地识别准备");
+        GroupCard preparation = GroupCard.add(column, UiText.label("本地识别准备"));
         LocalVoiceModels.Model chosenModel = selectedModel(voice, state);
-        preparation.value("已选模型", null, chosenModel == null ? "未选用" : chosenModel.title());
-        if (state.runtimeReady()) preparation.value("本地语音运行库", null, "已就绪");
+        preparation.value(UiText.label("已选模型"), null, chosenModel == null ? "未选用" : chosenModel.title());
+        if (state.runtimeReady()) preparation.value(UiText.label("本地语音运行库"), null, "已就绪");
         else {
             runtimeRow(preparation, state);
             ResourcePacks.Pack runtime = state.runtimePack();
             ResourcePackService.Status status = ResourcePackService.status(ResourcePacks.VOICE_RUNTIME);
             if (runtime != null && !runtime.importFiles().isEmpty() && (status == null || !status.running())) {
-                preparation.nav("从文件导入运行库", null, null,
+                preparation.nav(UiText.label("从文件导入运行库"), null, null,
                     () -> explainImport(ResourcePacks.VOICE_RUNTIME, null,
-                        ResourcePackService.title(ResourcePacks.VOICE_RUNTIME), runtime.importFiles())).help("网络不通时，用自己下载好的运行库安装");
+                        ResourcePackService.title(ResourcePacks.VOICE_RUNTIME), runtime.importFiles())).help(UiText.label("网络不通时，用自己下载好的运行库安装"));
             }
         }
         // 都准备好了是状态，留在卡片下方；还缺东西时的解释收进组标题的「?」。
-        if (chosenModel != null && state.runtimeReady()) preparation.footer("模型和运行库均已准备好，可以开始语音输入。");
-        else preparation.help("本地识别需要模型和语音运行库。导入模型后，还需单独准备运行库；「已选用」只表示选中了模型。");
-        GroupCard group = GroupCard.add(column, "本地模型");
+        if (chosenModel != null && state.runtimeReady()) preparation.footer(UiText.label("模型和运行库均已准备好，可以开始语音输入。"));
+        else preparation.help(UiText.label("本地识别需要模型和语音运行库。导入模型后，还需单独准备运行库；「已选用」只表示选中了模型。"));
+        GroupCard group = GroupCard.add(column, UiText.label("本地模型"));
         if (state.modelsError() != null) {
             group.note("读取模型列表失败（" + state.modelsError() + "），请稍后返回重试。");
             return;
@@ -405,15 +406,15 @@ public final class VoicePage extends ReloadingDetailPage {
             imports.add(() -> explainImport(key, model.title(), model.title(), model.importFiles()));
         }
         if (!imports.isEmpty()) {
-            group.nav("从文件导入", null, null, () -> {
+            group.nav(UiText.label("从文件导入"), null, null, () -> {
                 OptionSheet sheet = new OptionSheet(requireContext(), "从文件导入", null);
                 for (int index = 0; index < imports.size(); index++) {
                     sheet.option(importLabels.get(index), false, imports.get(index));
                 }
                 sheet.show();
-            }).help("网络不通时，用自己下载好的文件安装");
+            }).help(UiText.label("网络不通时，用自己下载好的文件安装"));
         }
-        group.help("本地模型在手机上识别，录音不离开本机。模型较大，建议连上 Wi-Fi 再下载；下载完成且还没有选用模型时会自动选用。");
+        group.help(UiText.label("本地模型在手机上识别，录音不离开本机。模型较大，建议连上 Wi-Fi 再下载；下载完成且还没有选用模型时会自动选用。"));
     }
 
     /** 说明要自己下载哪些文件，再打开文件选择器；「下载地址」用浏览器打开上游地址。 */
@@ -623,33 +624,33 @@ public final class VoicePage extends ReloadingDetailPage {
         boolean hasToken = hasToken(box, slots, provider);
         String status = VoicePolishSettingsPolicy.status(enabled, state.polishConfigured(), hasToken);
         // 两个开关在共享设置页一起写，任一个开着键盘就会润色，所以关的时候两个都关。
-        polish.toggle("润色识别结果", status, enabled, checked -> savePreferences(
+        polish.toggle(UiText.label("润色识别结果"), status, enabled, checked -> savePreferences(
             preferences -> {
                 JSONObject next = KeyboardSheets.child(preferences, "voice_input");
                 next.put("polish_text", checked);
                 next.put("polish_enabled", checked);
-            })).help("识别后交给大模型整理文字再上屏");
+            })).help(UiText.label("识别后交给大模型整理文字再上屏"));
         if (!enabled) return;
-        polish.nav("润色服务", state.catalog().available() ? null : "服务目录暂不可用，请稍后返回重试。",
+        polish.nav(UiText.label("润色服务"), state.catalog().available() ? null : "服务目录暂不可用，请稍后返回重试。",
             state.catalog().polishLabel(provider), () -> pickPolishProvider(provider, state.catalog()))
             .setEnabled(state.catalog().available());
-        polish.nav("润色 API Key", null, hasToken ? "已设置" : "未设置", () -> editToken("polish", provider, "API Key"));
+        polish.nav(UiText.label("润色 API Key"), null, hasToken ? "已设置" : "未设置", () -> editToken("polish", provider, "API Key"));
         String model = InputViewValuePolicy.textOr(voice, "polish_model", "").trim();
-        polish.nav("润色模型", null, model.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(model), () -> editText("润色模型",
+        polish.nav(UiText.label("润色模型"), null, model.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(model), () -> editText("润色模型",
             "留空使用该服务的默认模型", model, value -> saveVoice("polish_model", value)));
         String endpoint = InputViewValuePolicy.textOr(voice, "polish_endpoint", "").trim();
-        polish.nav("润色接口地址", VoiceProviderPolicy.endpointProblem(provider, endpoint),
+        polish.nav(UiText.label("润色接口地址"), VoiceProviderPolicy.endpointProblem(provider, endpoint),
             endpoint.isEmpty() ? "默认" : HomeTextPolicy.shortLabel(endpoint), () -> editEndpoint("polish", provider, endpoint));
         String prompt = InputViewValuePolicy.textOr(voice, "polish_prompt_id", "");
-        polish.nav("润色方案", null, VoicePolishSettingsPolicy.promptLabel(prompt), () -> pickPrompt(prompt));
+        polish.nav(UiText.label("润色方案"), null, VoicePolishSettingsPolicy.promptLabel(prompt), () -> pickPrompt(prompt));
         String field = VoicePolishSettingsPolicy.customField(prompt);
         if (field != null) {
             String custom = InputViewValuePolicy.textOr(voice, field, "");
-            polish.nav("方案内容", null, custom.trim().isEmpty() ? "未填写" : HomeTextPolicy.shortLabel(custom.trim()),
+            polish.nav(UiText.label("方案内容"), null, custom.trim().isEmpty() ? "未填写" : HomeTextPolicy.shortLabel(custom.trim()),
                 () -> editCustomPrompt(field, custom));
         }
         testRow(polish, "voice.polish");
-        polish.help("识别出的文字会发给所选服务整理后再上屏。API Key 只保存在本机，不随设置同步。");
+        polish.help(UiText.label("识别出的文字会发给所选服务整理后再上屏。API Key 只保存在本机，不随设置同步。"));
     }
 
     private void pickPolishProvider(String selected, VoiceProviderCatalog catalog) {
@@ -696,7 +697,7 @@ public final class VoicePage extends ReloadingDetailPage {
 
     /** 「测试」行：按存着的配置在网络线程上发一次请求，结果用对话框给出（文案可能超过 Toast 的两行）。请求最长约 15 秒，不能占着设置页读写偏好的那条串行线程。 */
     private void testRow(GroupCard group, String service) {
-        group.button("测试连接", null, "测试", () -> {
+        group.button(UiText.label("测试连接"), null, "测试", () -> {
             MsToast.show(requireContext(), "正在测试…");
             if (!testing.add(service)) return;
             HostTask.runNetwork(this, context -> ServiceCredentialTest.voice(HostStore.directory(context), service), result -> {
@@ -704,7 +705,7 @@ public final class VoicePage extends ReloadingDetailPage {
                 if (!isAdded()) return;
                 MessageDialog.show(requireContext(), VoicePolishSettingsPolicy.testTitle(result.ok()), result.message());
             });
-        }).help("用现在保存的设置发一次请求，最长约 15 秒");
+        }).help(UiText.label("用现在保存的设置发一次请求，最长约 15 秒"));
     }
 
     private void pickLanguage(String selected, GroupCard.Row row) {
@@ -755,8 +756,8 @@ public final class VoicePage extends ReloadingDetailPage {
             return;
         }
         if (row != null) row.setChecked(false);
-        MessageDialog.confirm(requireContext(), "上传语音以改进识别？",
-            "开启后，每次语音输入的音频和识别出的文字会上传到水杉云，只用于改进语音识别。数据保存 180 天，到期自动删除；你可以随时在这里关闭。隐私模式、密码框和不允许个性化学习的输入框里不会上传。",
+        MessageDialog.confirm(requireContext(), UiText.label("上传语音以改进识别？"),
+            UiText.label("开启后，每次语音输入的音频和识别出的文字会上传到水杉云，只用于改进语音识别。数据保存 180 天，到期自动删除；你可以随时在这里关闭。隐私模式、密码框和不允许个性化学习的输入框里不会上传。"),
             "开启", () -> {
                 GroupCard.Row current = contributeRow;
                 if (current != null) current.setChecked(true);
@@ -784,11 +785,11 @@ public final class VoicePage extends ReloadingDetailPage {
         String subtitle = running != null ? running
             : "离线识别要用的运行库" + (size > 0 ? " · 需下载 " + ResourcePackService.size(size) : " · 需下载");
         if (status != null && status.phase() == ResourcePackService.Phase.VERIFYING) {
-            group.button("本地语音运行库", subtitle, "校验中", () -> {}).setEnabled(false);
+            group.button(UiText.label("本地语音运行库"), subtitle, "校验中", () -> {}).setEnabled(false);
             return;
         }
         boolean downloading = status != null && status.running();
-        group.button("本地语音运行库", subtitle, downloading ? "取消" : status == null ? "下载" : "重试", () -> {
+        group.button(UiText.label("本地语音运行库"), subtitle, downloading ? "取消" : status == null ? "下载" : "重试", () -> {
             if (downloading) ResourcePackService.cancel(pack);
             else requestRuntime(state);
         });

@@ -71,7 +71,7 @@ class OpenCCInputTests(unittest.TestCase):
     def test_repository_lock_and_licence_agree(self):
         lock = fetch_opencc.read_lock()
         self.assertEqual({Path(entry["path"]).name for entry in lock["files"]}, {
-            "CJK_Compatibility_Ideographs.txt", "STCharacters.txt", "STPhrases.txt",
+            "CJK_Compatibility_Ideographs.txt", "HKVariants.txt", "STCharacters.txt", "STPhrases.txt",
             "STPhrases_GeneratedFromRegionalPhrases.txt", "TSCharacters.txt", "TSPhrases.txt", "TWPhrases.txt",
             "TWVariants.txt", "TWVariantsPhrases.txt", "LICENSE"})
         references = json.loads((fetch_opencc.ROOT / "resources/dictionary-sources.lock.json").read_text())["references"]

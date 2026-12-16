@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import androidx.fragment.app.Fragment;
 import app.msime.android.policy.PluginCatalogPolicy;
@@ -36,12 +37,12 @@ final class PluginOrderSheet {
         rows = new ReorderList<>(context, PluginCatalogPolicy.groupInOrder(packs, kind, order), PluginCatalogPolicy.Pack::name);
         sheet.add(rows.view());
         GroupCard actions = GroupCard.add(sheet.content(), null);
-        resetRow = actions.button("恢复默认顺序", null, "重置", () -> {
+        resetRow = actions.button(UiText.label("恢复默认顺序"), null, "重置", () -> {
             if (saving) return;
             rows.setItems(PluginCatalogPolicy.groupInOrder(packs, kind, List.of()));
         });
-        saveRow = actions.button("保存顺序", null, "保存", this::save);
-        actions.button("放弃本次调整", null, "取消", sheet::dismiss);
+        saveRow = actions.button(UiText.label("保存顺序"), null, "保存", this::save);
+        actions.button(UiText.label("放弃本次调整"), null, "取消", sheet::dismiss);
     }
 
     void show() { sheet.show(); }

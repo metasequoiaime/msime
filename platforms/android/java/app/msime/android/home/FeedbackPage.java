@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.ThemeColorPolicy;
 import app.msime.android.LayoutPolicy;
 
@@ -107,9 +108,9 @@ public final class FeedbackPage extends DetailPage {
         // 类型和诊断开关是这张表单的一部分，和描述、提交放在同一个分类里，不用切分类再回来提交。
         GroupCard kind = GroupCard.add(sectionColumn(column, "反馈"), "类型");
         GroupCard.Row[] typeRow = new GroupCard.Row[1];
-        typeRow[0] = kind.nav("反馈类型", null, form.type.title(), () -> chooseType(typeRow[0]));
-        kind.toggle("附带诊断信息", null, form.diagnostics,
-            checked -> form.diagnostics = checked).help("包含机型、系统版本、当前方案与键盘设置，不含输入内容");
+        typeRow[0] = kind.nav(UiText.label("反馈类型"), null, form.type.title(), () -> chooseType(typeRow[0]));
+        kind.toggle(UiText.label("附带诊断信息"), null, form.diagnostics,
+            checked -> form.diagnostics = checked).help(UiText.label("包含机型、系统版本、当前方案与键盘设置，不含输入内容"));
 
         GroupCard description = GroupCard.add(sectionColumn(column, "反馈"), "描述");
         LinearLayout card = description.card();
@@ -176,14 +177,14 @@ public final class FeedbackPage extends DetailPage {
         });
 
         GroupCard channels = GroupCard.add(sectionColumn(column, "其他渠道"), "其他渠道").withDividers(Ui.ROW_PADDING_H);
-        channels.button("QQ 群", QQ_GROUP, "复制群号", () -> copy("QQ 群号", QQ_GROUP, "已复制群号"));
-        channels.button("Telegram 群组", "t.me/msimegroup", "打开", this::openTelegram);
+        channels.button(UiText.label("QQ 群"), QQ_GROUP, "复制群号", () -> copy("QQ 群号", QQ_GROUP, "已复制群号"));
+        channels.button(UiText.label("Telegram 群组"), "t.me/msimegroup", "打开", this::openTelegram);
         channels.button("GitHub Issues", null, "打开",
-            () -> AboutPage.openLink(context, ISSUES)).help("公开的问题单，适合附上复现步骤");
-        channels.button("插入设备信息", null, "插入",
+            () -> AboutPage.openLink(context, ISSUES)).help(UiText.label("公开的问题单，适合附上复现步骤"));
+        channels.button(UiText.label("插入设备信息"), null, "插入",
             () -> {
                 if (detail != null) DeviceInfo.insert(this, detail);
-            }).help("把品牌、型号、系统与应用版本、存储空间等插入描述");
+            }).help(UiText.label("把品牌、型号、系统与应用版本、存储空间等插入描述"));
 
         renderThumbnails();
         refresh();

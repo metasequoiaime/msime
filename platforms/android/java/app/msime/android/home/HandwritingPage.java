@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.widget.LinearLayout;
 import app.msime.android.AndroidLocalSettings;
 
@@ -33,20 +34,20 @@ public final class HandwritingPage extends ReloadingDetailPage {
         AndroidLocalSettings.Spec delaySpec = AndroidLocalSettings.spec(AndroidLocalSettings.HANDWRITING_DELAY_MS);
         AndroidLocalSettings.Spec widthSpec = AndroidLocalSettings.spec(AndroidLocalSettings.HANDWRITING_STROKE_WIDTH);
 
-        GroupCard writing = GroupCard.add(target, "书写");
+        GroupCard writing = GroupCard.add(target, UiText.label("书写"));
         GroupCard.Row[] modeRow = new GroupCard.Row[1];
-        modeRow[0] = writing.nav("书写模式", null, label(MODES, MODE_LABELS, mode, 1), () -> pick("书写模式",
+        modeRow[0] = writing.nav(UiText.label("书写模式"), null, label(MODES, MODE_LABELS, mode, 1), () -> pick("书写模式",
             MODES, MODE_LABELS, AndroidLocalSettings.HANDWRITING_MODE, modeRow[0]));
-        writing.slider("识别等待时间", delaySpec.min, delaySpec.max, delaySpec.step, delay, value -> value + "ms",
+        writing.slider(UiText.label("识别等待时间"), delaySpec.min, delaySpec.max, delaySpec.step, delay, value -> value + "ms",
             value -> save(AndroidLocalSettings.HANDWRITING_DELAY_MS, value));
-        writing.toggle("识别后显示拼音", null, settings.bool(AndroidLocalSettings.HANDWRITING_SHOW_PINYIN),
+        writing.toggle(UiText.label("识别后显示拼音"), null, settings.bool(AndroidLocalSettings.HANDWRITING_SHOW_PINYIN),
             checked -> save(AndroidLocalSettings.HANDWRITING_SHOW_PINYIN, checked));
 
-        GroupCard stroke = GroupCard.add(target, "笔迹");
+        GroupCard stroke = GroupCard.add(target, UiText.label("笔迹"));
         GroupCard.Row[] colorRow = new GroupCard.Row[1];
-        colorRow[0] = stroke.nav("笔迹颜色", null, label(COLORS, COLOR_LABELS, color, 0), () -> pick("笔迹颜色",
+        colorRow[0] = stroke.nav(UiText.label("笔迹颜色"), null, label(COLORS, COLOR_LABELS, color, 0), () -> pick("笔迹颜色",
             COLORS, COLOR_LABELS, AndroidLocalSettings.HANDWRITING_STROKE_COLOR, colorRow[0]));
-        stroke.slider("笔迹粗细", widthSpec.min, widthSpec.max, widthSpec.step, width, value -> value + "px",
+        stroke.slider(UiText.label("笔迹粗细"), widthSpec.min, widthSpec.max, widthSpec.step, width, value -> value + "px",
             value -> save(AndroidLocalSettings.HANDWRITING_STROKE_WIDTH, value));
     }
 

@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.ScreenCaptureProtection;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
@@ -189,7 +190,7 @@ public final class DeveloperPage extends ReloadingDetailPage {
         } else {
             mcpSubtitle = null;
         }
-        GroupCard.Row mcpRow = mcp.toggle("上传日志供开发者通过 MCP 读取", mcpSubtitle,
+        GroupCard.Row mcpRow = mcp.toggle(UiText.label("上传日志供开发者通过 MCP 读取"), mcpSubtitle,
             McpUploadSwitchPolicy.checked(uploaded != null, confirming),
             on -> {
                 switch (McpUploadSwitchPolicy.onToggle(on, confirming)) {
@@ -204,9 +205,9 @@ public final class DeveloperPage extends ReloadingDetailPage {
                     case DELETE -> confirmDelete();
                 }
             });
-        mcpRow.help("把下方选定的日志打包上传一次到水杉云，开发者在自己电脑上读取这份快照，手机无需保持在线，不会读取你输入的文字");
+        mcpRow.help(UiText.label("把下方选定的日志打包上传一次到水杉云，开发者在自己电脑上读取这份快照，手机无需保持在线，不会读取你输入的文字"));
         mcpRow.setEnabled(!busy && snapshot != null);
-        mcp.nav("保留时长", null, retention.label(), () -> showRetentionSheet(retention));
+        mcp.nav(UiText.label("保留时长"), null, retention.label(), () -> showRetentionSheet(retention));
 
         if (confirming) {
             DiagnosticsApi.Include include = include(settings);
@@ -214,9 +215,9 @@ public final class DeveloperPage extends ReloadingDetailPage {
             String summary = include.any()
                 ? categories(include) + " · " + retention.label() + "后自动删除，可随时删除"
                 : "请至少在下方选择一类日志";
-            GroupCard.Row send = confirm.button("将上传并允许开发者读取", summary, "上传", this::upload);
+            GroupCard.Row send = confirm.button(UiText.label("将上传并允许开发者读取"), summary, "上传", this::upload);
             send.setEnabled(include.any() && !busy);
-            confirm.button("暂不授权", null, "取消", () -> {
+            confirm.button(UiText.label("暂不授权"), null, "取消", () -> {
                 confirming = false;
                 render();
             });
@@ -232,34 +233,34 @@ public final class DeveloperPage extends ReloadingDetailPage {
             renderUploaded(target, uploaded);
             renderAccesses(target);
             GroupCard remove = GroupCard.add(sectionColumn(target, "日志共享"), null);
-            remove.button("删除云端日志", "云端快照和令牌立即删除，开发者无法再读取", "删除", this::confirmDelete)
+            remove.button(UiText.label("删除云端日志"), UiText.label("云端快照和令牌立即删除，开发者无法再读取"), "删除", this::confirmDelete)
                 .setEnabled(!busy);
         }
 
         GroupCard debug = GroupCard.add(sectionColumn(target, "调试"), "调试");
         boolean loggingEnabled = settings.bool(AndroidLocalSettings.DEVELOPER_LOGGING_ENABLED);
-        debug.toggle("日志总开关", null, loggingEnabled,
-            on -> edit(AndroidLocalSettings.DEVELOPER_LOGGING_ENABLED, on)).help("关闭后不显示调试信息，也不记录输入日志");
-        GroupCard.Row overlay = debug.toggle("显示调试信息", null,
+        debug.toggle(UiText.label("日志总开关"), null, loggingEnabled,
+            on -> edit(AndroidLocalSettings.DEVELOPER_LOGGING_ENABLED, on)).help(UiText.label("关闭后不显示调试信息，也不记录输入日志"));
+        GroupCard.Row overlay = debug.toggle(UiText.label("显示调试信息"), null,
             settings.bool(AndroidLocalSettings.DEVELOPER_DEBUG_OVERLAY),
-            on -> edit(AndroidLocalSettings.DEVELOPER_DEBUG_OVERLAY, on)).help("在候选栏显示引擎耗时与词频");
+            on -> edit(AndroidLocalSettings.DEVELOPER_DEBUG_OVERLAY, on)).help(UiText.label("在候选栏显示引擎耗时与词频"));
         overlay.setEnabled(loggingEnabled);
-        GroupCard.Row inputLog = debug.toggle("记录输入日志", null, settings.bool(AndroidLocalSettings.DEVELOPER_INPUT_LOG),
-            on -> edit(AndroidLocalSettings.DEVELOPER_INPUT_LOG, on)).help("仅保存在本机，不会上传");
+        GroupCard.Row inputLog = debug.toggle(UiText.label("记录输入日志"), null, settings.bool(AndroidLocalSettings.DEVELOPER_INPUT_LOG),
+            on -> edit(AndroidLocalSettings.DEVELOPER_INPUT_LOG, on)).help(UiText.label("仅保存在本机，不会上传"));
         inputLog.setEnabled(loggingEnabled);
         String level = settings.choice(AndroidLocalSettings.DEVELOPER_LOG_LEVEL);
-        GroupCard.Row levelRow = debug.nav("日志级别", null, levelLabel(level),
-            snapshot == null ? null : () -> showLevelSheet(level)).help("只影响系统日志（logcat），导出的诊断包不受它影响");
+        GroupCard.Row levelRow = debug.nav(UiText.label("日志级别"), null, levelLabel(level),
+            snapshot == null ? null : () -> showLevelSheet(level)).help(UiText.label("只影响系统日志（logcat），导出的诊断包不受它影响"));
         levelRow.setEnabled(loggingEnabled && snapshot != null);
 
         GroupCard data = GroupCard.add(sectionColumn(target, "数据"), "数据");
-        data.nav("默认导出文件夹", exportDirectoryName, null, () -> pickExportDirectory(false))
+        data.nav(UiText.label("默认导出文件夹"), exportDirectoryName, null, () -> pickExportDirectory(false))
             .setEnabled(!busy && snapshot != null);
-        data.button("导出诊断包", null, "导出", this::exportBundle).help("保存到默认文件夹，每次生成新文件")
+        data.button(UiText.label("导出诊断包"), null, "导出", this::exportBundle).help(UiText.label("保存到默认文件夹，每次生成新文件"))
             .setEnabled(!busy && snapshot != null);
-        data.button("分享诊断包", null, "分享", this::shareBundle).help("通过其他应用发送一份诊断包")
+        data.button(UiText.label("分享诊断包"), null, "分享", this::shareBundle).help(UiText.label("通过其他应用发送一份诊断包"))
             .setEnabled(!busy && snapshot != null);
-        data.button("重置所有设置", "恢复为出厂设置，词库不受影响", "重置", this::confirmReset)
+        data.button(UiText.label("重置所有设置"), UiText.label("恢复为出厂设置，词库不受影响"), "重置", this::confirmReset)
             .setEnabled(!busy && snapshot != null);
     }
 
@@ -270,25 +271,25 @@ public final class DeveloperPage extends ReloadingDetailPage {
 
     private void renderUploaded(LinearLayout target, DiagnosticsApi.Snapshot uploaded) {
         GroupCard group = GroupCard.add(sectionColumn(target, "日志共享"), "日志快照 · 存于水杉云");
-        group.button("上传时间", when(uploaded.createdAt()) + " · 共 " + size(uploaded.bytes()) + " · 之后产生的日志需重新上传",
+        group.button(UiText.label("上传时间"), when(uploaded.createdAt()) + " · 共 " + size(uploaded.bytes()) + " · 之后产生的日志需重新上传",
             "重新上传", () -> {
                 confirming = true;
                 render();
                 scrollView().smoothScrollTo(0, 0);
             }).setEnabled(!busy);
         String url = uploaded.mcpUrl();
-        group.button("远程地址", url, "复制", () -> copy("远程地址", url, "已复制远程地址"));
+        group.button(UiText.label("远程地址"), url, "复制", () -> copy("远程地址", url, "已复制远程地址"));
         String hint = uploaded.tokenHint();
-        group.button("访问令牌", "msk_••••••••" + hint, "重新生成", this::confirmRegenerate).setEnabled(!busy);
-        group.button("发送给开发者", null, "分享",
-            () -> shareConnection(url)).help("地址和令牌一起打包，粘贴到开发者的 MCP 客户端即可连接").setEnabled(!busy);
+        group.button(UiText.label("访问令牌"), "msk_••••••••" + hint, "重新生成", this::confirmRegenerate).setEnabled(!busy);
+        group.button(UiText.label("发送给开发者"), null, "分享",
+            () -> shareConnection(url)).help(UiText.label("地址和令牌一起打包，粘贴到开发者的 MCP 客户端即可连接")).setEnabled(!busy);
     }
 
     private void renderAccesses(LinearLayout target) {
         GroupCard group = GroupCard.add(sectionColumn(target, "日志共享"), "最近访问");
         List<DiagnosticsApi.Access> accesses = cloud.accesses();
         if (accesses.isEmpty()) {
-            group.note("开发者还没有读取过这份快照");
+            group.note(UiText.label("开发者还没有读取过这份快照"));
             return;
         }
         for (int i = 0; i < accesses.size(); i++) {
@@ -401,8 +402,8 @@ public final class DeveloperPage extends ReloadingDetailPage {
     }
 
     private void confirmRegenerate() {
-        MessageDialog.confirm(requireContext(), "重新生成访问令牌",
-            "旧令牌会立即失效，已经拿到它的开发者需要换用新令牌。", "重新生成",
+        MessageDialog.confirm(requireContext(), UiText.label("重新生成访问令牌"),
+            UiText.label("旧令牌会立即失效，已经拿到它的开发者需要换用新令牌。"), "重新生成",
             () -> regenerate(token -> MsToast.show(requireContext(), "已生成新令牌，可用「发送给开发者」分享")));
     }
 
@@ -445,8 +446,8 @@ public final class DeveloperPage extends ReloadingDetailPage {
             return;
         }
         // 云端只存令牌的哈希，完整令牌只在生成时出现一次；离开过本页就只能换一枚新的再发。
-        MessageDialog.confirm(requireContext(), "发送给开发者",
-            "完整令牌只在生成时显示一次。要生成一枚新令牌并分享吗？旧令牌会立即失效。",
+        MessageDialog.confirm(requireContext(), UiText.label("发送给开发者"),
+            UiText.label("完整令牌只在生成时显示一次。要生成一枚新令牌并分享吗？旧令牌会立即失效。"),
             "生成并分享", () -> regenerate(fresh -> share(url, fresh)));
     }
 
@@ -589,8 +590,8 @@ public final class DeveloperPage extends ReloadingDetailPage {
     }
 
     private void confirmReset() {
-        MessageDialog.confirm(requireContext(), "重置所有设置",
-            "所有设置恢复为出厂设置，词库、统计和服务凭据不受影响。", "重置", () -> {
+        MessageDialog.confirm(requireContext(), UiText.label("重置所有设置"),
+            UiText.label("所有设置恢复为出厂设置，词库、统计和服务凭据不受影响。"), "重置", () -> {
                 if (SettingsResetAuthenticationPolicy.requiresAuthentication()) {
                     requestResetAuthentication();
                     return;

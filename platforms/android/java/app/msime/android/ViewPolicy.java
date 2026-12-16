@@ -19,12 +19,17 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import android.widget.PopupWindow;
 
 /** Shared view configuration for host controls whose widget defaults need resetting. */
 public final class ViewPolicy {
     private static final float TRAILING_VALUE_MAX_SHARE = 0.5f;
+    private static final Map<TextView, LocalizedText> UI_TEXT = new WeakHashMap<>();
+    private static final Map<View, LocalizedText> UI_DESCRIPTIONS = new WeakHashMap<>();
+    private record LocalizedText(CharSequence original, CharSequence displayed) {}
     private ViewPolicy() {}
 
     /** Remove both legacy and platform minimum-height constraints from a view. */
@@ -348,8 +353,42 @@ public final class ViewPolicy {
     /** Create a text view with its initial content assigned. */
     public static TextView newTextView(Context context, CharSequence text) {
         TextView view = new TextView(context);
-        view.setText(text);
+        setDisplayText(view, text);
         return view;
+    }
+
+    /** 设置界面文案。候选、输入内容和外部名称继续使用原有的文本入口。 */
+    public static void setUiText(TextView view, String source) {
+        setDisplayText(view, UiText.label(source));
+    }
+
+    public static void setUiDescription(View view, String source) {
+        String display = UiText.translate(view.getContext(), source);
+        view.setContentDescription(display);
+        if (display != source) UI_DESCRIPTIONS.put(view, new LocalizedText(source, display));
+        else UI_DESCRIPTIONS.remove(view);
+    }
+
+    public static void setDisplayText(TextView view, CharSequence text) {
+        CharSequence display = UiText.display(view.getContext(), text);
+        view.setText(display);
+        if (display != text) UI_TEXT.put(view, new LocalizedText(text, display));
+        else UI_TEXT.remove(view);
+    }
+
+    /** 设置搜索按原始标题定位，地区显示文字不参与标识比较。 */
+    public static CharSequence originalText(TextView view) {
+        LocalizedText text = UI_TEXT.get(view);
+        return text != null && TextUtils.equals(view.getText(), text.displayed())
+            ? text.original() : view.getText();
+    }
+
+    /** 按键角色和候选样式按原有无障碍标识判断。 */
+    public static CharSequence originalDescription(View view) {
+        CharSequence displayed = view.getContentDescription();
+        LocalizedText text = UI_DESCRIPTIONS.get(view);
+        return text != null && TextUtils.equals(displayed, text.displayed())
+            ? text.original() : displayed;
     }
 
     /** 创建使用指定纯色背景的视图。 */
@@ -844,7 +883,7 @@ public final class ViewPolicy {
 
     /** Set text and show the widget only when the supplied text is non-null and non-empty. */
     public static void setTextAndVisibility(TextView view, CharSequence text) {
-        view.setText(text);
+        setDisplayText(view, text);
         setVisibilityForText(view, text);
     }
 

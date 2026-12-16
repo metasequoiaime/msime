@@ -135,7 +135,7 @@ final class ImeKeyFeedback implements KeyboardKeyArea.PressListener {
         if ("Enter".equals(id)) return KEY_ENTER;
         if (key instanceof KeyboardPressButton press && press.keyboardRole() == KeyboardKeyRole.RETURN)
             return KEY_ENTER;
-        CharSequence description = key.getContentDescription();
+        CharSequence description = ViewPolicy.originalDescription(key);
         if (description != null) {
             String value = description.toString();
             if ("删除".equals(value) || "按键 删除".equals(value)) return KEY_BACKSPACE;
