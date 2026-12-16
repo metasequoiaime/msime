@@ -1300,7 +1300,10 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     private JSONObject value(String response) throws JSONException {
-        JSONObject envelope = new JSONObject(response);
+        return runtimeValue(new JSONObject(response));
+    }
+
+    static JSONObject runtimeValue(JSONObject envelope) throws JSONException {
         Object ok = envelope.opt("ok");
         if (!(ok instanceof Boolean)) throw new JSONException("Invalid runtime envelope");
         if (!((Boolean) ok))
@@ -4247,8 +4250,12 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     boolean apply(String response) throws JSONException {
+        return applyResult(value(response));
+    }
+
+    private boolean applyResult(JSONObject result) throws JSONException {
         lastSpaceCommitAt = 0L;
-        JSONObject result = value(response);
+        boolean handled = strictBoolean(result, "handled");
         JSONObject next = result.getJSONObject("view");
         // 偏好改了样式时，引擎在空闲重建后的那次转换里才换样式，键面在这里跟上。
         // 启动快照可能迟于占位键区：实际已经画成目标布局时不能再重建，免得首次退格摘掉正在按住的键。
@@ -4286,7 +4293,7 @@ public final class MSIMEInputService extends InputMethodService {
             letterCase.reset();
         if (rebuildLayout) imeLetterRows.rebuildKeyRows();
         if (!renderingSuppressed) render();
-        return strictBoolean(result, "handled");
+        return handled;
     }
 
     /**
@@ -10468,6 +10475,17 @@ public final class MSIMEInputService extends InputMethodService {
     /** 这个按钮画的是哪个候选。 */
     JSONObject drawnCandidate(View button) { return drawnCandidates.get(button); }
 
+    private void applyDrawnCandidate(JSONObject candidate, boolean currentPageOnly) throws JSONException {
+        JSONObject result = ImeCandidateSelection.select(this, candidate, currentPageOnly);
+        if (result == null) {
+            noticeCandidateStale();
+            return;
+        }
+        if (currentPageOnly) candidatePanelOpen = false;
+        else closeCandidatePanel();
+        applyResult(result);
+    }
+
     /** 点按候选条或竖排候选举词：按画出来的那个候选，不按按钮当时的位置（#11816）。 */
     void selectVisibleCandidate(Button button) {
         JSONObject candidate = resolveDrawnCandidate(drawnCandidate(button));
@@ -10478,10 +10496,8 @@ public final class MSIMEInputService extends InputMethodService {
         if (session == 0
                 || CandidateGlossPolicy.strictOr(id.opt("session"), Long.MIN_VALUE) != session) return;
         finishPendingCompositionMarkerLoss();
-        candidatePanelOpen = false;
         try {
-            apply(NativeClient.select(session, strictCandidateLong(id, "generation"),
-                                      strictCandidateLong(id, "index")));
+            applyDrawnCandidate(candidate, true);
         } catch (JSONException | LinkageError error) { fail(error); }
     }
 
@@ -10495,10 +10511,8 @@ public final class MSIMEInputService extends InputMethodService {
                 || AiPendingCandidatePolicy.isCloudPending(source)) return;
         finishPendingCompositionMarkerLoss();
         imeKeyFeedback.playFeedback(button);
-        closeCandidatePanel();
         try {
-            apply(NativeClient.selectAnyCandidate(session, strictCandidateLong(id, "generation"),
-                strictCandidateLong(id, "index")));
+            applyDrawnCandidate(drawn, false);
         } catch (JSONException | LinkageError error) { fail(error); }
     }
 
@@ -10517,10 +10531,8 @@ public final class MSIMEInputService extends InputMethodService {
                 || CandidateGlossPolicy.strictOr(id.opt("session"), Long.MIN_VALUE) != session)
             return false;
         finishPendingCompositionMarkerLoss();
-        candidatePanelOpen = false;
         try {
-            apply(NativeClient.select(session, strictCandidateLong(id, "generation"),
-                                      strictCandidateLong(id, "index")));
+            applyDrawnCandidate(candidate, true);
             return true;
         } catch (JSONException | LinkageError error) {
             fail(error);
@@ -10616,17 +10628,27 @@ public final class MSIMEInputService extends InputMethodService {
      *
      * <p>选词和清笔画的 apply 都不画：面板这时已标成收起，画一次会先把面板收掉（九键面板还会复位左栏、排队清筛选），紧接着又重开。面板状态定下来以后只画一次。手指还按在候选上时这次 render 照旧延后（{@link #candidateRenderDeferred}），松手补的那一帧按定下来的状态画，面板里不会留着旧一代的候选。
      */
-    void selectPanelCandidate(JSONObject id) {
+    void selectPanelCandidate(JSONObject candidate) {
         long selectedSession = session;
         boolean nineKeyPanel = imeNineKeyPanel.eligible();
+        JSONObject selected;
+        try {
+            selected = ImeCandidateSelection.select(this, candidate, false);
+        } catch (JSONException | LinkageError error) {
+            fail(error);
+            return;
+        }
+        if (selected == null) {
+            noticeCandidateStale();
+            return;
+        }
         candidatePanelOpen = false;
         candidatePanelSnapshot = null;
         boolean previousSuppressed = renderingSuppressed;
         renderingSuppressed = true;
         boolean keepsOpen;
         try {
-            boolean handled = apply(NativeClient.selectAnyCandidate(session,
-                strictCandidateLong(id, "generation"), strictCandidateLong(id, "index")));
+            boolean handled = applyResult(selected);
             keepsOpen = view != null && CandidatePanelSelectionPolicy.keepsOpen(handled, selectedSession,
                 session, InputViewValuePolicy.editingText(view));
             String strokes = keepsOpen && nineKeyPanel && imeNineKeyPanel.eligible()

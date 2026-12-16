@@ -30,19 +30,24 @@ inline std::optional<std::size_t> second_third_candidate_slot(std::uint32_t keyc
   return std::nullopt;
 }
 
-// TIP 的候选处理器还要把数字键和二三候选键映射到当前页下标。数字键按虚拟键码识别，以保留 V 模式和非美式布局下的既有规则；二三候选键同时校验字符。
-inline std::optional<std::size_t>
-candidate_selection_slot(std::uint32_t keycode, std::uint32_t text) {
-  if (const auto shift = shift_candidate_request_slot(keycode))
-    return shift;
-  if (const auto special = second_third_candidate_slot(keycode, text))
-    return special;
+// 数字键按虚拟键码识别，保留 V 模式和非美式布局下的选词规则。
+inline std::optional<std::size_t> candidate_digit_slot(std::uint32_t keycode) {
   if (keycode >= static_cast<std::uint32_t>('1') &&
       keycode <= static_cast<std::uint32_t>('9'))
     return keycode - static_cast<std::uint32_t>('1');
   if (keycode >= 0x61u && keycode <= 0x69u)
     return keycode - 0x61u;
   return std::nullopt;
+}
+
+// TIP 的选词键还包括左右 Shift 和二三候选快捷键。
+inline std::optional<std::size_t>
+candidate_selection_slot(std::uint32_t keycode, std::uint32_t text) {
+  if (const auto shift = shift_candidate_request_slot(keycode))
+    return shift;
+  if (const auto special = second_third_candidate_slot(keycode, text))
+    return special;
+  return candidate_digit_slot(keycode);
 }
 
 // TIP 的候选处理器在本地 presenter 里选中第几项（CCandidateRange::GetIndex），page_size 是一页的槽位数。

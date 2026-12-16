@@ -105,13 +105,6 @@ jobs:
           else
             echo "::warning::sccache did not start; the Rust build runs without the compile cache"
           fi
-      # x64 and arm64 each build the Tauri panel shell (Build-RustOutputs.ps1); x86 builds only the host DLLs for the 32-bit TIP.
-      - if: matrix.arch != 'x86'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: {node-version: 24}
-      # Reads the pnpm version from packageManager in package.json.
-      - if: matrix.arch != 'x86'
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Use a short Cargo home
         shell: pwsh
         run: ./platforms/windows/Use-ShortCargoHome.ps1
@@ -280,10 +273,6 @@ jobs:
           "value=$env:VERSION" >> $env:GITHUB_OUTPUT
           "release=$env:RELEASE" >> $env:GITHUB_OUTPUT
           $baseline = (Get-Content platforms/windows/vcpkg.json -Raw | ConvertFrom-Json).'builtin-baseline'; "vcpkg-baseline=$baseline" >> $env:GITHUB_OUTPUT
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with: {node-version: 24}
-      # Reads the pnpm version from packageManager in package.json.
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       # Each architecture's Rust outputs land in msime-rust/<arch>, the layout Build-Client.ps1 -RustOutputs reads.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -399,25 +388,16 @@ jobs:
         env: {EDITION: "${{ matrix.edition }}"}
         run: |
           $deps = Join-Path $env:RUNNER_TEMP 'msime-deps'
-          # The Rust crates linked into the host DLL, the MCP server and the settings binary, and the npm packages bundled into its frontend, carry notices the vcpkg prefixes do not. Run on this runner, cargo resolves the Windows dependency graph.
+          # 原生宿主 DLL 与 MCP 服务的 Rust 依赖由 Cargo 解析 Windows 目标，单独补到 vcpkg 的许可清单中。
           $supplemental = Join-Path $env:RUNNER_TEMP 'msime-supplemental-notices'
           $rust = Join-Path $supplemental 'rust-crates-NOTICES.txt'
-          $frontend = Join-Path $supplemental 'frontend-npm-NOTICES.txt'
-          # The x64 host DLL is built with onnx-rerank (Build-RustOutputs.ps1), which brings in ort and ort-sys; resolve it with that feature so their notices are collected.
-          python -X utf8 platforms/linux/collect-notices.py cargo $rust msime-host-api:onnx-rerank,local-translation msime-engine msime-mcp-server msime-desktop:tauri/custom-protocol
+          # 按 x64 宿主的构建特性收集声明，包括 ort 与 ort-sys。
+          python -X utf8 platforms/linux/collect-notices.py cargo $rust msime-host-api:onnx-rerank,local-translation msime-engine msime-mcp-server
           if ($LASTEXITCODE -ne 0) { throw 'Rust crate notice collection failed' }
-          # The npm collector reads the installed node_modules, which the rust job, not this one, installed.
-          pnpm install --frozen-lockfile
-          if ($LASTEXITCODE -ne 0) { throw 'pnpm install failed' }
-          python -X utf8 platforms/linux/collect-notices.py npm $frontend apps/desktop
-          if ($LASTEXITCODE -ne 0) { throw 'npm notice collection failed' }
-          # An empty dependency graph still produces a non-empty file (title plus "0 packages"), which Collect-Notices.ps1 would accept, so require at least one package and log the counts as release evidence.
-          foreach ($notice in $rust, $frontend) {
-            $count = [regex]::Match((Get-Content -LiteralPath $notice -TotalCount 4) -join "`n", '(?m)^(\d+) packages\.').Groups[1].Value
-            if (-not $count -or [int]$count -eq 0) { throw "No packages collected into $notice" }
-            Write-Output "$([IO.Path]::GetFileName($notice)): $count packages"
-          }
-          ./platforms/windows/Collect-Notices.ps1 -DependencyPrefixes (Join-Path $deps 'x64-windows-static/x64-windows-static'), (Join-Path $deps 'x86-windows-static/x86-windows-static'), (Join-Path $deps 'arm64-windows-static/arm64-windows-static') -SupplementalNotices $rust, $frontend -Edition $env:EDITION
+          $count = [regex]::Match((Get-Content -LiteralPath $rust -TotalCount 4) -join "`n", '(?m)^(\d+) packages\.').Groups[1].Value
+          if (-not $count -or [int]$count -eq 0) { throw "No packages collected into $rust" }
+          Write-Output "$([IO.Path]::GetFileName($rust)): $count packages"
+          ./platforms/windows/Collect-Notices.ps1 -DependencyPrefixes (Join-Path $deps 'x64-windows-static/x64-windows-static'), (Join-Path $deps 'x86-windows-static/x86-windows-static'), (Join-Path $deps 'arm64-windows-static/arm64-windows-static') -SupplementalNotices $rust -Edition $env:EDITION
       - name: Stage package files
         shell: pwsh
         env: {VERSION: "${{ steps.version.outputs.value }}", EDITION: "${{ matrix.edition }}", MSIME_REQUIRE_OFFICIAL_PLUGINS: '1', MSIME_REQUIRE_WORDBOOKS: '1', MSIME_REQUIRE_RERANK_MODELS: '1', MSIME_REQUIRE_ARM64_SERVER: '1'}
