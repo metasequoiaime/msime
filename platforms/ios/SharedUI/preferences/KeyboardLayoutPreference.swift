@@ -646,6 +646,8 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
   case text
   case clipboard
   case language
+  /// 切回上一个输入方式：最近一次用过的另一个方案，连着滑就是在两个方案之间来回切（`InputSchemePreference.previousScheme`）。
+  case previousScheme
   case cursorLeft
   case cursorRight
   /// 上屏当前高亮候选下的译文：第一目标语言的第一条义项，不是候选原文。没有候选或还没有译文时什么也不做。
@@ -660,6 +662,9 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
   case fullWidth
   case chinesePunctuation
   case traditional
+  /// 编码显示：内嵌（写进输入框的 marked text）与编码栏（候选行上面单独一行）之间切换。设置页的「编码显示」、
+  /// 工具栏与功能菜单里的同名开关都是同一个值（`PreeditDisplayPreference`）。
+  case preeditDisplay
   case handwriting
   case oneHand
   case incognito
@@ -711,6 +716,8 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
     case .aiAssist: "AI 润色"
     case .reply: "高情商回复"
     case .voiceInput: "语音输入"
+    case .preeditDisplay: "切换编码显示（内嵌 / 编码栏）"
+    case .previousScheme: "上一个输入方式"
     case .functionPanel: "功能面板"
     case .appSettings: "App 设置"
     case .skin: "切换皮肤"
@@ -752,6 +759,8 @@ enum LetterSwipeAction: String, CaseIterable, Codable, Hashable {
     case .aiAssist: "润色"
     case .reply: "回复"
     case .voiceInput: "语音"
+    case .preeditDisplay: "编码"
+    case .previousScheme: "上一种"
     case .functionPanel: "功能"
     case .appSettings: "App"
     case .skin: "皮肤"

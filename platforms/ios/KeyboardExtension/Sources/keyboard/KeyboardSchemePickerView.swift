@@ -35,7 +35,8 @@ final class KeyboardSchemePickerView: UIView {
 
     // 粤拼、注音或笔画缺少对应词库时不列出：否则点它的格子，Engine 跑的会是另一个方案。双拼只列用户设置的那一种。
     let schemes = InputSchemePreference.pickerSchemes(
-      InputSchemePreference.offeredSchemes, selected: selected, shuangpinProfile: shuangpinProfile)
+      InputSchemePreference.offeredSchemes,
+      selected: selected, shuangpinProfile: shuangpinProfile)
     var tiles: [KeyboardSchemeTileView] = schemes.map { scheme in
       let glyph: String
       let badge: String

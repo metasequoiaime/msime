@@ -65,13 +65,16 @@ struct TouchToolbarPreference: Equatable {
   }
 }
 
-/// 共享的 `touch_toolbar` 装不下的工具栏设置，保存在本设备的 App Group 里，就像 Android 把它们存在本地设置里一样（`platform.android.toolbar_phrase`、`toolbar_scheme`、`toolbar_hidden`）：「常用语」和「输入方式」按钮，默认开启；以及「显示方式」。选「隐藏」时不画工具栏内容；iOS 保留顶栏高度以避免组字时重排键盘，Android 仍会收起整行。共享文档的校验器会丢弃它不认识的成员，所以这些设置不能放进 `touch_toolbar`；iOS 的设置同步不携带它们，所以不随账号同步；Android 的这三项会经 `android_local` 同步。
+/// 共享的 `touch_toolbar` 装不下的工具栏设置，保存在本设备的 App Group 里，就像 Android 把它们存在本地设置里一样（`platform.android.toolbar_phrase`、`toolbar_scheme`、`toolbar_hidden`）：「常用语」和「输入方式」按钮，默认开启；以及「显示方式」。选「隐藏」时不画工具栏内容；iOS 保留顶栏高度以避免组字时重排键盘，Android 仍会收起整行。共享文档的校验器会丢弃它不认识的成员，所以这些设置不能放进 `touch_toolbar`；iOS 的设置同步不携带它们，所以不随账号同步；Android 的这三项会经 `android_local` 同步。另有一项 iOS 独有的「编码显示」按钮（内嵌 / 编码栏），Android 与桌面没有对应开关，只存在本机。
 enum TouchToolbarLocalPreference {
   static var defaults: UserDefaults { InputSchemePreference.appGroupDefaults }
   static let phrasesKey = "keyboard.toolbar.phrases"
   static let schemeKey = "keyboard.toolbar.scheme"
   static let hiddenKey = "keyboard.toolbar.hidden"
-  static var keys: [String] { [phrasesKey, schemeKey, hiddenKey] }
+  /// 「编码显示」按钮：切内嵌 / 编码栏。它是 iOS 独有的入口（设置 → 候选 里也有同一项），默认不排进工具栏：
+  /// 九键的工具栏是定宽的等宽网格，多一个按钮就把收起键压到 14pt，26 键工具栏也已经排得很满。
+  static let preeditKey = "keyboard.toolbar.preedit"
+  static var keys: [String] { [phrasesKey, schemeKey, hiddenKey, preeditKey] }
 
   static var phrases: Bool {
     get { defaults.object(forKey: phrasesKey) as? Bool ?? true }
@@ -88,13 +91,18 @@ enum TouchToolbarLocalPreference {
     get { defaults.object(forKey: hiddenKey) as? Bool ?? false }
     set { defaults.set(newValue, forKey: hiddenKey) }
   }
+
+  static var preedit: Bool {
+    get { defaults.object(forKey: preeditKey) as? Bool ?? false }
+    set { defaults.set(newValue, forKey: preeditKey) }
+  }
 }
 
 /// 键盘预览里的一个工具栏按钮。图标与键盘自己的工具栏一致；字符类项目画单个字符而不是符号。放在 SharedUI 里，`KeyboardToolbarPreviewRow` 的规则才能在键盘测试里直接测。
 enum KeyboardPreviewToolbarItem: String, CaseIterable {
   /// 26 键「长空格」从底行挪到工具栏的 符（键盘的 `symbolsShortcut`），排在品牌键后面。
   case symbols
-  case emoji, phrases, clipboard, skin, scheme, ai, characterSet, fullwidth, punctuation
+  case emoji, phrases, clipboard, skin, scheme, ai, characterSet, fullwidth, punctuation, preedit
 
   /// 该项目的 SF Symbol；画成字符的项目为 nil。
   var symbol: String? {
@@ -105,7 +113,7 @@ enum KeyboardPreviewToolbarItem: String, CaseIterable {
     case .skin: "paintpalette"
     case .scheme: "keyboard"
     case .ai: "sparkles"
-    case .symbols, .characterSet, .fullwidth, .punctuation: nil
+    case .symbols, .characterSet, .fullwidth, .punctuation, .preedit: nil
     }
   }
 
@@ -116,6 +124,7 @@ enum KeyboardPreviewToolbarItem: String, CaseIterable {
     case .characterSet: "简"
     case .fullwidth: "全"
     case .punctuation: "，"
+    case .preedit: "栏"
     default: ""
     }
   }
@@ -124,13 +133,13 @@ enum KeyboardPreviewToolbarItem: String, CaseIterable {
 /// 「键盘工具栏」设置页预览里，品牌键和收起键之间画哪些按钮；nil 表示空闲时不画工具栏内容，只保留顶栏高度，空数组表示只画品牌和收起。规则与键盘的 `toolbarRowHidden`、`longSpaceToolbarRowKept` 相同。预览画的是中文 26 键，所以 26 键选了「长空格」时 符 跟键盘一样排在品牌键后面（显示方式为「隐藏」时不画它，这一行只剩品牌和收起）；其他样式在显示方式为「隐藏」或可选按钮全关时整行不画。见 .agents/notes/implemented/bug-fix/2026-10-29-keyboard-previews-follow-layout.md。
 enum KeyboardToolbarPreviewRow {
   static func items(_ toolbar: TouchToolbarPreference, phrases: Bool, scheme: Bool, hidden: Bool,
-                    keyLayout: TouchKeyLayoutStyle) -> [KeyboardPreviewToolbarItem]? {
+                    keyLayout: TouchKeyLayoutStyle, preedit: Bool = false) -> [KeyboardPreviewToolbarItem]? {
     let symbols = keyLayout.twentySixKey == .longSpace
     // 按键盘绘制顺序：表情、常用语、剪贴板、皮肤、输入方式，然后是 iOS 独有项。
     let ordered: [(enabled: Bool, item: KeyboardPreviewToolbarItem)] = [
       (toolbar.emoji, .emoji), (phrases, .phrases), (toolbar.clipboard, .clipboard), (toolbar.skin, .skin),
       (scheme, .scheme), (toolbar.ai, .ai), (toolbar.characterSet, .characterSet),
-      (toolbar.fullwidth, .fullwidth), (toolbar.punctuation, .punctuation),
+      (toolbar.fullwidth, .fullwidth), (toolbar.punctuation, .punctuation), (preedit, .preedit),
     ]
     let tools = hidden ? [] : ordered.filter(\.enabled).map(\.item)
     // 长空格把 符 挪到工具栏，所以这一行总要画；显示方式为「隐藏」时它和其他按钮一样不画，只剩品牌和收起（空数组）。

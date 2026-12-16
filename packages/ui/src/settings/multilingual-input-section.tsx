@@ -33,7 +33,7 @@ export function MultilingualInputSection({
     <SettingsRowStack role="group" aria-label="连续多语言输入">
       <SwitchRow
         title="连续多语言输入（实验）"
-        description="开启候选混输后，在全拼 26 键中连续输入所选语言的编码；完整中文优先，混合结果作为备选。至少需要两种可用语言"
+        description="开启候选混输后，在全拼 26 键和双拼中连续输入所选语言的编码；完整中文优先，混合结果作为备选。至少需要两种可用语言"
         checked={preferences.enabled}
         onChange={(enabled) => onChange({ ...preferences, enabled })}
       />

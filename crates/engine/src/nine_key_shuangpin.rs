@@ -645,6 +645,12 @@ impl NineKeyShuangpin {
                     .any(|(_, code)| code.contains(&digit)))
     }
 
+    /// 这两位的组码能拼出一个音节：米旮旯 3 的 `3` + `0` 是 chu，`1` + `0` 什么也不是（`1` 上没有声母）。
+    /// 九键底行把 0 并进空格那一格时，靠它判断空格在这一位是补韵母还是上屏（`NineKeySession::space_takes_the_zero_key`）。
+    pub(crate) fn has_code(&self, code: [u8; 2]) -> bool {
+        self.coded_syllables().any(|(_, candidate)| *candidate == code)
+    }
+
     /// `'` 分开的拼写的数字码：完整音节两位，单独的声母一位；有一段两样都不是时整个返回空串。
     pub fn encode(&self, pinyin: &str) -> String {
         let mut code = String::with_capacity(pinyin.len());

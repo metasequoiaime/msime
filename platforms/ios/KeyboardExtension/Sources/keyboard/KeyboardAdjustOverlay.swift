@@ -2,7 +2,8 @@ import UIKit
 
 /// 「键盘调整」的遮罩：铺满整个键盘视图，接住所有触摸，下面的键盘照常画成实时预览。三端同一套界面：
 ///
-/// - 键盘外框（工具栏或候选行加按键区）上盖约 45% 不透明的黑色，四角画皮肤强调色的直角括号。
+/// - 整个键盘视图盖约 45% 不透明的黑色，四角按键盘外框画皮肤强调色的直角括号。键盘调整期间窗口会往上撑高一截
+///   （见键盘的 `growAdjustWindowIfNeeded`），撑出来的那段也在遮罩里，不然会露出键盘底板、看着像多了一条空条。
 /// - 外框以内：上沿正中、下沿正中各一个横向把手（三道横线），左右两沿垂直居中各一个竖向把手（两道竖线）。每个柄只动它那条边，换算在 `KeyboardAdjustSession`。
 /// - 正中一排三个白色图标加文字的按钮：「重置」「移动」（按住拖动整块键盘）「确认」。没有「取消」。
 ///
@@ -20,6 +21,9 @@ final class KeyboardAdjustOverlay: UIView {
   private static let buttonSize = CGSize(width: 72, height: 58)
   private static let buttonSpacing: CGFloat = 28
   private static let minimumButtonSpacing: CGFloat = 4
+  private static let readoutHeight: CGFloat = 22
+  /// 读数文字左右的留白。
+  private static let readoutPadding: CGFloat = 10
 
   /// 键盘外框在这个视图里的位置，由键盘在每次布局之后设置。
   var keyboardFrame: CGRect = .zero {
@@ -46,6 +50,8 @@ final class KeyboardAdjustOverlay: UIView {
 
   private let dim = UIView()
   private let brackets = CAShapeLayer()
+  /// 拖动时显示的读数，把高度百分比和抬高点数说清楚。
+  private let readout = UILabel()
   // 读屏文字三端相同。
   private let topHandle = Handle(part: .top, label: "键盘高度", hint: "上下拖动调整键盘高度")
   private let bottomHandle = Handle(part: .bottom, label: "键盘底部高度", hint: "上下拖动抬高或放低键盘，上沿不动")
@@ -69,6 +75,18 @@ final class KeyboardAdjustOverlay: UIView {
     brackets.lineCap = .butt
     brackets.lineJoin = .miter
     layer.addSublayer(brackets)
+
+    readout.accessibilityIdentifier = "keyboardAdjustReadout"
+    readout.font = .systemFont(ofSize: 13, weight: .medium)
+    readout.textColor = .white
+    readout.textAlignment = .center
+    readout.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+    readout.layer.cornerRadius = 11
+    readout.clipsToBounds = true
+    readout.isUserInteractionEnabled = false
+    // 读屏的数值在柄上（`setAccessibilityValues`），这一行只是画给人看的。
+    readout.isAccessibilityElement = false
+    addSubview(readout)
 
     topHandle.accessibilityIdentifier = "keyboardAdjustTop"
     bottomHandle.accessibilityIdentifier = "keyboardAdjustBottom"
@@ -114,6 +132,13 @@ final class KeyboardAdjustOverlay: UIView {
     moveButton.accessibilityValue = move
   }
 
+  /// 中间那行可见读数，例如「高度 108% · 抬高 12 点」，由键盘按预览算好设进来。
+  func setReadout(_ text: String) {
+    guard readout.text != text else { return }
+    readout.text = text
+    setNeedsLayout()
+  }
+
   private func applyCapabilities() {
     bottomHandle.isHidden = !capabilities.showsBottomHandle
     leftHandle.isHidden = !capabilities.showsSideHandles
@@ -129,12 +154,15 @@ final class KeyboardAdjustOverlay: UIView {
   override func layoutSubviews() {
     super.layoutSubviews()
     let box = keyboardFrame
-    dim.frame = box
+    // 整块视图都盖住：调整期间窗口往上撑出来的那段不属于键盘外框，但也不想让它露出底板。
+    dim.frame = bounds
     brackets.frame = bounds
     brackets.path = Self.bracketPath(box)
     let horizontal = Self.handleTouchSize
     let vertical = CGSize(width: horizontal.height, height: horizontal.width)
-    topHandle.frame = CGRect(x: box.midX - horizontal.width / 2, y: box.minY, width: horizontal.width, height: horizontal.height)
+    // 正常情况下窗口撑得比键区高，预览框上沿一定在视图里；撑高到上限还不够时兜底夹在顶边，免得手柄被裁到抓不住。
+    topHandle.frame = CGRect(x: box.midX - horizontal.width / 2, y: max(0, box.minY),
+                             width: horizontal.width, height: horizontal.height)
     bottomHandle.frame = CGRect(x: box.midX - horizontal.width / 2, y: box.maxY - horizontal.height,
                                 width: horizontal.width, height: horizontal.height)
     leftHandle.frame = CGRect(x: box.minX, y: box.midY - vertical.height / 2, width: vertical.width, height: vertical.height)
@@ -152,6 +180,14 @@ final class KeyboardAdjustOverlay: UIView {
       button.frame = CGRect(x: x, y: box.midY - height / 2, width: width, height: height)
       x += width + spacing
     }
+    // 读数在按钮行上方，宽度按文字取、最多占满外框两边各留 12 pt；位置夹在视图里，不跟着外框上沿出去。
+    let readoutHeight = Self.readoutHeight
+    let readoutRoom = max(0, box.width - 24)
+    let readoutWidth = min(readout.sizeThatFits(CGSize(width: readoutRoom, height: .greatestFiniteMagnitude)).width
+                           + Self.readoutPadding * 2, readoutRoom)
+    let bottomLimit = min(bounds.height, box.maxY) - readoutHeight - 8
+    let readoutY = max(8, min(box.midY - height / 2 - 8 - readoutHeight, bottomLimit))
+    readout.frame = CGRect(x: box.midX - readoutWidth / 2, y: readoutY, width: readoutWidth, height: readoutHeight)
   }
 
   /// 中间一排 `count` 个按钮在 `available` 宽里的按钮宽和间距：排得下按原尺寸；排不下先把间距收到 `minimumButtonSpacing`，还不够再把剩下的宽度平分给按钮。

@@ -56,7 +56,7 @@ final class MorePanelFoldTests: XCTestCase {
   /// 先是设计稿里的各项，再是在别处没有位置的 iOS 工具；振动相关的项只在有 Taptic Engine 的设备上出现。
   private var expectedTitles: [String] {
     let haptics = KeyboardFeedbackPreference.hapticsAvailable
-    var titles: [String] = ["全角", "中文标点", "模糊音", "双拼键位提示", "繁体", "手写", "词库", "键盘调整", "设置", "按键音"]
+    var titles: [String] = ["全角", "中文标点", "编码栏", "模糊音", "双拼键位提示", "繁体", "手写", "词库", "键盘调整", "设置", "按键音"]
     if haptics { titles.append("振动") }
     // 工具栏不放语音按钮，「语音输入」一直在菜单里。
     titles += ["单手模式", "隐私模式", "反馈", "关于", "AI 润色", "高情商回复", "本地输入", "语音输入"]
@@ -483,7 +483,8 @@ final class MorePanelFoldTests: XCTestCase {
     XCTAssertFalse(descendants(controller.view).contains { $0.accessibilityIdentifier == "keyboardMorePicker" })
     XCTAssertEqual(overlay.frame, controller.view.bounds, "the overlay covers the whole keyboard view")
     XCTAssertTrue(overlay.accessibilityViewIsModal)
-    XCTAssertEqual(overlay.keyboardFrame, controller.view.bounds, "an unadjusted keyboard fills its view")
+    XCTAssertEqual(overlay.keyboardFrame.maxY, controller.view.bounds.maxY, accuracy: 0.5, "键区贴着窗口底部")
+    XCTAssertGreaterThan(overlay.keyboardFrame.minY, 0, "调整期间窗口比键区高一截，键区上方那段留给遮罩")
     let space = try button("spaceKey", in: controller)
     XCTAssertEqual(space.superview?.alpha, 1, "the keyboard stays drawn under the overlay as the preview")
     let center = space.convert(CGPoint(x: space.bounds.midX, y: space.bounds.midY), to: controller.view)
@@ -503,15 +504,22 @@ final class MorePanelFoldTests: XCTestCase {
     XCTAssertEqual(accessibilityOrder(overlay), ["keyboardAdjustTop", "keyboardAdjustLeft", "keyboardAdjustReset", "keyboardAdjustMove",
                                                  "keyboardAdjustConfirm", "keyboardAdjustRight", "keyboardAdjustBottom"])
 
-    // 读屏的增大对应 5% 的步长；只预览，不保存。
+    // 读屏的增大对应 5% 的步长；只预览，不保存。窗口在打开时先往上撑出一段余量，键区在这段余量里升降，
+    // 拖到顶住才再撑一截，所以 5% 这一小步窗口不动、键区自己长高，遮罩的上沿括号跟着键区走。
     let keyBlock = KeyboardViewController.keyBlockHeight(
       keyHeight: KeyboardHeightPercent.portraitKeyHeight(tablet: false), rows: 4, rowSpacing: CGFloat(KeyboardLayoutPreference.rowSpacing))
     let top = try view("keyboardAdjustTop", in: overlay)
+    let afterOpen = heightConstraint.constant
+    XCTAssertGreaterThan(afterOpen, start, "调整开始时窗口先往上撑出一段余量")
     XCTAssertEqual(top.accessibilityValue, "100%")
+    XCTAssertEqual((try view("keyboardAdjustReadout", in: overlay) as? UILabel)?.text, "高度 100% · 抬高 0 点")
     top.accessibilityIncrement()
     let preview = KeyboardViewController.heightAdjustment(percent: 105, keyBlock: keyBlock)
-    XCTAssertEqual(heightConstraint.constant, start + preview, accuracy: 0.5)
+    XCTAssertEqual(heightConstraint.constant, afterOpen, accuracy: 0.5, "一小步拖动还在余量里，窗口不动")
+    XCTAssertEqual(overlay.keyboardFrame.height, start + preview, accuracy: 0.5, "键区真的跟着长高了预览这么多")
+    XCTAssertEqual(overlay.keyboardFrame.maxY, controller.view.bounds.maxY, accuracy: 0.5, "键区仍然贴着窗口底部")
     XCTAssertEqual(top.accessibilityValue, "105%")
+    XCTAssertEqual((try view("keyboardAdjustReadout", in: overlay) as? UILabel)?.text, "高度 105% · 抬高 0 点")
     XCTAssertEqual(KeyboardLayoutPreference.heightAdjustment, 0, "nothing is saved before 确认")
 
     try control("keyboardAdjustConfirm", in: overlay).sendActions(for: .primaryActionTriggered)
@@ -522,20 +530,23 @@ final class MorePanelFoldTests: XCTestCase {
     XCTAssertEqual(heightConstraint.constant, start + preview, accuracy: 0.5)
   }
 
-  /// 下沿柄抬高整块键盘，高度反向变化，所以键盘视图的高度（上沿）不变；抬起来的地方不是键盘。收起键盘按确认保存，抬高只存本机。
+  /// 下沿柄抬高整块键盘，高度反向变化，所以键盘视图的高度（上沿）不变；抬起来的地方不是键盘。拖动期间键区就跟着抬起来、下方露出的是遮罩，收起键盘按确认保存后才真正落定；抬高只存本机。
   func testBottomHandleLiftsTheKeyboardWithTheTopEdgeFixedAndSavesWhenTheKeyboardGoesAway() throws {
     let controller = makeController(width: 390)
     let heightConstraint = try XCTUnwrap(controller.view.constraints.first { $0.identifier == "keyboardHeight" })
-    let start = heightConstraint.constant
     let overlay = try openAdjust(in: controller)
+    let afterOpen = heightConstraint.constant
     let bottom = try view("keyboardAdjustBottom", in: overlay)
     bottom.accessibilityIncrement()
-    XCTAssertEqual(heightConstraint.constant, start, accuracy: 0.5, "the top edge stays put")
+    XCTAssertEqual(heightConstraint.constant, afterOpen, accuracy: 0.5, "the top edge stays put")
     try layoutAtRequestedHeight(controller)
     let height = controller.view.bounds.height
-    XCTAssertEqual(try keyArea(controller).frame.maxY, height - KeyboardFormFactor.phone.padding.bottom - 4, accuracy: 0.5)
-    XCTAssertEqual(overlay.keyboardFrame.maxY, height - 4, accuracy: 0.5, "the brackets follow the lifted keyboard")
+    XCTAssertEqual(try keyArea(controller).frame.maxY, height - 4 - KeyboardFormFactor.phone.padding.bottom, accuracy: 0.5,
+                   "抬高在拖动时就作用在键区上")
+    XCTAssertEqual(overlay.keyboardFrame.maxY, height - 4, accuracy: 0.5, "外框跟着抬高走")
     XCTAssertEqual(bottom.accessibilityValue, "抬高 4 点")
+    XCTAssertTrue((try view("keyboardAdjustReadout", in: overlay) as? UILabel)?.text?.hasSuffix("抬高 4 点") ?? false,
+                  "读数跟着抬高走")
     XCTAssertEqual(KeyboardLayoutPreference.placement, .standard, "nothing is saved yet")
 
     controller.viewWillDisappear(false)
@@ -600,7 +611,11 @@ final class MorePanelFoldTests: XCTestCase {
     }
     XCTAssertEqual(accessibilityOrder(overlay), ["keyboardAdjustTop", "keyboardAdjustReset", "keyboardAdjustConfirm"],
                    "VoiceOver reaches only what is shown")
-    XCTAssertEqual(overlay.keyboardFrame, controller.view.bounds, "the stored lift and width are not drawn")
+    // 存下的抬高和宽度都不画出来：外框还是整宽、贴着窗口底部。窗口在调整期间比键区高一截（那段余量留给拖动），所以不比整个视图。
+    XCTAssertEqual(overlay.keyboardFrame.minX, 0, accuracy: 0.5)
+    XCTAssertEqual(overlay.keyboardFrame.width, controller.view.bounds.width, accuracy: 0.5)
+    XCTAssertEqual(overlay.keyboardFrame.maxY, controller.view.bounds.maxY, accuracy: 0.5,
+                   "the stored lift is not drawn")
     try control("keyboardAdjustConfirm", in: overlay).sendActions(for: .primaryActionTriggered)
     XCTAssertEqual(KeyboardLayoutPreference.placement, KeyboardPlacement(bottomLift: 40, widthPercent: 80, positionX: 0),
                    "and confirming keeps them for portrait")
