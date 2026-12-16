@@ -8,12 +8,29 @@ const INITIAL_RESPONSE_CAPACITY: usize = 8 * 1024;
 const JSON_RAW_SERIALIZATION: u8 = 0x10;
 const JSON_GZIP_SERIALIZATION: u8 = 0x11;
 
-/// Build the initial Doubao ASR request used by the Windows client.
+/// 通用首帧。凭据探测发送静音，不启用听写起始保护。
 pub fn start_frame(
     enable_itn: bool,
     enable_punc: bool,
     enable_ddc: bool,
     boosting_table_id: &str,
+) -> Vec<u8> {
+    dictation_start_frame(
+        enable_itn,
+        enable_punc,
+        enable_ddc,
+        boosting_table_id,
+        false,
+    )
+}
+
+/// 起始保护只作用于服务端的语音判停，不补静音、不修改分句窗口。
+pub fn dictation_start_frame(
+    enable_itn: bool,
+    enable_punc: bool,
+    enable_ddc: bool,
+    boosting_table_id: &str,
+    protect_start: bool,
 ) -> Vec<u8> {
     let mut request = serde_json::json!({
         "user": {"uid": "metasequoia-ime"},
@@ -27,6 +44,9 @@ pub fn start_frame(
             "result_type": "full"
         }
     });
+    if protect_start {
+        request["request"]["force_to_speech_time"] = serde_json::json!(1000);
+    }
     if !boosting_table_id.is_empty() {
         request["request"]["corpus"] = serde_json::json!({"boosting_table_id": boosting_table_id});
     }
@@ -207,6 +227,23 @@ mod tests {
             let error = [0x11, 0xf0, encoding, 0, 0, 0, 0, 7, 0, 0, 0, 42];
             assert_eq!(decode_error_code(&error), Some(7));
         }
+    }
+
+    #[test]
+    fn dictation_guard_only_changes_initial_speech_detection() {
+        let request = |frame: Vec<u8>| {
+            let gzip = flate2::read::GzDecoder::new(&frame[12..]);
+            serde_json::from_reader::<_, serde_json::Value>(gzip).unwrap()
+        };
+        let baseline = request(start_frame(true, false, true, "table"));
+        let mut guarded = request(dictation_start_frame(true, false, true, "table", true));
+        assert!(baseline["request"].get("force_to_speech_time").is_none());
+        assert_eq!(guarded["request"]["force_to_speech_time"], 1000);
+        guarded["request"]
+            .as_object_mut()
+            .unwrap()
+            .remove("force_to_speech_time");
+        assert_eq!(guarded, baseline);
     }
 
     #[test]

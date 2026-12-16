@@ -17,6 +17,9 @@ constexpr std::size_t kRate = 16000;
 
 int main() {
   try {
+    REQUIRE(!voice_capture_missing(0, std::chrono::milliseconds(249)));
+    REQUIRE(voice_capture_missing(0, std::chrono::milliseconds(250)));
+    REQUIRE(!voice_capture_missing(kRate, std::chrono::seconds(1)));
     // The batch buffer is the shared upload budget, about 655 s, not a minute. A 60 s cap used to discard every longer recording outright.
     REQUIRE(voice_batch_sample_limit == batch_capture_sample_limit);
     REQUIRE(voice_batch_sample_limit > kRate * 600);

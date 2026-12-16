@@ -382,9 +382,11 @@ int main() {
       }
     }
     {
+      std::vector<WaveOverlay::Action> actions;
       WaveOverlay overlay;
-      require(
-          overlay.init(GetModuleHandleW(nullptr), [](WaveOverlay::Action) {}));
+      require(overlay.init(GetModuleHandleW(nullptr), [&](WaveOverlay::Action action) {
+        actions.push_back(action);
+      }));
       const auto foreground = GetForegroundWindow();
       overlay.show();
       MSG message{};
@@ -481,6 +483,35 @@ int main() {
       pump();
       const RECT compact = bounds();
       require(compact.right - compact.left < pill.right - pill.left);
+
+      // 不能把「收起」的抬起事件用于重发，也不能跨两次失败提示确认。
+      const auto right_action = [&] {
+        RECT client{};
+        require(GetClientRect(overlay.handle(), &client));
+        return MAKELPARAM(client.right - LOWORD(action_point()), client.bottom / 2);
+      };
+      overlay.set_actions_visible(true);
+      overlay.set_compact_status(WaveOverlay::CompactStatus::Recognizing);
+      overlay.show();
+      pump();
+      UpdateWindow(overlay.handle());
+      actions.clear();
+      SendMessageW(overlay.handle(), WM_LBUTTONDOWN, MK_LBUTTON, right_action());
+      overlay.set_compact_status(WaveOverlay::CompactStatus::None);
+      overlay.set_failure(L"合成重试提示", L"合成详情", 1);
+      pump();
+      UpdateWindow(overlay.handle());
+      SendMessageW(overlay.handle(), WM_LBUTTONUP, 0, right_action());
+      require(actions.empty());
+      SendMessageW(overlay.handle(), WM_LBUTTONDOWN, MK_LBUTTON, right_action());
+      overlay.set_failure(L"合成重试提示", L"合成详情", 2);
+      pump();
+      UpdateWindow(overlay.handle());
+      SendMessageW(overlay.handle(), WM_LBUTTONUP, 0, right_action());
+      require(actions.empty());
+      SendMessageW(overlay.handle(), WM_LBUTTONDOWN, MK_LBUTTON, right_action());
+      SendMessageW(overlay.handle(), WM_LBUTTONUP, 0, right_action());
+      require(actions.size() == 1 && actions.front() == WaveOverlay::Action::Retry);
     }
     {
       CandidateFlyoutWindow flyout([](const CandidateMenuChoice &) {});

@@ -1,3 +1,4 @@
+#include "../../src/voice/DoubaoRetry.h"
 #include "../../src/voice/VoiceSessionEpoch.h"
 #include <cstdlib>
 #include <future>
@@ -6,12 +7,71 @@
 #include <vector>
 
 using msime::windows::VoiceSessionEpoch;
+using msime::windows::DoubaoRetryPrompt;
+using msime::windows::doubao_finish_pending;
+using msime::windows::doubao_retry_limit;
+using msime::windows::keep_doubao_audio;
+using msime::windows::replay_doubao_audio;
 static void require(bool value) {
   if (!value)
     std::abort();
 }
 
+static void test_doubao_retry() {
+  require(!doubao_finish_pending(0, 0, true));
+  require(doubao_finish_pending(1, 1, true));
+  require(!doubao_finish_pending(2, 1, true));
+  require(!doubao_finish_pending(1, 1, false));
+
+  DoubaoRetryPrompt prompt;
+  using Clock = DoubaoRetryPrompt::Clock;
+  const auto later = Clock::now() + std::chrono::seconds(2);
+  prompt.offer(1, later);
+  require(!prompt.accept(2));
+  require(prompt.accept(1));
+  require(!prompt.accept(1));
+  require(prompt.wait(1));
+  require(!prompt.accept(1));
+  prompt.offer(2, Clock::now());
+  require(!prompt.accept(2));
+  require(!prompt.wait(2));
+  prompt.offer(3, later);
+  auto pending = std::async(std::launch::async, [&] { return prompt.wait(3); });
+  prompt.cancel();
+  require(!pending.get());
+  require(!prompt.accept(3));
+
+  std::vector<float> input(doubao_retry_limit + 1, 0.25f);
+  std::vector<float> audio;
+  keep_doubao_audio(audio, 0, input.data(), doubao_retry_limit);
+  require(audio.size() == doubao_retry_limit);
+  keep_doubao_audio(audio, audio.size(), input.data(), 1);
+  keep_doubao_audio(audio, input.size(), input.data(), 1);
+  require(audio.empty());
+
+  input[3200] = -0.5f;
+  keep_doubao_audio(audio, 0, input.data(), 3200);
+  keep_doubao_audio(audio, 3200, input.data() + 3200, 3201);
+  std::vector<float> sent;
+  int pauses = 0;
+  require(replay_doubao_audio(audio, [&](const float *part, std::size_t count) {
+    require(count <= 3200);
+    sent.insert(sent.end(), part, part + count);
+    return true;
+  }, [&](auto delay) {
+    require(delay == std::chrono::milliseconds(200));
+    ++pauses;
+  }));
+  require(sent == audio && pauses == 2);
+  int calls = 0;
+  require(!replay_doubao_audio(audio, [&](const float *, std::size_t) {
+    return ++calls < 2;
+  }, [](auto) {}));
+  require(calls == 2);
+}
+
 int main() {
+  test_doubao_retry();
   VoiceSessionEpoch epoch;
   const auto first = epoch.fetch_add(1) + 1;
   int effects = 0;

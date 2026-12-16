@@ -9,6 +9,7 @@
 #include "SessionController.h"
 #include "WaveOverlay.h"
 #include "DoubaoAsrClient.h"
+#include "DoubaoRetry.h"
 #include "CuePlayer.h"
 #include <atomic>
 #include <chrono>
@@ -107,6 +108,7 @@ public:
   void cancel();
   // 控制线程调用。识别或润色进行中点浮层的 ✓：只收起浮层，结果照常在后台上屏，对应 macOS 的 dismissProcessing。之后的状态更新不再弹出浮层，失败提示照常显示。
   void dismiss_processing();
+  void retry_doubao();
   void lock();
   // Control-thread only; the Server loop calls it on every pass. Ends a recording whose capture stopped delivering (with a message) or whose batch buffer is full (submitting what it holds). The capture callback cannot do either itself.
   void maintain();
@@ -126,6 +128,10 @@ private:
               std::shared_ptr<std::atomic_bool> cancelled,
               std::shared_ptr<VoiceReviewResult> review, HWND start_window);
   void clear_overlay();
+  bool offer_doubao_retry(uint64_t session, const std::string &error);
+  std::optional<std::string> replay_doubao(const std::vector<float> &samples, const VoiceInputConfig &config,
+                                           const FocusLease &lease, uint64_t session,
+                                           std::shared_ptr<DoubaoAsrClient> &client);
   void cancel_session(bool failed);
   // Stamps the time a local model was last used, for release_idle_local_model(). Any thread.
   void note_local_model_use();
@@ -161,6 +167,7 @@ private:
   std::mutex samples_mutex_;
   std::vector<float> samples_;
   std::size_t captured_frames_ = 0;
+  std::chrono::steady_clock::time_point capture_started_{};
   std::atomic<bool> capture_full_{false};
   std::optional<FocusLease> lease_;
   // 开始录音时的前台窗口，控制线程写入并随识别任务带进 finish()；SendInput 和 Ctrl+V 上屏时前台仍是它也算目标在前台。
@@ -169,6 +176,7 @@ private:
   std::mutex config_mutex_;
   std::optional<VoiceInputConfig> active_config_;
   std::mutex doubao_mutex_;
+  DoubaoRetryPrompt retry_prompt_;
   std::shared_ptr<DoubaoAsrClient> doubao_;
   // 与 doubao_ 对应的本机识别器：采集回调往里推音频，识别任务从录音开始就运行。本地模型和 Windows 系统识别都放在这里。
   std::mutex local_stream_mutex_;

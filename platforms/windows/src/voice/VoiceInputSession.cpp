@@ -27,7 +27,9 @@
 #include <condition_variable>
 #include <cstring>
 #include <exception>
+#include <new>
 #include <nlohmann/json.hpp>
+#include <thread>
 #include <type_traits>
 
 namespace msime::windows {
@@ -554,6 +556,23 @@ bool VoiceInputSession::start(std::shared_ptr<VoiceReviewResult> review,
     return false;
   if (!capture_ || !lease_provider_ || !sender_ || !config_provider_)
     return false;
+  const auto previous = session_.load();
+  bool pending;
+  {
+    std::lock_guard lock(doubao_mutex_);
+    pending = doubao_finish_pending(previous, finishing_session_.load(), !!doubao_);
+  }
+  if (pending) {
+    // 上次按对勾收起后再按热键，仍应能看到上一段在处理，也能主动取消。
+    session_.with_current(previous, [&] {
+      if (dismissed_session_.exchange(0) == previous && finishing_session_.load() == previous) {
+        overlay_.set_compact_status(WaveOverlay::CompactStatus::Recognizing);
+        overlay_.set_actions_visible(true);
+        overlay_.show();
+      }
+    });
+    return false;
+  }
   VoiceInputConfig config = config_provider_();
   if (review)
     config.language = std::string(language);
@@ -677,6 +696,18 @@ bool VoiceInputSession::start(std::shared_ptr<VoiceReviewResult> review,
       starting_.store(false);
       return refuse(voice_failure_notice(VoiceFailure::Provider, voice_doubao_start_message));
     }
+    if (!review) {
+      // 只在控制线程分配。内存不足时仍能使用流式识别，不提供重发。
+      try {
+        samples_.reserve(doubao_retry_limit);
+      } catch (const std::bad_alloc &) {
+        std::vector<float>().swap(samples_);
+      }
+    }
+  } else {
+    // 已取消或过短的听写不能截走下一次使用其他服务的采集回调。
+    std::lock_guard lock(doubao_mutex_);
+    doubao_.reset();
   }
   // 阿里云百炼（chat_audio）一次能上传的录音短得多（约 218 秒），录到它就结束并提交，和 macOS 一样，不让录满后整段被拒。
   const std::size_t batch_limit = batch_capture_sample_limit_for(config.asr_provider);
@@ -704,15 +735,15 @@ bool VoiceInputSession::start(std::shared_ptr<VoiceReviewResult> review,
       std::lock_guard stream_lock(local_stream_mutex_);
       local_feed = local_stream_;
     }
-    // Streaming bypasses the batch buffer. Its own bounded queue reports an
-    // overflow to maintain(), which cancels the recording instead of silently
-    // dropping the second half of a hands-free dictation.
+    // 先送流式队列。只有豆包原生听写临时保留一份有上限的重试音频，不套用批量上传的停录规则。
     if (client)
       client->PushFloatSamples(samples, frames);
     else if (local_feed && !local_feed->push(samples, frames))
       local_stream_overflow_.store(true);
     std::lock_guard lock(samples_mutex_);
     if (client || local_feed) {
+      if (client && !review && samples_.capacity() >= doubao_retry_limit)
+        keep_doubao_audio(samples_, captured_frames_, samples, frames);
       captured_frames_ += frames;
       return;
     }
@@ -724,6 +755,7 @@ bool VoiceInputSession::start(std::shared_ptr<VoiceReviewResult> review,
       capture_full_.store(true);
   }, config.capture.device_id);
   if (!started) {
+    std::vector<float>().swap(samples_);
     std::shared_ptr<DoubaoAsrClient> client;
     {
       std::lock_guard lock(doubao_mutex_);
@@ -738,6 +770,7 @@ bool VoiceInputSession::start(std::shared_ptr<VoiceReviewResult> review,
   }
   if (cancel_requested_.load()) {
     capture_->stop();
+    std::vector<float>().swap(samples_);
     std::shared_ptr<DoubaoAsrClient> client;
     {
       std::lock_guard lock(doubao_mutex_);
@@ -750,6 +783,7 @@ bool VoiceInputSession::start(std::shared_ptr<VoiceReviewResult> review,
     starting_.store(false);
     return false;
   }
+  capture_started_ = std::chrono::steady_clock::now();
   recording_.store(true);
   starting_.store(false);
   if (!review) {
@@ -803,6 +837,7 @@ bool VoiceInputSession::start(std::shared_ptr<VoiceReviewResult> review,
 void VoiceInputSession::stop() {
   if (!recording_.exchange(false))
     return;
+  const auto elapsed = std::chrono::steady_clock::now() - capture_started_;
   if (capture_)
     capture_->stop();
   if (local_stream_overflow_.exchange(false)) {
@@ -875,6 +910,7 @@ void VoiceInputSession::stop() {
                     L"", generation);
   };
   if (!lease) {
+    std::vector<float>().swap(samples_);
     if (review)
       review->fail();
     if (doubao)
@@ -899,6 +935,9 @@ void VoiceInputSession::stop() {
     drop_local_stream();
     cancel_inline();
     clear_overlay();
+    if (!review && voice_capture_missing(captured_frames, elapsed))
+      report_failure(voice_failure_notice(VoiceFailure::Capture, voice_capture_interrupted_message),
+                     session_.load());
     return;
   }
   const uint64_t session = session_.load();
@@ -1006,8 +1045,26 @@ void VoiceInputSession::finish(std::vector<float> samples, std::size_t captured_
       text = recognize_local(samples, config, cancelled);
     } else if (doubao) {
       text = doubao->Finish();
-      const auto error = doubao->LastError();
-      if (text.empty() && !error.empty()) {
+      auto error = doubao->LastError();
+      if (!error.empty() && !review && focus_validator_ && !samples.empty() &&
+          samples.size() == captured_frames) {
+        cancel_inline();
+        if (!focus_validator_(lease) || !offer_doubao_retry(session, error)) {
+          clear_current_overlay();
+          release_doubao();
+          return;
+        }
+        auto retried = replay_doubao(samples, config, lease, session, doubao);
+        if (!retried) {
+          clear_current_overlay();
+          release_doubao();
+          return;
+        }
+        text = std::move(*retried);
+        error = doubao->LastError();
+      }
+      std::vector<float>().swap(samples);
+      if (!error.empty()) {
         cancel_inline();
         clear_current_overlay();
         release_doubao();
@@ -1224,6 +1281,70 @@ void VoiceInputSession::release_idle_local_model() {
   });
 }
 
+bool VoiceInputSession::offer_doubao_retry(uint64_t session, const std::string &error) {
+  if (!session_.with_current(session, [&] {
+        overlay_.set_compact_status(WaveOverlay::CompactStatus::None);
+        overlay_.set_show_transcript(true);
+        dismissed_session_.store(0);
+        overlay_.set_failure(L"识别失败，点对勾重发录音（可能再次计费）", wide(error), session);
+        retry_prompt_.offer(session, DoubaoRetryPrompt::Clock::now() +
+                                        std::chrono::milliseconds(kFailureDisplayMs));
+        overlay_.show();
+      }))
+    return false;
+  return retry_prompt_.wait(session);
+}
+
+void VoiceInputSession::retry_doubao() {
+  if (lease_ && focus_validator_ && focus_validator_(*lease_))
+    retry_prompt_.accept(session_.load());
+}
+
+std::optional<std::string> VoiceInputSession::replay_doubao(
+    const std::vector<float> &samples, const VoiceInputConfig &config, const FocusLease &lease,
+    uint64_t session, std::shared_ptr<DoubaoAsrClient> &client) {
+  const auto current = config_provider_();
+  if (!current.enabled || current.asr_provider != config.asr_provider ||
+      current.endpoint != config.endpoint || current.resource_id != config.resource_id ||
+      current.doubao_auth_mode != config.doubao_auth_mode ||
+      current.app_key != config.app_key || current.token != config.token ||
+      !focus_validator_(lease))
+    return std::nullopt;
+  auto retry = std::make_shared<DoubaoAsrClient>(
+      resolved_asr_endpoint(config.asr_provider, config.endpoint), config.doubao_auth_mode,
+      config.app_key, config.token, config.resource_id, config.enable_itn, config.enable_punc,
+      config.enable_ddc, config.boosting_table_id);
+  bool started = false;
+  if (!session_.with_current(session, [&] {
+        if (!retry->Start())
+          return;
+        started = true;
+        overlay_.set_failure(L"", L"");
+        overlay_.set_compact_status(WaveOverlay::CompactStatus::Recognizing);
+        std::lock_guard lock(doubao_mutex_);
+        doubao_ = retry;
+      }) || !started)
+    return std::nullopt;
+  client = retry;
+  const bool sent = replay_doubao_audio(
+      samples,
+      [&](const float *data, std::size_t count) {
+        if (session_.load() != session || cancel_requested_.load() ||
+            !retry->LastError().empty() || !focus_validator_(lease))
+          return false;
+        retry->PushFloatSamples(data, count);
+        return true;
+      },
+      [](auto delay) { std::this_thread::sleep_for(delay); });
+  if (!sent) {
+    retry->Cancel();
+    if (retry->LastError().empty())
+      return std::nullopt;
+    return std::string{};
+  }
+  return retry->Finish();
+}
+
 void VoiceInputSession::cancel() { cancel_session(false); }
 
 void VoiceInputSession::cancel_session(bool failed) {
@@ -1237,6 +1358,7 @@ void VoiceInputSession::cancel_session(bool failed) {
   const bool was_recording = recording_.exchange(false);
   cancel_requested_.store(true);
   const auto session = session_.fetch_add(1);
+  retry_prompt_.cancel();
   locked_.store(false);
   VoiceInputConfig config;
   {
@@ -1253,6 +1375,7 @@ void VoiceInputSession::cancel_session(bool failed) {
   lease_.reset();
   if ((was_recording || starting_.load()) && capture_)
     capture_->stop();
+  std::vector<float>().swap(samples_);
   std::shared_ptr<DoubaoAsrClient> doubao;
   {
     std::lock_guard lock(doubao_mutex_);
@@ -1293,8 +1416,10 @@ void VoiceInputSession::dismiss_processing() {
   const uint64_t session = session_.load();
   if (finishing_session_.load() != session)
     return;
-  dismissed_session_.store(session);
-  session_.with_current(session, [&] { clear_overlay(); });
+  session_.with_current(session, [&] {
+    clear_overlay();
+    dismissed_session_.store(session);
+  });
 }
 
 void VoiceInputSession::lock() {
@@ -1403,6 +1528,7 @@ void VoiceInputSession::report_failure(const VoiceFailureNotice &failure,
 }
 
 void VoiceInputSession::clear_overlay() {
+  dismissed_session_.store(0);
   overlay_.set_listening(false);
   overlay_.set_input_level(0.0f);
   overlay_.set_show_transcript(true);

@@ -4,6 +4,11 @@
 #include <mutex>
 
 namespace msime::windows {
+// 上一段豆包听写已经松键但尚未提交时，不让新按键使它的代次失效。
+constexpr bool doubao_finish_pending(uint64_t current, uint64_t finishing, bool doubao) {
+  return doubao && finishing != 0 && current == finishing;
+}
+
 // Serializes generation changes with externally visible completion effects.
 // Callbacks must not re-enter this gate or wait for capture/network workers.
 class VoiceSessionEpoch final {
