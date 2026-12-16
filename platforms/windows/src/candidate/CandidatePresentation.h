@@ -3,6 +3,7 @@
 #include "CandidateCorrectionDisplay.h"
 #include "CandidateExpandPanel.h"
 #include "CandidateGlossReadings.h"
+#include "CandidateSelection.h"
 #include "ChineseTextConversion.h"
 #include "FocusGate.h"
 #include "GlossColumnPolicy.h"
@@ -33,8 +34,7 @@ struct PresentationCandidate {
   size_t index;
   std::string text;
   bool highlighted;
-  // Engine-corrected spellings are marked for the user, while `text` remains
-  // the exact value selected by the candidate identity.
+  // 纠错标记只用于绘制，选词使用转换前的身份。
   bool corrected = false;
   std::string annotation;
   // 纠错候选的原始拼写独立于辅助码保留，非完整标注模式只过滤这一段。
@@ -55,6 +55,7 @@ struct PresentationCandidate {
   std::string script_annotation{};
   // view 候选的 translation_reserved：候选词翻译范围是「仅当前高亮」、这一页会请求释义时，高亮的那一行为真（为假时 JSON 里没有这个键）。竖排候选窗据此给这一行一直留出释义行，见 CandidateItemWidths::translation_reserved。
   bool translation_reserved = false;
+  CandidateSelection selection{};
 };
 // Whether this view's candidates are a Korean Hanja list: the Korean scheme under its own rules, outside the dedicated English mode and every local mode, where the Engine lists candidates only after MSIME_CONVERT_HANJA. ReplyComposer::korean_hanja reads the same three fields.
 inline bool korean_hanja_view(const nlohmann::json &view) {
@@ -508,11 +509,11 @@ candidate_presentation_from_view(const FocusLease &lease,
     // 云的占位席位不进候选窗。它是引擎内部用来固定云候选位置的一行（`CandidateSource::CloudPending`，文字就是「☁」），不是候选：选不中，却占着一格和一个编号——用户看到第 2 个数字键永远是废的，它后面每一行的编号还都比看到的大一位。移动三端从一开始就隐藏它并把序号映射回引擎索引（`CandidatePresentationPolicy.isVisible`），桌面端漏了这一半。每行仍带自己的 `index`（引擎身份），所以点击照常；数字键那一侧在 `ServerSession` 里同样只数可见行。
     if (!candidate_source_is_visible(candidate_source))
       continue;
+    auto selection = candidate_selection(candidate);
     PresentationCandidate item{
         id.at("session").get<uint64_t>(), id.at("generation").get<uint64_t>(),
         id.at("index").get<size_t>(),
-        candidate_output(candidate.at("text").get<std::string>(),
-                         traditional_output, candidate_source, traditional_variant),
+        candidate_output(selection.text, traditional_output, candidate_source, traditional_variant),
         candidate.at("highlighted").get<bool>(),
         candidate.value("corrected", false),
         candidate.value("annotation", std::string{}),
@@ -521,6 +522,7 @@ candidate_presentation_from_view(const FocusLease &lease,
         candidate.value("fixed_position", uint8_t{}),
         candidate.value("translation", std::string{}),
         candidate_actions_available(view.value("scheme", 0u), candidate_source)};
+    item.selection = std::move(selection);
     item.correction_annotation = corrected_annotation_prefix(item, view);
     item.pending = candidate_source == candidate_source_ai_pending || candidate_source == candidate_source_cloud_pending;
     // 释义页上的义项不是 Engine 的候选，置顶、删除、固定排位都无从谈起，菜单里不给。
@@ -605,11 +607,12 @@ candidate_presentation(const FocusLease &lease, const PendingReply &reply,
     // 同上：云的占位席位不进候选窗，编号只数可见行。
     if (!candidate_source_is_visible(candidate_source))
       continue;
+    auto selection = candidate_selection(candidate);
     PresentationCandidate item{
         id.at("session").get<uint64_t>(), id.at("generation").get<uint64_t>(),
         id.at("index").get<size_t>(),
-        candidate_output(candidate.at("text").get<std::string>(),
-                         reply.traditional_output, candidate_source, reply.traditional_variant),
+        candidate_output(selection.text, reply.traditional_output,
+                         candidate_source, reply.traditional_variant),
         candidate.at("highlighted").get<bool>(),
         candidate.value("corrected", false),
         candidate.value("annotation", std::string{}),
@@ -618,6 +621,7 @@ candidate_presentation(const FocusLease &lease, const PendingReply &reply,
         candidate.value("fixed_position", uint8_t{}),
         candidate.value("translation", std::string{}),
         candidate_actions_available(view.value("scheme", 0u), candidate_source)};
+    item.selection = std::move(selection);
     item.correction_annotation = corrected_annotation_prefix(item, view);
     item.pending = candidate_source == candidate_source_ai_pending || candidate_source == candidate_source_cloud_pending;
     // 释义页上的义项不是 Engine 的候选，置顶、删除、固定排位都无从谈起，菜单里不给。

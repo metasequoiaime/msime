@@ -60,6 +60,9 @@ FOUNDATION_EXPORT NSNotificationName const MSIMEClientSessionDidReplaceSnapshotN
 /// Clears this session's Engine candidate cache and returns the refreshed transition.
 - (nullable NSDictionary<NSString *, id> *)resetCacheWithError:(NSError **)error;
 - (nullable NSDictionary<NSString *, id> *)selectGeneration:(uint64_t)generation index:(NSUInteger)index error:(NSError **)error;
+/// 选择宿主保留的原始候选行，核对会话、代次、座位、文字与来源。
+- (nullable NSDictionary<NSString *, id> *)selectDisplayedCandidate:(NSDictionary<NSString *, id> *)candidate
+                                                   currentPageOnly:(BOOL)currentPageOnly error:(NSError **)error;
 - (nullable NSDictionary *)selectEdgeGeneration:(uint64_t)generation index:(NSUInteger)index edge:(uint8_t)edge error:(NSError **)error;
 /// 当前这一代的完整候选（`msime_client_all_candidates`）：{session, generation, preedit, candidates:[Candidate...]}，candidates 带全局 ID，不只是当前页。
 - (nullable NSDictionary *)allCandidatesWithError:(NSError **)error;

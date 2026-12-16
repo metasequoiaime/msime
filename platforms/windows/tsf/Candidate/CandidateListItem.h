@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../EngineCandidateIdentity.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
@@ -30,13 +32,10 @@ struct CCandidateListItem
 {
     CCandidateText _ItemString;
     CCandidateText _FindKeyCode;
-    uint64_t _EngineSession = 0;
-    uint64_t _EngineGeneration = 0;
-    std::size_t _EngineIndex = 0;
+    msime::tsf::EngineCandidateIdentity _EngineIdentity;
     bool _EngineHighlighted = false;
     bool MatchesEngineView(uint64_t session, uint64_t generation) const
     {
-        return _EngineSession != 0 && _EngineGeneration != 0 &&
-               _EngineSession == session && _EngineGeneration == generation;
+        return _EngineIdentity.matches(session, generation);
     }
 };

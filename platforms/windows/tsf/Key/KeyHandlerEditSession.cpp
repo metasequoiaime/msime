@@ -44,7 +44,9 @@ STDAPI CKeyHandlerEditSession::DoEditSession(TfEditCookie ec)
                 }
             }
         }
-    } deferredReplayCompletion{_pTextService, _deferredReplayToken, false};
+    };
+    // 已绑定身份的选词被拒绝时消耗原键，防止重试成新页的选择。
+    DeferredReplayCompletion deferredReplayCompletion{_pTextService, _deferredReplayToken, _uiLessCandidate.has_value()};
 
     const bool isLocalReset = _localResetToken != 0;
     if (isLocalReset)
@@ -100,6 +102,10 @@ STDAPI CKeyHandlerEditSession::DoEditSession(TfEditCookie ec)
     if (_cursorSuffix) {
         hResult = _pTextService->_CommitServerExactText(ec, _pContext, _prefetchedText, _cursorSuffix);
         deferredReplayCompletion.applied = hResult == S_OK;
+    }
+    else if (_uiLessCandidate)
+    {
+        hResult = _pTextService->_SelectUiLessCandidate(ec, _pContext, *_uiLessCandidate);
     }
     else if (pKeyStateCategory)
     {

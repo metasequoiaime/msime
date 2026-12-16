@@ -34,6 +34,7 @@ HARNESS = r'''
 #include "SmartPunctuationDeferralPolicy.h"
 #include "HostKoreanKey.h"
 #include "InputKeyPolicy.h"
+#include "UiLessCandidateSelection.h"
 using std::min;
 using UINT = unsigned;
 using WCHAR = wchar_t;
@@ -152,7 +153,11 @@ bool EngineSessionAdapter::parse_result(const std::string &, EngineResult *out, 
 }
 struct CandidatePresenter {
     std::size_t count = 0;
+    std::optional<msime::tsf::UiLessCandidateSnapshot> digit;
     std::size_t _GetCount() const { return count; }
+    std::optional<msime::tsf::UiLessCandidateSnapshot> _CaptureUiLessDigitSelection(UINT code) const {
+        return msime::windows::candidate_digit_slot(code) ? digit : std::nullopt;
+    }
 };
 struct Engine {
     msime::tsf::KeyCompositionState current;
@@ -226,6 +231,7 @@ struct CMetasequoiaIME {
     std::atomic<bool> _localSessionResetPending{false};
     void *_msgWndHandle = nullptr;
     std::vector<KEYSTROKE_FUNCTION> dispatched;
+    std::optional<msime::tsf::UiLessCandidateSelection> checkedSelection;
     std::vector<GUID> preservedDispatched;
     std::wstring applicationText;
     UINT applicationKey = 0;
@@ -249,6 +255,8 @@ struct CMetasequoiaIME {
     void _NoteFieldTraitsForServer() {}
     void _NoteKeyEventIpcFailure() {}
     uint64_t _CaptureFocusSessionToken() const { return 11; }
+    uint64_t compositionEpoch = 5;
+    uint64_t _CaptureCompositionEpoch() const { return compositionEpoch; }
     bool _IsFocusSessionCurrent(uint64_t, ITfContext * = nullptr) const { return true; }
     // 智能标点的武装只存在本进程里；测试直接置位，验证屏障会不会先认领它们。
     bool smartSpaceArmed = false;
@@ -276,7 +284,10 @@ struct CMetasequoiaIME {
         applicationText += wch; _CompleteDeferredKeyReplay(token);
     }
     void _InvokeKeyHandler(ITfContext *, WPARAM, WCHAR, DWORD, const _KEYSTROKE_STATE &state,
-                          uint64_t, const std::wstring &, int, int, int, uint64_t token) {
+                          uint64_t, const std::wstring &, int, uint64_t, uint64_t, uint64_t token,
+                          std::optional<std::size_t> = std::nullopt,
+                          std::optional<msime::tsf::UiLessCandidateSelection> candidate = std::nullopt) {
+        checkedSelection = std::move(candidate);
         dispatched.push_back(state.Function); _CompleteDeferredKeyReplay(token);
     }
     KeyDownDispatchResult _DispatchKeyDown(ITfContext *, WPARAM, LPARAM, BOOL *, const WCHAR *wch, const UINT *modifiers,
@@ -330,6 +341,28 @@ struct Fixture {
     }
 };
 int main() {
+    for (bool staleEpoch : {false, true}) {
+        Fixture f(FUNCTION_INPUT);
+        f.finishSelection(L"ht", false);
+        CandidatePresenter presenter;
+        presenter.digit = msime::tsf::UiLessCandidateSnapshot{
+            FanyImeUiLessSelection::Request{21, 2, 11}, 11, f.ime.compositionEpoch};
+        f.ime._pCandidateListUIPresenter = &presenter;
+        _KEYSTROKE_STATE digit{};
+        digit.Category = CATEGORY_CANDIDATE;
+        digit.Function = FUNCTION_SELECT_BY_NUMBER;
+        check(f.ime._QueueDeferredKeyDown(&f.context, '3', 0, L'3', 0, digit),
+              "self-drawn candidate digit enters FIFO");
+        presenter.digit->candidate = FanyImeUiLessSelection::Request{22, 2, 11};
+        if (staleEpoch) ++f.ime.compositionEpoch;
+        f.ime._DrainOneDeferredKeyDown();
+        const auto *selected = f.ime.checkedSelection
+            ? std::get_if<FanyImeUiLessSelection::Request>(&*f.ime.checkedSelection) : nullptr;
+        check(staleEpoch ? !selected && f.ime.dispatched.empty()
+                         : selected && selected->page == 21 && selected->row == 2,
+              "FIFO submits the captured page and row or consumes the stale key without raw dispatch");
+        check(f.ime.completions == 1 && f.ime.retries == 0, "checked digit retires its exact queue slot");
+    }
     // 普通组字的 Shift 数字符号走标点入口；屏障重分类也不能把物理数字键改成选词。
     Global::CommitWithHighlightedCandPunc = {L'!', L'@', L'#', L'$', L'%', L'^', L'&', L'*', L'('};
     for (int scheme : {msime::windows::scheme::Quanpin, msime::windows::scheme::Shuangpin}) {

@@ -1073,9 +1073,17 @@ char *msime_client_poll_settled_rerank(uint64_t session, uint64_t token, bool ac
 char *msime_client_finish_pause_rerank(uint64_t session);
 /* Pass the generation and global index from the displayed candidate's id. */
 char *msime_client_select(uint64_t session, uint64_t generation, size_t index);
+/* 选中当前页的候选。传入行的 id.generation、id.index、text 原始 UTF-8 字节和 source。
+ * 代次、下标、文字或来源不符，以及在线占位行，返回 ok:false 并保持原会话。
+ * 文字须来自 View（宿主简繁转换与注释拼接之前），缓冲只在调用期间读取。 */
+char *msime_client_select_checked(uint64_t session, uint64_t generation, size_t index,
+                                  const uint8_t *text, size_t length, uint8_t source);
 /* Select any entry copied by msime_client_all_candidates for this exact
  * generation. Normal select remains restricted to the current View page. */
 char *msime_client_select_any_candidate(uint64_t session, uint64_t generation, size_t index);
+/* 同 select_checked 校验，但接受当前代已发布的任意座位，不限当前页。 */
+char *msime_client_select_any_candidate_checked(uint64_t session, uint64_t generation, size_t index,
+                                                const uint8_t *text, size_t length, uint8_t source);
 char *msime_client_pin_candidate(uint64_t session, uint64_t generation, size_t index);
 char *msime_client_remove_candidate(uint64_t session, uint64_t generation, size_t index);
 /* Fix a dictionary candidate to slot 1..5 for the current input context. */

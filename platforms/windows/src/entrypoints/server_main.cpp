@@ -1348,6 +1348,7 @@ int wmain(int argc, wchar_t **argv) {
                       FanyImeProtocol::CharacterSetShortcut |
                       FanyImeProtocol::CandidateContinuation |
                       FanyImeProtocol::UiLessCandidates |
+                      FanyImeProtocol::CheckedUiLessSelection |
                       FanyImeProtocol::HostOnlineCandidates |
                       FanyImeProtocol::GroupedPanelKeys |
                       FanyImeProtocol::ShiftCandidateSelection |
@@ -1360,6 +1361,7 @@ int wmain(int argc, wchar_t **argv) {
                    : (FanyImeProtocol::RequiredCapabilities |
                       FanyImeProtocol::CandidateContinuation |
                       FanyImeProtocol::UiLessCandidates |
+                      FanyImeProtocol::CheckedUiLessSelection |
                       FanyImeProtocol::HostOnlineCandidates |
                       FanyImeProtocol::GroupedPanelKeys |
                       FanyImeProtocol::ShiftCandidateSelection |
@@ -1712,7 +1714,7 @@ int wmain(int argc, wchar_t **argv) {
         if (server.request_selection(click.lease, click.session,
                                      click.generation, click.index,
                                      click.translation_page,
-                                     click.expanded_text) ==
+                                     click.selection) ==
             SelectionRequestResult::Failed)
           throw std::runtime_error("Candidate selection failed");
         return;

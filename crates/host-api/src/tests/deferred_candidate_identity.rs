@@ -2,6 +2,151 @@
 
 use super::*;
 
+#[test]
+fn checked_candidate_rejects_mismatched_identity_without_mutating_the_view() {
+    let directory = tempfile::tempdir().unwrap();
+    let handle = test_host_with_pinyin_fixture(directory.path(), chinese_preferences());
+    read(msime_client_focus(handle, true));
+    let view = type_letters(handle, b"nihao");
+    let row = &view["candidates"][0];
+    let generation = row["id"]["generation"].as_u64().unwrap();
+    let index = row["id"]["index"].as_u64().unwrap() as usize;
+    let text = row["text"].as_str().unwrap().as_bytes();
+    let source = row["source"].as_u64().unwrap() as u8;
+    let select = |generation, index, text: &[u8], source| {
+        read(unsafe {
+            msime_client_select_checked(
+                handle,
+                generation,
+                index,
+                text.as_ptr(),
+                text.len(),
+                source,
+            )
+        })
+    };
+    let before = read(msime_client_view(handle));
+    for (reply, message) in [
+        (
+            select(generation - 1, index, text, source),
+            "candidate belongs to an expired view or another session",
+        ),
+        (
+            select(generation, usize::MAX, text, source),
+            "candidate belongs to an expired view or another session",
+        ),
+        (
+            select(generation, index, "合成错词".as_bytes(), source),
+            "candidate text does not match the current view",
+        ),
+        (
+            select(generation, index, text, source ^ 1),
+            "candidate source does not match the current view",
+        ),
+        (
+            select(generation, index, &vec![0xff; text.len()], source),
+            "candidate text does not match the current view",
+        ),
+    ] {
+        assert_eq!(reply["ok"], false);
+        assert_eq!(reply["error"], message);
+    }
+    assert_eq!(read(msime_client_view(handle)), before);
+    let selected = select(generation, index, text, source);
+    assert_eq!(selected["ok"], true, "{selected}");
+    assert_eq!(selected["value"]["commit"], row["text"]);
+    assert_eq!(read(msime_client_destroy(handle))["ok"], true);
+}
+
+#[test]
+fn checked_candidate_does_not_select_an_online_placeholder() {
+    let directory = tempfile::tempdir().unwrap();
+    let preferences = Preferences {
+        cloud_candidates: true,
+        ..chinese_preferences()
+    };
+    let handle = statistics_test_host(directory.path(), preferences);
+    read(msime_client_focus(handle, true));
+    let view = type_letters(handle, b"nihao");
+    let source = msime_engine::CandidateSource::CloudPending as u8;
+    let row = view["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["source"] == source)
+        .expect("开启云候选后应有等待中的占位行");
+    let text = row["text"].as_str().unwrap();
+    let before = read(msime_client_view(handle));
+    let reply = read(unsafe {
+        msime_client_select_checked(
+            handle,
+            row["id"]["generation"].as_u64().unwrap(),
+            row["id"]["index"].as_u64().unwrap() as usize,
+            text.as_ptr(),
+            text.len(),
+            source,
+        )
+    });
+    assert_eq!(reply["error"], "candidate is a placeholder");
+    assert_eq!(read(msime_client_view(handle)), before);
+    assert_eq!(read(msime_client_destroy(handle))["ok"], true);
+}
+
+#[test]
+fn checked_candidate_from_expanded_list_keeps_current_page_rules_separate() {
+    let directory = tempfile::tempdir().unwrap();
+    let handle = test_host(directory.path());
+    read(msime_client_focus(handle, true));
+    read(msime_client_character(handle, b'T', true));
+    let view = type_letters(handle, b"rq");
+    let page_count = view["candidates"].as_array().unwrap().len();
+    let all = read(msime_client_all_candidates(handle));
+    let row = &all["value"]["candidates"][page_count];
+    let generation = row["id"]["generation"].as_u64().unwrap();
+    let index = row["id"]["index"].as_u64().unwrap() as usize;
+    let text = row["text"].as_str().unwrap();
+    let source = row["source"].as_u64().unwrap() as u8;
+    let select = |generation, source| {
+        read(unsafe {
+            msime_client_select_any_candidate_checked(
+                handle,
+                generation,
+                index,
+                text.as_ptr(),
+                text.len(),
+                source,
+            )
+        })
+    };
+    let before = read(msime_client_view(handle));
+    assert_eq!(
+        read(unsafe {
+            msime_client_select_checked(
+                handle,
+                generation,
+                index,
+                text.as_ptr(),
+                text.len(),
+                source,
+            )
+        })["ok"],
+        false
+    );
+    assert_eq!(select(generation - 1, source)["ok"], false);
+    assert_eq!(
+        select(generation, source ^ 1)["error"],
+        "candidate source does not match the current view"
+    );
+    assert_eq!(read(msime_client_view(handle)), before);
+    let selected = select(generation, source);
+    assert_eq!(selected["ok"], true, "{selected}");
+    assert_eq!(selected["value"]["handled"], true);
+    assert!(selected["value"]["commit"]
+        .as_str()
+        .is_some_and(|value| !value.is_empty()));
+    assert_eq!(read(msime_client_destroy(handle))["ok"], true);
+}
+
 struct UnchangedScorer;
 
 impl msime_input_runtime::CandidateScorer for UnchangedScorer {
