@@ -1,4 +1,4 @@
-//! 14／18 键全拼的横滑精确字母。组码串里的大写 ASCII 字母表示同一组里的一个精确小写字母（`KeyGrid::takes_exact_letters`）。全拼一个组码就是一个字母，所以精确字母只约束读法里同一位置的那个字母，音节在哪里分开与它无关。
+//! 全拼九键、14／18 键的滑动精确字母。组码串里的大写 ASCII 字母表示同一组里的一个精确小写字母（`KeyGrid::takes_exact_letters`）。全拼一个组码就是一个字母，所以精确字母只约束读法里同一位置的那个字母，音节在哪里分开与它无关。
 //!
 //! 标记留在组码串里，插入、删除、切分、锁定、部分选词和恢复都照旧搬动同一串字节。匹配只经过这里的几个小函数：`letters` 对精确码只给那一个字母（简拼、英文混入、左列的首字母随之收窄），`fits` 是逐字母的比对，拼写表按组码查找前先用 `group_codes` 把精确码换回整组码，再用 `marks_agree` 去掉精确位上字母不对的片段。没有精确码时这些都不改变原来的结果。决策见 `.agents/notes/implemented/feature/2026-11-08-grid-exact-swipe.md`。
 
@@ -9,9 +9,9 @@ use super::{KeyGrid, DIGIT_LIMIT};
 const LETTERS: &str = "abcdefghijklmnopqrstuvwxyz";
 
 impl KeyGrid {
-    /// 收精确码的全拼网格：14 键和十八键。五笔 14 键共用 `FourteenKey`，由 `wubi::grid::representative` 拒收大写。
+    /// 收精确码的全拼网格：九键、14 键和 18 键。五笔 14 键共用 `FourteenKey`，由 `wubi::grid::representative` 拒收大写。
     fn quanpin_exact(self) -> bool {
-        matches!(self, Self::FourteenKey | Self::EighteenKey)
+        matches!(self, Self::NineKey | Self::FourteenKey | Self::EighteenKey)
     }
 
     /// 全拼网格上大写精确码代表的那一个小写字母；其他网格或整组码为 `None`。
@@ -109,9 +109,15 @@ mod tests {
             assert!(fits(keypad, b'n', b'b') && fits(keypad, b'b', b'b'));
             assert!(!fits(keypad, b'\'', b'N'));
         }
-        assert_eq!(KeyGrid::NineKey.code_of(b'N'), None);
-        assert_eq!(KeyGrid::NineKey.letters(b'N'), "");
-        assert_eq!(KeyGrid::NineKey.exact_letter(b'N'), None);
+        let grid = KeyGrid::NineKey;
+        assert_eq!(grid.code_of(b'N'), Some(b'N'));
+        assert_eq!(grid.letters(b'N'), "n");
+        assert_eq!(grid.exact_letter(b'N'), Some("n"));
+        assert!(grid.is_code(b'N'));
+        assert_eq!(
+            grid.group_codes("NI", &mut [0; DIGIT_LIMIT]).as_deref(),
+            Some("64")
+        );
     }
 
     #[test]

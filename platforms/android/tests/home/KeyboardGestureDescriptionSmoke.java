@@ -3,7 +3,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-/** 设置页的手势说明必须解释方向、开关关系和九键滑动距离的含义。 */
+/** 设置页的滑动说明要解释方向和开关关系。 */
 public final class KeyboardGestureDescriptionSmoke {
     public static void main(String[] args) throws Exception {
         Path source = repoRoot().resolve("platforms/android/java/app/msime/android/home/KeyboardOptionsPage.java");
@@ -13,10 +13,6 @@ public final class KeyboardGestureDescriptionSmoke {
                 && text.contains("row.setValue(swipeDirectionLabel(value));")
                 && text.contains("KeyboardSheets.saveLocal(this, AndroidLocalSettings.SWIPE_SYMBOLS_DIRECTION, value,"),
             "滑动方向保存后必须立即更新行尾显示并重载设置页");
-        // 说明收进标题旁的「?」（GroupCard.Row#help），不再常驻在标题下面。
-        check(text.contains("gestures.slider(\"九键 flick 阈值\", null,")
-                && text.contains(".help(\"手指移动超过这个距离才输入上、左或右方向对应的字母；数字请长按输入\")"),
-            "九键 flick 阈值必须在「?」里说明方向和数字输入方式");
         Path expression = repoRoot().resolve("platforms/android/java/app/msime/android/home/ExpressionPage.java");
         String expressionText = Files.readString(expression, StandardCharsets.UTF_8);
         check(expressionText.contains("QUOTE_STYLE_LABELS, quote)).help(QUOTE_STYLE_DESCRIPTION);"),

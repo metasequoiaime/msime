@@ -316,13 +316,14 @@ impl Session {
         self.input.set_cantonese_nine_key(nine_key);
     }
 
-    /// 字母网格的一键：小写字母由 `KeyGrid::code_of` 归成整组，十四键和十八键的全拼与双拼另收大写 ASCII 标记精确字母（五笔十四键不收）。标记保留在组码里，不复用硬件键盘的 `character`。全拼和双拼分别使用自己的分组表，五笔在 14 键下按组展开码表（`wubi::grid`）；本地模式、专用英文或已有 26 键组字时不处理，状态不变。
+    /// 字母网格的一键：全拼九键只收大写 ASCII 精确字母。十四键和十八键的小写字母由 `KeyGrid::code_of` 归成整组，全拼与双拼的大写标记精确字母（五笔十四键不收）。标记保留在组码里，不复用硬件键盘的 `character`。全拼和双拼分别使用自己的分组表，五笔在 14 键下按组展开码表（`wubi::grid`）；本地模式、专用英文或已有 26 键组字时不处理，状态不变。
     pub fn grid_key(&mut self, letter: u8) -> KeyResult {
         self.candidates_may_change();
         self.prediction.clear();
         self.input.pending_touch = None;
         let Some(
-            grid @ (KeyGrid::FourteenKey
+            grid @ (KeyGrid::NineKey
+            | KeyGrid::FourteenKey
             | KeyGrid::EighteenKey
             | KeyGrid::FourteenKeyShuangpin(_)
             | KeyGrid::EighteenKeyShuangpin(_)),
@@ -330,6 +331,9 @@ impl Session {
         else {
             return KeyResult::unhandled();
         };
+        if grid == KeyGrid::NineKey && !letter.is_ascii_uppercase() {
+            return KeyResult::unhandled();
+        }
         let Some(code) = grid.code_of(letter) else {
             return KeyResult::unhandled();
         };
@@ -341,7 +345,7 @@ impl Session {
             return self.input.handle_wubi_grid_key(representative);
         }
         let supported = match grid {
-            KeyGrid::FourteenKey | KeyGrid::EighteenKey => {
+            KeyGrid::NineKey | KeyGrid::FourteenKey | KeyGrid::EighteenKey => {
                 self.input.scheme() == SchemeType::Quanpin
             }
             KeyGrid::FourteenKeyShuangpin(_) | KeyGrid::EighteenKeyShuangpin(_) => {
@@ -376,7 +380,7 @@ impl Session {
         self.after_nine_key(result)
     }
 
-    /// 九宫格组码已经到上限时，这一键能不能先选掉首选、再接着打（`NineKeySession::limit_pick_ready`）。`grid_key` 为真时 `value` 是 `grid_key` 收到的归组字母，否则是 `character` 收到的九键或九键双拼数字；两条路由各自只认自己的网格。
+    /// 九宫格组码已经到上限时，这一键能不能先选掉首选、再接着打（`NineKeySession::limit_pick_ready`）。`grid_key` 为真时 `value` 是 `grid_key` 收到的归组字母，否则是 `character` 收到的九键或九键双拼数字；全拼九键同时支持两条路由，前者只认精确大写字母，后者只认组码数字。
     pub fn grid_limit_pick_ready(&self, value: u8, grid_key: bool) -> bool {
         let code = match self.key_grid {
             Some(
@@ -385,7 +389,9 @@ impl Session {
                 | KeyGrid::FourteenKeyShuangpin(_)
                 | KeyGrid::EighteenKeyShuangpin(_)),
             ) if grid_key => grid.code_of(value),
-            Some(KeyGrid::NineKey | KeyGrid::NineKeyShuangpin(_)) if !grid_key => Some(value),
+            Some(KeyGrid::NineKey) if grid_key && value.is_ascii_uppercase() => Some(value),
+            Some(KeyGrid::NineKey) if !grid_key && (b'2'..=b'9').contains(&value) => Some(value),
+            Some(KeyGrid::NineKeyShuangpin(_)) if !grid_key => Some(value),
             _ => None,
         };
         code.is_some_and(|code| self.nine_key.limit_pick_ready(code))
