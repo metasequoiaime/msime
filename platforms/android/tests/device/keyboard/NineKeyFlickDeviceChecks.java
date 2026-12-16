@@ -16,6 +16,8 @@ import org.json.JSONObject;
 
 /** 从系统输入法入口回放真实触摸，验证字母、无动作方向、取消、长按数字、组字中退回点按和共享阈值。 */
 final class NineKeyFlickDeviceChecks {
+    private static final String UP_DIGIT_TITLE = "九键上滑输入数字";
+    private static final String UP_DIGIT_PREFERENCE = "android_nine_key_flick_up_digit";
     private final DeviceSmoke t;
     private String expected = "";
 
@@ -41,6 +43,18 @@ final class NineKeyFlickDeviceChecks {
             .put("touch_keyboard_schemes", new JSONObject().put("enabled", new JSONArray().put("nine_key")).put("selected", "nine_key"));
         try {
             t.stage = "prepare nine-key flick";
+            if ("up-digit-before".equals(mode) || "up-digit-after".equals(mode)) {
+                JSONObject document = originalLocal == null ? new JSONObject().put("version", 1)
+                    .put("settings", new JSONObject()) : new JSONObject(new String(originalLocal, StandardCharsets.UTF_8));
+                document.getJSONObject("settings").put("platform.android.nine_key_flick_letters", true);
+                t.publish(local, document.toString().getBytes(StandardCharsets.UTF_8));
+                base.remove(UP_DIGIT_PREFERENCE);
+                base.put("touch_nine_key_swipe_digits", "up");
+                t.publish(preferences, new JSONObject().put("format_version", 1).put("revision", ++revision)
+                    .put("preferences", base).toString().getBytes(StandardCharsets.UTF_8));
+                checkUpDigit("up-digit-before".equals(mode));
+                return;
+            }
             JSONObject document = originalLocal == null ? new JSONObject().put("version", 1).put("settings", new JSONObject())
                 : new JSONObject(new String(originalLocal, StandardCharsets.UTF_8));
             document.getJSONObject("settings").put("platform.android.nine_key_flick_letters", true);
@@ -57,7 +71,7 @@ final class NineKeyFlickDeviceChecks {
                 t.stage = "nine-key threshold help reflects the configured directions";
                 t.await(t.describedPrefix("九键 flick 阈值的说明：").and(node -> {
                     String help = node.getContentDescription().toString();
-                    return help.contains("所选方向") && help.contains("数字请长按输入");
+                    return help.contains("所选方向") && help.contains("字母或数字");
                 }));
             }
             editor();
@@ -150,6 +164,94 @@ final class NineKeyFlickDeviceChecks {
         }
     }
 
+    private void checkUpDigit(boolean before) throws Exception {
+        t.restartIme();
+        editor();
+        t.stage = "旧方向字段不会抢占缺省的字母上滑";
+        gesture("ABC", 0, -36, false);
+        expected = "a";
+        expect();
+        setting(false, before ? "up-digit-before-setting" : "up-digit-after-setting");
+        if (before) return;
+
+        t.stage = "九键设置说明在标题旁可读";
+        t.await(t.describedPrefix(UP_DIGIT_TITLE + "的说明：").and(node ->
+            node.getContentDescription().toString().contains("1–9")));
+        t.await(t.describedPrefix("九键 flick 阈值的说明：").and(node ->
+            node.getContentDescription().toString().contains("字母或数字")));
+        t.stage = "原生开关开启九键上滑数字";
+        var toggle = toggle(UP_DIGIT_TITLE);
+        t.awaitAny(toggle.and(node -> !node.isChecked()));
+        t.tap(toggle);
+        t.awaitAny(toggle.and(AccessibilityNodeInfo::isChecked));
+        awaitUpDigitSaved(true);
+        screenshot("up-digit-enabled-setting");
+        t.restartIme();
+        editor();
+        expected = "";
+        String[] faces = {"@#", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"};
+        for (int index = 0; index < faces.length; index++) {
+            t.stage = "上滑输入数字 " + (index + 1);
+            gesture(faces[index], 0, -36, false);
+            expected += index + 1;
+            expect();
+        }
+        screenshot("up-digit-result");
+        t.stage = "数字模式保留横向字母、取消和长按";
+        gesture("ABC", -36, 0, false);
+        gesture("ABC", 36, 0, false);
+        expected += "bc";
+        expect();
+        gesture("ABC", 0, -36, true);
+        t.getUiAutomation().waitForIdle(200, 3000);
+        expect();
+        hold("ABC");
+        t.tap(t.key("2"));
+        expected += "2";
+        expect();
+
+        t.stage = "关闭字母滑动仍可上滑输入数字";
+        setting(false, null);
+        var letters = toggle("九键滑动输入字母");
+        t.tap(letters.and(AccessibilityNodeInfo::isChecked));
+        t.awaitAny(letters.and(node -> !node.isChecked()));
+        t.restartIme();
+        editor();
+        gesture("ABC", 0, -36, false);
+        expected = "2";
+        expect();
+
+        t.stage = "关闭上滑数字恢复所选字母动作";
+        setting(false, null);
+        t.tap(letters.and(node -> !node.isChecked()));
+        t.awaitAny(letters.and(AccessibilityNodeInfo::isChecked));
+        t.tap(toggle.and(AccessibilityNodeInfo::isChecked));
+        t.awaitAny(toggle.and(node -> !node.isChecked()));
+        awaitUpDigitSaved(false);
+        t.restartIme();
+        editor();
+        gesture("ABC", 0, -36, false);
+        expected = "a";
+        expect();
+    }
+
+    private void awaitUpDigitSaved(boolean enabled) throws Exception {
+        File preferences = t.sharedPreferencesFile();
+        long deadline = SystemClock.uptimeMillis() + 15000;
+        do {
+            JSONObject saved = new JSONObject(new String(Files.readAllBytes(preferences.toPath()),
+                StandardCharsets.UTF_8)).getJSONObject("preferences");
+            if (saved.optBoolean(UP_DIGIT_PREFERENCE) == enabled) return;
+            SystemClock.sleep(100);
+        } while (SystemClock.uptimeMillis() < deadline);
+        throw new AssertionError("九键上滑数字开关没有写入共享偏好");
+    }
+
+    private Predicate<AccessibilityNodeInfo> toggle(String title) {
+        return node -> node.isCheckable() && t.findAny(node,
+            child -> DeviceSmoke.equalsText(title, child.getText())) != null;
+    }
+
     private void editor() throws Exception {
         t.shellDiscard("am start -W -f 0x10008000 -n app.msime.android.test/.EditorActivity");
         t.tap(t.field("msime-test-plain"));
@@ -168,7 +270,11 @@ final class NineKeyFlickDeviceChecks {
             || DeviceSmoke.equalsText(title, node.getText()));
         if (DeviceSmoke.equalsText("临时说明（首次运行）", ready.getText())) t.tap(t.key("知道了"));
         t.await(t.key(title));
-        screenshot(screen);
+        if (screen != null) screenshot(screen);
+    }
+
+    private void setting(boolean before, String screen) throws Exception {
+        setting(before ? "九键滑动输入数字" : "九键 flick 阈值", screen);
     }
 
     private void checkMappingsAndPinyin() throws Exception {

@@ -2308,6 +2308,10 @@ pub struct Preferences {
         skip_serializing_if = "is_default_touch_nine_key_flick_threshold"
     )]
     pub touch_nine_key_flick_threshold: u16,
+    /// Android 全拼九键字母层上滑输入 1–9。缺省保留字母方向映射。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub android_nine_key_flick_up_digit: bool,
     /// Android 全拼九键滑出字母时加入当前拼音。默认关闭，保留字面字符和组字中点按的行为。
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
@@ -5240,6 +5244,7 @@ impl Default for Preferences {
             touch_language_key_side: TouchLanguageKeySide::default(),
             touch_nine_key_swipe_digits: TouchNineKeySwipeDigits::default(),
             touch_nine_key_flick_threshold: TOUCH_NINE_KEY_FLICK_THRESHOLD_DEFAULT,
+            android_nine_key_flick_up_digit: false,
             android_nine_key_flick_pinyin: false,
             android_nine_key_flick_layout: AndroidNineKeyFlickLayout::default(),
             touch_nine_key_precise: false,

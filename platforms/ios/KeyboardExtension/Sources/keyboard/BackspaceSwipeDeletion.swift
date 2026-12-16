@@ -105,6 +105,28 @@ struct BackspaceClearSwipe: Equatable {
   }
 }
 
+/// 删除键下滑待命：滑过 `armDistance` 才待命，待命后滑回 `cancelDistance` 以内撤防；松手时待命才执行动作。
+struct BackspaceDownSwipe: Equatable {
+  /// 手指离按下点往下这么远才待命（pt）；与上滑清空的待命距离相同，点按删除时手指轻动不会触发。
+  static let armDistance: CGFloat = 40
+  /// 待命后滑回到这个距离以内就撤防，避免回滑时松手仍执行下拉动作。
+  static let cancelDistance: CGFloat = 16
+
+  private(set) var armed = false
+
+  /// 手指往下移动 `downward`（正数）之后的待命状态：滑过 `armDistance` 待命，滑回 `cancelDistance` 以内撤防，中间保持原状。
+  @discardableResult
+  mutating func move(downward: CGFloat) -> Bool {
+    guard downward.isFinite else { return armed }
+    if downward >= Self.armDistance {
+      armed = true
+    } else if downward < Self.cancelDistance {
+      armed = false
+    }
+    return armed
+  }
+}
+
 /// 清空光标前的文字。`UITextDocumentProxy` 没有按范围删除的接口，只能一个一个 `deleteBackward`；每轮先读光标前的一段，再按读到的字数逐个删，读到空或满轮数就停。
 enum BackspaceClear {
   /// 每轮最多读、删的字数，与 Android `BackspaceSwipePolicy.CLEAR_CHUNK` 相同。

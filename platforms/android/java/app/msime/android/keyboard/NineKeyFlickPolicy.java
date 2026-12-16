@@ -7,6 +7,7 @@ public final class NineKeyFlickPolicy {
     public static final int MAX_THRESHOLD_DP = 64;
     public static final int THRESHOLD_STEP_DP = 2;
     public static final String PREFERENCE = "touch_nine_key_flick_threshold";
+    public static final String UP_DIGIT_PREFERENCE = "android_nine_key_flick_up_digit";
 
     public static final String PINYIN_PREFERENCE = "android_nine_key_flick_pinyin";
     public static final String LAYOUT_PREFERENCE = "android_nine_key_flick_layout";

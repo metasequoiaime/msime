@@ -91,6 +91,7 @@ NOT_APPLICABLE = {
     "touch_one_handed_side_panel": "仅 Android、iOS 与鸿蒙的大屏触屏键盘在单手模式下读它（空出来的一侧放不放数字键盘）；macOS 没有触屏单手模式",
     "touch_language_key_side": "仅 Android、iOS 与鸿蒙手机的触屏底行读它（中/英键在空格哪一边）；macOS 使用物理键盘，屏幕键盘面板是固定的整排键盘，没有中/英这个底行键",
     "android_floating_keyboard": "仅 Android 原生键盘读取浮动键盘宽高与透明度；macOS 没有 Android 输入法窗口",
+    "android_nine_key_flick_up_digit": "仅 Android 原生全拼九键读取上滑输入数字的开关；macOS 没有九键字母键面",
     "touch_nine_key_flick_threshold": "仅 Android、iOS 与鸿蒙手机的触屏拼音九键读它（九键字母 flick 的判定阈值）；macOS 没有九键字母键面，共享设置页也不提供此滑块",
     "android_nine_key_flick_pinyin": "仅 Android 原生全拼九键使用，macOS 无对应键面",
     "android_nine_key_flick_layout": "仅 Android 原生全拼九键使用，macOS 无对应键面",
