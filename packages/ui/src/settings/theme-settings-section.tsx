@@ -1,6 +1,7 @@
 import { useMacOSLiquidGlass } from "../core/use-macos-liquid-glass";
 import { GroupList } from "../core/platform-controls";
 import { ScreenKeyboardThemeSection } from "./screen-keyboard-theme-section";
+import { useSettingsText } from "./settings-language";
 import { SurfaceThemeRow } from "./surface-theme-row";
 import type { SurfaceTheme, ThemePreferenceKey, ThemePreferences } from "./theme-preferences";
 
@@ -33,17 +34,34 @@ export function CandidateThemeRow({
   onChange: (value: SurfaceTheme) => void;
 }) {
   const glass = useMacOSLiquidGlass();
+  const text = useSettingsText();
   return (
     <SurfaceThemeRow
-      title={mobile ? "候选栏主题" : "候选窗口主题"}
+      title={
+        mobile
+          ? text("候选栏主题", "Candidate bar theme")
+          : text("候选窗口主题", "Candidate window theme")
+      }
       description={
         mobile
-          ? "覆盖候选栏的明暗外观；跟随时使用键盘主题"
+          ? text(
+              "覆盖候选栏的明暗外观；跟随时使用键盘主题",
+              "Set the candidate bar appearance, or let it follow the keyboard theme.",
+            )
           : linux
-            ? "覆盖颜色模式；IBus 候选窗口与 Fcitx5 经典界面按此明暗着色"
+            ? text(
+                "覆盖颜色模式；IBus 候选窗口与 Fcitx5 经典界面按此明暗着色",
+                "Override color mode for the IBus candidate window and the Fcitx5 classic interface.",
+              )
             : glass
-              ? "系统主题自动参考输入区配色，不支持时跟随系统；可单独指定明暗"
-              : "覆盖颜色模式，只影响候选窗口"
+              ? text(
+                  "系统主题自动参考输入区配色，不支持时跟随系统；可单独指定明暗",
+                  "The System theme adapts to the input field when supported, and otherwise follows the system. You can also choose light or dark.",
+                )
+              : text(
+                  "覆盖颜色模式，只影响候选窗口",
+                  "Override color mode for the candidate window.",
+                )
       }
       value={value}
       onChange={onChange}

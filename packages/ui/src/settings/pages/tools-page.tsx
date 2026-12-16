@@ -1,4 +1,5 @@
 import { useSettingsForm } from "../settings-form-context";
+import { useSettingsText } from "../settings-language";
 import { ClipboardHistorySection } from "../clipboard-history-section";
 import { CLOUD_PANEL_SESSION_NOTE } from "../cloud-panel-session-notice";
 import { GroupList } from "../../core/platform-controls";
@@ -10,6 +11,8 @@ import { clipboardHistoryLimit } from "../clipboard-history-preferences";
 
 /** 设置表单的「剪贴板」页（路由 id 为 `tools`）：本设备上保存的剪贴板历史和云剪贴板，宿主支持时还有云剪贴板的同步方式（水杉账号、自建中继或 WebDAV 网盘）。云词库在「词库」页。 */
 export function ToolsSettingsPage() {
+  const text = useSettingsText();
+  const cloudClipboardTitle = text("云剪贴板", "Cloud Clipboard");
   const {
     client,
     iosPlatform,
@@ -36,7 +39,11 @@ export function ToolsSettingsPage() {
       ? `relay\n${savedRelay.url}\n${savedRelay.token}`
       : "account";
   return (
-    <SettingsPageFieldset disabled={busy} hidden={page !== "tools"} ariaLabel="剪贴板">
+    <SettingsPageFieldset
+      disabled={busy}
+      hidden={page !== "tools"}
+      ariaLabel={text("剪贴板", "Clipboard")}
+    >
       <ClipboardHistorySection
         activeTab={introTabs.tools}
         onTabChange={(tab) => selectIntroTab("tools", tab)}
@@ -61,11 +68,11 @@ export function ToolsSettingsPage() {
         note={macosPlatform ? CLOUD_PANEL_SESSION_NOTE : undefined}
       >
         {!macosPlatform && client.openCloudClipboard && (
-          <GroupList title="云剪贴板">
+          <GroupList title={cloudClipboardTitle}>
             <OpenPanelRow
-              title="云剪贴板"
+              title={cloudClipboardTitle}
               action={() => openPanel(client.openCloudClipboard)}
-              label="打开云剪贴板"
+              label={text("打开云剪贴板", "Open Cloud Clipboard")}
             />
           </GroupList>
         )}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ActionButton } from "./action-button";
 import { compactPage } from "../core/page-style";
+import { useSettingsText } from "./settings-language";
 
 /** 移动宿主提供系统认证；只有明确未配置凭据或验证成功时才完成 Promise。 */
 export interface StatisticsAuthenticationClient {
@@ -20,11 +21,12 @@ export function StatisticsAuthenticationGate({
   client: StatisticsAuthenticationClient;
   children: ReactNode;
 }) {
+  const text = useSettingsText();
   const [authorizedClient, setAuthorizedClient] = useState<StatisticsAuthenticationClient | null>(
     null,
   );
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [failed, setFailed] = useState(false);
   const [visible, setVisible] = useState(document.visibilityState !== "hidden");
   const generation = useRef(0);
   const pending = useRef(false);
@@ -36,7 +38,7 @@ export function StatisticsAuthenticationGate({
     attempted.current = true;
     pending.current = true;
     setBusy(true);
-    setMessage("");
+    setFailed(false);
     void Promise.resolve()
       .then(() => {
         if (request !== generation.current) throw new Error("认证请求已失效");
@@ -47,7 +49,7 @@ export function StatisticsAuthenticationGate({
           if (request === generation.current) setAuthorizedClient(client);
         },
         () => {
-          if (request === generation.current) setMessage("未完成身份验证，请重试。");
+          if (request === generation.current) setFailed(true);
         },
       )
       .finally(() => {
@@ -64,7 +66,7 @@ export function StatisticsAuthenticationGate({
       attempted.current = false;
       setAuthorizedClient(null);
       setBusy(false);
-      setMessage("");
+      setFailed(false);
       client.cancel();
     }
     function visibilityChanged() {
@@ -91,8 +93,16 @@ export function StatisticsAuthenticationGate({
   if (authorizedClient === client && visible) return children;
   return (
     <div className={compactPage}>
-      <p role="status">{message || "验证身份后查看打字统计"}</p>
-      <ActionButton disabled={busy} action={authenticate} label={busy ? "正在验证…" : "验证身份"} />
+      <p role="status">
+        {failed
+          ? text("未完成身份验证，请重试。", "Verification was not completed. Try again.")
+          : text("验证身份后查看打字统计", "Verify your identity to view typing statistics.")}
+      </p>
+      <ActionButton
+        disabled={busy}
+        action={authenticate}
+        label={busy ? text("正在验证…", "Verifying…") : text("验证身份", "Verify identity")}
+      />
     </div>
   );
 }

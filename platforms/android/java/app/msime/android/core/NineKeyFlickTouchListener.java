@@ -2,8 +2,10 @@ package app.msime.android;
 
 import android.view.MotionEvent;
 import android.view.View;
+import app.msime.android.core.InputViewValuePolicy;
+import org.json.JSONObject;
 
-/** 九键 flick 先接管超过阈值的触摸，再按方向决定字母；组字中超过阈值按点按这一键处理（#11915）；长按弹窗保留原有拖选。 */
+/** 九键 flick 先接管超过阈值的触摸，再按方向决定字母；未开启精确拼音时，组字中超过阈值按点按这一键处理（#11915）；长按弹窗保留原有拖选。 */
 final class NineKeyFlickTouchListener implements View.OnTouchListener {
     private final MSIMEInputService service;
     private final ImeLayoutRows rows;
@@ -13,6 +15,7 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
     private float downY;
     private boolean consumed;
     private boolean tap;
+    private boolean pinyin;
     private NineKeyFlickPolicy.Letter letter = NineKeyFlickPolicy.Letter.NONE;
 
     NineKeyFlickTouchListener(MSIMEInputService service, ImeLayoutRows rows,
@@ -47,11 +50,17 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                 if (Math.max(Math.abs(x - downX), Math.abs(y - downY)) <= service.nineKeyFlickThreshold)
                     return false;
                 consumed = true;
-                // 组字中 flick 的字母要先把已打的数字原样上屏（commitNineKeyHoldOption），手指滑过阈值就退回点按。
-                tap = NineKeyFlickPolicy.asTap(service.hasEngineComposition(),
+                JSONObject preferences = chineseNineKeyPreferences();
+                pinyin = preferences != null
+                    && preferences.optBoolean(NineKeyFlickPolicy.PINYIN_PREFERENCE);
+                NineKeyFlickPolicy.Layout layout = preferences == null
+                    ? NineKeyFlickPolicy.Layout.STANDARD
+                    : NineKeyFlickPolicy.Layout.from(preferences.optString(NineKeyFlickPolicy.LAYOUT_PREFERENCE));
+                // 记录第一次越过阈值时的方向与路由，松手时使用同一次判定。
+                tap = NineKeyFlickPolicy.asTap(!pinyin && service.hasEngineComposition(),
                     service.localSettings.bool(AndroidLocalSettings.NINE_KEY_FLICK_LETTERS), letters);
                 letter = tap ? NineKeyFlickPolicy.Letter.NONE
-                    : NineKeyFlickPolicy.letter(downX, downY, x, y, letters, service.nineKeyFlickThreshold);
+                    : NineKeyFlickPolicy.letter(downX, downY, x, y, letters, service.nineKeyFlickThreshold, layout);
                 cancelButton(event);
                 button.setPressed(tap || letter != NineKeyFlickPolicy.Letter.NONE);
                 String character = NineKeyFlickPolicy.character(letters, letter);
@@ -76,7 +85,11 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
                 if (!character.isEmpty()) {
                     service.imeKeyFeedback.playFeedback(button);
                     service.countKey(button);
-                    rows.commitNineKeyHoldOption(character);
+                    if (pinyin) {
+                        service.gridKey(Character.toUpperCase(character.charAt(0)));
+                    } else {
+                        rows.commitNineKeyHoldOption(character);
+                    }
                 }
                 return true;
             }
@@ -90,6 +103,17 @@ final class NineKeyFlickTouchListener implements View.OnTouchListener {
             }
             default -> { return consumed; }
         }
+    }
+
+    private JSONObject chineseNineKeyPreferences() {
+        if (service.preferencesSnapshot == null
+                || !InputSchemeTraits.active(InputViewValuePolicy.scheme(service.view, -1),
+                    InputSchemeTraits.QUANPIN, service.dedicatedEnglish)
+                || !InputViewValuePolicy.booleanValue(service.view, "nine_key", false)
+                || !"none".equals(InputViewValuePolicy.textOr(service.view, "local_mode", "none"))) {
+            return null;
+        }
+        return service.preferencesSnapshot.optJSONObject("preferences");
     }
 
     private void cancelButton(MotionEvent event) {

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useSettingsText } from "../settings/settings-language";
 import * as settings from "../settings/settings-style";
 
 export interface SkinCardHeaderProps {
@@ -20,12 +21,15 @@ export function SkinCardHeader({
   details,
   actions,
 }: SkinCardHeaderProps) {
+  const text = useSettingsText();
+  const mode = theme === "dark" ? text("（深色）", " (Dark)") : text("（浅色）", " (Light)");
   return (
     <div className={settings.skinCardHeader} data-skin-card-header="">
       <div className={settings.skinCardBody}>
         <span className={settings.skinCardTitle}>
-          {title}（{theme === "dark" ? "深色" : "浅色"}）
-          {selected && <span className={settings.skinCardInUse}>使用中</span>}
+          {title}
+          {mode}
+          {selected && <span className={settings.skinCardInUse}>{text("使用中", "In use")}</span>}
         </span>
         {description && <span className={settings.skinCardDescription}>{description}</span>}
         {details}

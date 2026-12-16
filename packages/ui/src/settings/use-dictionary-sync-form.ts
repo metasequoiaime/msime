@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
+import { errorCode } from "../core/error-code";
 import {
   cloudClipboardWebDavPasswordIssue,
   cloudClipboardWebDavUrlIssue,
   cloudClipboardWebDavUsernameIssue,
 } from "./cloud-clipboard-relay";
-import {
-  dictionarySyncErrorMessage,
-  type DictionarySyncWebDavPreferences,
-} from "./dictionary-sync";
-import type { CloudClipboardWebDavProbeState } from "./use-cloud-clipboard-relay";
+import type { DictionarySyncWebDavPreferences } from "./dictionary-sync";
+import { useSettingsText } from "./settings-language";
+
+type DictionarySyncProbeState =
+  | { kind: "idle" | "probing" | "passed" }
+  | { kind: "failed"; code: string | undefined };
 
 export interface UseDictionarySyncFormOptions {
   /** 已保存的网盘配置；没有配置时为 `undefined`。 */
@@ -27,6 +29,7 @@ export function useDictionarySyncForm({
   disabled = false,
   onChange,
 }: UseDictionarySyncFormOptions) {
+  const text = useSettingsText();
   const savedUrl = saved?.url ?? "";
   const savedUsername = saved?.username ?? "";
   const savedPassword = saved?.password ?? "";
@@ -35,7 +38,7 @@ export function useDictionarySyncForm({
   const [username, setUsername] = useState(savedUsername);
   // 已保存的应用密码只参与保存组装，不进入表单草稿或返回状态。
   const [password, setPassword] = useState("");
-  const [probeState, setProbeState] = useState<CloudClipboardWebDavProbeState>({ kind: "idle" });
+  const [probeState, setProbeState] = useState<DictionarySyncProbeState>({ kind: "idle" });
   // 草稿每改一次加一，旧的「测试连接」结果回来时据此丢弃。
   const draftGeneration = useRef(0);
 
@@ -51,10 +54,10 @@ export function useDictionarySyncForm({
   const trimmedUsername = username.trim();
   // 应用密码原样使用，不去掉首尾空白：有的网盘允许它们出现在密码里。
   const effectivePassword = password !== "" ? password : savedPassword;
-  const urlIssue = cloudClipboardWebDavUrlIssue(trimmedUrl);
-  const usernameIssue = cloudClipboardWebDavUsernameIssue(trimmedUsername);
+  const urlIssue = cloudClipboardWebDavUrlIssue(trimmedUrl, text);
+  const usernameIssue = cloudClipboardWebDavUsernameIssue(trimmedUsername, text);
   const passwordIssue =
-    password || !savedPassword ? cloudClipboardWebDavPasswordIssue(password) : "";
+    password || !savedPassword ? cloudClipboardWebDavPasswordIssue(password, text) : "";
   const draft: DictionarySyncWebDavPreferences = {
     url: trimmedUrl,
     username: trimmedUsername,
@@ -83,7 +86,10 @@ export function useDictionarySyncForm({
       await probe(draft);
     } catch (error) {
       if (generation === draftGeneration.current) {
-        setProbeState({ kind: "failed", message: dictionarySyncErrorMessage(error, true) });
+        setProbeState({
+          kind: "failed",
+          code: typeof error === "string" ? error : errorCode(error),
+        });
       }
       return false;
     }

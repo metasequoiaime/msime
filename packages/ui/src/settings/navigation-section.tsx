@@ -8,6 +8,7 @@ import {
 } from "./candidate-paging-preferences";
 import { SettingsGroupBlock } from "./settings-group-block";
 import { linuxWheelPagingNote, navigationShortcutItems } from "./candidate-paging-options";
+import { useSettingsText } from "./settings-language";
 export { defaultNavigation } from "./candidate-paging-preferences";
 
 /** HarmonyOS 手机上外面的「翻页」组标题已经说明了这是什么，legend 只留给读屏，不再画成一行和组标题重复；两列复选框网格自己补上顶部留白。 */
@@ -33,17 +34,30 @@ export function NavigationSection({
   tabPageSwitches = true,
   onChange,
 }: NavigationSectionProps) {
-  const items = navigationShortcutItems(navigation, harmonyPhone).filter(
+  const text = useSettingsText();
+  const items = navigationShortcutItems(navigation, harmonyPhone, text).filter(
     ({ value }) => tabPageSwitches || (value !== "tab" && value !== "page_up_down"),
   );
   const checks = (
     <Checks
-      legend={harmonyPhone ? "外接键盘翻页键" : "翻页方式"}
+      legend={
+        harmonyPhone
+          ? text("外接键盘翻页键", "Hardware keyboard paging keys")
+          : text("翻页方式", "Paging keys")
+      }
       layout={harmonyPhone ? "grid" : "list"}
       description={
         tabPageSwitches
           ? undefined
-          : `Shift+Tab / Tab 和 PageUp / PageDown 在${harmonyPhone ? "候选栏" : "候选窗口"}显示时始终翻页`
+          : harmonyPhone
+            ? text(
+                "Shift+Tab / Tab 和 PageUp / PageDown 在候选栏显示时始终翻页",
+                "Shift+Tab / Tab and PageUp / PageDown always page through visible candidates.",
+              )
+            : text(
+                "Shift+Tab / Tab 和 PageUp / PageDown 在候选窗口显示时始终翻页",
+                "Shift+Tab / Tab and PageUp / PageDown always page through the open candidate window.",
+              )
       }
       items={items}
       onChange={(key, enabled) =>

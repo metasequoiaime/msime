@@ -1,22 +1,24 @@
 import * as style from "./community-style";
 import { ActionButton } from "../core/action-button";
+import { useSettingsText } from "../settings/settings-language";
 
 export function CommunityBackButton({
   disabled,
   onClick,
-  ariaLabel = "返回社区",
+  ariaLabel,
 }: {
   disabled: boolean;
   onClick: () => void;
   ariaLabel?: string;
 }) {
+  const text = useSettingsText();
   return (
     <ActionButton
       action={onClick}
       className={style.back}
       disabled={disabled}
-      ariaLabel={ariaLabel}
-      label="← 社区"
+      ariaLabel={ariaLabel ?? text("返回社区", "Back to community")}
+      label={text("← 社区", "← Community")}
     />
   );
 }
@@ -30,7 +32,13 @@ export function CommunityLoadMoreButton({
   onClick: () => void;
   className?: string;
 }) {
+  const text = useSettingsText();
   return (
-    <ActionButton action={onClick} className={className} disabled={disabled} label="加载更多" />
+    <ActionButton
+      action={onClick}
+      className={className}
+      disabled={disabled}
+      label={text("加载更多", "Load more")}
+    />
   );
 }

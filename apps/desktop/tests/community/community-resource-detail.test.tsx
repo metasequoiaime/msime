@@ -6,6 +6,7 @@ import {
   type CommunityResourceDetailProps,
   type CommunityResource,
 } from "@msime/ui";
+import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 
 afterEach(cleanup);
 
@@ -40,6 +41,39 @@ function props(initial = resource()): CommunityResourceDetailProps {
     },
   };
 }
+
+test("英语词库详情显示原内容，收藏和本机及云端导入保留宿主请求", async () => {
+  const options = props();
+  const installCollection = vi.fn().mockResolvedValue(undefined);
+  let saved = false;
+  options.client.save = vi.fn(async (_id, next) => {
+    saved = next;
+  });
+  options.client.detail = vi.fn(async () => ({ ...options.initial, saved }));
+  render(
+    <SettingsLanguageContext.Provider value="en">
+      <CommunityResourceDetail
+        {...options}
+        contributions={false}
+        localDictionary={{ installCollection }}
+      />
+    </SettingsLanguageContext.Provider>,
+  );
+  expect(screen.getByRole("heading", { name: "Entry preview · 1 entry" })).toBeTruthy();
+  expect(screen.getByText("合成词")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Rate 1 star" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Save for updates" }));
+  await screen.findByRole("button", { name: "Remove from saved" });
+  expect(options.client.save).toHaveBeenCalledExactlyOnceWith(options.initial.id, true);
+  fireEvent.click(screen.getByRole("button", { name: "Import this version to this device" }));
+  await screen.findByText("Added “合成词库”. Manage it under Installed dictionaries.");
+  expect(installCollection).toHaveBeenCalledExactlyOnceWith({ ...options.initial, saved: true });
+  fireEvent.click(screen.getByRole("button", { name: "Import this version to the cloud" }));
+  await screen.findByText("Imported to your cloud dictionary. Entries added or updated: 2.");
+  expect(options.client.apply).toHaveBeenCalledExactlyOnceWith(options.initial.id, 7);
+  fireEvent.click(screen.getByRole("button", { name: "Back to community" }));
+  expect(options.onClose).toHaveBeenCalledOnce();
+});
 
 test.each([undefined, {}])("无本机安装能力 %j 时只显示云端导入与返回", async (localDictionary) => {
   const options = props();

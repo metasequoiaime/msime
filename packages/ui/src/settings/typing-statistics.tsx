@@ -48,6 +48,7 @@ import { StatisticsOptionsMenu } from "./statistics-options-menu";
 import { StatisticsDailyDetails } from "./statistics-daily-details";
 import { StatisticsSection } from "./statistics-section";
 import { TypingStatisticsUpload } from "./typing-statistics-upload";
+import { useSettingsText, type SettingsText } from "./settings-language";
 export type { TypingBreakdown } from "./typing-speed";
 export type { TypingSummary } from "./typing-summary";
 import type { TouchKeyLayoutStyle } from "../keyboard/touch-key-layout-styles";
@@ -108,12 +109,16 @@ export function availabilityNotice(
   statistics: Pick<TypingStatistics, "enabled" | "total">,
   status: Pick<TypingStatisticsStatus, "availability" | "lastWrittenMs">,
   iosPlatform: boolean,
+  text: SettingsText = (chinese) => chinese,
 ): string {
   if (!statistics.enabled) return "";
   if (status.availability === "neverWritten")
     return iosPlatform
       ? "键盘从未写入过统计。请在系统设置 → 通用 → 键盘 → 键盘 → 水杉输入法中开启“允许完全访问”，然后用水杉键盘输入几个字再回来刷新。未开启时仍可正常打字，只是不记录统计。"
-      : "键盘从未写入过统计。请用水杉键盘成功输入几个字符，再返回此页刷新。";
+      : text(
+          "键盘从未写入过统计。请用水杉键盘成功输入几个字符，再返回此页刷新。",
+          "The keyboard has not recorded any statistics yet. Type a few characters with Metasequoia, then return here and refresh.",
+        );
   if (statistics.total !== 0) return "";
   const fullAccess = iosPlatform
     ? "请先确认已在系统设置 → 通用 → 键盘 → 键盘 → 水杉输入法中为水杉键盘开启“允许完全访问”，未开启时键盘不记录统计。"
@@ -122,9 +127,14 @@ export function availabilityNotice(
     const written = formatDateTime(status.lastWrittenMs, "zh-CN");
     return iosPlatform
       ? `统计最后写入于 ${written}，当前计数为零。${fullAccess}已开启的话，如果刚刚清空过统计，这是正常的。`
-      : `统计最后写入于 ${written}，当前计数为零；如果刚刚清空过统计，这是正常的。`;
+      : text(
+          `统计最后写入于 ${written}，当前计数为零；如果刚刚清空过统计，这是正常的。`,
+          `Last recorded ${formatDateTime(status.lastWrittenMs, "en")}. The count is zero, as expected after clearing your statistics.`,
+        );
   }
-  return `统计文件已建立，但当前还没有输入记录。${fullAccess}`;
+  return iosPlatform
+    ? `统计文件已建立，但当前还没有输入记录。${fullAccess}`
+    : text("统计文件已建立，但当前还没有输入记录。", "No typing activity has been recorded yet.");
 }
 
 export function TypingStatisticsPage(props: TypingStatisticsPageProps) {
@@ -161,6 +171,7 @@ function TypingStatisticsContent({
   layoutStyle,
   aiGeneration = true,
 }: TypingStatisticsPageProps) {
+  const text = useSettingsText();
   const { confirm, confirmation } = useConfirm();
   const { status, today, busy, error, summary, summaryFailed, update, openDataDirectory } =
     useTypingStatisticsState(client, look);
@@ -185,7 +196,9 @@ function TypingStatisticsContent({
         {error ? (
           <ErrorAlert>{error}</ErrorAlert>
         ) : (
-          <StatusMessage role="status">正在读取打字统计…</StatusMessage>
+          <StatusMessage role="status">
+            {text("正在读取打字统计…", "Loading typing statistics…")}
+          </StatusMessage>
         )}
       </div>
     );
@@ -209,14 +222,18 @@ function TypingStatisticsContent({
     },
   );
   const iosPlatform = platform === "ios";
-  const availabilityMessage = availabilityNotice(statistics, status, iosPlatform);
+  const availabilityMessage = availabilityNotice(statistics, status, iosPlatform, text);
   const resetStatistics = async () => {
     const confirmed = await confirm({
-      title: "清空打字统计",
+      title: text("清空打字统计", "Clear typing statistics"),
       message: summaryLook
-        ? "累计字数、分类、每日记录、按键次数和已解锁的成就都会被删除，无法恢复。"
+        ? text(
+            "累计字数、分类、每日记录、按键次数和已解锁的成就都会被删除，无法恢复。",
+            "This permanently deletes your character counts, categories, daily records, keystrokes, and unlocked badges.",
+          )
         : "累计字数、分类、每日记录和按键次数都会被删除，无法恢复。",
-      confirmLabel: "清空",
+      confirmLabel: text("清空", "Clear"),
+      cancelLabel: text("取消", "Cancel"),
       danger: true,
     });
     if (!confirmed) return;
@@ -257,23 +274,32 @@ function TypingStatisticsContent({
             aria-labelledby="statistics-disabled-title"
           >
             <h2 id="statistics-disabled-title" className="m-0 text-[15px] font-semibold">
-              输入统计已关闭
+              {text("输入统计已关闭", "Typing statistics are off")}
             </h2>
             <p className="m-0 text-[13px] leading-relaxed text-[color:var(--p-sub)]">
-              已有的计数保留在本机，新的输入不再计入。开启后这里会显示输入字数、速度、时段分布、按键热力图与成就。
+              {text(
+                "已有的计数保留在本机，新的输入不再计入。开启后这里会显示输入字数、速度、时段分布、按键热力图与成就。",
+                "Existing counts stay on this device. Turn statistics on to record character counts, typing speed, active hours, keystrokes, and badges.",
+              )}
             </p>
             <ActionButton
               action={() => void update(() => client.setEnabled(true))}
               ariaBusy={busy}
               className="secondary m-0"
               disabled={busy}
-              label={busy ? "处理中…" : "启用输入统计"}
+              label={
+                busy
+                  ? text("处理中…", "Working…")
+                  : text("启用输入统计", "Enable typing statistics")
+              }
             />
           </section>
         )}
         {availabilityMessage && (
           <section className={`${card} flex flex-col items-start gap-2 p-4`}>
-            <h2 className="m-0 text-[15px] font-semibold">统计没有数据</h2>
+            <h2 className="m-0 text-[15px] font-semibold">
+              {text("统计没有数据", "No statistics yet")}
+            </h2>
             <p className="m-0 text-[13px] leading-relaxed text-[color:var(--p-sub)]">
               {availabilityMessage}
             </p>
@@ -288,9 +314,16 @@ function TypingStatisticsContent({
             layoutStyle={layoutStyle}
           />
         ) : summaryFailed ? (
-          <ErrorAlert>统计暂时读不到，可以在右上角菜单里刷新。</ErrorAlert>
+          <ErrorAlert>
+            {text(
+              "统计暂时读不到，可以在右上角菜单里刷新。",
+              "Statistics are unavailable. Use the menu to refresh.",
+            )}
+          </ErrorAlert>
         ) : (
-          <StatusMessage role="status">正在读取打字统计…</StatusMessage>
+          <StatusMessage role="status">
+            {text("正在读取打字统计…", "Loading typing statistics…")}
+          </StatusMessage>
         )}
         {/* 鸿蒙外观的图表下面没有设置区，「上传到云端」单独占一张卡片，排在最后。 */}
         {client.cloudUpload && (

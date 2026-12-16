@@ -1,5 +1,6 @@
 import type { PluginCatalogResult, PluginPackage } from "../settings/plugin-types";
-import { kindLabels } from "../settings/plugin-catalog-helpers";
+import { kindLabels, pluginKindTitle } from "../settings/plugin-catalog-helpers";
+import { useSettingsText } from "../settings/settings-language";
 import { communityPublishLoginAction } from "./community-helpers";
 import { useCommunityPluginGallery } from "./use-community-plugin-gallery";
 import * as style from "./community-style";
@@ -65,6 +66,7 @@ export function CommunityPluginsPage({
   /** 宿主提供社区投稿类功能（`HostCapabilities.community_contribution`）。为 false 时（HarmonyOS 在实名认证到位之前）没有「发布我的插件」，详情里也没有评分和举报；浏览、安装和下架自己的插件照常。缺省为提供。 */
   contributions?: boolean;
 }) {
+  const text = useSettingsText();
   const {
     plugins,
     hasMore,
@@ -129,7 +131,12 @@ export function CommunityPluginsPage({
         onRate={contributions ? (stars) => void rateSelected(stars) : undefined}
         onRequestUnpublish={() => setConfirmUnpublish(true)}
         onUnpublish={() =>
-          void unpublishSelected("已下架这个插件；其他用户将无法再下载。已安装的插件会保留。")
+          void unpublishSelected(
+            text(
+              "已下架这个插件；其他用户将无法再下载。已安装的插件会保留。",
+              "Plugin removed from the community. Other users can no longer download it. Installed copies remain available.",
+            ),
+          )
         }
         onCancelUnpublish={() => setConfirmUnpublish(false)}
         onReport={contributions && client.report ? reportSelected : undefined}
@@ -141,40 +148,49 @@ export function CommunityPluginsPage({
   return (
     <CommunityPageShell>
       <CommunityGalleryHeader
-        searchLabel="搜索插件"
+        searchLabel={text("搜索插件", "Search plugins")}
         search={search}
         onSearchChange={setSearch}
         onSearchSubmit={() => void requestList(search, false)}
-        title="社区插件"
+        title={text("社区插件", "Community plugins")}
         help={
           shownKinds
-            ? `${shownKinds.map((item) => kindLabels[item]).join("、")}，安装后在「我的插件」中选用；这台设备用不上的类型不在这里列出`
+            ? text(
+                `${shownKinds.map((item) => kindLabels[item]).join("、")}，安装后在「我的插件」中选用；这台设备用不上的类型不在这里列出`,
+                "Browse plugins available for this device. After installation, select a plugin in My plugins.",
+              )
             : scriptPlugins
-              ? "音效、音乐、指令表、特效、短语表、辅助码表、单词本、符号集与脚本插件，安装后在「我的插件」中选用；脚本插件经管理员审核后才会出现，安装后要授权才会运行"
-              : "音效、音乐、指令表、特效、短语表、辅助码表、单词本与符号集，安装后在「我的插件」中选用"
+              ? text(
+                  "音效、音乐、指令表、特效、短语表、辅助码表、单词本、符号集与脚本插件，安装后在「我的插件」中选用；脚本插件经管理员审核后才会出现，安装后要授权才会运行",
+                  "Select installed plugins in My plugins. Script plugins appear after review and require your permission to run.",
+                )
+              : text(
+                  "音效、音乐、指令表、特效、短语表、辅助码表、单词本与符号集，安装后在「我的插件」中选用",
+                  "Browse community plugins and select installed plugins in My plugins.",
+                )
         }
       >
         <CommunityScopeButtons
-          ariaLabel="插件范围"
+          ariaLabel={text("插件范围", "Plugin scope")}
           mineOnly={mineOnly}
-          allLabel="全部插件"
-          mineLabel="我的作品"
+          allLabel={text("全部插件", "All plugins")}
+          mineLabel={text("我的作品", "My posts")}
           onMineOnlyChange={changeMineOnly}
         />
         {publishable && (
           <ActionButton
             action={() => setPublishOpen(true)}
             className="primary"
-            label="发布我的插件"
+            label={text("发布我的插件", "Publish a plugin")}
           />
         )}
       </CommunityGalleryHeader>
-      <div className={style.kindFilter} role="group" aria-label="插件类型">
+      <div className={style.kindFilter} role="group" aria-label={text("插件类型", "Plugin types")}>
         <ActionButton
           action={() => changeKind(null)}
           className={kind === null ? "primary" : "secondary"}
           ariaPressed={kind === null}
-          label="全部"
+          label={text("全部", "All")}
         />
         {kinds.map((item) => (
           <ActionButton
@@ -182,7 +198,7 @@ export function CommunityPluginsPage({
             action={() => changeKind(item)}
             className={kind === item ? "primary" : "secondary"}
             ariaPressed={kind === item}
-            label={kindLabels[item]}
+            label={pluginKindTitle(item, text)}
           />
         ))}
       </div>
@@ -196,18 +212,27 @@ export function CommunityPluginsPage({
             hasMore ? (
               <CommunityNotice>
                 {activeSearch || kind
-                  ? "前面的插件这台设备都不能安装，点「加载更多」继续查找。"
-                  : "前面的插件这台设备都不能安装，点「加载更多」查看更早发布的插件。"}
+                  ? text(
+                      "前面的插件这台设备都不能安装，点「加载更多」继续查找。",
+                      "None of these plugins support this device. Load more to keep searching.",
+                    )
+                  : text(
+                      "前面的插件这台设备都不能安装，点「加载更多」查看更早发布的插件。",
+                      "None of these plugins support this device. Load more to see older posts.",
+                    )}
               </CommunityNotice>
             ) : (
               <CommunityNotice>
                 {mineOnly
-                  ? "你还没有发布过插件。"
+                  ? text("你还没有发布过插件。", "You haven’t published any plugins.")
                   : activeSearch || kind
-                    ? "没有匹配的插件。"
+                    ? text("没有匹配的插件。", "No matching plugins.")
                     : publishable
-                      ? "社区里还没有插件，安装或制作插件后可以点「发布我的插件」分享出来。"
-                      : "社区里还没有插件。"}
+                      ? text(
+                          "社区里还没有插件，安装或制作插件后可以点「发布我的插件」分享出来。",
+                          "There are no community plugins yet. Publish a plugin you installed or made to share it.",
+                        )
+                      : text("社区里还没有插件。", "There are no community plugins yet.")}
               </CommunityNotice>
             )
           ) : undefined
@@ -221,7 +246,7 @@ export function CommunityPluginsPage({
       <CommunityGalleryLoadMore
         hasMore={hasMore}
         busy={listBusy}
-        loadingText="正在读取插件…"
+        loadingText={text("正在读取插件…", "Loading plugins…")}
         onLoadMore={() => void requestList(activeSearch, true)}
       />
       {publishOpen && publishable && localPlugins && (

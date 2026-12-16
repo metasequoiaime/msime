@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "../core/toast";
+import { useLatestRef } from "../core/use-latest-ref";
 import { pushMobileSettingsState } from "../settings/mobile-navigation";
+import { useSettingsText } from "../settings/settings-language";
 import { useAsyncGeneration } from "../settings/use-async-generation";
 import { appendUniqueById, resourceMessage } from "./community-helpers";
 import { useCommunityClientLifecycle } from "./use-community-client-lifecycle";
@@ -37,12 +39,14 @@ export function useCommunityResourceGallery({
   mobile = false,
   historyPage = "community",
 }: CommunityResourceGalleryOptions) {
+  const text = useSettingsText();
+  const currentText = useLatestRef(text);
   const [scope, setScope] = useState<CommunityResourceScope>(initialScope);
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<CommunityResource[]>([]);
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(true);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<{ value: unknown } | null>(null);
   const [selected, setSelected] = useState<CommunityResource | null>(null);
   const [editing, setEditing] = useState(false);
   /** 列表上方的提示；目前只有屏蔽作者之后的「已屏蔽「作者」」。 */
@@ -52,7 +56,7 @@ export function useCommunityResourceGallery({
   const load = async (append = false, query = activeSearch.current) => {
     const current = ++clientGeneration.current;
     setBusy(true);
-    setError("");
+    setError(null);
     const offset = append ? items.length : 0;
     try {
       const page = await client.list(kind, scope, query, offset);
@@ -62,7 +66,7 @@ export function useCommunityResourceGallery({
       if (!append) activeSearch.current = query;
     } catch (loadError) {
       if (mounted.current && current === clientGeneration.current) {
-        setError(resourceMessage(loadError));
+        setError({ value: loadError });
         // 现有行属于上一次查询或范围；新请求失败后不能用它们的行数继续分页。
         if (!append) setMore(false);
       }
@@ -125,25 +129,38 @@ export function useCommunityResourceGallery({
           if (!current()) return;
           toast(
             result?.kind === "collection"
-              ? `已添加「${latest.name}」，可以在「词库」里停用或删除`
+              ? currentText.current(
+                  `已添加「${latest.name}」，可以在「词库」里停用或删除`,
+                  `Added “${latest.name}”. Manage it under Installed dictionaries.`,
+                )
               : result?.kind === "entries"
-                ? `已添加「${latest.name}」，本机词库应用 ${result.applied} 个词条`
+                ? currentText.current(
+                    `已添加「${latest.name}」，本机词库应用 ${result.applied} 个词条`,
+                    `Added “${latest.name}” to this device. Entries applied: ${result.applied}.`,
+                  )
                 : "",
           );
         } else {
           const result = await client.apply(latest.id, latest.revision);
           if (!current()) return;
-          toast(`已添加「${item.name}」，云端词库新增或更新 ${result.imported} 个词条`);
+          toast(
+            currentText.current(
+              `已添加「${item.name}」，云端词库新增或更新 ${result.imported} 个词条`,
+              `Added “${latest.name}” to your cloud dictionary. Entries added or updated: ${result.imported}.`,
+            ),
+          );
         }
       } else {
-        const message = await addCommunityReply(client, item);
+        const message = await addCommunityReply(client, item, (chinese, english) =>
+          currentText.current(chinese, english),
+        );
         if (!current()) return;
         toast(message);
       }
       if (!current()) return;
       setAdded((current) => new Set(current).add(item.id));
     } catch (failure) {
-      if (current()) toast(resourceMessage(failure));
+      if (current()) toast(resourceMessage(failure, currentText.current));
     } finally {
       if (addingNow.current.get(item.id) === generation) {
         addingNow.current.delete(item.id);
@@ -172,7 +189,7 @@ export function useCommunityResourceGallery({
     items,
     more,
     busy,
-    error,
+    error: error ? resourceMessage(error.value, text) : "",
     notice,
     selected,
     editing,

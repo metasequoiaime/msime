@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { CommunityConfirmation } from "./community-confirmation";
+import { useSettingsText } from "../settings/settings-language";
 
 export interface CommunityReplaceConfirmationProps {
   ariaLabel: string;
@@ -17,6 +18,7 @@ export function CommunityReplaceConfirmation({
   onConfirm,
   onCancel,
 }: CommunityReplaceConfirmationProps) {
+  const text = useSettingsText();
   return (
     <CommunityConfirmation
       ariaLabel={ariaLabel}
@@ -24,7 +26,7 @@ export function CommunityReplaceConfirmation({
       actionBusy={actionBusy}
       onConfirm={onConfirm}
       onCancel={onCancel}
-      confirmLabel="替换安装"
+      confirmLabel={text("替换安装", "Replace and install")}
     />
   );
 }
