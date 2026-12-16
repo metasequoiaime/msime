@@ -1693,7 +1693,8 @@ int wmain(int argc, wchar_t **argv) {
           return *voice_config;
         },
         [&] { return server.mode_view().has_value(); });
-    CloudClipboardAutoSync cloud_clipboard(config.state_root);
+    CloudClipboardAutoSync cloud_clipboard(
+        config.state_root, production ? anonymous_account_directory() : config.state_root);
     ClipboardMonitor clipboard_monitor(
         clipboard_history, [&](std::string text) {
           text = normalize_clipboard_text(std::move(text));

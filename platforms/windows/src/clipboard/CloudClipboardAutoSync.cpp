@@ -3,6 +3,7 @@
 #include "ClipboardHistory.h"
 #include "ClipboardPrivacyPolicy.h"
 #include "CloudClipboardReceivePolicy.h"
+#include "CloudClipboardRequest.h"
 #include "CloudClipboardWriter.h"
 #include "../../../common/HostApiString.h"
 #include "msime_client.h"
@@ -95,8 +96,10 @@ Json parse_response(char *raw) {
 }
 }
 
-CloudClipboardAutoSync::CloudClipboardAutoSync(std::filesystem::path directory)
-    : directory_(std::move(directory)) {
+CloudClipboardAutoSync::CloudClipboardAutoSync(const std::filesystem::path &preferences,
+                                             const std::filesystem::path &account)
+    : preferences_(preferences.u8string()), account_(account.u8string()) {
+  if (preferences_.empty() || account_.empty()) return;
   // 所有成员完成初始化后才能启动线程。
   worker_ = std::thread([this] { run(); });
 }
@@ -116,15 +119,13 @@ bool CloudClipboardAutoSync::stopped() {
 }
 
 std::string CloudClipboardAutoSync::current_binding() {
-  const auto directory = directory_.u8string();
-  if (directory.empty()) return {};
   const auto source = parse_response(msime_client_cloud_clipboard_source(
-      reinterpret_cast<const uint8_t *>(directory.data()), directory.size()));
+      reinterpret_cast<const uint8_t *>(preferences_.data()), preferences_.size()));
   if (!source.is_object() || !source.contains("revision")) return {};
   const auto selected = source.value("source", std::string{});
   Json binding{{"source", selected}, {"revision", source.at("revision")}};
   if (selected == "account") {
-    const auto body = Json{{"directory", directory}, {"action", {{"operation", "binding"}}}}.dump();
+    const auto body = Json{{"directory", account_}, {"action", {{"operation", "binding"}}}}.dump();
     const auto login = parse_response(msime_client_account_cloud_clipboard(
         reinterpret_cast<const uint8_t *>(body.data()), body.size()));
     if (!login.is_object() || login.value("user_id", std::string{}).empty() ||
@@ -141,18 +142,12 @@ bool CloudClipboardAutoSync::request(const std::string &action, const std::strin
   try {
     if (stopped() || binding.empty() || current_binding() != binding) return false;
     const auto selected = Json::parse(binding);
-    const auto directory = directory_.u8string();
-    auto action_json = Json::parse(action);
+    const auto body = cloud_clipboard_request(preferences_, account_, Json::parse(action), selected).dump();
     Json response;
     if (selected.at("source") == "relay") {
-      const auto body = Json{{"preferences_directory", directory}, {"directory", directory},
-                             {"expected_revision", selected.at("revision")}, {"action", action_json}}.dump();
       response = parse_response(msime_client_relay_cloud_clipboard(
           reinterpret_cast<const uint8_t *>(body.data()), body.size()));
     } else {
-      action_json["expected_login"] = selected.at("login");
-      const auto body = Json{{"directory", directory}, {"preferences_directory", directory},
-                             {"action", action_json}}.dump();
       response = parse_response(msime_client_account_cloud_clipboard(
           reinterpret_cast<const uint8_t *>(body.data()), body.size()));
     }
