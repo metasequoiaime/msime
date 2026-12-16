@@ -58,6 +58,8 @@ constexpr jsize kCloudClipboardSourceDirectoryLimit = 16384;
 constexpr jsize kCloudClipboardRelayRequestLimit = 131072;
 // 与 msime_client_dictionary_sync 头文件里的请求上限（2 MiB，HostOptions 文档里带着整份偏好）一致；「测试连接」的请求带着应用密码，请求和响应都不记录。
 constexpr jsize kDictionarySyncRequestLimit = 2 * 1024 * 1024;
+// 与共享 WebDAV 设置同步入口一致，配置请求含应用密码，不记录载荷。
+constexpr jsize kSettingsSyncRequestLimit = 64 * 1024;
 // 与 C 入口一致：为 8 MiB 原始词表的 JSON 转义和元数据留出空间。
 constexpr jsize kVocabularyReviewRequestLimit = 17 * 1024 * 1024;
 // 「加入生词本」：候选原文、释义和读音，与 C 入口的 64 KiB 上限一致。
@@ -423,6 +425,15 @@ JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_dictionarySyncR
     return bounded_request(env, request, kDictionarySyncRequestLimit,
         msime_client_dictionary_sync);
 }
+JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_settingsSyncRaw(JNIEnv *env, jclass, jbyteArray request) {
+    return bounded_request(env, request, kSettingsSyncRequestLimit, msime_client_settings_sync);
+}
+JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_startSettingsSyncRaw(JNIEnv *env, jclass, jbyteArray request) {
+    return bounded_request(env, request, kSettingsSyncRequestLimit, msime_client_settings_sync_start);
+}
+JNIEXPORT void JNICALL Java_app_msime_android_NativeClient_stopSettingsSync(JNIEnv *, jclass) {
+    msime_client_settings_sync_stop(0);
+}
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_doubaoDecodeFrameRaw(JNIEnv *env, jclass, jbyteArray frame) {
     if (!frame) return response(env, msime_client_doubao_decode_frame(nullptr, 0));
     jsize length = env->GetArrayLength(frame);
@@ -610,6 +621,17 @@ JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_simplifiedToTra
     jbyte *bytes = env->GetByteArrayElements(text, nullptr);
     if (!bytes) return nullptr;
     char *result = msime_client_simplified_to_traditional(
+        reinterpret_cast<const uint8_t *>(bytes), static_cast<size_t>(length));
+    env->ReleaseByteArrayElements(text, bytes, JNI_ABORT);
+    return response(env, result);
+}
+JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_traditionalToSimplifiedRaw(JNIEnv *env, jclass, jbyteArray text) {
+    if (!text) return nullptr;
+    jsize length = env->GetArrayLength(text);
+    if (length <= 0 || length > kTraditionalConversionLimit) return nullptr;
+    jbyte *bytes = env->GetByteArrayElements(text, nullptr);
+    if (!bytes) return nullptr;
+    char *result = msime_client_traditional_to_simplified(
         reinterpret_cast<const uint8_t *>(bytes), static_cast<size_t>(length));
     env->ReleaseByteArrayElements(text, bytes, JNI_ABORT);
     return response(env, result);

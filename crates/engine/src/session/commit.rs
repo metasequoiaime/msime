@@ -294,7 +294,13 @@ impl InputSession {
             } else {
                 self.reset_composition();
             }
-            self.chain.reset();
+            if cantonese_row {
+                if let Some(context_diagnostic) = self.record_prediction_word(&text, composing) {
+                    diagnostic.get_or_insert(context_diagnostic);
+                }
+            } else {
+                self.chain.reset();
+            }
             return committed(Some(text.to_string()), diagnostic);
         }
         if self.korean_rules_apply() || self.vietnamese_rules_apply() || self.tibetan_rules_apply()
@@ -369,8 +375,7 @@ impl InputSession {
             && !self.dedicated_english
             && follows_pinyin)
         {
-            // `record_personal_context` 对五笔走 `chain.reset()`，会把未关闭的累积段一起抹掉，
-            // 所以先取走，记完上下文再放回去记这次片段（见 `note_wubi_pick`）。
+            // 先拿走五笔累积段，避免记词序时清链丢掉它；下方把它放回，再续段或收尾。
             let open_wubi_run = self.chain.last_pick.take();
             self.record_context_into(&mut diagnostic, Some(&selected), false, false);
             let wubi_run_word = self

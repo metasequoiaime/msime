@@ -78,6 +78,18 @@ test("the 2in1 route to the scheme picker is spelled out", async () => {
   expect(within(page).getByText(/先从悬浮工具栏打开屏幕键盘/)).toBeTruthy();
 });
 
+test("非华为 OpenHarmony 设备的手写分组标题使用 OpenHarmony", async () => {
+  renderSettings("harmony", {
+    mobile_settings: false,
+    panel_windows: true,
+    os_name: "OpenHarmony",
+    device_type: "pc",
+  });
+  const page = await handwritingPage(false);
+  expect(within(page).getByText("OpenHarmony 键盘手写")).toBeTruthy();
+  expect(within(page).queryByText("HarmonyOS 键盘手写")).toBeNull();
+});
+
 test("a desktop host still gets the launch button", async () => {
   // The branch this adds must not take the desktop path with it: Windows and Linux do open a handwriting panel from the settings window, on the merged 屏幕键盘与手写 page.
   renderSettings("windows");

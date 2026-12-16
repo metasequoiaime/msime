@@ -9,6 +9,7 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension};
 
 use super::frequency::WubiFrequency;
 use crate::dictionary::pinyin::BUSY_TIMEOUT;
+use crate::text::is_all_han;
 use crate::types::{CandidateSource, QueryRequest, SchemeType, WordItem, WubiProfileKind};
 
 const QUERY_LIMIT: i64 = 50;
@@ -237,6 +238,17 @@ impl WubiProvider {
         true
     }
 
+    /// 按当前码表的词面索引查上屏词的后缀。同一个长词有不同编码时只保留最高权重。
+    pub(crate) fn next_words(&mut self, word: &str, limit: usize) -> Vec<(String, i64)> {
+        let table = self.profile.table();
+        let Some((_, index, _)) = REVERSE_INDEXES.iter().find(|entry| entry.0 == table) else {
+            return Vec::new();
+        };
+        self.connection()
+            .and_then(|connection| next_words(connection, table, index, word, limit).ok())
+            .unwrap_or_default()
+    }
+
     fn reverse_code_ref(&mut self, word: &str) -> Option<&str> {
         if word.is_empty() {
             return None;
@@ -408,6 +420,41 @@ fn reverse_code(
         })?
         .query_row([word], |row| row.get(0))
         .optional()
+}
+
+fn next_words(
+    connection: &Connection,
+    table: &str,
+    index: &str,
+    word: &str,
+    limit: usize,
+) -> rusqlite::Result<Vec<(String, i64)>> {
+    let mut upper = word.to_owned();
+    let Some(next) = upper
+        .pop()
+        .and_then(|last| char::from_u32(u32::from(last) + 1))
+    else {
+        return Ok(Vec::new());
+    };
+    upper.push(next);
+    // 只有带词面索引的码表才查续词，避免旧版只读词库在上屏时扫描整张表。
+    let sql = format!(
+        "SELECT value, MAX(weight) FROM {table} INDEXED BY {index}
+         WHERE value > ?1 AND value < ?2
+         GROUP BY value ORDER BY MAX(weight) DESC, value LIMIT ?3"
+    );
+    let mut statement = connection.prepare_cached(&sql)?;
+    let mut rows = statement.query((word, &upper, limit as i64))?;
+    let mut result = Vec::new();
+    while let Some(row) = rows.next()? {
+        let Ok(value) = row.get_ref(0)?.as_str() else {
+            continue;
+        };
+        if let Some(suffix) = value.strip_prefix(word).filter(|suffix| is_all_han(suffix)) {
+            result.push((suffix.to_owned(), row.get(1)?));
+        }
+    }
+    Ok(result)
 }
 
 #[cfg(test)]

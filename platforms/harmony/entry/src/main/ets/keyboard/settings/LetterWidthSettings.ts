@@ -13,10 +13,13 @@ interface PreferenceReply {
   value?: PreferenceSnapshot;
 }
 
+export type LetterWidthSettingsError = "" | "read" | "save";
+
 export interface LetterWidthSettingsState {
   mode: FourteenKeyLetterWidthMode;
+  doubleSpacePeriod: boolean;
   ready: boolean;
-  error: string;
+  error: LetterWidthSettingsError;
 }
 
 /** 原生控件每次保存都从共享快照改一个字段，用修订号保护并发修改。 */
@@ -44,34 +47,39 @@ export class LetterWidthSettings {
     return value;
   }
 
+  private state(snapshot: PreferenceSnapshot): LetterWidthSettingsState {
+    return {
+      mode: fourteenKeyLetterWidthMode(snapshot.preferences["touch_fourteen_key_letter_widths"]),
+      doubleSpacePeriod: snapshot.preferences["touch_space_double_tap_period"] === true,
+      ready: true,
+      error: "",
+    };
+  }
+
   read(): LetterWidthSettingsState {
     try {
-      const snapshot: PreferenceSnapshot = this.snapshot(this.load());
-      return {
-        mode: fourteenKeyLetterWidthMode(snapshot.preferences["touch_fourteen_key_letter_widths"]),
-        ready: true,
-        error: "",
-      };
+      return this.state(this.snapshot(this.load()));
     } catch {
-      return { mode: "equal", ready: false, error: "读取设置失败，请重试" };
+      return { mode: "equal", doubleSpacePeriod: false, ready: false, error: "read" };
     }
   }
 
   write(mode: FourteenKeyLetterWidthMode): LetterWidthSettingsState {
+    return this.update("touch_fourteen_key_letter_widths", mode);
+  }
+
+  writeDoubleSpacePeriod(enabled: boolean): LetterWidthSettingsState {
+    return this.update("touch_space_double_tap_period", enabled);
+  }
+
+  private update(field: string, value: Object): LetterWidthSettingsState {
     try {
       const snapshot: PreferenceSnapshot = this.snapshot(this.load());
-      snapshot.preferences["touch_fourteen_key_letter_widths"] = mode;
-      const saved: PreferenceSnapshot = this.snapshot(
-        this.save(snapshot.revision, JSON.stringify(snapshot)),
-      );
-      return {
-        mode: fourteenKeyLetterWidthMode(saved.preferences["touch_fourteen_key_letter_widths"]),
-        ready: true,
-        error: "",
-      };
+      snapshot.preferences[field] = value;
+      return this.state(this.snapshot(this.save(snapshot.revision, JSON.stringify(snapshot))));
     } catch {
       const current: LetterWidthSettingsState = this.read();
-      current.error = "保存失败或设置已变化，请重试";
+      current.error = "save";
       return current;
     }
   }

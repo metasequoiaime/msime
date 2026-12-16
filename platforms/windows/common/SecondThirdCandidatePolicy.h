@@ -1,6 +1,7 @@
 #pragma once
 
 #include "InputSchemeTraits.h"
+#include "ShiftCandidatePolicy.h"
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -32,6 +33,8 @@ inline std::optional<std::size_t> second_third_candidate_slot(std::uint32_t keyc
 // TIP 的候选处理器还要把数字键和二三候选键映射到当前页下标。数字键按虚拟键码识别，以保留 V 模式和非美式布局下的既有规则；二三候选键同时校验字符。
 inline std::optional<std::size_t>
 candidate_selection_slot(std::uint32_t keycode, std::uint32_t text) {
+  if (const auto shift = shift_candidate_request_slot(keycode))
+    return shift;
   if (const auto special = second_third_candidate_slot(keycode, text))
     return special;
   if (keycode >= static_cast<std::uint32_t>('1') &&

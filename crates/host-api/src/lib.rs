@@ -430,9 +430,19 @@ fn session_preferences_differ(requested: &Preferences, applied: &Preferences) ->
     requested != *applied
 }
 
+/// Android 的本机交互偏好。其他宿主即使导入这份文档也保留连续联想。
+fn prediction_once(platform: HostPlatform, preferences: &Preferences) -> bool {
+    platform == HostPlatform::Android && preferences.next_word_prediction_once
+}
+
 /// 上屏后联想只在接好了显示和按键的宿主上交给 Engine（`HostPlatform::shows_next_word_prediction`）：别的宿主收到联想会把它当成组字，数字、空格或回车可能把用户没选的词上屏。偏好随同步到达这些宿主时一律按关。
 fn next_word_prediction_applies(preferences: &Preferences) -> bool {
     ffi::host::compiled_platform().shows_next_word_prediction() && preferences.next_word_prediction
+}
+
+/// 只有 Android 提供空格选联想词开关，其他宿主即使读到同一文档也保持原行为。
+fn prediction_space_selects(platform: HostPlatform, preferences: &Preferences) -> bool {
+    platform != HostPlatform::Android || preferences.next_word_prediction_space_selects
 }
 
 /// 粤拼候选的输出转换：用户在粤拼下选了简体（`cantonese_simplified_output`）时交给 Engine 繁转简，转换和去重都在 Engine 里做完，视图的 `script_conversion` 对粤拼仍为 false，宿主不再转换。
@@ -920,6 +930,7 @@ impl HostSession {
         options.shuangpin_preedit_separated = preferences.shuangpin_preedit_separated;
         options.force_cantonese_shuangpin = force_cantonese_shuangpin(scheme, &preferences);
         options.cantonese_output_conversion = cantonese_output_conversion(&preferences);
+        options.cantonese_reading = preferences.cantonese_reading;
         options.single_character_only = preferences.single_character_only;
         options.caret_edit_suffix = caret_edit_suffix_applies(&preferences);
         options.learning = preferences.learning && !self.read_only_state;
@@ -1019,6 +1030,10 @@ impl HostSession {
         // 先构建并校验，失败时原会话仍然可用。
         let mut engine = Session::new(&options).map_err(|e| e.to_string())?;
         engine.set_prediction_allowed(!self.statistics_private);
+        engine.set_prediction_once(prediction_once(
+            ffi::host::compiled_platform(),
+            &preferences,
+        ));
         // 云候选席位不是 EngineOptions；新引擎默认关闭，每次重建都要恢复当前偏好。
         engine.set_cloud_candidates_enabled(preferences.cloud_candidates);
         engine.set_english_online_candidates_enabled(preferences.english_online_candidates);
@@ -1053,7 +1068,7 @@ impl HostSession {
             || preferences.nine_key_shuangpin_custom_profile
                 != self.applied.nine_key_shuangpin_custom_profile;
         let scheme = SchemeType::from_u8(options.scheme);
-        // 全拼、注音支持九键，双拼还支持派生的 14 键，五笔支持 14 键；具体组合由 `Runtime::set_key_grid` 校验。
+        // 全拼、注音和粤拼支持九键，双拼还支持派生的 14 键，五笔支持 14 键；具体组合由 `Runtime::set_key_grid` 校验。
         let grid_scheme = scheme.is_some_and(|value| {
             value.nine_key() || matches!(value, SchemeType::Shuangpin | SchemeType::Wubi)
         });
@@ -1482,6 +1497,11 @@ impl HostSession {
             requested_preferences.traditional_chinese_output,
             requested_preferences.traditional_chinese_variant,
         );
+        // 显示联想期间会话重建会推迟，次数开关要在选择下一条之前就生效。
+        self.runtime.set_prediction_once(prediction_once(
+            ffi::host::compiled_platform(),
+            &requested_preferences,
+        ));
         self.set_ai_provider_cache(&requested_preferences);
         self.runtime
             .set_english_online_candidates_enabled(requested_preferences.english_online_candidates)
@@ -1503,6 +1523,11 @@ impl HostSession {
         // 左右键的候选回退（`navigation.left_right`）同样是宿主状态：改完立刻生效，左右键不必等 Engine 重建。
         self.runtime
             .set_left_right_navigation(requested_preferences.navigation.left_right);
+        self.runtime
+            .set_prediction_space_selects(prediction_space_selects(
+                ffi::host::compiled_platform(),
+                &requested_preferences,
+            ));
         self.runtime
             .set_vertical_candidates(host_vertical_candidates(
                 requested_preferences.candidate_layout,
@@ -2668,6 +2693,7 @@ impl HostOptions {
             shuangpin_preedit_separated: self.preferences.shuangpin_preedit_separated,
             force_cantonese_shuangpin: force_cantonese_shuangpin(scheme, &self.preferences),
             cantonese_output_conversion: cantonese_output_conversion(&self.preferences),
+            cantonese_reading: self.preferences.cantonese_reading,
             single_character_only: self.preferences.single_character_only,
             caret_edit_suffix: caret_edit_suffix_applies(&self.preferences),
             learning: self.preferences.learning,
@@ -3675,7 +3701,7 @@ fn reject_symlinked_options_parent(path: &Path) -> std::io::Result<()> {
 ///
 /// A package upgrade replaces the resource bundle in place but leaves each user's options pointing at working dictionaries copied from the previous bundle, so the new dictionary never reaches the Engine and the user-dictionary replay the Windows installer runs after an upgrade never happens. When the recorded dictionaries directory is not the generation the installed lock describes, this prepares that generation (the Engine copies the new dictionaries and replays the user journal into them) and rewrites only `resources` and `dictionaries`, keeping every other key a setup or the settings app wrote. A current file is only read.
 ///
-/// Returns whether the file was rewritten. Run it before the caller's own sessions exist. The previous generation is never modified, so a host still using it keeps working until it restarts. A symlink, or a document whose paths do not follow the layout `prepare_host_configuration` produces, is left alone rather than guessed at. When the recorded resources do not match the compiled lock the error is [`DictionaryOutdated`] and the file is left as it was.
+/// 返回配置文件是否改写，在调用方建会话前执行。Android 会在配置发布且所记代次就绪后，回收未受保留规则保护、也没有租约占用的旧工作词库。符号链接和不符合 `prepare_host_configuration` 布局的配置原样保留。配置所记的资源与编译时内嵌的词库锁不匹配时，返回 [`DictionaryOutdated`]，保留原配置。
 pub fn refresh_host_options(path: &std::path::Path) -> Result<bool, Box<dyn std::error::Error>> {
     refresh_options_file(path, false, None)
 }
@@ -3789,11 +3815,16 @@ fn refresh_options_file(
             return Err(error);
         }
     };
-    let Some(refreshed) = languages.or(prepared) else {
-        return Ok(false);
-    };
-    replace_options_file(&directory, name, &metadata, &refreshed)?;
-    Ok(true)
+    let refreshed = languages.or(prepared);
+    if let Some(refreshed) = &refreshed {
+        replace_options_file(&directory, name, &metadata, refreshed)?;
+    }
+    #[cfg(target_os = "android")]
+    dictionary_updates::reclaim_after_android_refresh(
+        refreshed.as_ref().unwrap_or(&document),
+        &baseline,
+    );
+    Ok(refreshed.is_some())
 }
 
 /// 用已打开的父目录句柄原子替换配置文件，保留原有权限。
@@ -4581,6 +4612,17 @@ fn layout_key_grid_for(
         }
         (TouchKeyboardLayout::NineKeyShuangpin, Some(SchemeType::Quanpin)) => {
             Some(nine_key_shuangpin_grid(preferences).0)
+        }
+        (TouchKeyboardLayout::NineKey, Some(SchemeType::Cantonese))
+            if platform == HostPlatform::Android =>
+        {
+            let schemes = &preferences.touch_keyboard_schemes;
+            let enabled = schemes.selected == Some(TouchKeyboardScheme::CantoneseNineKey)
+                || (schemes.selected.is_none()
+                    && schemes
+                        .enabled
+                        .contains(&TouchKeyboardScheme::CantoneseNineKey));
+            enabled.then_some(KeyGrid::NineKey)
         }
         (TouchKeyboardLayout::NineKey, Some(SchemeType::Zhuyin)) => {
             let schemes = &preferences.touch_keyboard_schemes;

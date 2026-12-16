@@ -2,7 +2,9 @@
  * 按键区按下即振动（#10757）：按下留令牌、上屏路径消耗、抬手后撤回，以及多指、快速连点和没有上屏的按下。规则与 Android `KeyPressFeedbackPolicySmoke` 相同，这里钉住鸿蒙这一份。
  */
 import { KeyPressFeedback } from "../entry/src/main/ets/keyboard/input/KeyPressFeedback";
+import { KeyboardScheme } from "../entry/src/main/ets/keyboard/KeyboardScheme";
 import { EighteenKeySwipePolicy } from "../entry/src/main/ets/keyboard/input/EighteenKeySwipePolicy";
+import { GlideTypingPolicy } from "../entry/src/main/ets/keyboard/input/GlideTypingPolicy";
 import { GridKeyTouchController } from "../entry/src/main/ets/keyboard/input/GridKeyTouchController";
 import { GridLetterHintTable } from "../entry/src/main/ets/keyboard/input/GridLetterHintTable";
 import { SwipeSymbolsDirection } from "../entry/src/main/ets/keyboard/input/SwipeHintPolicy";
@@ -190,6 +192,7 @@ function adapter() {
     "NineKeyLayout",
     "KeyIdPolicy",
     "GlideTypingPolicy",
+    "KeyboardScheme",
     "GridKeyTouchController",
     "GridLetterHintTable",
     "EighteenKeySwipePolicy",
@@ -204,6 +207,7 @@ function adapter() {
         "typeEighteenKeyLetter",
         "commaSwipeTouch",
         "letterHintTouch",
+        "glideArmed",
         "glideUp",
       ])} };`,
     ) + "return View;",
@@ -219,7 +223,8 @@ function adapter() {
       eighteenKey: (): string => "synthetic-key",
       fourteenKey: (): string => "synthetic-key",
     },
-    { request: (): string => "synthetic-glide" },
+    { armed: GlideTypingPolicy.armed, request: (): string => "synthetic-glide" },
+    KeyboardScheme,
     GridKeyTouchController,
     GridLetterHintTable,
     EighteenKeySwipePolicy,
@@ -306,10 +311,17 @@ group("其他子控件松手上屏也绑定自己的按压", () => {
     f.view.typeLetterHint = (): void => f.session.keyFeedback();
     f.view.glideActive = gesture === "glide";
     f.view.glideFinger = 20;
+    f.view.engineScheme = 0;
+    f.view.glideDownScheme = 0;
+    f.view.glideArmed = (): boolean => true;
+    f.view.glideSemicolon = (): null => null;
     f.view.changedTouch = (): { id: number } => ({ id: 20 });
     f.view.addGlidePoint = (): void => {};
     f.view.glideReset = (): void => {};
-    f.session.glide = (): void => f.session.keyFeedback();
+    f.session.glide = (): void => {
+      commits += 1;
+      f.session.keyFeedback();
+    };
     f.view.keyPressTouch(f.event(touchTypes.Down, 10));
     // 子控件的触摸先于冒泡到按键区容器的 `keyPressTouch`。
     if (grid) f.view.gridKeyTouch(gridKey, true, gridEvent(touchTypes.Down, 100, 100));
@@ -325,10 +337,45 @@ group("其他子控件松手上屏也绑定自己的按压", () => {
     // ArkUI 在抬手之后才送点击；点按的整组由这次点击上屏。
     if (grid) f.view.gridKeys.click(gridKey, true, ...gridEnd[gesture]);
     while (f.timers.length > 0) f.timers.shift()!();
-    if (grid) check(commits === 1, `${gesture} 只上屏一次：${commits}`);
+    if (grid || gesture === "glide") check(commits === 1, `${gesture} 只上屏一次：${commits}`);
     f.view.keyPressTouch(f.event(touchTypes.Up, 10));
     f.session.keyFeedback();
     check(f.vibrations() === 2, `${gesture} 松手不重复振动，也不偷另一根手指的令牌`);
+  }
+});
+
+group("视图只在粤语双拼的字母面启用粤语滑行", () => {
+  const { session, view } = adapter();
+  session.composes = (): boolean => true;
+  view.feedback = { glideTyping: true };
+  view.english = false;
+  view.localMode = "none";
+  view.qwertyLettersShowing = (): boolean => true;
+  view.scheme = KeyboardScheme.CANTONESE_SHUANGPIN;
+  view.engineScheme = GlideTypingPolicy.CANTONESE_SCHEME;
+  check(view.glideArmed(), "粤语双拼可以滑行");
+  view.scheme = KeyboardScheme.CANTONESE;
+  check(!view.glideArmed(), "普通粤拼不接管点按");
+  view.scheme = KeyboardScheme.CANTONESE_SHUANGPIN;
+  view.engineScheme = GlideTypingPolicy.QUANPIN_SCHEME;
+  check(!view.glideArmed(), "会话还没有切到粤语时不接管");
+});
+
+group("按下和抬手之间离开滑行键面会丢弃旧轨迹", () => {
+  for (const change of ["换会话", "离开字母面"]) {
+    const f = adapter();
+    f.view.glideActive = true;
+    f.view.glideFinger = 20;
+    f.view.glideDownScheme = 5;
+    f.view.engineScheme = change === "换会话" ? 0 : 5;
+    f.view.glideArmed = (): boolean => change === "换会话";
+    f.view.changedTouch = (): { id: number } => ({ id: 20 });
+    f.view.addGlidePoint = (): void => {};
+    let reset = false;
+    f.view.glideReset = (): void => { reset = true; };
+    f.session.glide = (): void => { throw new Error(`${change}后不应发送旧轨迹`); };
+    f.view.glideUp(f.event(touchTypes.Up, 20));
+    check(reset, `${change}后抬手应清除旧轨迹`);
   }
 });
 

@@ -21,6 +21,8 @@ public final class FourteenKeyDeviceSmoke extends DeviceSmoke {
     private boolean eighteenShuangpin;
     private boolean gridSymbols;
     private boolean gridMetrics;
+    private boolean directHelpcode;
+    private boolean oneHandCandidates;
 
     @Override public void onCreate(android.os.Bundle arguments) {
         shuangpinOnly = arguments != null && "true".equals(arguments.getString("shuangpin_only"));
@@ -29,6 +31,8 @@ public final class FourteenKeyDeviceSmoke extends DeviceSmoke {
         eighteenShuangpin = arguments != null && "true".equals(arguments.getString("eighteen_shuangpin"));
         gridSymbols = arguments != null && "true".equals(arguments.getString("grid_symbols"));
         gridMetrics = arguments != null && "true".equals(arguments.getString("grid_metrics"));
+        directHelpcode = arguments != null && "true".equals(arguments.getString("direct_helpcode"));
+        oneHandCandidates = arguments != null && "true".equals(arguments.getString("one_hand_candidates"));
         super.onCreate(arguments);
     }
 
@@ -36,6 +40,8 @@ public final class FourteenKeyDeviceSmoke extends DeviceSmoke {
     private static final String PANEL = "九键候选面板";
 
     @Override protected String successDescription() {
+        if (directHelpcode) return "14/18 键双拼锁音、直接辅码、斜杠结束和合成编辑器上屏";
+        if (oneHandCandidates) return "单手候选栏、展开面板换边、点选与退出";
         if (gridMetrics) return "九键、26 键与 14/18 键的读音行分组，纠错候选画 *、编码提示加高候选行，14/18 键字母同字号且居中";
         if (gridSymbols) return "14/18 键角标符号的滑动、选项、组字中点按与设置";
         if (eighteenShuangpin) return "十八键双拼设置、组码、消歧、分号、自定义表、布局回落与几何";
@@ -46,8 +52,12 @@ public final class FourteenKeyDeviceSmoke extends DeviceSmoke {
     }
 
     @Override protected void runChecks() throws Exception {
-        if (gridMetrics) {
-            GridKeyMetricsDeviceChecks.run(this);
+        if (directHelpcode) {
+            FourteenKeyShuangpinDeviceChecks.runDirectHelpcode(this);
+            return;
+        }
+        if (gridMetrics || oneHandCandidates) {
+            GridKeyMetricsDeviceChecks.run(this, oneHandCandidates);
             return;
         }
         if (gridSymbols) {

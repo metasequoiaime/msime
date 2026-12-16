@@ -48,7 +48,7 @@ public final class InitialKeyboardRowDeviceSmoke extends DeviceSmoke {
                             AccessibilityNodeInfo rootNode = window.getRoot();
                             if (find(rootNode, key("ABC")) == null) continue;
                             observedNineKey.set(true);
-                            if (find(rootNode, described("按键 。")) != null || find(rootNode, described("按键 .")) != null)
+                            if (find(rootNode, describedPrefix("按键 。")) != null || find(rootNode, described("按键 .")) != null)
                                 mismatched.set(true);
                         }
                         SystemClock.sleep(20);

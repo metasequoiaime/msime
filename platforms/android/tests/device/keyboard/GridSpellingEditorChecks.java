@@ -44,8 +44,8 @@ final class GridSpellingEditorChecks {
         assertImeWindowStable(s, keyboardBefore, 600);
     }
 
-    /** 14/18 键放大拼写只显示覆盖层，不应让输入法窗口消失或改变边界。 */
-    private static Rect settledImeBounds(DeviceSmoke s) {
+    /** 放大拼写和展开候选都是覆盖层，不应让输入法窗口消失或改变边界。 */
+    static Rect settledImeBounds(DeviceSmoke s) {
         Rect previous = null;
         int stable = 0;
         long deadline = SystemClock.uptimeMillis() + 5000;
@@ -62,14 +62,13 @@ final class GridSpellingEditorChecks {
         throw new AssertionError("Input method window bounds did not settle");
     }
 
-    private static void assertImeWindowStable(DeviceSmoke s, Rect expected, long durationMillis) {
+    static void assertImeWindowStable(DeviceSmoke s, Rect expected, long durationMillis) {
         long deadline = SystemClock.uptimeMillis() + durationMillis;
         while (SystemClock.uptimeMillis() < deadline) {
             Rect current = imeBounds(s);
-            if (current == null) throw new AssertionError("Input method window disappeared while editing grid spelling");
+            if (current == null) throw new AssertionError("输入法窗口短暂消失：" + s.stage);
             if (!expected.equals(current)) {
-                throw new AssertionError("Input method window moved while editing grid spelling: expected "
-                    + expected + ", got " + current);
+                throw new AssertionError("输入法窗口变化：" + s.stage + " " + expected + " → " + current);
             }
             SystemClock.sleep(40);
         }

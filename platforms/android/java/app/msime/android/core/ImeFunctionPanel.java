@@ -256,8 +256,7 @@ final class ImeFunctionPanel {
                     s.imePanels.showClipboardHistory();
                     s.render();
                 }, null),
-                FunctionPanelView.State.NONE, CloudClipboardPanelPolicy.panelAvailable(
-                    s.clipboardHistoryEnabled, s.imePanels.cloudClipboardAllowed()));
+                FunctionPanelView.State.NONE, s.imePanels.clipboardEntryAvailable());
             case TEXT_EDIT -> add(entries, states, enabled,
                 icon(item, KeyboardIconPaths.Icon.TEXT_EDIT, () -> {
                     s.closeMoreTools();
@@ -493,6 +492,7 @@ final class ImeFunctionPanel {
             s.localInputToolsOpen = false;
             s.aiAssistChooserOpen = false;
             s.deviceInfoOpen = false;
+            if (s.localInputShortcutButton != null) ViewPolicy.setSelected(s.localInputShortcutButton, false);
             renderMoreTools();
         }));
         header.addView(back, LayoutPolicy.linearParamsPx(s.pixels(44), s.pixels(44)));

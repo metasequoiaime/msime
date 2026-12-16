@@ -14,6 +14,8 @@ public final class SplitKeyboardPolicySmoke {
         portraitOverride();
         configurableBounds();
         explicitGapOnWideScreens();
+        numberPadGap();
+        numberPadGeometryAlignment();
         whichLayoutsSplit();
         gapWidth();
         responsiveGapWidth();
@@ -50,12 +52,12 @@ public final class SplitKeyboardPolicySmoke {
         check(!SplitKeyboardPolicy.active(true, 479, true, false, 480), "below threshold stays whole");
         check(SplitKeyboardPolicy.active(true, 1000, true, false, 1200), "threshold clamps to maximum");
         check(SplitKeyboardPolicy.gapFraction(0, 10) == 0.10f, "minimum configured gap");
-        check(SplitKeyboardPolicy.gapFraction(0, 50) == 0.40f, "maximum configured gap");
+        check(SplitKeyboardPolicy.gapFraction(0, 50) == 0.40f, "未知宽度下先沿用原上限");
         close(SplitKeyboardPolicy.gapWeight(10f, 0f, 0, 10), 10f / 9f, "configured ten percent gap");
         check(SplitKeyboardPolicy.gapFraction(1200, 10, false) >= 0.399f, "untouched wide screen keeps key area usable");
     }
 
-    /** #11812：设置页设过的空隙在任何窗口宽度上都按用户选的画；没设过时宽窗口沿用 720 dp 键区上限。 */
+    /** #11812：原范围的显式空隙按用户选的画；没设过时宽窗口沿用 720 dp 键区上限。 */
     private static void explicitGapOnWideScreens() {
         for (int width : new int[] {960, 1200, 1600, 2400}) {
             for (int percent : new int[] {10, 25, 40}) {
@@ -67,7 +69,156 @@ public final class SplitKeyboardPolicySmoke {
             close(SplitKeyboardPolicy.gapFraction(width, 25, false),
                 Math.max(.25f, 1f - 720f / width), "untouched window keeps the key area usable at " + width + " dp");
         }
+        for (int percent : new int[] {45, 50, 55, 60}) {
+            float chosen = percent / 100f;
+            close(SplitKeyboardPolicy.gapFraction(1200, percent, true), chosen, "宽屏新档位");
+            close(SplitKeyboardPolicy.gapFraction(600, percent, true), .40f, "窄屏沿用旧上限");
+            float gap = SplitKeyboardPolicy.gapWeight(10f, 0f, 1200, percent, true);
+            close(gap / (10f + gap), chosen, "按键行宽度换算新档位");
+        }
+        close(SplitKeyboardPolicy.gapFraction(800, 60, true), .475f, "800 dp 窗口保留 420 dp 键区");
+        close(SplitKeyboardPolicy.gapFraction(1050, 60, true), .60f, "60% 空隙的最小窗口");
+        close(SplitKeyboardPolicy.gapFraction(1400, 90, true), .60f, "越界值按 60% 封顶");
         close(SplitKeyboardPolicy.gapFraction(-1, 10, true), .10f, "explicit gap with unknown width");
+    }
+
+    /** #12264：数字九宫格左侧符号栏与右侧数字区共享分离中缝，并按 35% : 65% 分配键区且尊重 tallReturn 外框份额。 */
+    private static void numberPadGap() {
+        float gap = SplitKeyboardPolicy.numberPadGapWeight(
+            NineKeyLayout.SIDE_COLUMN_WEIGHT, NineKeyLayout.GRID_WEIGHT, 800, 25, false);
+        float total = 2f * NineKeyLayout.SIDE_COLUMN_WEIGHT + NineKeyLayout.GRID_WEIGHT;
+        close(gap / (total + gap), SplitKeyboardPolicy.GAP_FRACTION,
+            "number-pad gap uses the configured split fraction");
+        check(gap > 0f, "number-pad gap keeps the numeric area separate");
+        float explicit = SplitKeyboardPolicy.numberPadGapWeight(
+            NineKeyLayout.SIDE_COLUMN_WEIGHT, NineKeyLayout.GRID_WEIGHT, 1600, 10, true);
+        close(explicit / (total + explicit), .10f,
+            "number-pad gap honors an explicit wide-screen setting");
+
+        // 标准外框与右侧大回车外框（含笔画外框比例）都按各自列权重和 35% : 65% 分配左右键区。
+        for (int layout : new int[] {KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT, KeyboardLayout.STROKE_LAYOUT}) {
+            float side = KeyboardActionRow.tallReturnSideWeight(layout);
+            float grid = KeyboardActionRow.tallReturnGridWeight(layout);
+            for (int width : new int[] {600, 800, 960, 1280, 1600}) {
+                for (boolean explicitGap : new boolean[] {false, true}) {
+                    for (int percent : new int[] {10, 25, 40}) {
+                        SplitKeyboardPolicy.NumberPadSplit split = SplitKeyboardPolicy.numberPadSplit(
+                            side, grid, width, percent, explicitGap);
+                        float expectedGap = SplitKeyboardPolicy.gapFraction(width, percent, explicitGap);
+                        float keyTotal = split.leftWeight() + split.gridWeight() + split.actionsWeight();
+                        close(split.gapWeight() / split.totalWeight(), expectedGap,
+                            "tallReturn/frame gap fraction at layout=" + layout + " width=" + width);
+                        close(split.leftWeight() / keyTotal, SplitKeyboardPolicy.NUMBER_PAD_LEFT_SHARE,
+                            "left cluster share at layout=" + layout + " width=" + width);
+                        close((split.gridWeight() + split.actionsWeight()) / keyTotal,
+                            1f - SplitKeyboardPolicy.NUMBER_PAD_LEFT_SHARE,
+                            "right cluster share at layout=" + layout + " width=" + width);
+                        close(split.gridWeight() / split.actionsWeight(), grid / side,
+                            "right grid/actions internal ratio preserved at layout=" + layout);
+                    }
+                }
+            }
+        }
+        // 默认 25% 中缝时，中缝跨过屏幕中线，右侧数字区完整落在右半屏内，避免右手拇指跨中线够 1/4/7。
+        SplitKeyboardPolicy.NumberPadSplit standard = SplitKeyboardPolicy.numberPadSplit(
+            NineKeyLayout.SIDE_COLUMN_WEIGHT, NineKeyLayout.GRID_WEIGHT, 960, 25, false);
+        float leftFraction = standard.leftWeight() / standard.totalWeight();
+        float rightStart = (standard.leftWeight() + standard.gapWeight()) / standard.totalWeight();
+        check(leftFraction < .5f && rightStart > .5f, "default split gap straddles the screen center");
+        check(1f - rightStart < .5f, "right number cluster stays within the right half of the screen");
+        // 非法或零权重输入安全返回 0。
+        SplitKeyboardPolicy.NumberPadSplit zero = SplitKeyboardPolicy.numberPadSplit(0f, 0f, 960, 25, false);
+        check(zero.totalWeight() == 0f, "zero-weight frame produces zero split");
+        SplitKeyboardPolicy.NumberPadActionRowSplit empty = SplitKeyboardPolicy.numberPadActionRowSplit(
+            List.of(), 960, 25, false);
+        check(empty.keyWeights().length == 0 && empty.gapWeight() == 0f, "empty bottom row produces empty split");
+    }
+
+    /** #12264：分离式数字键盘前三行与底行中缝逐像素对齐，且 0 在所有空格位置和底行偏好下都留在右侧 1–9 下方。 */
+    private static void numberPadGeometryAlignment() {
+        int[] layouts = {KeyboardLayout.STANDARD_TOUCH_LAYOUT, KeyboardLayout.KOREAN_LAYOUT};
+        TouchKeyStyle.NumberPadSpace[] spaces = {
+            TouchKeyStyle.NumberPadSpace.RIGHT_COLUMN,
+            TouchKeyStyle.NumberPadSpace.AFTER_ZERO,
+            TouchKeyStyle.NumberPadSpace.BEFORE_ZERO
+        };
+        int[] widths = {600, 780, 960, 1280, 1600};
+        int[] pixelWidths = {1200, 1600, 1920, 2558};
+        for (int layout : layouts) {
+            for (TouchKeyStyle.NumberPadSpace spaceMode : spaces) {
+                for (boolean globe : new boolean[] {false, true}) {
+                    for (boolean swap : new boolean[] {false, true}) {
+                        for (boolean symbolFirst : new boolean[] {false, true}) {
+                            for (boolean languageLeft : new boolean[] {false, true}) {
+                                List<KeyboardActionRow.DesignEntry> entries = KeyboardActionRow.numberPadEntries(
+                                    layout, globe, swap, TouchKeyStyle.Row.STANDARD, symbolFirst, spaceMode, languageLeft);
+                                int zeroIndex = -1;
+                                int spaceIndex = -1;
+                                for (int index = 0; index < entries.size(); index++) {
+                                    KeyboardActionRow.DesignSlot slot = entries.get(index).slot();
+                                    if (slot == KeyboardActionRow.DesignSlot.ZERO) zeroIndex = index;
+                                    if (slot == KeyboardActionRow.DesignSlot.SPACE) spaceIndex = index;
+                                }
+                                check(zeroIndex > 0, "number pad bottom row always carries 0 after left controls");
+                                for (int width : widths) {
+                                    for (boolean explicitGap : new boolean[] {false, true}) {
+                                        for (int percent : new int[] {10, 25, 40}) {
+                                            SplitKeyboardPolicy.NumberPadSplit top = SplitKeyboardPolicy.numberPadSplit(
+                                                NineKeyLayout.SIDE_COLUMN_WEIGHT, NineKeyLayout.GRID_WEIGHT,
+                                                width, percent, explicitGap);
+                                            SplitKeyboardPolicy.NumberPadActionRowSplit bottom =
+                                                SplitKeyboardPolicy.numberPadActionRowSplit(entries, width, percent, explicitGap);
+                                            int cut = bottom.cutIndex();
+                                            check(cut > 0 && cut <= zeroIndex,
+                                                "0 stays on the right side of the split gap");
+                                            if (spaceIndex >= 0) {
+                                                check(cut <= spaceIndex,
+                                                    "bottom-row space stays on the right side with 0");
+                                            }
+                                            for (int pixelWidth : pixelWidths) {
+                                                int[] topEdges = KeyCellEdges.edges(top.rowSpans(), pixelWidth);
+                                                int[] bottomEdges = KeyCellEdges.edges(bottom.rowSpans(), pixelWidth);
+                                                int topGapLeft = topEdges[1];
+                                                int topGapRight = topEdges[2];
+                                                int bottomGapLeft = bottomEdges[cut];
+                                                int bottomGapRight = bottomEdges[cut + 1];
+                                                check(topGapLeft == bottomGapLeft && topGapRight == bottomGapRight,
+                                                    "top and bottom gaps align to the exact pixel (" + topGapLeft + ".." + topGapRight
+                                                        + " vs " + bottomGapLeft + ".." + bottomGapRight + ") at width=" + width
+                                                        + " px=" + pixelWidth + " space=" + spaceMode);
+                                                // 0 在插入中缝后的下标是 zeroIndex + 1，应完整落在上方 1–9 网格 [topEdges[2], topEdges[3]] 内。
+                                                int zeroLeft = bottomEdges[zeroIndex + 1];
+                                                int zeroRight = bottomEdges[zeroIndex + 2];
+                                                check(zeroLeft >= topEdges[2] && zeroRight <= topEdges[3],
+                                                    "0 (" + zeroLeft + ".." + zeroRight + ") stays aligned under 1-9 ("
+                                                        + topEdges[2] + ".." + topEdges[3] + ") at space=" + spaceMode
+                                                        + " languageLeft=" + languageLeft + " swap=" + swap);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        // 右侧大回车外框下 0 位于中列（九宫格正下方），与上方 1–9 共用同一列 [topEdges[2], topEdges[3]]，自然落在中缝右侧。
+        for (int layout : new int[] {KeyboardLayout.QUANPIN_NINE_KEY_LAYOUT, KeyboardLayout.STROKE_LAYOUT}) {
+            SplitKeyboardPolicy.NumberPadSplit tall = SplitKeyboardPolicy.numberPadSplit(
+                KeyboardActionRow.tallReturnSideWeight(layout), KeyboardActionRow.tallReturnGridWeight(layout),
+                960, 25, false);
+            int[] edges = KeyCellEdges.edges(tall.rowSpans(), 1920);
+            check(edges[1] > 0 && edges[2] > edges[1] && edges[3] > edges[2] && edges[4] == 1920,
+                "tallReturn split columns span the full width cleanly for layout=" + layout);
+            List<KeyboardActionRow.DesignEntry> middleRow = KeyboardActionRow.tallReturnEntries(
+                KeyboardActionRow.tallReturnGridShare(layout), false, false, true, false);
+            boolean hasZero = false;
+            for (KeyboardActionRow.DesignEntry entry : middleRow) {
+                if (entry.slot() == KeyboardActionRow.DesignSlot.ZERO) hasZero = true;
+            }
+            check(hasZero, "tallReturn middle column keeps 0 directly under 1-9 on the right of the gap");
+        }
     }
 
     private static void whichLayoutsSplit() {
