@@ -72,6 +72,8 @@ export class VoiceProviderCatalog {
         return "https://api.mistral.ai/v1/audio/transcriptions";
       case "bailian":
         return "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions";
+      case "gemini":
+        return "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
       case "zhipu":
         return "https://open.bigmodel.cn/api/paas/v4/audio/transcriptions";
       case "minimax":
@@ -97,6 +99,8 @@ export class VoiceProviderCatalog {
         return "voxtral-mini-latest";
       case "bailian":
         return "qwen3-asr-flash";
+      case "gemini":
+        return "gemini-4-hydrogen";
       case "zhipu":
         return "glm-asr";
       case "minimax":
@@ -122,6 +126,8 @@ export class VoiceProviderCatalog {
         return "multipart";
       case "bailian":
         return "chat_audio";
+      case "gemini":
+        return "chat_audio_wav";
       case "zhipu":
         return "multipart";
       case "minimax":

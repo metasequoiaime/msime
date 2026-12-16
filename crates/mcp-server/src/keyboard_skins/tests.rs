@@ -400,6 +400,7 @@ fn a_design_is_published_as_the_phone_document() {
             photo_shade: Some(0.3),
             photo_position: Some(0.5),
             ios_native_background: None,
+            ios_layout: None,
         }
     );
     // 令牌不出现在结果里。

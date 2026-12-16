@@ -919,6 +919,7 @@ fn parse(text: &str) -> Result<Vec<AiSkinPlan>, AiSkinError> {
             photo_shade: None,
             photo_position: None,
             ios_native_background: None,
+            ios_layout: None,
         };
         if contrast(design.key_foreground, design.key_background) < 4.5 {
             design.key_foreground = readable_text(design.key_background);

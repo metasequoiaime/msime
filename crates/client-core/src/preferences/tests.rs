@@ -1020,6 +1020,24 @@ fn nine_key_swipe_digits_wire_strings_are_pinned_and_unknown_strings_read_as_off
 }
 
 #[test]
+fn eighteen_key_swipe_options_preserve_legacy_behavior_until_disabled() {
+    let key = "touch_eighteen_key_swipe_options";
+    let mut legacy = serde_json::to_value(Preferences::default()).unwrap();
+    assert!(legacy.get(key).is_none());
+    let mut preferences = serde_json::from_value::<Preferences>(legacy.clone()).unwrap();
+    assert!(preferences.touch_eighteen_key_swipe_options);
+    preferences.touch_eighteen_key_swipe_options = false;
+    let stored = serde_json::to_value(&preferences).unwrap();
+    assert_eq!(stored[key], false);
+    assert_eq!(
+        serde_json::from_value::<Preferences>(stored).unwrap(),
+        preferences
+    );
+    legacy[key] = "false".into();
+    assert!(serde_json::from_value::<Preferences>(legacy).is_err());
+}
+
+#[test]
 fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
     let defaults = Preferences::default();
     assert_eq!(defaults.touch_nine_key_flick_threshold, 24);
@@ -1027,7 +1045,7 @@ fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
         .unwrap()
         .get("touch_nine_key_flick_threshold")
         .is_none());
-    for value in [14, 26, 48] {
+    for value in [14, 26, 48, 64] {
         let configured = Preferences {
             touch_nine_key_flick_threshold: value,
             ..Preferences::default()
@@ -1039,7 +1057,7 @@ fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
         );
         assert!(configured.validate().is_ok());
     }
-    for value in [13, 15, 49] {
+    for value in [13, 15, 65] {
         let configured = Preferences {
             touch_nine_key_flick_threshold: value,
             ..Preferences::default()
@@ -4722,6 +4740,7 @@ fn custom_theme_round_trips_every_part() {
         keyboard: Some(TouchKeyboardSkinDesign {
             background: 0x123456,
             ios_native_background: Some(true),
+            ios_layout: None,
             photo: Some("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=".into()),
             ..TouchKeyboardSkinDesign::default()
         }),
@@ -4834,6 +4853,7 @@ fn custom_theme_keyboard_matches_apple_fields_and_bounds() {
         photo_shade: Some(0.8),
         photo_position: Some(1.0),
         ios_native_background: None,
+        ios_layout: None,
     };
     let preferences = Preferences {
         global_theme: crate::theme::GlobalTheme::Custom,
@@ -5866,9 +5886,10 @@ fn cantonese_zhuyin_and_vietnamese_touch_schemes_are_appended_and_opt_in() {
             TouchKeyboardScheme::Jiajia,
             TouchKeyboardScheme::Ziguang,
             TouchKeyboardScheme::Guobiao,
+            TouchKeyboardScheme::CantoneseNineKey,
         ]
     );
-    assert_eq!(TouchKeyboardScheme::ALL.len(), 26);
+    assert_eq!(TouchKeyboardScheme::ALL.len(), 27);
     // 全拼 14 键和九键双拼也不在以前的默认列表里，没存列表的旧文档不会凭空多出它们。
     for scheme in [
         TouchKeyboardScheme::FourteenKey,
@@ -5878,6 +5899,7 @@ fn cantonese_zhuyin_and_vietnamese_touch_schemes_are_appended_and_opt_in() {
     }
     for (scheme, id) in [
         (TouchKeyboardScheme::Cantonese, "cantonese"),
+        (TouchKeyboardScheme::CantoneseNineKey, "cantonese_nine_key"),
         (
             TouchKeyboardScheme::CantoneseShuangpin,
             "cantonese_shuangpin",
@@ -9474,6 +9496,23 @@ fn android_portrait_split_defaults_and_validates_without_changing_legacy_documen
         document["touch_keyboard_split_portrait"] = invalid;
         assert!(serde_json::from_value::<Preferences>(document.clone()).is_err());
     }
+}
+
+#[test]
+fn ios_split_letter_duplicates_default_off_and_validate_as_a_boolean() {
+    let key = "touch_keyboard_split_letter_duplicates";
+    let mut document = serde_json::to_value(Preferences::default()).unwrap();
+    assert!(document.get(key).is_none());
+    let legacy: Preferences = serde_json::from_value(document.clone()).unwrap();
+    assert!(!legacy.touch_keyboard_split_letter_duplicates);
+
+    document[key] = true.into();
+    let enabled: Preferences = serde_json::from_value(document.clone()).unwrap();
+    assert!(enabled.touch_keyboard_split_letter_duplicates);
+    assert_eq!(serde_json::to_value(enabled).unwrap()[key], true);
+
+    document[key] = serde_json::json!("true");
+    assert!(serde_json::from_value::<Preferences>(document).is_err());
 }
 
 #[test]

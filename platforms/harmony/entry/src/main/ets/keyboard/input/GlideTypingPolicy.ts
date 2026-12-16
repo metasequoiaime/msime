@@ -27,6 +27,10 @@ export interface GlideArming {
   lettersLayer: boolean;
   /** `View.scheme` as the Engine last reported it. */
   engineScheme: number;
+  /** 触屏方案是否选中普通话双拼。 */
+  shuangpin: boolean;
+  /** 触屏方案是否选中粤语双拼。普通粤拼与它共用会话编号。 */
+  cantoneseShuangpin: boolean;
   /** Dedicated English. */
   english: boolean;
   /** `View.local_mode`. */
@@ -41,13 +45,16 @@ interface GlideRequest {
   key_width: number;
   key_height: number;
   points: number[][];
+  semicolon?: number[];
 }
 
 const LETTERS: string = "abcdefghijklmnopqrstuvwxyz";
 
 export class GlideTypingPolicy {
-  /** The Engine's scheme number for quanpin, the only scheme glide decodes into. */
+  /** 引擎的全拼、双拼和粤拼方案编号，与 `View.scheme` 一致。 */
   static readonly QUANPIN_SCHEME: number = 0;
+  static readonly SHUANGPIN_SCHEME: number = 1;
+  static readonly CANTONESE_SCHEME: number = 5;
   /** How far, in key widths, the finger must have travelled sideways from touch-down before a touch on another letter counts as a glide. Horizontal only, so a vertical swipe on one key keeps meaning whatever it means there. */
   static readonly START_DISTANCE_KEYS: number = 0.4;
   /** The most points one request may carry, which is the C ABI's limit. */
@@ -58,11 +65,17 @@ export class GlideTypingPolicy {
   static readonly BUFFER_POINTS: number = 4096;
 
   static armed(arming: GlideArming): boolean {
+    const mandarinScheme: number = arming.shuangpin
+      ? GlideTypingPolicy.SHUANGPIN_SCHEME
+      : GlideTypingPolicy.QUANPIN_SCHEME;
+    const expectedScheme: number = arming.cantoneseShuangpin
+      ? GlideTypingPolicy.CANTONESE_SCHEME
+      : mandarinScheme;
     return (
       arming.enabled &&
       arming.lettersLayer &&
       arming.composes &&
-      arming.engineScheme === GlideTypingPolicy.QUANPIN_SCHEME &&
+      arming.engineScheme === expectedScheme &&
       !arming.english &&
       arming.localMode === "none"
     );
@@ -83,7 +96,7 @@ export class GlideTypingPolicy {
   }
 
   /**
-   * The letter key under a point: the one whose rectangle, widened by `slackX` and `slackY` on each side (the half gaps a key's touch region reaches into), contains it, and the nearest centre where two widened rectangles overlap. -1 when no letter key is there.
+   * 命中区域包含按键周围的半个间距，重叠时取中心较近的键。双拼的分号韵母键跟在 26 个字母之后，没有命中则返回 -1。
    */
   static keyAt(
     keys: (GlideKeyRect | null)[],
@@ -91,11 +104,13 @@ export class GlideTypingPolicy {
     y: number,
     slackX: number,
     slackY: number,
+    semicolon: GlideKeyRect | null = null,
   ): number {
     let found: number = -1;
     let nearest: number = Number.POSITIVE_INFINITY;
-    for (let index: number = 0; index < keys.length; index++) {
-      const key: GlideKeyRect | null = keys[index];
+    const count: number = semicolon === null ? keys.length : keys.length + 1;
+    for (let index: number = 0; index < count; index++) {
+      const key: GlideKeyRect | null = index < keys.length ? keys[index] : semicolon;
       if (key === null) {
         continue;
       }
@@ -118,7 +133,7 @@ export class GlideTypingPolicy {
     return found;
   }
 
-  /** Whether a touch that went down on `downKey` has become a glide now that the finger is over `currentKey` at `x`. */
+  /** 从字母键起笔，横向移动超过阈值且进入另一键后接管滑行。 */
   static starts(
     downKey: number,
     currentKey: number,
@@ -128,6 +143,7 @@ export class GlideTypingPolicy {
   ): boolean {
     return (
       downKey >= 0 &&
+      downKey < LETTERS.length &&
       currentKey >= 0 &&
       currentKey !== downKey &&
       keyWidth > 0 &&
@@ -169,12 +185,14 @@ export class GlideTypingPolicy {
   }
 
   /**
-   * The `msime_client_glide` request for a finished stroke, or null when there is nothing the Engine could read: a letter key not yet measured, fewer than two points, or a coordinate that is not a number.
-   *
-   * Coordinates are moved to the key area's own origin (the top-left of the letter keys) and rounded to a tenth of a vp, times to whole milliseconds and made non-decreasing. That keeps a 1024-point stroke well inside the request's byte limit.
+   * 为抬手后的轨迹构造 `msime_client_glide` 请求。坐标以字母键区左上角为原点，保留到 0.1 vp，时间按非递减的整数毫秒发送。分号韵母键的中心使用同一个原点。
    */
-  static request(keys: (GlideKeyRect | null)[], points: GlidePoint[]): string | null {
-    if (keys.length !== LETTERS.length) {
+  static request(
+    keys: (GlideKeyRect | null)[],
+    points: GlidePoint[],
+    semicolon: GlideKeyRect | null = null,
+  ): string | null {
+    if (keys.length !== LETTERS.length || (semicolon !== null && !GlideTypingPolicy.finiteRect(semicolon))) {
       return null;
     }
     let originX: number = Number.POSITIVE_INFINITY;
@@ -219,6 +237,12 @@ export class GlideTypingPolicy {
       key_height: GlideTypingPolicy.tenth(keyHeight),
       points: samples,
     };
+    if (semicolon !== null) {
+      request.semicolon = [
+        GlideTypingPolicy.tenth(semicolon.left + semicolon.width / 2 - originX),
+        GlideTypingPolicy.tenth(semicolon.top + semicolon.height / 2 - originY),
+      ];
+    }
     const body: string = JSON.stringify(request);
     // Every character is ASCII, so the string's length is its UTF-8 length.
     return body.length <= GlideTypingPolicy.MAX_REQUEST_BYTES ? body : null;

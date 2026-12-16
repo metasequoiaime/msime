@@ -582,7 +582,9 @@ fn select_touch_scheme(preferences: &mut Preferences, requested: TouchKeyboardSc
             preferences.scheme = InputScheme::Tibetan;
             preferences.touch_keyboard_layout = TouchKeyboardLayout::TwentySixKey;
         }
-        TouchKeyboardScheme::Cantonese | TouchKeyboardScheme::CantoneseShuangpin => {
+        TouchKeyboardScheme::Cantonese
+        | TouchKeyboardScheme::CantoneseShuangpin
+        | TouchKeyboardScheme::CantoneseNineKey => {
             preferences.scheme = InputScheme::Cantonese;
             preferences.last_chinese_scheme = Some(ChineseScheme::Cantonese);
             preferences.touch_keyboard_layout = TouchKeyboardLayout::TwentySixKey;

@@ -235,8 +235,10 @@ final class ImeKeyFaces {
     KeyFaceLayout layout() {
         List<String> hints = KeyFaceLayout.shuangpinHints(s.shuangpinKeyHintsEnabled ? s.shuangpinHints : null);
         return new KeyFaceLayout(s.displayedTouchLayout(s.view), s.quanpinShiftEnabled, s.nineKeyCompositionAction,
+            s.imeLetterRows.alternatePinyinHints(),
             s.localSettings.bool(AndroidLocalSettings.LETTER_CORNER_HINTS), s.punctuationMarks(),
-            s.localSettings.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE), s.visibleSchemes, hints, s.nineKeyShuangpinDrawn());
+            s.localSettings.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE), s.visibleSchemes, hints, s.nineKeyShuangpinDrawn(),
+            s.englishSwipeSymbols);
     }
 
     /** 此刻随打字、切层变化的几项（{@link KeyFaceLive}）。 */

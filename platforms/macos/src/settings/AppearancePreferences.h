@@ -63,6 +63,8 @@ extern BOOL (*MSIMEInputModeEnabledProbe)(NSString *identifier);
 @property(nonatomic) BOOL showsCandidateStatus;
 /// 候选窗首行是否画「1 / 3」和 ‹ › 翻页按钮（共享偏好 `show_candidate_page_number`）。没有共享值也没有本机值时画，与共享偏好的默认一致。它不改变键盘和滚轮翻页，但滚轮翻页（`navigation.mouse_wheel`）默认关，关掉它后鼠标只能靠滚轮翻页。
 @property(nonatomic) BOOL showsCandidatePageNumber;
+/// 共享偏好 `candidate_correction_display` 的三档标注方式，缺省为 `full`。
+@property(nonatomic, readonly) NSString *candidateCorrectionDisplay;
 /// 「展开候选」（共享偏好 `expand_candidates`）：横排候选窗按 ↓ 展开成多行候选网格。没有共享值也没有本机值时关闭。
 @property(nonatomic) BOOL expandCandidates;
 @property(nonatomic) BOOL showsCandidateExpandButton;
@@ -92,7 +94,7 @@ extern BOOL (*MSIMEInputModeEnabledProbe)(NSString *identifier);
 /// 共享偏好中的译文字号，缺省为 12 点；设置入口由共享设置页提供。
 @property(nonatomic, readonly) NSUInteger translationFontSize;
 @property(nonatomic) BOOL showsCandidatePreedit;
-/// The candidate window's own style: `candidate_scale_percent` (50-200, 100 by default), which multiplies the candidate fonts and every length of the window; `candidate_opacity_percent` (50-100, 100 by default), which fades only the card surface, its border and a package background; `candidate_corner_radius` (0-32 points), nil to keep the theme's or the package's card radius; and `candidate_padding` (0-16 points between the card's edge and its candidates), nil to keep the theme's or the package's `pad`. A value outside its range is refused and leaves the setting as it was.
+/// 候选窗口自己的样式：`candidate_scale_percent`（50–200，缺省 100）缩放候选字体和窗口的所有长度；`candidate_opacity_percent`（50–100，缺省 100）只淡化卡片底色、边框和皮肤背景，100% 时卡片底色为不透明；`candidate_corner_radius`（0–32 点）为 nil 时跟随主题或皮肤卡片圆角；`candidate_padding`（0–16 点）为 nil 时跟随主题或皮肤的 `pad`。超出范围的值会被拒绝并保留原设置。
 @property(nonatomic) NSInteger candidateScalePercent;
 @property(nonatomic) NSInteger candidateOpacityPercent;
 @property(nonatomic, copy) NSNumber *candidateCornerRadius;
@@ -152,6 +154,7 @@ extern BOOL (*MSIMEInputModeEnabledProbe)(NSString *identifier);
 @property(nonatomic, readonly) BOOL shiftTapRequiresEditable;
 /// 单按 Shift 从中文切到英文后字母输出大写（共享偏好 `keybindings.shift_tap_uppercase_english`），缺省为关。只读共享文档，没有本机回退键。
 @property(nonatomic, readonly) BOOL shiftTapUppercaseEnglish;
+@property(nonatomic, readonly) BOOL shiftTapSelectCandidates;
 /// 按住左 Option 约 400 毫秒打开表情与符号面板（共享偏好 `keybindings.symbol_panel_left_option_hold`），缺省为关。只读共享文档，没有本机回退键。
 @property(nonatomic, readonly) BOOL symbolPanelLeftOptionHold;
 @property(nonatomic) BOOL controlTapShortcut;
