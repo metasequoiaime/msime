@@ -2,8 +2,9 @@ import type { ReactNode } from "react";
 import { MoreOptions } from "../core/platform-controls";
 import { SelectRow } from "./select-row";
 import { SwitchRow } from "./switch-row";
+import { useSettingsText } from "./settings-language";
 import {
-  translationLanguages,
+  translationLanguageName,
   type TranslationLanguage,
   type TranslationLanguageOption,
   type TranslationSecondaryLanguage,
@@ -78,15 +79,22 @@ export function CandidateTranslationOptionsSection({
   layout = "default",
   beforeMore,
 }: CandidateTranslationOptionsSectionProps) {
+  const text = useSettingsText();
   const phone = layout === "phone";
   // 完整列表里的语言名称不带「已保存」标记；手机列表会给已不再提供的已保存选项加上这个标记。
-  const targetName =
-    translationLanguages.find(([value]) => value === targetLanguage)?.[1] ?? targetLanguage;
   const enabledRow = (
     <SwitchRow
-      title="候选词翻译"
+      title={text("候选词翻译", "Translate candidates")}
       description={
-        phone ? `在候选词下方显示${targetName}释义` : "为当前候选请求翻译结果并显示在候选行"
+        phone
+          ? text(
+              `在候选词下方显示${translationLanguageName(targetLanguage, "zh-CN")}释义`,
+              `Show ${translationLanguageName(targetLanguage, "en")} translations below candidates.`,
+            )
+          : text(
+              "为当前候选请求翻译结果并显示在候选行",
+              "Request and display translations for the current candidates.",
+            )
       }
       checked={enabled}
       onChange={onEnabledChange}
@@ -95,21 +103,28 @@ export function CandidateTranslationOptionsSection({
   // 范围只管候选词翻译（翻译服务和为它查的离线词典），「显示英文释义」的离线释义照旧每个候选都有。候选词翻译关着时置灰，已存的值不动。
   const scopeRow = onScopeChange && (
     <SelectRow
-      title="翻译范围"
-      description="仅当前高亮：只翻译高亮的候选，高亮移动时译文跟着走；离线英文释义不受影响"
-      aria-label="候选词翻译范围"
+      title={text("翻译范围", "Translation scope")}
+      description={text(
+        "仅当前高亮：只翻译高亮的候选，高亮移动时译文跟着走；离线英文释义不受影响",
+        "When set to Highlighted only, translations follow the highlighted candidate. Offline English definitions are unaffected.",
+      )}
+      aria-label={text("候选词翻译范围", "Candidate translation scope")}
       disabled={!enabled}
       value={scope}
       onChange={(event) => onScopeChange(candidateTranslationScope(event.target.value))}
     >
-      <option value="highlighted">仅当前高亮</option>
-      <option value="all">全部</option>
+      <option value="highlighted">{text("仅当前高亮", "Highlighted only")}</option>
+      <option value="all">{text("全部", "All candidates")}</option>
     </SelectRow>
   );
   const targetRow = (
     <SelectRow
-      title={phone ? "翻译目标语言" : "目标语言"}
-      aria-label="候选词翻译目标语言"
+      title={
+        phone
+          ? text("翻译目标语言", "Translation target language")
+          : text("目标语言", "Target language")
+      }
+      aria-label={text("候选词翻译目标语言", "Candidate translation target language")}
       disabled={!candidateGlossLanguagesEnabled}
       value={targetLanguage}
       onChange={(event) => onTargetLanguageChange(event.target.value as TranslationLanguage)}
@@ -123,9 +138,12 @@ export function CandidateTranslationOptionsSection({
   );
   const secondaryRow = showSecondaryLanguage && (
     <SelectRow
-      title="第二种语言"
-      description="候选词下方可同时显示第二种释义"
-      aria-label="候选词翻译第二种语言"
+      title={text("第二种语言", "Second language")}
+      description={text(
+        "候选词下方可同时显示第二种释义",
+        "Show a second translation below each candidate.",
+      )}
+      aria-label={text("候选词翻译第二种语言", "Candidate translation second language")}
       disabled={!candidateGlossLanguagesEnabled}
       value={secondaryLanguage ?? ""}
       onChange={(event) =>
@@ -141,8 +159,11 @@ export function CandidateTranslationOptionsSection({
   );
   const accountRow = showAccountTranslation && (
     <SwitchRow
-      title="使用水杉账号翻译候选词"
-      description="当前页的中文候选词会发送到 api.msime.app；匿名账号在 Linux 安装后的用户初始化中自动注册；不开启则不联网翻译"
+      title={text("使用水杉账号翻译候选词", "Translate candidates with your Metasequoia account")}
+      description={text(
+        "当前页的中文候选词会发送到 api.msime.app；匿名账号在 Linux 安装后的用户初始化中自动注册；不开启则不联网翻译",
+        "Sends Chinese candidates on the current page to api.msime.app. Linux registers an anonymous account during user setup. Turn this off to disable account-based translation.",
+      )}
       disabled={!enabled}
       checked={accountTranslation}
       onChange={onAccountTranslationChange}
@@ -153,16 +174,22 @@ export function CandidateTranslationOptionsSection({
     <>
       {onShowPosChange && (
         <SwitchRow
-          title="显示词性"
-          description="显示译文中的 n.、v. 等词性标记，关闭后仅显示释义"
+          title={text("显示词性", "Show parts of speech")}
+          description={text(
+            "显示译文中的 n.、v. 等词性标记，关闭后仅显示释义",
+            "Show labels such as n. and v. Turn this off to display only the definitions.",
+          )}
           checked={showPos ?? true}
           onChange={onShowPosChange}
         />
       )}
       {onSingleSenseChange && (
         <SwitchRow
-          title="只显示单条释义"
-          description="每个候选只显示第一条译文释义；Ctrl+Enter 仍可选择全部释义上屏"
+          title={text("只显示单条释义", "Show only the first definition")}
+          description={text(
+            "每个候选只显示第一条译文释义；Ctrl+Enter 仍可选择全部释义上屏",
+            "Show only the first definition for each candidate. Ctrl+Enter still lets you choose all definitions to commit.",
+          )}
           checked={singleSense ?? false}
           onChange={onSingleSenseChange}
         />

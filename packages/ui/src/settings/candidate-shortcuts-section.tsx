@@ -11,6 +11,7 @@ import { ShortcutRow } from "./shortcut-row";
 import { SettingsShortcutKey } from "./settings-shortcut-key";
 import { SwitchRow } from "./switch-row";
 import { enabledPagingShortcuts, wordCharacterKeys } from "./candidate-paging-options";
+import { useSettingsText } from "./settings-language";
 
 export interface CandidateShortcutsSectionProps {
   navigation: NavigationPreferences;
@@ -53,13 +54,21 @@ export function CandidateShortcutsSection({
   showReference = true,
   candidateMaintenanceShortcuts = false,
 }: CandidateShortcutsSectionProps) {
+  const text = useSettingsText();
+  const referenceTitle = text("按键速查", "Shortcut reference");
   const numberRowSwitch = showNumberRowSelection && (
     <SwitchRow
-      title="数字键选词"
+      title={text("数字键选词", "Number keys select candidates")}
       description={
         harmonyPhone
-          ? "关闭后，候选栏显示时数字键仍交给当前应用。"
-          : "关闭后，候选窗口显示时数字键仍交给当前应用。"
+          ? text(
+              "关闭后，候选栏显示时数字键仍交给当前应用。",
+              "When off, number keys go to the current app even while the candidate bar is visible.",
+            )
+          : text(
+              "关闭后，候选窗口显示时数字键仍交给当前应用。",
+              "When off, number keys go to the current app even while the candidate window is visible.",
+            )
       }
       checked={numberRowSelection}
       onChange={onNumberRowSelectionChange}
@@ -77,17 +86,17 @@ export function CandidateShortcutsSection({
   if (harmonyPhone) {
     return (
       <>
-        <GroupList title="候选">{numberRowSwitch}</GroupList>
-        {paging && <GroupList title="翻页">{paging}</GroupList>}
-        <GroupList title="按键速查">
+        <GroupList title={text("候选", "Candidates")}>{numberRowSwitch}</GroupList>
+        {paging && <GroupList title={text("翻页", "Paging")}>{paging}</GroupList>}
+        <GroupList title={referenceTitle}>
           <MoreOptions>{reference}</MoreOptions>
         </GroupList>
         {/* 恢复的是整页（通用、候选和翻页），所以不放进其中任何一组，单独排在页末。 */}
         {onRestoreDefaults && (
           <GroupList>
-            <Row title="恢复默认快捷键">
+            <Row title={text("恢复默认快捷键", "Restore default shortcuts")}>
               <button type="button" className={rowButton} onClick={onRestoreDefaults}>
-                恢复默认
+                {text("恢复默认", "Restore defaults")}
               </button>
             </Row>
           </GroupList>
@@ -99,13 +108,18 @@ export function CandidateShortcutsSection({
   return (
     <>
       {numberRowSwitch && (
-        <GroupList title="候选操作">
-          <SettingsGroupNote>输入和选取候选词时使用</SettingsGroupNote>
+        <GroupList title={text("候选操作", "Candidate actions")}>
+          <SettingsGroupNote>
+            {text(
+              "输入和选取候选词时使用",
+              "Use these shortcuts when composing and selecting candidates.",
+            )}
+          </SettingsGroupNote>
           {numberRowSwitch}
         </GroupList>
       )}
       {showReference && (
-        <GroupList title="按键速查">
+        <GroupList title={referenceTitle}>
           <MoreOptions>
             {reference}
             {extraReference}
@@ -125,22 +139,23 @@ export function CandidateShortcutReference({
   candidateMaintenanceShortcuts = false,
 }: Pick<
   CandidateShortcutsSectionProps,
-  | "navigation"
-  | "wordCharacter"
-  | "numberRowSelection"
-  | "mobile"
-  | "candidateMaintenanceShortcuts"
+  "navigation" | "wordCharacter" | "numberRowSelection" | "mobile" | "candidateMaintenanceShortcuts"
 >) {
+  const text = useSettingsText();
   const effectiveNavigation = navigationWithDefaults(navigation);
   const paging = enabledPagingShortcuts(effectiveNavigation);
+  const pagingTitle = text("向前 / 向后翻页", "Previous / next page");
   return (
     <>
-      <ShortcutRow title="选择候选" chord={`Space${numberRowSelection ? " 或 1–9" : ""}`} />
+      <ShortcutRow
+        title={text("选择候选", "Select a candidate")}
+        chord={numberRowSelection ? text("Space 或 1–9", "Space or 1–9") : "Space"}
+      />
       {/* 几组翻页键合成一行，免得同名的行重复出现。只有一组时和其他行一样放在行尾；多组时排到标题下方另起一行，标题不会被挤成两行。 */}
-      {paging.length === 1 && <ShortcutRow title="向前 / 向后翻页" chord={paging[0][1]} />}
+      {paging.length === 1 && <ShortcutRow title={pagingTitle} chord={paging[0][1]} />}
       {paging.length > 1 && (
         <Row
-          title="向前 / 向后翻页"
+          title={pagingTitle}
           detail={
             <span className={settings.shortcutKeys}>
               {paging.map(([option, chord]) => (
@@ -151,16 +166,31 @@ export function CandidateShortcutReference({
         />
       )}
       {effectiveNavigation.mouse_wheel && (
-        <ShortcutRow title={mobile ? "候选栏翻页" : "候选窗口翻页"} chord="鼠标滚轮" />
+        <ShortcutRow
+          title={
+            mobile
+              ? text("候选栏翻页", "Page through the candidate bar")
+              : text("候选窗口翻页", "Page through the candidate window")
+          }
+          chord={text("鼠标滚轮", "Mouse wheel")}
+        />
       )}
-      {effectiveNavigation.arrows && <ShortcutRow title="移动候选项" chord="↑ / ↓" />}
+      {effectiveNavigation.arrows && (
+        <ShortcutRow title={text("移动候选项", "Move between candidates")} chord="↑ / ↓" />
+      )}
       {/* 打开左右键移动候选时，只有横排候选窗里左右键移高亮，而且首选上仍编辑输入串（→ 到末尾为止），所以两行标题都要写清是什么时候发生的。竖排时左右键只编辑输入串。 */}
       {effectiveNavigation.left_right && (
-        <ShortcutRow title="移动候选项（横排候选，首选上先编辑输入串）" chord="← / →" />
+        <ShortcutRow
+          title={text(
+            "移动候选项（横排候选，首选上先编辑输入串）",
+            "Move between horizontal candidates (at the first candidate, edit the composition first)",
+          )}
+          chord="← / →"
+        />
       )}
       {wordCharacter?.enabled && (
         <ShortcutRow
-          title="以词定字（上屏首字 / 末字）"
+          title={text("以词定字（上屏首字 / 末字）", "Commit the first / last character")}
           chord={wordCharacterKeys[wordCharacter.keys]}
         />
       )}
@@ -168,22 +198,39 @@ export function CandidateShortcutReference({
       <ShortcutRow
         title={
           mobile
-            ? "移动到候选列表首项 / 末项（页码随之切换）"
-            : "移动到候选列表首项 / 末项（页码随之切换；已在首项时 Home 把光标移到输入串开头）"
+            ? text(
+                "移动到候选列表首项 / 末项（页码随之切换）",
+                "Jump to the first / last candidate (changes the page)",
+              )
+            : text(
+                "移动到候选列表首项 / 末项（页码随之切换；已在首项时 Home 把光标移到输入串开头）",
+                "Jump to the first / last candidate (changes the page). At the first candidate, Home moves to the start of the composition.",
+              )
         }
         chord="Home / End"
       />
-      <ShortcutRow title="编辑输入串" chord="← / → / Backspace" />
+      <ShortcutRow title={text("编辑输入串", "Edit the composition")} chord="← / → / Backspace" />
       {/* 桌面三个宿主组字时 Shift+左右按音节移动输入串的光标，高亮停在哪个候选上都一样；触屏宿主的外接键盘没有这个组合键。Windows 和 Linux 的 Ctrl+左右相同，macOS 的 Ctrl+左右默认被系统用来切换桌面，所以这里只列 Shift。 */}
-      {!mobile && <ShortcutRow title="按音节移动输入串光标" chord="Shift + ← / →" />}
-      <ShortcutRow title="提交原始输入 / 取消输入" chord="Enter / Esc" />
+      {!mobile && (
+        <ShortcutRow
+          title={text("按音节移动输入串光标", "Move the cursor by syllable")}
+          chord="Shift + ← / →"
+        />
+      )}
+      <ShortcutRow
+        title={text("提交原始输入 / 取消输入", "Commit raw input / cancel composition")}
+        chord="Enter / Esc"
+      />
       {/* Linux iBus 宿主的候选维护四键与右键菜单项一一对应；Fcitx5 和其余宿主尚未接入，不列。 */}
       {candidateMaintenanceShortcuts && (
         <>
-          <ShortcutRow title="置顶候选" chord="Ctrl+↑" />
-          <ShortcutRow title="固定候选到第 1–5 位" chord="Ctrl+Shift+1–5" />
-          <ShortcutRow title="取消固定候选" chord="Ctrl+0" />
-          <ShortcutRow title="删除候选" chord="Ctrl+Del" />
+          <ShortcutRow title={text("置顶候选", "Move candidate to the top")} chord="Ctrl+↑" />
+          <ShortcutRow
+            title={text("固定候选到第 1–5 位", "Pin candidate to position 1–5")}
+            chord="Ctrl+Shift+1–5"
+          />
+          <ShortcutRow title={text("取消固定候选", "Unpin candidate")} chord="Ctrl+0" />
+          <ShortcutRow title={text("删除候选", "Remove candidate")} chord="Ctrl+Del" />
         </>
       )}
     </>

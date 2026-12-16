@@ -1,3 +1,4 @@
+import { useContext } from "react";
 import type { Preferences } from "../core/preferences-model";
 import { ActionButton } from "../core/action-button";
 import {
@@ -8,9 +9,15 @@ import { ScreenKeyboardPreview } from "../keyboard/screen-keyboard-preview";
 import type { PreviewKey } from "../keyboard/keyboard-layouts";
 import type { TouchKeyboardSkinDesign } from "../keyboard/touch-keyboard-skin-design";
 import { globalThemeDescription } from "../settings/settings-options";
+import {
+  SettingsLanguageContext,
+  useSettingsText,
+  type SettingsLanguage,
+} from "../settings/settings-language";
 import * as settings from "../settings/settings-style";
 import {
   customCandidateStyle,
+  globalThemeTitle,
   keyboardThemeId,
   themeCandidateStyle,
   themeEntry,
@@ -24,6 +31,12 @@ import { SkinCardHeader } from "./skin-card-header";
 import { SkinPreviewStage } from "./skin-preview-stage";
 import { SkinPreviewSurface } from "./skin-preview-surface";
 import { SkinToolbarPreview } from "./skin-toolbar-preview";
+
+/** 内置卡片和轮播导航共用同一个显示名。 */
+export function builtinThemeCardTitle(entry: ThemeCatalogEntry, language: SettingsLanguage) {
+  if (language !== "en") return entry.title;
+  return entry.id === "custom" ? "Custom" : globalThemeTitle(entry.id, language);
+}
 
 export interface BuiltinThemeCardProps {
   entry: ThemeCatalogEntry;
@@ -57,7 +70,10 @@ export function BuiltinThemeCard({
   onPreferencesChange,
   onTogglePreview,
 }: BuiltinThemeCardProps) {
+  const language = useContext(SettingsLanguageContext);
+  const text = useSettingsText();
   const id = entry.id;
+  const title = builtinThemeCardTitle(entry, language);
   // 「自定义」卡片只画基础主题与配色；目录里找不到的皮肤包按这张卡片回退。
   const selected = globalTheme === id && (id !== "custom" || !packageSelected);
   const fixedAppearance =
@@ -67,12 +83,12 @@ export function BuiltinThemeCard({
   // 只有系统主题及其上的自定义主题跟随明暗，其余内置主题固定配色。
   const previewTheme = fixedAppearance ?? previewOverride ?? candidatePreviewTheme;
   return (
-    <article aria-label={entry.title} className={settings.skinCard(selected)}>
+    <article aria-label={title} className={settings.skinCard(selected)}>
       <SkinCardHeader
-        title={entry.title}
+        title={title}
         theme={previewTheme}
         selected={selected}
-        description={globalThemeDescription(entry, linux)}
+        description={globalThemeDescription(entry, linux, language)}
         actions={
           <>
             <ActionButton
@@ -92,7 +108,7 @@ export function BuiltinThemeCard({
                 )
               }
               ariaChecked={selected}
-              ariaLabel={entry.title}
+              ariaLabel={title}
               className={settings.skinSwitch(selected)}
               label={<span className={settings.skinSwitchKnob(selected)} />}
               role="switch"
@@ -101,7 +117,11 @@ export function BuiltinThemeCard({
               <ActionButton
                 action={onTogglePreview}
                 className={settings.skinPreviewSwitch}
-                label={previewTheme === "dark" ? "预览浅色" : "预览深色"}
+                label={
+                  previewTheme === "dark"
+                    ? text("预览浅色", "Preview light")
+                    : text("预览深色", "Preview dark")
+                }
               />
             )}
           </>

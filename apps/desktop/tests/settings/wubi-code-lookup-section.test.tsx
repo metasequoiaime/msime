@@ -11,6 +11,7 @@ import {
   type Snapshot,
   type WubiCodeLookup,
 } from "@msime/ui";
+import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 
 afterEach(() => {
   cleanup();
@@ -42,6 +43,36 @@ function deferredLookup() {
   });
   return { promise, resolve, reject };
 }
+
+test("英语查码保留输入、重试参数和当前五笔版本", async () => {
+  const lookup = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("synthetic failure"))
+    .mockResolvedValue(answer);
+  render(
+    <SettingsLanguageContext.Provider value="en">
+      <WubiCodeLookupSection lookup={lookup} profile="wubixsj" />
+    </SettingsLanguageContext.Provider>,
+  );
+  fireEvent.change(screen.getByRole("textbox", { name: "Text to look up" }), {
+    target: { value: " 你好 " },
+  });
+  const search = screen.getByRole("button", { name: "Look up" });
+  fireEvent.click(search);
+  const error = await screen.findByRole("alert");
+  expect(error.textContent).toContain("Could not look up Wubi codes. Try again.");
+  expect(screen.getByRole("textbox", { name: "Text to look up" })).toHaveProperty(
+    "value",
+    " 你好 ",
+  );
+  fireEvent.click(search);
+  const table = await screen.findByRole("table", { name: "Wubi codes" });
+  expect(
+    within(table).getByRole("columnheader", { name: "New Century Wubi (current)" }),
+  ).toBeTruthy();
+  expect(within(table).getAllByText("wqvb")).toHaveLength(2);
+  expect(lookup.mock.calls).toEqual([[" 你好 "], [" 你好 "]]);
+});
 
 test.each(["成功", "失败"])("更换查码宿主后忽略旧请求的%s并允许立即查询", async (outcome) => {
   const old = deferredLookup();

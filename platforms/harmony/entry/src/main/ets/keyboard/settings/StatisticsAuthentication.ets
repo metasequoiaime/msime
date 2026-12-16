@@ -63,7 +63,9 @@ export class StatisticsAuthentication {
           challenge: cryptoFramework.createRandom().generateRandomSync(16).data,
           authType: types, authTrustLevel: userAuth.AuthTrustLevel.ATL1
         };
-        const widget: userAuth.WidgetParam = { title: '查看打字统计' };
+        const widget: userAuth.WidgetParam = {
+          title: context.resourceManager.getStringByNameSync('settings_view_typing_statistics')
+        };
         instance = userAuth.getUserAuthInstance(parameters, widget);
         const callback: userAuth.IAuthCallback = {
           onResult: (result: userAuth.UserAuthResult): void => {

@@ -1,5 +1,6 @@
 import { downloadBlob } from "../core/download-blob";
 import { formatZhNumber } from "../core/format-number";
+import type { SettingsText } from "../settings/settings-language";
 import type { DictionaryClient } from "./dictionary-contracts";
 import {
   dictionaryExportName,
@@ -12,23 +13,40 @@ export async function exportPersonalPinyinDictionary(
   dictionary: Pick<DictionaryClient, "export">,
   saveExport?: (name: string, contents: string) => Promise<string | null>,
   kind: "pinyin" | "cantonese" = "pinyin",
+  text: SettingsText = (chinese) => chinese,
 ): Promise<string> {
   if (!dictionary.export) return "";
   try {
-    const text = await loadDictionaryExportText(dictionary, kind, "standard");
-    const payload = dictionaryExportPayload(kind, "standard", text);
-    if (!payload.rows)
-      return kind === "cantonese" ? "还没有自己加过的粤语词条。" : "还没有自己加过的拼音词条。";
-    const name = dictionaryExportName(kind);
+    const entries = await loadDictionaryExportText(dictionary, kind, "standard");
+    const payload = dictionaryExportPayload(kind, "standard", entries);
+    const cantonese = kind === "cantonese";
+    if (!payload.rows) {
+      return cantonese
+        ? text("还没有自己加过的粤语词条。", "No personal Cantonese entries to export.")
+        : text("还没有自己加过的拼音词条。", "No personal Pinyin entries to export.");
+    }
+    const name = text(
+      dictionaryExportName(kind),
+      cantonese
+        ? "Metasequoia IME - Personal Cantonese dictionary.txt"
+        : "Metasequoia IME - Personal Pinyin dictionary.txt",
+    );
     if (saveExport) {
       const path = await saveExport(name, payload.body);
-      return path === null ? "" : `已导出 ${formatZhNumber(payload.rows)} 条`;
+      if (path === null) return "";
+    } else {
+      downloadBlob(new Blob([payload.body], { type: "text/plain;charset=utf-8" }), name);
     }
-    downloadBlob(new Blob([payload.body], { type: "text/plain;charset=utf-8" }), name);
-    return `已导出 ${formatZhNumber(payload.rows)} 条`;
+    const count = formatZhNumber(payload.rows);
+    return text(
+      `已导出 ${count} 条`,
+      payload.rows === 1 ? "Exported 1 entry." : `Exported ${count} entries.`,
+    );
   } catch (error) {
-    return error instanceof Error && error.message && !error.message.startsWith("dictionary_")
-      ? error.message
-      : "词库导出失败，请稍后重试。";
+    const message =
+      error instanceof Error && error.message && !error.message.startsWith("dictionary_")
+        ? error.message
+        : "词库导出失败，请稍后重试。";
+    return text(message, "Could not export the dictionary. Try again.");
   }
 }

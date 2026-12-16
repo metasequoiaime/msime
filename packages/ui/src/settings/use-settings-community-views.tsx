@@ -1,8 +1,21 @@
 import type { SettingsPageId } from "./settings-page-registry";
 import { desktopSkinTabs, type DesktopSkinTab } from "./desktop-skin-tabs";
-import { skinGridTabs } from "./skin-grid";
+import { skinGridTabs, type SkinGridTab } from "./skin-grid";
+import { useSettingsText } from "./settings-language";
 import type { SettingsShellView } from "./use-settings-shell-state";
 import { useSettingsTabs } from "./use-settings-tabs";
+
+const englishSkinTabTitles: Record<SkinGridTab, string> = {
+  builtin: "Built-in",
+  mine: "My Skins",
+  community: "Community",
+};
+
+const englishDesktopSkinTabTitles: Record<DesktopSkinTab, string> = {
+  mine: "Local Skins",
+  create: "Create Skin",
+  community: "Community Skins",
+};
 
 export interface UseSettingsCommunityViewsOptions {
   page: SettingsPageId;
@@ -31,20 +44,25 @@ export function useSettingsCommunityViews({
   hasCommunityPlugins,
   hasCandidateSkinEditor = false,
 }: UseSettingsCommunityViewsOptions) {
+  const text = useSettingsText();
   const desktopTabs = useSettingsTabs(
-    desktopSkinTabs.filter(
-      (tab) =>
-        (tab.id !== "community" || hasCommunityCandidateSkins) &&
-        (tab.id !== "create" || hasCandidateSkinEditor),
-    ),
-    "皮肤来源",
+    desktopSkinTabs
+      .filter(
+        (tab) =>
+          (tab.id !== "community" || hasCommunityCandidateSkins) &&
+          (tab.id !== "create" || hasCandidateSkinEditor),
+      )
+      .map((tab) => ({ ...tab, title: text(tab.title, englishDesktopSkinTabTitles[tab.id]) })),
+    text("皮肤来源", "Skin sources"),
     !mobile,
     skinView,
     onSkinViewChange,
   );
   const skinTabs = useSettingsTabs(
-    skinGridTabs.filter((tab) => tab.id !== "community" || hasCommunitySkins),
-    "皮肤分类",
+    skinGridTabs
+      .filter((tab) => tab.id !== "community" || hasCommunitySkins)
+      .map((tab) => ({ ...tab, title: text(tab.title, englishSkinTabTitles[tab.id]) })),
+    text("皮肤分类", "Skin categories"),
     harmony && mobile,
   );
   const phoneSkinCommunityShown =

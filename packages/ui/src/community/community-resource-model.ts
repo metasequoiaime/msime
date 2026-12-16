@@ -1,4 +1,5 @@
 import { formatZhNumber } from "../core/format-number";
+import type { SettingsText } from "../settings/settings-language";
 import type { CommunityModeration, CommunityReportReason } from "./community-report-model";
 
 export type CommunityResourceScope = "" | "mine" | "saved";
@@ -82,14 +83,20 @@ export interface CommunityResourceClient {
 /**
  * HarmonyOS 手机上行下方的元信息行，对应 Android 的 `CommunityRequest.resourceSubtitle`：「@作者 · 4,812 条」。只写条目本身带有的信息：没有作者时不写作者，只有带了词条的词库才写条数，用户自己已下架的作品写「已下架」。设计稿中的「本周更新」需要更新时间，而本客户端的资源不带这个字段，所以从不写出。
  */
-export function communityResourceSubtitle(item: CommunityResource): string {
+export function communityResourceSubtitle(
+  item: CommunityResource,
+  text: SettingsText = (chinese) => chinese,
+): string {
   const entries = item.content.entries;
   return [
     item.author ? `@${item.author}` : "",
     item.kind === "dictionary" && entries && entries.length > 0
-      ? `${formatZhNumber(entries.length)} 条`
+      ? text(
+          `${formatZhNumber(entries.length)} 条`,
+          entries.length === 1 ? "1 entry" : `${formatZhNumber(entries.length)} entries`,
+        )
       : "",
-    item.owned && item.moderation === "removed" ? "已下架" : "",
+    item.owned && item.moderation === "removed" ? text("已下架", "Removed") : "",
   ]
     .filter(Boolean)
     .join(" · ");

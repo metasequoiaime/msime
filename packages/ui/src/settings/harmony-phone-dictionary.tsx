@@ -7,6 +7,7 @@ import { formatZhNumber } from "../core/format-number";
 import { GroupList, NavRow } from "../core/platform-controls";
 import { SettingsGroupNote } from "./settings-group-note";
 import { useToast } from "../core/toast";
+import { useLatestRef } from "../core/use-latest-ref";
 import {
   binaryCollectionFormat,
   collectionImportSources,
@@ -19,6 +20,7 @@ import { useMobileSettingsSubview } from "./use-mobile-settings-subview";
 import { useSettingsForm } from "./settings-form-context";
 import { useDictionaryCollectionsState } from "../dictionary/use-dictionary-collections-state";
 import { SwitchRow } from "./switch-row";
+import { useSettingsText, type SettingsText } from "./settings-language";
 
 const BUILTIN = "builtin:pinyin";
 /** 粤语词库：只有自己加的粤语词，不是命名词库，和拼音词库一样常开。 */
@@ -30,6 +32,8 @@ const BUILTIN_CANTONESE = "builtin:cantonese";
  * 词库详情在本页内打开，推入一条历史记录，系统返回键和左上角的返回都回到列表。
  */
 export function HarmonyPhoneDictionary() {
+  const text = useSettingsText();
+  const currentText = useLatestRef(text);
   const {
     client,
     draft,
@@ -42,6 +46,12 @@ export function HarmonyPhoneDictionary() {
   } = useSettingsForm();
   const collections = client.dictionaryCollections;
   const dictionary = client.dictionary;
+  const exportDictionary = dictionary?.export
+    ? (kind: "pinyin" | "cantonese") =>
+        exportPersonalPinyinDictionary(dictionary, client.saveExport, kind, (chinese, translated) =>
+          currentText.current(chinese, translated),
+        )
+    : undefined;
   // 粤语词库只给粤语方案用：宿主或本版本没有粤语方案时不列出，与方案选择的过滤一致。
   const cantoneseOffered =
     !client.host ||
@@ -86,11 +96,7 @@ export function HarmonyPhoneDictionary() {
       <BuiltinDictionaryDetail
         dictionary={dictionary}
         count={builtinCount}
-        onExport={
-          dictionary.export
-            ? () => exportPersonalPinyinDictionary(dictionary, client.saveExport)
-            : undefined
-        }
+        onExport={exportDictionary ? () => exportDictionary("pinyin") : undefined}
       />
     );
   }
@@ -100,11 +106,7 @@ export function HarmonyPhoneDictionary() {
         kind="cantonese"
         dictionary={dictionary}
         count={cantoneseCount}
-        onExport={
-          dictionary.export
-            ? () => exportPersonalPinyinDictionary(dictionary, client.saveExport, "cantonese")
-            : undefined
-        }
+        onExport={exportDictionary ? () => exportDictionary("cantonese") : undefined}
       />
     );
   }
@@ -115,7 +117,13 @@ export function HarmonyPhoneDictionary() {
         collection={opened}
         busy={busy}
         onEnabled={(enabled) =>
-          void run(() => collections.setEnabled(opened.id, enabled), enabled ? "已启用" : "已停用")
+          void run(
+            () => collections.setEnabled(opened.id, enabled),
+            () =>
+              enabled
+                ? currentText.current("已启用", "Enabled")
+                : currentText.current("已停用", "Disabled"),
+          )
         }
         onAddWord={(word, code) =>
           run(
@@ -123,11 +131,14 @@ export function HarmonyPhoneDictionary() {
               collections.addWords(opened.id, [
                 { kind: "pinyin", key: code, value: word, weight: 10 },
               ]),
-            "已添加",
+            () => currentText.current("已添加", "Entry added"),
           )
         }
         onDelete={async () => {
-          const next = await run(() => collections.delete(opened.id), `已删除「${opened.name}」`);
+          const next = await run(
+            () => collections.delete(opened.id),
+            () => currentText.current(`已删除「${opened.name}」`, `Deleted “${opened.name}”`),
+          );
           if (next) closeDetail();
         }}
       />
@@ -139,23 +150,27 @@ export function HarmonyPhoneDictionary() {
     (view?.formats ?? []).filter(
       (format) => !binaryCollectionFormat(format) || Boolean(collections?.importBytes),
     ),
+    text,
   );
   const learning = draft?.learning ?? true;
   const vocabulary = pageEntry("vocabulary");
   return (
     <>
       <div className="flex flex-col gap-2">
-        <GroupList title="已安装">
+        <GroupList title={text("已安装", "Installed dictionaries")}>
           <SettingsGroupNote>
-            点进词库可以启用、停用和编辑词条。已启用的词库会一起参与候选。
+            {text(
+              "点进词库可以启用、停用和编辑词条。已启用的词库会一起参与候选。",
+              "Open a dictionary to manage it or add entries. Enabled dictionaries contribute to suggestions.",
+            )}
           </SettingsGroupNote>
           {dictionary && (
             <NavRow
               variant="me"
               icon={<Badge>汉</Badge>}
-              title="拼音词库"
-              description={builtinDescription(builtinCount)}
-              value="已启用"
+              title={text("拼音词库", "Pinyin dictionary")}
+              description={builtinDescription(builtinCount, text)}
+              value={text("已启用", "Enabled")}
               onClick={() => openDetail(BUILTIN)}
             />
           )}
@@ -163,11 +178,16 @@ export function HarmonyPhoneDictionary() {
             <NavRow
               variant="me"
               icon={<Badge>粤</Badge>}
-              title="粤语词库"
+              title={text("粤语词库", "Cantonese dictionary")}
               description={
-                cantoneseCount ? `${formatZhNumber(cantoneseCount)} 条自己的词` : "自己加的粤语词"
+                cantoneseCount
+                  ? text(
+                      `${formatZhNumber(cantoneseCount)} 条自己的词`,
+                      `Personal entries: ${formatZhNumber(cantoneseCount)}`,
+                    )
+                  : text("自己加的粤语词", "Personal Cantonese entries")
               }
-              value="已启用"
+              value={text("已启用", "Enabled")}
               onClick={() => openDetail(BUILTIN_CANTONESE)}
             />
           )}
@@ -177,8 +197,8 @@ export function HarmonyPhoneDictionary() {
               variant="me"
               icon={<Badge>{Array.from(item.name)[0] ?? "词"}</Badge>}
               title={item.name}
-              description={collectionSubtitle(item)}
-              value={item.enabled ? "已启用" : "已停用"}
+              description={collectionSubtitle(item, text)}
+              value={item.enabled ? text("已启用", "Enabled") : text("已停用", "Disabled")}
               onClick={() => openDetail(item.id)}
             />
           ))}
@@ -190,8 +210,11 @@ export function HarmonyPhoneDictionary() {
                   <PlusGlyph />
                 </Badge>
               }
-              title="添加词库"
-              description="新建一个空词库，或从文件导入"
+              title={text("添加词库", "Add dictionary")}
+              description={text(
+                "新建一个空词库，或从文件导入",
+                "Create an empty dictionary or import a file",
+              )}
               disabled={busy}
               onClick={() => setAddingDictionary(true)}
             />
@@ -218,7 +241,11 @@ export function HarmonyPhoneDictionary() {
                 if (!isCurrent()) return undefined;
                 return collections.installCommunity(resource);
               },
-              () => `已添加「${resource.name}」，可以在已安装里停用或删除`,
+              () =>
+                currentText.current(
+                  `已添加「${resource.name}」，可以在已安装里停用或删除`,
+                  `Added “${resource.name}”. Manage it under Installed dictionaries.`,
+                ),
             );
           }}
           onBrowseMore={() =>
@@ -227,10 +254,13 @@ export function HarmonyPhoneDictionary() {
         />
       )}
       {draft && (
-        <GroupList title="学习">
+        <GroupList title={text("学习", "Learning")}>
           <SwitchRow
-            title="记忆新词"
-            description="把你选过的词排到前面；只在本机学习"
+            title={text("记忆新词", "Learn new words")}
+            description={text(
+              "把你选过的词排到前面；只在本机学习",
+              "Prioritize words you select. Learning stays on this device.",
+            )}
             checked={learning}
             onChange={(next) =>
               setDraft((current) => (current ? { ...current, learning: next } : current))
@@ -239,20 +269,26 @@ export function HarmonyPhoneDictionary() {
         </GroupList>
       )}
       {(vocabulary || client.openCloudDictionary) && (
-        <GroupList title="更多">
+        <GroupList title={text("更多", "More")}>
           {vocabulary && (
             <NavRow
               variant="me"
               title={vocabulary.title}
-              description="用输入过的英文单词复习词汇"
+              description={text(
+                "用输入过的英文单词复习词汇",
+                "Review English words you have typed",
+              )}
               onClick={() => selectPage("vocabulary")}
             />
           )}
           {client.openCloudDictionary && (
             <NavRow
               variant="me"
-              title="云词库"
-              description="管理同步到账号的词条和备份"
+              title={text("云词库", "Cloud dictionary")}
+              description={text(
+                "管理同步到账号的词条和备份",
+                "Manage entries and backups synced to your account",
+              )}
               onClick={() => openPanel(client.openCloudDictionary)}
             />
           )}
@@ -263,7 +299,10 @@ export function HarmonyPhoneDictionary() {
           onClose={() => setCreating(false)}
           onSubmit={async (name) => {
             const before = new Set(view?.collections.map((item) => item.id));
-            const next = await run(() => collections.create(name), `已新建「${name}」`);
+            const next = await run(
+              () => collections.create(name),
+              () => currentText.current(`已新建「${name}」`, `Created “${name}”`),
+            );
             if (!next) return;
             setCreating(false);
             const created = next.collections.find((item) => !before.has(item.id));
@@ -287,6 +326,7 @@ export function HarmonyPhoneDictionary() {
               collections,
               source,
               file,
+              text: (chinese, translated) => currentText.current(chinese, translated),
               isCurrent,
               run,
             });
@@ -302,6 +342,11 @@ export function HarmonyPhoneDictionary() {
 const footnote = "m-0 px-4 text-[13px] leading-relaxed [color:var(--p-sub)]";
 
 /** 「拼音词库」行的副标题。`count` 数的是自己加的词和学习时调过权重的内置词，不是内置词条的总量，所以照实写成「自己的词」；一条都没有时只写「内置词库」。 */
-function builtinDescription(count: number | null): string {
-  return count ? `内置词库 · ${formatZhNumber(count)} 条自己的词` : "内置词库";
+function builtinDescription(count: number | null, text: SettingsText): string {
+  return count
+    ? text(
+        `内置词库 · ${formatZhNumber(count)} 条自己的词`,
+        `Built-in dictionary · Personal entries: ${formatZhNumber(count)}`,
+      )
+    : text("内置词库", "Built-in dictionary");
 }

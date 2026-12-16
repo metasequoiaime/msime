@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { Switch } from "../core/platform-controls";
 import { FluentIcon } from "../core/fluent-icons";
 import { PluginNavRow, type PluginNavRowProps } from "./plugin-nav-row";
+import { useSettingsText } from "./settings-language";
 
 /** 行尾的启用开关：只有指令表、短语表这类可以同时启用多个的插件才有。 */
 export interface PluginRowToggle {
@@ -40,6 +41,7 @@ export function PluginListRow({
   reorder,
   ...row
 }: PluginNavRowProps & { toggle?: PluginRowToggle; reorder?: PluginRowReorder }) {
+  const text = useSettingsText();
   const [target, setTarget] = useState<string | null>(null);
   const dragging = useRef<number | null>(null);
   if (!toggle && !reorder) return <PluginNavRow {...row} />;
@@ -90,7 +92,7 @@ export function PluginListRow({
             checked={toggle.enabled}
             disabled={toggle.disabled}
             onChange={toggle.onChange}
-            aria-label={`${row.title}启用`}
+            aria-label={text(`${row.title}启用`, `Enable ${row.title}`)}
           />
         </span>
       )}
@@ -99,7 +101,7 @@ export function PluginListRow({
           <button
             type="button"
             className={iconButton}
-            aria-label={`拖动调整 ${row.title} 的顺序`}
+            aria-label={text(`拖动调整 ${row.title} 的顺序`, `Drag to reorder ${row.title}`)}
             onPointerDown={start}
             onPointerMove={move}
             onPointerUp={end}
@@ -114,7 +116,7 @@ export function PluginListRow({
               type="button"
               className="sr-only"
               tabIndex={-1}
-              aria-label={`上移 ${row.title}`}
+              aria-label={text(`上移 ${row.title}`, `Move ${row.title} up`)}
               onClick={() => reorder.previous && reorder.onMove(reorder.key, reorder.previous)}
             />
           )}
@@ -123,7 +125,7 @@ export function PluginListRow({
               type="button"
               className="sr-only"
               tabIndex={-1}
-              aria-label={`下移 ${row.title}`}
+              aria-label={text(`下移 ${row.title}`, `Move ${row.title} down`)}
               onClick={() => reorder.next && reorder.onMove(reorder.key, reorder.next)}
             />
           )}

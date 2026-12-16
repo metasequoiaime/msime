@@ -1,3 +1,5 @@
+import type { SettingsLanguage } from "./settings-language";
+
 export type TranslationLanguage = "en" | "fr" | "ja" | "es" | "ru" | "de" | "ko";
 export type TranslationSecondaryLanguage = TranslationLanguage | "";
 export type TranslationLanguageOption = readonly [TranslationLanguage, string];
@@ -13,6 +15,25 @@ export const translationLanguages: [TranslationLanguage, string][] = [
   ["ko", "韩语"],
 ];
 
+const englishLanguageNames: Record<TranslationLanguage, string> = {
+  en: "English",
+  fr: "French",
+  ja: "Japanese",
+  es: "Spanish",
+  ru: "Russian",
+  de: "German",
+  ko: "Korean",
+};
+
+export function translationLanguageName(
+  value: TranslationLanguage,
+  language: SettingsLanguage,
+): string {
+  return language === "en"
+    ? (englishLanguageNames[value] ?? value)
+    : (translationLanguages.find(([code]) => code === value)?.[1] ?? value);
+}
+
 export const translationSecondaryLanguages: [TranslationSecondaryLanguage, string][] = [
   ["", "不显示第二种语言"],
   ...translationLanguages,
@@ -20,10 +41,25 @@ export const translationSecondaryLanguages: [TranslationSecondaryLanguage, strin
 
 export const mobileTranslationLanguages = translationLanguages.filter(([value]) => value !== "ru");
 
+function englishTranslationLabels<T extends TranslationSecondaryLanguage>(
+  choices: readonly (readonly [T, string])[],
+  mobile: boolean,
+): [T, string][] {
+  return choices.map(([value]) => [
+    value,
+    value === ""
+      ? "No second language"
+      : value === "ru" && mobile
+        ? "Russian (saved)"
+        : translationLanguageName(value, "en"),
+  ]);
+}
+
 export function translationLanguageChoices(
   mobile: boolean,
   translationTargetLanguage: TranslationLanguage,
   translationSecondaryLanguage: TranslationSecondaryLanguage,
+  language: SettingsLanguage = "zh-CN",
 ) {
   const visibleTranslationLanguages = mobile
     ? [...mobileTranslationLanguages]
@@ -44,5 +80,10 @@ export function translationLanguageChoices(
           : []),
       ]
     : translationSecondaryLanguages;
-  return { visibleTranslationLanguages, visibleSecondaryLanguages };
+  return language === "en"
+    ? {
+        visibleTranslationLanguages: englishTranslationLabels(visibleTranslationLanguages, mobile),
+        visibleSecondaryLanguages: englishTranslationLabels(visibleSecondaryLanguages, mobile),
+      }
+    : { visibleTranslationLanguages, visibleSecondaryLanguages };
 }

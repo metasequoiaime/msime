@@ -12,7 +12,7 @@ HarmonyOS 词库页的“发现词库”列表使用局部 `let current = true` 
 
 ## Decision
 
-`packages/ui/src/dictionary/dictionary-discovery.tsx` 提供独立的 `DiscoverDictionaries`，接收社区客户端、集合视图、忙碌状态、安装与浏览更多回调，不读取设置表单上下文；安装读取最新详情、修改归属与图库导航仍由页面持有。发现列表继续使用 `useAsyncGeneration(community)`，成功和失败回调只有在当前请求代次仍有效时才更新状态。列表上限、错误提示、添加动作和显示行为保持不变。
+`packages/ui/src/dictionary/dictionary-discovery.tsx` 提供独立的 `DiscoverDictionaries`，接收社区客户端、集合视图、忙碌状态、安装与浏览更多回调；安装读取最新详情、修改归属与图库导航仍由页面持有。发现列表使用 `useAsyncGeneration(community)`，只有当前代次的回包可以显示列表或失败。切换客户端时重新进入加载状态，成功的空列表会替换先前的失败提示。列表最多展示八个词库。
 
 `packages/ui/src/dictionary/dictionary-details.tsx` 提供可独立挂载的 `CollectionDetail` 与 `BuiltinDictionaryDetail`，不读取设置表单上下文。命名词库的开关、添加与删除通过回调交还页面；内置详情组合独立的搜索分页状态，持有添加对话框和编辑接线。两个详情共用私有标题与已有编辑对话框，列表和详情共用 `dictionary-detail-parts.tsx` 的字标与加号。页面继续持有详情历史和导出文件操作；内置详情只接收可选 `onExport`，原有能力条件、返回提示和取消空串保持。
 
