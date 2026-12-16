@@ -28,7 +28,7 @@ public final class SettingsSearchIndexSmoke {
     private static final Pattern PAGE_HEAD = Pattern.compile("^    [A-Z_]+\\(\"[A-Za-z]+\", ", Pattern.MULTILINE);
     private static final Pattern QUOTED = Pattern.compile("\"([^\"]*)\"");
     /** 页面里的设置行：`GroupCard` 的 toggle / nav / slider，以及开发者页包了一层的 uploadToggle。 */
-    private static final Pattern ROW = Pattern.compile("\\.(?:toggle|nav|slider)\\(\\s*\"([^\"]+)\"");
+    private static final Pattern ROW = Pattern.compile("\\.(?:toggle|nav|slider)\\(\\s*(?:UiText\\.label\\(\\s*)?\"([^\"]+)\"");
     private static final Pattern UPLOAD_ROW = Pattern.compile("\\buploadToggle\\(\\w+,\\s*\"([^\"]+)\"");
 
     private record Page(String name, String className, String title, List<String> keywords) {

@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import app.msime.android.DictionaryCollectionsStore;
 import app.msime.android.ScreenCaptureProtection;
@@ -50,7 +51,7 @@ final class LexiconGroupDialogs {
                 OptionSheet actions = new OptionSheet(context, "已选 " + ids.size() + " 个词库", null);
                 actions.option("启用", false, () -> change(owner, ids, true, refresh));
                 actions.option("停用", false, () -> change(owner, ids, false, refresh));
-                actions.destructive("删除", () -> MessageDialog.confirm(context, "删除所选词库？",
+                actions.destructive("删除", () -> MessageDialog.confirm(context, UiText.label("删除所选词库？"),
                     "删除这 " + ids.size() + " 个分组及其词条；其他已启用分组和原有个人词条会保留。",
                     "删除", () -> change(owner, ids, null, refresh)));
                 actions.show();

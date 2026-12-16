@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.widget.LinearLayout;
 import androidx.annotation.Nullable;
 import app.msime.android.AccountFailureText;
@@ -66,7 +67,7 @@ public final class DevicesPage extends ReloadingDetailPage {
     }
 
     private void render(LinearLayout column, List<?> sessions) {
-        GroupCard group = GroupCard.add(column, "设备").withDividers(16);
+        GroupCard group = GroupCard.add(column, UiText.label("设备")).withDividers(16);
         long now = System.currentTimeMillis();
         for (Object item : sessions) {
             if (!(item instanceof DeviceDataApi.Session session)) continue;

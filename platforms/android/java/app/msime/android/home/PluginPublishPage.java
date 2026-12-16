@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.content.Context;
 import android.os.Bundle;
 import android.text.InputType;
@@ -120,11 +121,11 @@ public final class PluginPublishPage extends ReloadingDetailPage {
             return;
         }
         if (options.isEmpty()) {
-            choice.note("还没有可发布的插件。内置插件不能发布，请先在「我的插件」中导入或制作自己的音效包、指令表、短语表、辅助码表、单词本或符号集。");
+            choice.note(UiText.label("还没有可发布的插件。内置插件不能发布，请先在「我的插件」中导入或制作自己的音效包、指令表、短语表、辅助码表、单词本或符号集。"));
             return;
         }
-        choice.nav("发布插件", null, chosen == null ? null : optionLabel(chosen), this::pickPack, true);
-        if (packLoading) choice.note("正在检查插件…");
+        choice.nav(UiText.label("发布插件"), null, chosen == null ? null : optionLabel(chosen), this::pickPack, true);
+        if (packLoading) choice.note(UiText.label("正在检查插件…"));
         if (!packError.isEmpty()) choice.note(packError);
         PluginStore.PackPreview current = preview;
         if (current == null) return;
@@ -137,7 +138,7 @@ public final class PluginPublishPage extends ReloadingDetailPage {
         form.addView(fields);
         field(fields, "名称", name, false, value -> name = value);
         field(fields, "说明", description, true, value -> description = value);
-        form.toggle("我拥有插件中音频与文字的发布权利，并同意其他用户按包内授权免费下载使用", null, agreed, checked -> {
+        form.toggle(UiText.label("我拥有插件中音频与文字的发布权利，并同意其他用户按包内授权免费下载使用"), null, agreed, checked -> {
             agreed = checked;
             refresh();
         });
@@ -145,7 +146,7 @@ public final class PluginPublishPage extends ReloadingDetailPage {
 
         GroupCard actions = GroupCard.add(target, null);
         if (!error.isEmpty()) actions.note(error);
-        if (signIn) actions.button("登录水杉账号", null, "登录", this::signIn);
+        if (signIn) actions.button(UiText.label("登录水杉账号"), null, "登录", this::signIn);
         TextView button = KeyboardSheets.bigButton(context, busy ? "正在发布…" : "公开发布", true, this::submit);
         LinearLayout.LayoutParams params = LayoutPolicy.matchWidthWrapParams();
         int margin = DimensionPolicy.pixels(context, Ui.ROW_PADDING_H);

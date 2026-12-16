@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.FirstRunPreparation;
 
 import android.content.Context;
@@ -70,7 +71,7 @@ public final class WubiLookupPage extends DetailPage {
 
     @Override protected void buildContent(LinearLayout column, Bundle args) {
         Context context = requireContext();
-        GroupCard input = GroupCard.add(column, "查汉字的五笔编码");
+        GroupCard input = GroupCard.add(column, UiText.label("查汉字的五笔编码"));
         EditText field = ViewPolicy.styledInput(context, Ui.TEXT_ROW_TITLE, 400, ThemeColorPolicy.text(context));
         field.setHint("例如：水杉输入法");
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
