@@ -3125,6 +3125,7 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
                         event.keyCode, [_appearance navigationEnabled:@"minus_equal"], modifiers != 0,
                         MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"]) &&
                     !MSIMESpellingSymbolString(_view, event.charactersIgnoringModifiers) &&
+                    !([_view[@"local_mode"] isEqual:@"unicode"] && [event.charactersIgnoringModifiers isEqual:@"+"]) &&
                     ![self wordCharacterClaimsEvent:event]) {
                     [self closeExpandedCandidates];
                     return YES;
@@ -8873,6 +8874,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
                                     NSEventModifierFlagOption | NSEventModifierFlagCommand)) != 0,
             MSIMEViewScheme(_view), [_view[@"local_mode"] isEqual:@"temporary_japanese"]) &&
         !MSIMESpellingSymbolString(_view, event.charactersIgnoringModifiers) &&
+        !([_view[@"local_mode"] isEqual:@"unicode"] && [event.charactersIgnoringModifiers isEqual:@"+"]) &&
         ![self wordCharacterClaimsEvent:event]) {
         if ([self openExpandedCandidates]) return YES;
     }
