@@ -1028,7 +1028,11 @@ impl HostSession {
         // 繁体输出开关一变，`corner_when_traditional` 解析出的样式也跟着变；两者都是偏好，都会在空闲时走到这里重建。
         apply_punctuation_marks(&mut options, &preferences);
         // 先构建并校验，失败时原会话仍然可用。
-        let mut engine = Session::new(&options).map_err(|e| e.to_string())?;
+        let mut engine = Session::new_with_quanpin_autocorrect_types(
+            &options,
+            quanpin_autocorrect_types(&preferences),
+        )
+        .map_err(|e| e.to_string())?;
         engine.set_prediction_allowed(!self.statistics_private);
         engine.set_prediction_once(prediction_once(
             ffi::host::compiled_platform(),
@@ -2565,6 +2569,20 @@ fn runtime_preferences_for(document: &Value) -> Option<Preferences> {
         ),
     );
     Some(preferences)
+}
+
+/// 遇到独立设置时才组装精确掩码。旧快照交给引擎按原来的两个开关处理。
+fn quanpin_autocorrect_types(preferences: &Preferences) -> Option<u32> {
+    let correction = &preferences.quanpin;
+    if correction.autocorrect_missing.is_none() && correction.autocorrect_extra.is_none() {
+        return None;
+    }
+    Some(msime_engine::request_autocorrect_mask_with_missing_extra(
+        correction.autocorrect_transposition,
+        correction.autocorrect_neighbor,
+        correction.autocorrect_missing_enabled(),
+        correction.autocorrect_extra_enabled(),
+    ))
 }
 
 /// `edition` 的默认偏好，与 [`PreferencesStore`] 修复损坏文件时垫底的相同。

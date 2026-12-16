@@ -1,4 +1,5 @@
 #include "../settings/DictionaryCollectionsLauncher.h"
+#include "../settings/QuanpinAutocorrectLauncher.h"
 #include "../settings/LocalTranslationLauncher.h"
 #include "../settings/QuickPhraseClearLauncher.h"
 #include "../settings/AddWordLauncher.h"
@@ -1757,6 +1758,8 @@ void dismiss_mode_badge(const IBusEngine *engine);
 #endif
 void voice_cancel(IBusEngine *engine);
 bool launch_desktop_panel(const char *panel) {
+  if (panel && std::string_view(panel) == msime::linux_host::kQuanpinAutocorrectPanel)
+    return msime::linux_host::launch_quanpin_autocorrect(configured.value("preferences_directory", std::string{}));
   if (panel && std::string_view(panel) == "dictionary-groups")
     return msime::linux_host::launch_dictionary_collections(configured.value("preferences_directory", std::string{}));
   if (panel && std::string_view(panel) == "local-translation")
@@ -1804,7 +1807,15 @@ struct DesktopPanelAction {
   DesktopPanelSlot slot;
 };
 // 同一位置内按 macOS 菜单的顺序排列。
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+constexpr DesktopPanelAction quanpin_autocorrect_action{
+    "DesktopTools/QuanpinAutocorrect", msime::linux_host::kQuanpinAutocorrectPanel,
+    msime::linux_host::kQuanpinAutocorrectLabel, DesktopPanelSlot::Tools};
+#endif
 constexpr DesktopPanelAction desktop_panel_actions[] = {
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+    quanpin_autocorrect_action,
+#endif
     {"DesktopTools/Emoji", "emoji", msime::linux_host::menu_label::kEmojiPanel, DesktopPanelSlot::Top},
     {"DesktopTools/CloudClipboard", "cloud-clipboard", msime::linux_host::menu_label::kCloudClipboard, DesktopPanelSlot::Top},
     {"DesktopTools/CloudDictionary", "cloud-dictionary", msime::linux_host::menu_label::kCloudDictionary, DesktopPanelSlot::Top},
@@ -3462,6 +3473,9 @@ void publish_mode(IBusEngine *engine, bool registration) {
   if (candidate_panel_is_gnome_shell()) {
     auto *mode = input_mode_property(engine);
     auto *settings = gnome_settings_property(engine);
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+    auto *autocorrect = desktop_panel_property(engine, quanpin_autocorrect_action);
+#endif
     const bool cantonese = effective_scheme(s) == "cantonese";
     // 先注册属性键，切入或退出粤拼时只更新该属性的可见性。
     auto *reading = msime::linux_host::edition_offers_scheme("cantonese")
@@ -3470,12 +3484,18 @@ void publish_mode(IBusEngine *engine, bool registration) {
       auto *properties = ibus_prop_list_new();
       ibus_prop_list_append(properties, mode);
       ibus_prop_list_append(properties, settings);
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+      ibus_prop_list_append(properties, autocorrect);
+#endif
       if (reading) ibus_prop_list_append(properties, reading);
       ibus_prop_list_append(properties, vocabulary_due_property(engine));
       ibus_engine_register_properties(engine, properties);
     } else {
       ibus_engine_update_property(engine, mode);
       ibus_engine_update_property(engine, settings);
+#ifdef MSIME_HAS_QUANPIN_AUTOCORRECT_SETTINGS
+      ibus_engine_update_property(engine, autocorrect);
+#endif
       if (reading) ibus_engine_update_property(engine, reading);
       ibus_engine_update_property(engine, vocabulary_due_property(engine));
     }

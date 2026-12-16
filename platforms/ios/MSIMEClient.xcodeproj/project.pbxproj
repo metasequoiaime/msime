@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		511765CE8AEC9E319198627A /* QuanpinAutocorrectSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 206BABDD62FBBE99A0A78AD2 /* QuanpinAutocorrectSettings.swift */; };
+		5B06B86AACA1087F48200BF1 /* QuanpinAutocorrectPreference.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E2D8003508D24EC54045C9 /* QuanpinAutocorrectPreference.swift */; };
+		76B441FF8EBAE7B4A85188FD /* QuanpinAutocorrectPreferenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62762DF2027406126FEB9496 /* QuanpinAutocorrectPreferenceTests.swift */; };
+		C58DF5BDCE442952C76494A1 /* QuanpinAutocorrectPreference.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6E2D8003508D24EC54045C9 /* QuanpinAutocorrectPreference.swift */; };
+		D5FD9E1780A014BB89E1E455 /* QuanpinAutocorrectUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A6A749078AF0582235AB9B9 /* QuanpinAutocorrectUITests.swift */; };
 		099479FFB3E14DCB359C6673 /* TypingKeyLanguageDocumentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5DE7D45FD9B7124BF1106E0 /* TypingKeyLanguageDocumentTests.swift */; };
 		22E3717636AA51F3A8F97D8A /* StatisticsKeyLanguagePicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = D228FF746ACFB530420833C1 /* StatisticsKeyLanguagePicker.swift */; };
 		24A3357233A8669D20AE9BCA /* IOSSettingsWebDAV.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00CBE0C92C0CF11A65F61756 /* IOSSettingsWebDAV.swift */; };
@@ -1339,6 +1344,10 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		206BABDD62FBBE99A0A78AD2 /* QuanpinAutocorrectSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuanpinAutocorrectSettings.swift; sourceTree = "<group>"; };
+		62762DF2027406126FEB9496 /* QuanpinAutocorrectPreferenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuanpinAutocorrectPreferenceTests.swift; sourceTree = "<group>"; };
+		7A6A749078AF0582235AB9B9 /* QuanpinAutocorrectUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuanpinAutocorrectUITests.swift; sourceTree = "<group>"; };
+		E6E2D8003508D24EC54045C9 /* QuanpinAutocorrectPreference.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuanpinAutocorrectPreference.swift; sourceTree = "<group>"; };
 		00CBE0C92C0CF11A65F61756 /* IOSSettingsWebDAV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSSettingsWebDAV.swift; sourceTree = "<group>"; };
 		06D05658162ADB3452DE610E /* KeyboardHoldOptionsLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardHoldOptionsLayout.swift; sourceTree = "<group>"; };
 		00E85789EA19D3907FAA0C8A /* PersonalDictionaryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersonalDictionaryStoreTests.swift; sourceTree = "<group>"; };
@@ -2289,6 +2298,7 @@
 		4EC48F458F647214E08D1FDC /* settings */ = {
 			isa = PBXGroup;
 			children = (
+				62762DF2027406126FEB9496 /* QuanpinAutocorrectPreferenceTests.swift */,
 				BFADAD721CAEAF58A6D87659 /* AICandidatePreferenceTests.swift */,
 				CF5B764174FACAA7A76B146B /* AIEndpointPolicyTests.swift */,
 				17A95E16D307CF9176814EB2 /* AppGroupLockActivityTests.swift */,
@@ -2420,6 +2430,8 @@
 		54127E030DB751E5D523DA86 /* settings */ = {
 			isa = PBXGroup;
 			children = (
+				E6E2D8003508D24EC54045C9 /* QuanpinAutocorrectPreference.swift */,
+				206BABDD62FBBE99A0A78AD2 /* QuanpinAutocorrectSettings.swift */,
 				D8A34DB3894A5E4FB8CD81C1 /* AboutAndDownloadViews.swift */,
 				675D27886F866501B2C02D1A /* AppIconSettingsView.swift */,
 				590B68DFD15993A10C53B739 /* CandidateOptionsSettingsView.swift */,
@@ -3097,6 +3109,7 @@
 		E50D9446AC0C0A697D4470BE /* UITests */ = {
 			isa = PBXGroup;
 			children = (
+				7A6A749078AF0582235AB9B9 /* QuanpinAutocorrectUITests.swift */,
 				EDAD7C02F568C83E58363CEB /* ClipboardHistoryCaptureUITests.swift */,
 				2A557CF02C0DE819C98C583D /* DictionaryGroupsUITests.swift */,
 				C69EFF90CAC95D7C6B3158B1 /* KeyboardExtensionEditorUITests.swift */,
@@ -3644,6 +3657,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D5FD9E1780A014BB89E1E455 /* QuanpinAutocorrectUITests.swift in Sources */,
 				797D33DACC1061783CB2D611 /* ClipboardHistoryCaptureUITests.swift in Sources */,
 				51F782F05CF297AEEF60D50E /* DictionaryGroupsUITests.swift in Sources */,
 				2ECC03615A3ED0B3CF4C0A2A /* KeyboardExtensionEditorUITests.swift in Sources */,
@@ -3670,6 +3684,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5B06B86AACA1087F48200BF1 /* QuanpinAutocorrectPreference.swift in Sources */,
+				76B441FF8EBAE7B4A85188FD /* QuanpinAutocorrectPreferenceTests.swift in Sources */,
 				45E27E20F3628F21226CCE66 /* AICandidatePreference.swift in Sources */,
 				F93193811C5B296EBF52126E /* AICandidatePreferenceTests.swift in Sources */,
 				2145FE7B3CFDAD32E7243354 /* AICandidateProtocol.swift in Sources */,
@@ -4601,6 +4617,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C58DF5BDCE442952C76494A1 /* QuanpinAutocorrectPreference.swift in Sources */,
+				511765CE8AEC9E319198627A /* QuanpinAutocorrectSettings.swift in Sources */,
 				4865B28D42B5D15B7919076E /* AICandidatePreference.swift in Sources */,
 				05068F463334CCBB5BBCB6BB /* AICandidateProtocol.swift in Sources */,
 				0DE16BB5AD263A97AF3E1EFF /* AIEndpointPolicy.swift in Sources */,

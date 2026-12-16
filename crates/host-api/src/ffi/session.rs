@@ -118,7 +118,11 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
         session_dictionary_access(&options, read_only_state).map_err(str::to_owned)?;
     let generation_lease =
         session_generation_lease(&options, state_root.as_deref(), read_only_state);
-    let mut engine = Session::new(&options).map_err(|e| e.to_string())?;
+    let mut engine = Session::new_with_quanpin_autocorrect_types(
+        &options,
+        crate::quanpin_autocorrect_types(&applied),
+    )
+    .map_err(|e| e.to_string())?;
     engine.set_prediction_once(crate::prediction_once(
         crate::ffi::host::compiled_platform(),
         &applied,

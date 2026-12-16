@@ -86,8 +86,8 @@
     "scheme": "quanpin",
     "local_mode": "none",
     "preedit": "sahnghao",
-    "raw_segmentation": "shang'hao",
-    "normalized_segmentation": "shang'hao",
+    "raw_segmentation": "sang'hao",
+    "normalized_segmentation": "sang'hao",
     "editing_text": "sahnghao",
     "caret": 8,
     "dedicated_english": false,
@@ -96,26 +96,14 @@
      0,
      8
     ],
-    "candidate_count": 1,
-    "candidates": [
-     {
-      "word": "上好",
-      "pinyin": "shang'hao",
-      "canonical_pinyin": "shang'hao",
-      "source": 0,
-      "scheme": "quanpin",
-      "weight": 100,
-      "corrected_from": "sahnghao",
-      "annotation": "sahnghao",
-      "answers_key": true
-     }
-    ],
+    "candidate_count": 0,
+    "candidates": [],
     "online_query": {
      "scheme": "quanpin",
-     "query_text": "shang'hao",
+     "query_text": "sang'hao",
      "cache_key": "sahnghao",
      "pinyin_segments": [
-      "shang",
+      "sang",
       "hao"
      ],
      "cloud_eligible": true,

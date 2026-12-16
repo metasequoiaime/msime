@@ -19,6 +19,7 @@ mod clipboard_retention;
 pub mod controls;
 mod document;
 mod patch;
+pub mod quanpin_autocorrect;
 mod reporting_authority;
 #[cfg(feature = "preferences-schema")]
 pub mod schema;
@@ -2306,6 +2307,10 @@ pub struct Preferences {
         skip_serializing_if = "is_default_touch_nine_key_flick_threshold"
     )]
     pub touch_nine_key_flick_threshold: u16,
+    /// Android 全拼九键字母层上滑输入 1–9。缺省保留字母方向映射。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub android_nine_key_flick_up_digit: bool,
     /// Android 全拼九键滑出字母时加入当前拼音。默认关闭，保留字面字符和组字中点按的行为。
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
@@ -5234,6 +5239,7 @@ impl Default for Preferences {
             touch_language_key_side: TouchLanguageKeySide::default(),
             touch_nine_key_swipe_digits: TouchNineKeySwipeDigits::default(),
             touch_nine_key_flick_threshold: TOUCH_NINE_KEY_FLICK_THRESHOLD_DEFAULT,
+            android_nine_key_flick_up_digit: false,
             android_nine_key_flick_pinyin: false,
             android_nine_key_flick_layout: AndroidNineKeyFlickLayout::default(),
             touch_nine_key_precise: false,
@@ -5451,6 +5457,24 @@ pub struct QuanpinPreferences {
     pub autocorrect_transposition: bool,
     #[serde(default = "enabled_by_default")]
     pub autocorrect_neighbor: bool,
+    /// 缺字段时沿用旧两个开关对漏打的联动。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autocorrect_missing: Option<bool>,
+    /// 缺字段时沿用旧两个开关对多打的联动。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub autocorrect_extra: Option<bool>,
+}
+
+impl QuanpinPreferences {
+    pub fn autocorrect_missing_enabled(&self) -> bool {
+        self.autocorrect_missing
+            .unwrap_or(self.autocorrect_transposition || self.autocorrect_neighbor)
+    }
+
+    pub fn autocorrect_extra_enabled(&self) -> bool {
+        self.autocorrect_extra
+            .unwrap_or(self.autocorrect_transposition || self.autocorrect_neighbor)
+    }
 }
 
 impl Default for QuanpinPreferences {
@@ -5458,6 +5482,8 @@ impl Default for QuanpinPreferences {
         Self {
             autocorrect_transposition: true,
             autocorrect_neighbor: true,
+            autocorrect_missing: None,
+            autocorrect_extra: None,
         }
     }
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 在 Debian 10（buster，glibc 2.28）容器里构建 legacy .deb（#6311），给 UOS 20、Debian 10 这类装不上发布页 .deb 的旧系统用：只有 IBus 宿主、provider 程序和 msime-mcp，没有 Fcitx5 插件，也没有 Tauri 设置窗口。
+# 在 Debian 10（buster，glibc 2.28）容器里构建 legacy .deb（#6311），给 UOS 20、Debian 10 这类装不上发布页 .deb 的旧系统用：只有 IBus 宿主、provider 程序和 msime-mcp，不带 Fcitx5 插件，也不引入设置窗口的运行依赖。
 #
 # 与 package-container.sh 分开，因为基线不同：那边在 bookworm 里构建，Depends 按 bookworm 的库算出（glibc 2.35 起），还带 WebKitGTK 4.1 的设置窗口和 Fcitx5 插件，这三样 buster 都没有。这里的构建镜像是 tests/tools/Dockerfile.legacy，Rust 与 C++ 都在 buster 里编译，所以产物只引用 glibc 2.28 及以下的符号版本。
 #
@@ -99,7 +99,8 @@ docker run --rm --init --platform "$platform" \
       -DCMAKE_INSTALL_PREFIX=/usr \
       -DMSIME_EDITION=full \
       -DBUILD_TESTING=ON \
-      -DMSIME_LOCAL_TRANSLATION_SETTINGS=OFF -DMSIME_ENABLE_PACKAGING=ON \
+      -DMSIME_LOCAL_TRANSLATION_SETTINGS=OFF -DMSIME_QUANPIN_AUTOCORRECT_SETTINGS=OFF \
+      -DMSIME_ENABLE_PACKAGING=ON \
       -DMSIME_ENABLE_FCITX5=OFF \
       -DMSIME_IBUS_MIN_VERSION=1.5.19 \
       -DMSIME_PYTHON_MIN_VERSION=3.7 \

@@ -106,7 +106,15 @@ final class PreferenceDocumentStore: ObservableObject {
 
   /// 把 `path` 写成 `value`，nil 删除这个键（读回出厂值）。返回的任务在写完后给出是否写进了文档。
   @discardableResult func write(_ path: String, _ value: Any?) -> Task<Bool, Never> {
-    let patch = Self.patch(path, value)
+    enqueue(Self.patch(path, value))
+  }
+
+  /// 保存全拼的一项纠错设置，其他项的继承值由 Rust 在锁内确定。
+  @discardableResult func writeQuanpinAutocorrect(_ path: String, _ enabled: Bool) -> Task<Bool, Never> {
+    enqueue(Self.patch(path, enabled), preserveQuanpinAutocorrect: true)
+  }
+
+  private func enqueue(_ patch: [String: Any], preserveQuanpinAutocorrect: Bool = false) -> Task<Bool, Never> {
     let id = UUID()
     pending.append((id, patch))
     publish()
@@ -114,7 +122,7 @@ final class PreferenceDocumentStore: ObservableObject {
     let task = Task { [weak self] () -> Bool in
       _ = await previous?.value
       guard let self else { return false }
-      let saved = await self.commit(patch)
+      let saved = await self.commit(patch, preserveQuanpinAutocorrect: preserveQuanpinAutocorrect)
       self.pending.removeAll { $0.id == id }
       self.publish()
       return saved
@@ -123,14 +131,18 @@ final class PreferenceDocumentStore: ObservableObject {
     return task
   }
 
-  private func commit(_ patch: [String: Any]) async -> Bool {
+  private func commit(_ patch: [String: Any], preserveQuanpinAutocorrect: Bool) async -> Bool {
     var result: Result<Data, NativeSettingsFailure> = .failure(.invalidRequest)
-    if let revision { result = await perform(.preferencesPatch, request(revision: revision, patch: patch)) }
+    if let revision {
+      result = await perform(.preferencesPatch, request(revision: revision, patch: patch,
+                                                        preserveQuanpinAutocorrect: preserveQuanpinAutocorrect))
+    }
     if case .failure(let failure) = result, failure.code == "conflict" {
       // 别的进程先写了：拿新修订号把同一个补丁重放一次。
       if case .success(let data) = await perform(.preferencesLoad, ["preferences_directory": host.stateRoot]), adopt(snapshot: data),
          let revision {
-        result = await perform(.preferencesPatch, request(revision: revision, patch: patch))
+        result = await perform(.preferencesPatch, request(revision: revision, patch: patch,
+                                                          preserveQuanpinAutocorrect: preserveQuanpinAutocorrect))
       }
     }
     if case .success(let data) = result, adopt(snapshot: data) {
@@ -157,8 +169,12 @@ final class PreferenceDocumentStore: ObservableObject {
     }
   }
 
-  private func request(revision: UInt64, patch: [String: Any]) -> [String: Any] {
-    ["preferences_directory": host.stateRoot, "expected_revision": NSNumber(value: revision), "patch": patch]
+  private func request(revision: UInt64, patch: [String: Any], preserveQuanpinAutocorrect: Bool) -> [String: Any] {
+    var request: [String: Any] = [
+      "preferences_directory": host.stateRoot, "expected_revision": NSNumber(value: revision), "patch": patch,
+    ]
+    if preserveQuanpinAutocorrect { request["preserve_quanpin_autocorrect"] = true }
+    return request
   }
 
   private func reloadControls() async {

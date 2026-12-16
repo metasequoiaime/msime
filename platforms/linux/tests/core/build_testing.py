@@ -37,9 +37,13 @@ def targets(build_dir):
 
 enabled_production, enabled_tests = targets(Path(sys.argv[1]))
 disabled_production, disabled_tests = targets(Path(sys.argv[2]))
+wubi_production, wubi_tests = targets(Path(sys.argv[3]))
 assert enabled_tests, "BUILD_TESTING=ON 没有生成测试目标"
 assert {"ibus-engine-smoke", "msime-linux-online-provider-contract", "fcitx5-native-test"} <= enabled_tests, enabled_tests
-assert not disabled_tests, f"BUILD_TESTING=OFF 仍生成测试目标：{sorted(disabled_tests)}"
+assert not disabled_tests, f"full 关闭测试后仍生成测试目标：{sorted(disabled_tests)}"
+assert not wubi_tests, f"五笔版关闭测试后仍生成测试目标：{sorted(wubi_tests)}"
+assert "msime-linux-quanpin-autocorrect" in disabled_production, "全拼设置窗口未生成"
+assert "msime-linux-quanpin-autocorrect" not in wubi_production, "五笔版生成了全拼设置窗口"
 assert enabled_production == disabled_production, (
     f"测试开关改变了生产目标：{sorted(enabled_production ^ disabled_production)}"
 )
