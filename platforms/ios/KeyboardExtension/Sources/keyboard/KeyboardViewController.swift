@@ -12106,7 +12106,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   /// 键区自己的高度：默认高度加预览的高度调整，再减去上下内边距。键盘调整期间窗口会往上撑高，
   /// 键区靠这条约束钉住高度、贴着窗口底部，多出来的那段留在上方给遮罩。
   private func applyKeyAreaHeight() {
-    let padding = formFactor.padding
+    let padding = keyboardPagePadding
     let height = preferredKeyboardHeight + previewHeightAdjustment - padding.top - padding.bottom
     if keyAreaHeightConstraint?.constant != height { keyAreaHeightConstraint?.constant = height }
   }
