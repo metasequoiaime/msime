@@ -132,6 +132,10 @@ public final class HostStore {
         return value(call(NativeClient::textTrackpadOptions));
     }
 
+    @Nullable public static JSONObject floatingKeyboardOptions() {
+        return value(call(NativeClient::floatingKeyboardOptions));
+    }
+
     /** 按当前键盘明暗解析皮肤；传入的设计库用于找到专用槽位的设计，缺项时回退旧主题。 */
     public static KeyboardSkin keyboardSkin(JSONObject preferences, boolean systemDark) {
         return keyboardSkin(preferences, systemDark, List.of());

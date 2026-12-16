@@ -1283,6 +1283,9 @@ JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_defaultPreferen
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_textTrackpadOptionsRaw(JNIEnv *env, jclass) {
     return response(env, msime_client_text_trackpad_options());
 }
+JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_floatingKeyboardOptionsRaw(JNIEnv *env, jclass) {
+    return response(env, msime_client_floating_keyboard_options());
+}
 JNIEXPORT jbyteArray JNICALL Java_app_msime_android_NativeClient_hostCapabilitiesRaw(JNIEnv *env, jclass, jbyteArray platform) {
     return bounded_request(env, platform, kPlatformLimit, msime_client_host_capabilities);
 }

@@ -15,6 +15,7 @@ import app.msime.android.DimensionPolicy;
 import app.msime.android.KeyboardBottomBarPolicy;
 import app.msime.android.KeyboardFormFactorPolicy;
 import app.msime.android.FloatingKeyboardPolicy;
+import app.msime.android.FloatingKeyboardAppearance;
 
 import app.msime.android.ThemeColorPolicy;
 import app.msime.android.ToolbarOrderPolicy;
@@ -102,7 +103,8 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
     private static final String[] ANIMATION_LABELS = {"弹起", "涟漪", "发光", "浮起", "无"};
     private record State(JSONObject preferences, AndroidLocalSettings.Snapshot local,
                          KeyboardFeedbackStore.Settings feedback, KeyboardSkin skin, String exportDirectory,
-                         JSONObject trackpadOptions, java.util.List<KeySoundPackPolicy.Pack> soundPacks) {}
+                         JSONObject trackpadOptions, JSONObject floatingOptions,
+                         java.util.List<KeySoundPackPolicy.Pack> soundPacks) {}
 
     @Override protected void reload() {
         boolean dark = AppMode.dark(requireContext());
@@ -113,7 +115,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             if (preferences == null) return null;
             return new State(preferences, AndroidLocalSettings.load(context), KeyboardFeedbackStore.load(context),
                 HostStore.keyboardSkin(context, preferences, dark, HostStore.seed(context)), ClipboardExport.directoryName(context),
-                HostStore.textTrackpadOptions(), KeySoundPacks.load(context));
+                HostStore.textTrackpadOptions(), HostStore.floatingKeyboardOptions(), KeySoundPacks.load(context));
         }, this::render);
     }
 
@@ -266,6 +268,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
                 checked, this::reload, this::reload))
             .help(UiText.label("横屏时自动使用浮动面板，竖屏恢复停靠；打开后忽略上面的手动浮动开关，外接键盘候选栏仍停在底部"));
         floatingRow[0].setEnabled(!autoLandscape);
+        renderFloatingTransparency(layout, preferences, state.floatingOptions());
         layout.toggle("按应用记住浮动状态", null, perApp,
             checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.FLOATING_KEYBOARD_PER_APP,
                 checked, this::reload, this::reload))
@@ -964,6 +967,17 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
 
     private void savePreference(String key, Object value) {
         savePreferences(preferences -> preferences.put(key, value));
+    }
+
+    private void renderFloatingTransparency(GroupCard group, JSONObject preferences, JSONObject options) {
+        var controls = FloatingKeyboardAppearance.Controls.from(options);
+        if (controls == null) return;
+        var value = FloatingKeyboardAppearance.from(preferences);
+        group.slider(UiText.label("浮动键盘透明度"), controls.transparency().min(), controls.transparency().max(), 1,
+            value.transparencyPercent(), percent -> percent + "%", percent -> KeyboardSheets.save(this,
+                pending -> KeyboardSheets.child(pending, FloatingKeyboardAppearance.KEY)
+                    .put(FloatingKeyboardAppearance.TRANSPARENCY, percent), null, this::reload))
+            .help(UiText.label("透过浮动键盘查看输入框。拖动浮动键盘后也可以直接调整。"));
     }
 
     private void renderTrackpad(LinearLayout column, JSONObject preferences, JSONObject options) {

@@ -818,7 +818,7 @@ final class ImeTextEditPanel {
                     return;
                 }
                 if (result == null) s.notice("触控板设置未能保存，请重试");
-                else s.acceptTextTrackpadPreferences(result);
+                else s.acceptKeyboardPanelPreferences(result);
                 configureTrackpad();
             });
         });

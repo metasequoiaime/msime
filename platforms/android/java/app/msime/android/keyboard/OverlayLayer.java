@@ -10,6 +10,8 @@ public enum OverlayLayer {
     PANEL(Host.IME_WINDOW),
     /** 浮在面板上沿之上的读音条。 */
     READING_STRIP(Host.IME_WINDOW),
+    /** 浮动键盘上沿外的设置入口和实时预览控件。 */
+    FLOATING_APPEARANCE(Host.IME_WINDOW),
     /** 按键气泡和上滑提示，和按键同一帧画出。 */
     KEY_PREVIEW(Host.IME_WINDOW),
     /** 长按选项。它是自己的 PopupWindow：松手后点选由它接收，按住拖选时手势仍在键盘窗口里。 */

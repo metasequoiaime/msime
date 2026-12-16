@@ -65,6 +65,8 @@ RUST_ONLY: dict[str, set[str]] = {
         # 全拼九键精确拼写只在 Android 与 iOS 的原生键盘设置页提供。
         "touch_pinyin_alternate_hints",
         "touch_nine_key_precise",
+        # 浮动键盘外观只在 Android 原生键盘设置页提供。
+        "android_floating_keyboard",
         "touch_space_double_tap_period",  # iOS 与鸿蒙原生触屏键盘设置。
         # 18 键反向滑动选项只由 Android 原生键盘设置页提供。
         "touch_eighteen_key_swipe_options",
