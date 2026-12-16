@@ -173,7 +173,6 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         }
         layout.toggle(UiText.label("拼写编辑"), null, spellingEditor,
             checked -> savePreference("touch_spelling_editor", checked))
-            checked -> savePreference("touch_spelling_editor", checked))
             .help(UiText.label("点击拼写可调整组字光标；关闭后隐藏编辑入口"));
         if (spellingEditor) {
             layout.toggle(UiText.label("键盘外拼写条"), null, aboveKeyboard,
