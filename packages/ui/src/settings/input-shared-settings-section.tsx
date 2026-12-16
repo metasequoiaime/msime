@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Preferences } from "../core/preferences-model";
 import { GroupList, MoreOptions } from "../core/platform-controls";
+import { useSettingsText } from "./settings-language";
 import { ChineseEnglishSpacingSection } from "./chinese-english-spacing-section";
 import { CloudCandidatesSection } from "./cloud-candidates-section";
 import { DefaultImeModeSection } from "./default-ime-mode-section";
@@ -115,6 +116,7 @@ export function InputSharedSettingsSection({
   traditionalChineseVariants = false,
   onPreferencesChange,
 }: InputSharedSettingsSectionProps) {
+  const text = useSettingsText();
   const wordCharacterRows = (
     <WordCharacterSection
       preferences={wordCharacter}
@@ -191,7 +193,7 @@ export function InputSharedSettingsSection({
     <>
       {renderGroup(
         "mode",
-        <GroupList title="中英文">
+        <GroupList title={text("中英文", "Chinese & English")}>
           <DefaultImeModeSection
             value={preferences.default_ime_mode}
             onChange={(default_ime_mode) => onPreferencesChange({ default_ime_mode })}
@@ -240,11 +242,20 @@ export function InputSharedSettingsSection({
       {/* 没有翻页键时（HarmonyOS 手机的翻页键在「外接键盘快捷键」页），这个分组只管选择。 */}
       {renderGroup(
         "selection",
-        <GroupList title={foldIntoMore && !paging ? "选词" : "选词与翻页"}>
+        <GroupList
+          title={
+            foldIntoMore && !paging
+              ? text("选词", "Candidate Selection")
+              : text("选词与翻页", "Candidate Selection & Paging")
+          }
+        >
           {wordCharacterRows}
           <SwitchRow
-            title="二三候选"
-            description="开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。"
+            title={text("二三候选", "Second and third candidate keys")}
+            description={text(
+              "开启后，组字时按 ; 选第二个候选、按 ' 选第三个候选；组字中的 ' 不再作为音节分隔符。",
+              "While composing, use the semicolon key for the second candidate and the apostrophe key for the third. Apostrophes no longer separate syllables.",
+            )}
             checked={preferences.second_third_candidate?.enabled ?? false}
             onChange={(enabled) =>
               onPreferencesChange({
@@ -253,16 +264,22 @@ export function InputSharedSettingsSection({
             }
           />
           <SwitchRow
-            title="退格键回退已选候选词"
-            description="关闭后，退格只删除剩余拼写，保留已选文字；拼写删空时上屏已选文字。"
+            title={text("退格键回退已选候选词", "Backspace undoes candidate selection")}
+            description={text(
+              "关闭后，退格只删除剩余拼写，保留已选文字；拼写删空时上屏已选文字。",
+              "When off, Backspace deletes the remaining spelling and leaves selected text in place. It commits the selected text when no spelling remains.",
+            )}
             checked={preferences.backspace_reverts_selection ?? true}
             onChange={(backspace_reverts_selection) =>
               onPreferencesChange({ backspace_reverts_selection })
             }
           />
           <SwitchRow
-            title="Esc 保留已选词"
-            description="造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消（小狼毫风格）。"
+            title={text("Esc 保留已选词", "Esc keeps selected words")}
+            description={text(
+              "造词时按 Esc 只清除还没选的拼音、保留已选的词，再按一次 Esc 整体取消（小狼毫风格）。",
+              "While composing a word, Esc clears only unselected Pinyin and keeps selected words. Press Esc again to cancel the composition.",
+            )}
             checked={preferences.escape_keeps_selected_word ?? false}
             onChange={(escape_keeps_selected_word) =>
               onPreferencesChange({ escape_keeps_selected_word })

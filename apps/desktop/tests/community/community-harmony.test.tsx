@@ -13,6 +13,7 @@ import {
   type SavedTouchKeyboardSkin,
   type TouchKeyboardSkinDesign,
 } from "@msime/ui";
+import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 import { communityResourceSubtitle } from "../../../../packages/ui/src/community/community-resources";
 import { ScreenKeyboardLayoutContext } from "../../../../packages/ui/src/keyboard/screen-keyboard-preview";
 
@@ -277,12 +278,133 @@ test("使用 applies the library design and reports the skin change", async () =
   expect(await screen.findByText("已换上「春芽」")).toBeTruthy();
 });
 
+test("the English skin gallery keeps author names, category IDs, and direct card actions", async () => {
+  const items: CommunitySkin[] = [
+    { ...skins[0]!, category: "nature", downloads: 1 },
+    { ...skins[2]!, category: "minimal" },
+  ];
+  const client = skinClient({ list: vi.fn().mockResolvedValue({ skins: items, has_more: true }) });
+  const onApplyPreferences = vi.fn();
+  render(
+    <SettingsLanguageContext.Provider value="en">
+      <ToastProvider>
+        <CommunityPage
+          skins={client}
+          theme="light"
+          look="harmony"
+          contributions={false}
+          preferences={preferences}
+          localSkinLibrary={library()}
+          onApplyPreferences={onApplyPreferences}
+        />
+      </ToastProvider>
+    </SettingsLanguageContext.Provider>,
+  );
+
+  const categories = screen.getByRole("group", { name: "Keyboard skin categories" });
+  expect(within(categories).getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe(
+    "true",
+  );
+  expect(await screen.findByText("Nature · 示例作者")).toBeTruthy();
+  expect(screen.getByText("1 use")).toBeTruthy();
+  expect(screen.getByText("12,345 uses")).toBeTruthy();
+  expect(
+    (screen.getByRole("button", { name: "In use: 湖心夜" }) as HTMLButtonElement).disabled,
+  ).toBe(true);
+  expect(screen.queryByRole("button", { name: "Publish skin" })).toBeNull();
+
+  fireEvent.click(within(categories).getByRole("button", { name: "Minimal" }));
+  await waitFor(() => expect(client.list).toHaveBeenLastCalledWith(0, "", false, "minimal"));
+  const search = screen.getByRole("textbox", { name: "Search keyboard skins" });
+  fireEvent.change(search, { target: { value: "纸白" } });
+  fireEvent.submit(search.closest("form")!);
+  await waitFor(() => expect(client.list).toHaveBeenLastCalledWith(0, "纸白", false, "minimal"));
+  fireEvent.click(await screen.findByRole("button", { name: "Load more" }));
+  await waitFor(() => expect(client.list).toHaveBeenLastCalledWith(2, "纸白", false, "minimal"));
+
+  fireEvent.click(screen.getByRole("button", { name: "Get: 纸白" }));
+  expect(await screen.findByText("Got “纸白”. Tap Use to apply it.")).toBeTruthy();
+  expect(client.download).toHaveBeenCalledWith(notTaken, "纸白");
+  expect(client.finishTrial).toHaveBeenCalledWith("trial-1", false);
+  expect(onApplyPreferences).not.toHaveBeenCalled();
+  expect(client.detail).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Use: 纸白" }));
+  expect(await screen.findByText("Applied “纸白”.")).toBeTruthy();
+  expect(onApplyPreferences).toHaveBeenCalledWith({
+    ...preferences,
+    custom_theme: { base: "system", keyboard: design(0x333333) },
+  });
+  expect(client.detail).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "View skin 纸白" }));
+  await waitFor(() => expect(client.detail).toHaveBeenCalledWith(notTaken));
+});
+
+test("changing the skin gallery language rephrases a failed request without replaying it", async () => {
+  const list = vi.fn().mockRejectedValue({ code: "community_unauthorized" });
+  const client = skinClient({ list });
+  const onLogin = vi.fn();
+  const gallery = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <ToastProvider>
+        <CommunityPage theme="light" skins={client} look="harmony" onLogin={onLogin} />
+      </ToastProvider>
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(gallery("en"));
+  expect(
+    await screen.findByText("Your session expired. Sign out to browse as a guest."),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+  expect(onLogin).toHaveBeenCalledTimes(1);
+
+  rerender(gallery("zh-CN"));
+  expect(screen.getByText("登录已失效；仍可退出后匿名浏览。")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "去登录" })).toBeTruthy();
+  expect(list).toHaveBeenCalledTimes(1);
+});
+
 test("tapping a card outside its pill still opens the detail", async () => {
   const client = skinClient();
   renderHarmony({ skins: client });
   fireEvent.click(await screen.findByRole("button", { name: "查看皮肤 春芽" }));
   await waitFor(() => expect(client.detail).toHaveBeenCalledWith(inLibrary));
   expect(await screen.findByRole("button", { name: "下载并试用" })).toBeTruthy();
+});
+
+test("the translated detail keeps an active trial across locale changes", async () => {
+  const client = skinClient();
+  const gallery = (language: "en" | "zh-CN") => (
+    <SettingsLanguageContext.Provider value={language}>
+      <ToastProvider>
+        <CommunityPage theme="light" skins={client} look="harmony" contributions={false} />
+      </ToastProvider>
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(gallery("en"));
+  fireEvent.click(await screen.findByRole("button", { name: "View skin 纸白" }));
+  const download = await screen.findByRole("button", { name: "Download and try" });
+  await waitFor(() => expect((download as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(download);
+  expect(await screen.findByText("Trying 纸白")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Downloaded and trying this skin. Closing this page will restore your previous skin.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Rate 4 stars" })).toBeNull();
+
+  rerender(gallery("zh-CN"));
+  expect(screen.getByText("正在试用：纸白")).toBeTruthy();
+  expect(screen.getByText("已下载并开始试用；关闭此页会恢复原皮肤。")).toBeTruthy();
+  expect(client.download).toHaveBeenCalledExactlyOnceWith(notTaken, "纸白");
+  expect(client.finishTrial).not.toHaveBeenCalled();
+
+  rerender(gallery("en"));
+  fireEvent.click(screen.getByRole("button", { name: "Restore previous skin" }));
+  expect(await screen.findByText("Restored your previous skin.")).toBeTruthy();
+  expect(client.finishTrial).toHaveBeenCalledExactlyOnceWith("trial-1", false);
+  expect(screen.getByRole("button", { name: "Download and try" })).toBeTruthy();
 });
 
 // 手机上的社区皮肤详情画触屏键盘：设置页根部按宿主提供 `touch`，详情预览不再画 Windows 屏幕键盘的 Win、Alt、Caps Lock。

@@ -1,3 +1,4 @@
+import type { SettingsLanguage } from "../settings/settings-language";
 import type { Preferences } from "../core/preferences-model";
 import type { FluentIconName } from "../core/fluent-icons";
 import { globalThemeTitle } from "../theme/global-theme";
@@ -51,18 +52,35 @@ const extraPageIcons: Readonly<Record<string, FluentIconName>> = {
 };
 
 /** 根页面某行显示的当前值，从已保存的偏好读取；页面没有值得显示的单一值时为 undefined。 */
-export function rootPageValue(id: string, preferences: Preferences): string | undefined {
+export function rootPageValue(
+  id: string,
+  preferences: Preferences,
+  language: SettingsLanguage = "zh-CN",
+): string | undefined {
+  const english = language === "en";
   switch (id) {
     case "skin":
-      return globalThemeTitle(preferences.global_theme);
+      return globalThemeTitle(preferences.global_theme, language);
     case "input":
-      return touchKeyboardSchemeTitle(preferences);
+      return touchKeyboardSchemeTitle(preferences, language);
     case "expression":
-      return preferences.chinese_punctuation ? "中文标点" : "英文标点";
+      return preferences.chinese_punctuation
+        ? english
+          ? "Chinese punctuation"
+          : "中文标点"
+        : english
+          ? "English punctuation"
+          : "英文标点";
     case "dictionary":
-      return preferences.learning ? "记忆新词已开" : "记忆新词已关";
+      return preferences.learning
+        ? english
+          ? "Learning on"
+          : "记忆新词已开"
+        : english
+          ? "Learning off"
+          : "记忆新词已关";
     case "voice":
-      return voiceLanguageTitle(preferences.voice_input?.language);
+      return voiceLanguageTitle(preferences.voice_input?.language, language);
     default:
       return undefined;
   }
@@ -74,13 +92,14 @@ export function rootPageValue(id: string, preferences: Preferences): string | un
 export function rootSettingsGroups(
   rootPages: readonly RootPage[],
   preferences: Preferences,
+  language?: SettingsLanguage,
 ): RootSettingsRow[][] {
   const titles = new Map(rootPages.map((page) => [page.id, page.title]));
   const row = (id: string, icon: FluentIconName): RootSettingsRow => ({
     id,
     title: titles.get(id) ?? id,
     icon,
-    value: rootPageValue(id, preferences),
+    value: rootPageValue(id, preferences, language),
   });
   const groups = rootGroupLayout.map((group) =>
     group.filter((entry) => titles.has(entry.id)).map((entry) => row(entry.id, entry.icon)),

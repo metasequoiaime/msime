@@ -36,6 +36,7 @@ use crate::lattice::neural::{
     shared_sentence_model, NeuralReranker, CONTEXT_CHARACTERS, MAX_RERANK_PATHS,
 };
 use crate::lattice::{SentencePath, TypoEdgeSource};
+use crate::offensive_placement::spells_whole_input;
 use crate::ordering::apply_order;
 use crate::paths::RuntimePaths;
 use crate::pinyin::jianpin::QuerySource;
@@ -48,7 +49,7 @@ use crate::quanpin::series::fold_reading;
 use crate::text::last_characters;
 use crate::touch::{KeyGeometry, KeyTouch, TouchTuning};
 use crate::types::{
-    CandidateSource, FuzzyPinyinOptions, SentenceAssociationOptions, SharedString,
+    CandidateSource, FuzzyPinyinOptions, SchemeType, SentenceAssociationOptions, SharedString,
     ShuangpinProfileKind, SyllableHelpcode, WordItem,
 };
 use crate::user_dictionary::ngram_store::PersonalNgramStore;
@@ -344,6 +345,35 @@ impl ShuangpinDictionary {
         );
     }
 
+    /// 只有原首选这一条整串候选命中时，允许从词网格再找一条同码替换。
+    pub(super) fn sole_full_helpcode_match<'a>(
+        &self,
+        candidates: &'a [WordItem],
+        raw: &str,
+        keymap: &HelpcodeKeymap,
+    ) -> Option<&'a str> {
+        if !self.helpcode_demote_first {
+            return None;
+        }
+        let (first, rest) = candidates.split_first()?;
+        let syllables = first.word.chars().count();
+        if syllables < 2
+            || self
+                .syllable_helpcodes
+                .iter()
+                .any(|code| code.syllable >= syllables)
+        {
+            return None;
+        }
+        let matches = |row: &WordItem| {
+            is_pinyin_word(row)
+                && row.word.chars().count() == syllables
+                && spells_whole_input(row, raw, SchemeType::Shuangpin, self.profile)
+                && satisfies_syllable_helpcodes(&self.syllable_helpcodes, &row.word, keymap)
+        };
+        (matches(first) && !rest.iter().any(matches)).then_some(first.word.as_str())
+    }
+
     /// Series and helpcode answers carry the reranked sentence rows, which depend on the committed context. The C++ bypassed these caches while a model was loaded because its rows arrived asynchronously; scoring here is synchronous, so the trimmed context joins the key instead and a commit moves to fresh entries without clearing the context-free row cache (overlays.md §1.6.2). Without a reranker no answer reads the context, so the key stays the raw input.
     fn sentence_cache_key(&self, key: &str) -> String {
         if self.rerankers.is_empty() {
@@ -590,6 +620,7 @@ impl ShuangpinDictionary {
         &self,
         segmentation: &str,
         raw: &str,
+        original: Option<&str>,
         accepts: impl Fn(usize, &str) -> bool,
     ) -> Vec<WordItem> {
         let association = self.sentence_association.clone();
@@ -624,7 +655,31 @@ impl ShuangpinDictionary {
             self.database
                 .query_lattice_span_with_mixed_initials(span, UNLIMITED_ROWS)
         };
-        let mut paths = decode_constrained_sentences(&segments, &mut lookup, &options, accepts);
+        // 单候选模式下补一条同码替换。搜索时保留原句未加辅助码的字，避免较高分的其他同音句挤掉替换项。
+        let substitution = original
+            .filter(|word| !self.sentence_alternatives && word.chars().count() == segments.len())
+            .map(|word| (word, word.chars().collect::<Vec<_>>()));
+        let mut paths =
+            decode_constrained_sentences(&segments, &mut lookup, &options, |start, word| {
+                accepts(start, word)
+                    && substitution.as_ref().is_none_or(|(_, original)| {
+                        word.chars().enumerate().all(|(index, ch)| {
+                            let syllable = start + index;
+                            original.get(syllable).is_some_and(|&prior| {
+                                prior == ch
+                                    || self
+                                        .syllable_helpcodes
+                                        .iter()
+                                        .any(|code| code.syllable == syllable)
+                            })
+                        })
+                    })
+            });
+        if let Some((word, original)) = substitution {
+            paths.retain(|path| {
+                path.sentence != word && path.sentence.chars().count() == original.len()
+            });
+        }
         if options.emit > 0 {
             paths.truncate(options.emit);
         }

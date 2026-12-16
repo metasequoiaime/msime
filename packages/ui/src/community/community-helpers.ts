@@ -1,23 +1,35 @@
 import { errorCode } from "../core/error-code";
 import { runAsyncAction } from "../core/async-action";
 import { pluginErrorMessage } from "../settings/plugins-section";
+import type { SettingsText } from "../settings/settings-language";
 import type { CommunityResourceKind, CommunityResourceScope } from "./community-resource-model";
 import { communityBlockLimit, communityBlockSignInMessage } from "./community-block-model";
 
 export type Identified = { id: string };
 
-/** The sentences for the server's refusals the user has to act on, the same on every community page and on every host: the content screening rejected the text (`422 blocked_content`, the service itself is up), the screening could not run (`503 screening_unavailable`) or the account is banned (`403 account_banned`). */
-export function communityModerationMessage(error: unknown): string | undefined {
+const chineseText: SettingsText = (chinese) => chinese;
+
+/** 按本地错误码显示审核拒绝（422）、审核服务故障（503）和账号封禁（403）。 */
+export function communityModerationMessage(
+  error: unknown,
+  text: SettingsText = chineseText,
+): string | undefined {
   switch (errorCode(error)) {
     case "community_blocked_content":
     case "account_blocked_content":
-      return "内容包含不允许发布的词语，请修改后再提交";
+      return text(
+        "内容包含不允许发布的词语，请修改后再提交",
+        "This content contains words that cannot be published. Edit it and try again.",
+      );
     case "community_screening_unavailable":
     case "account_screening_unavailable":
-      return "审核服务暂时不可用，请稍后重试";
+      return text(
+        "审核服务暂时不可用，请稍后重试",
+        "Content review is temporarily unavailable. Try again later.",
+      );
     case "community_account_banned":
     case "account_banned":
-      return "该账号已被封禁，暂时无法使用账号相关功能";
+      return text("该账号已被封禁，暂时无法使用账号相关功能", "This account has been suspended.");
   }
   return undefined;
 }
@@ -43,59 +55,114 @@ const communityStatusMessages: Record<CommunityStatusCode, string> = {
   community_invalid: "内容无效，请修改后重试。",
 };
 
+const englishCommunityStatusMessages: Record<CommunityStatusCode, string> = {
+  community_forbidden: "You do not have permission to do this.",
+  community_unauthorized: "Sign in to continue.",
+  community_not_found: "This item is unavailable or has been removed.",
+  community_cancelled: "Your sign-in status changed. Reload and try again.",
+  community_storage: "Could not read your sign-in status. Check your device security settings.",
+  community_conflict:
+    "This item changed or the publishing limit was reached. Refresh and try again.",
+  community_rate_limited: "Too many requests. Try again later.",
+  community_invalid: "This content is invalid. Edit it and try again.",
+};
+
 function communityStatusMessage(
   error: unknown,
   overrides: Partial<Record<CommunityStatusCode, string>> = {},
+  text: SettingsText = chineseText,
 ): string | undefined {
   const code = errorCode(error);
   if (!code || !Object.prototype.hasOwnProperty.call(communityStatusMessages, code))
     return undefined;
   const statusCode = code as CommunityStatusCode;
-  return overrides[statusCode] ?? communityStatusMessages[statusCode];
+  return (
+    overrides[statusCode] ??
+    text(communityStatusMessages[statusCode], englishCommunityStatusMessages[statusCode])
+  );
 }
 
-export function resourceMessage(error: unknown): string {
-  const moderation = communityModerationMessage(error);
-  const status = communityStatusMessage(error, {
-    community_storage: "无法安全保存本地模板，请稍后重试。",
-  });
+export function resourceMessage(error: unknown, text: SettingsText = chineseText): string {
+  const moderation = communityModerationMessage(error, text);
+  const status = communityStatusMessage(
+    error,
+    {
+      community_storage: text(
+        "无法安全保存本地模板，请稍后重试。",
+        "Could not save the local template. Try again later.",
+      ),
+    },
+    text,
+  );
   if (moderation) return moderation;
   if (status) return status;
   switch (errorCode(error)) {
     case "community_resource_library_format":
-      return "本地模板库无法读取，请检查后重试。";
+      return text(
+        "本地模板库无法读取，请检查后重试。",
+        "Could not read the local template library. Try again.",
+      );
   }
-  return "社区暂时不可用，请稍后重试。";
+  return text(
+    "社区暂时不可用，请稍后重试。",
+    "The community is temporarily unavailable. Try again later.",
+  );
 }
 
 export function resourceKindTitle(kind: CommunityResourceKind): string {
   return kind === "dictionary" ? "词库" : "回复模板";
 }
 
-export function resourceScopeTitle(scope: CommunityResourceScope): string {
-  return scope === "mine" ? "我的作品" : scope === "saved" ? "收藏" : "全部";
+export function resourceScopeTitle(
+  scope: CommunityResourceScope,
+  text: SettingsText = chineseText,
+): string {
+  return scope === "mine"
+    ? text("我的作品", "My posts")
+    : scope === "saved"
+      ? text("收藏", "Saved")
+      : text("全部", "All");
 }
 
-export function communitySkinMessage(error: unknown): string {
-  const moderation = communityModerationMessage(error);
-  const status = communityStatusMessage(error, {
-    community_unauthorized: "登录已失效；仍可退出后匿名浏览。",
-    community_forbidden: "没有权限执行此操作；自己的作品不能评分或下架。",
-    community_invalid: "搜索内容无效，请修改后重试。",
-  });
+export function communitySkinMessage(error: unknown, text: SettingsText = chineseText): string {
+  const moderation = communityModerationMessage(error, text);
+  const status = communityStatusMessage(
+    error,
+    {
+      community_unauthorized: text(
+        "登录已失效；仍可退出后匿名浏览。",
+        "Your session expired. Sign out to browse as a guest.",
+      ),
+      community_forbidden: text(
+        "没有权限执行此操作；自己的作品不能评分或下架。",
+        "You do not have permission. You cannot rate or remove your own posts.",
+      ),
+      community_invalid: text("搜索内容无效，请修改后重试。", "Edit your search and try again."),
+    },
+    text,
+  );
   if (moderation) return moderation;
   if (status) return status;
   switch (errorCode(error)) {
     case "community_skin_library_full":
-      return "最多保存 12 套皮肤，请先删除不需要的设计。";
+      return text(
+        "最多保存 12 套皮肤，请先删除不需要的设计。",
+        "You can save up to 12 skins. Delete one to make room.",
+      );
     case "community_skin_invalid_name":
-      return "无法保存这款皮肤：名称无效。";
+      return text("无法保存这款皮肤：名称无效。", "Could not save this skin. Its name is invalid.");
     case "community_skin_duplicate_name":
-      return "无法保存这款皮肤：名称重复。";
+      return text("无法保存这款皮肤：名称重复。", "A skin with this name is already saved.");
     case "community_trial_format":
-      return "无法安全保存试用状态，请稍后重试。";
+      return text(
+        "无法安全保存试用状态，请稍后重试。",
+        "Could not save the skin trial safely. Try again later.",
+      );
   }
-  return "社区暂时不可用，请稍后重试。";
+  return text(
+    "社区暂时不可用，请稍后重试。",
+    "The community is temporarily unavailable. Try again later.",
+  );
 }
 
 export function communitySkinPublishMessage(error: unknown): string {
@@ -159,38 +226,70 @@ export function candidateSkinMessage(error: unknown, publishing = false): string
   return "社区暂时不可用，请稍后重试。";
 }
 
-/**
- * Fixed sentences for the plugin gallery and its publish dialog. Pack failures come back with client-services' `plugin_*` codes, which read as they do on the 插件 page, and the community ones with the host's HTTP-status `community_*` codes; backend text is never shown. `publishing` picks the sentence for a `community_invalid` or `community_conflict` publish, where the server has rejected something only it can check.
- */
-export function communityPluginMessage(error: unknown, publishing = false): string {
-  const moderation = communityModerationMessage(error);
-  const status = communityStatusMessage(error, {
-    community_forbidden: "下载后才能评分，且不能给自己的作品评分。",
-    community_conflict: publishing
-      ? "发布信息已变更，或已达到发布上限（最多 20 个、合计 32 MB）。"
-      : "作品状态已变化，请刷新后重试。",
-    community_rate_limited: publishing
-      ? "每小时最多发布 10 次，请稍后再试。"
-      : communityStatusMessages.community_rate_limited,
-    ...(publishing && {
-      community_invalid: "服务器未接受这个插件：请确认名称、说明和包内容符合发布要求。",
-    }),
-  });
+/** 插件图库及投稿按宿主的错误码显示。服务器拒绝发布时用发布流程专用文案。 */
+export function communityPluginMessage(
+  error: unknown,
+  publishing = false,
+  text: SettingsText = chineseText,
+): string {
+  const moderation = communityModerationMessage(error, text);
+  const status = communityStatusMessage(
+    error,
+    {
+      community_forbidden: text(
+        "下载后才能评分，且不能给自己的作品评分。",
+        "Install the plugin to rate it. You can rate other authors’ plugins.",
+      ),
+      community_conflict: publishing
+        ? text(
+            "发布信息已变更，或已达到发布上限（最多 20 个、合计 32 MB）。",
+            "The post changed, or you reached the publishing limit of 20 plugins or 32 MB in total.",
+          )
+        : text("作品状态已变化，请刷新后重试。", "This post changed. Refresh and try again."),
+      ...(publishing && {
+        community_rate_limited: text(
+          "每小时最多发布 10 次，请稍后再试。",
+          "You can publish up to 10 times per hour. Try again later.",
+        ),
+        community_invalid: text(
+          "服务器未接受这个插件：请确认名称、说明和包内容符合发布要求。",
+          "The server rejected this plugin. Check the name, description, and package contents.",
+        ),
+      }),
+    },
+    text,
+  );
   if (moderation) return moderation;
   if (status) return status;
   switch (errorCode(error)) {
     case "plugin_community_too_large":
-      return "插件压缩后不能超过 8 MB。";
+      return text("插件压缩后不能超过 8 MB。", "The compressed plugin must be 8 MB or smaller.");
     case "plugin_community_checksum":
-      return "下载的插件已损坏，请重试。";
+      return text("下载的插件已损坏，请重试。", "The downloaded plugin is damaged. Try again.");
     case "plugin_community_mismatch":
-      return "下载的插件与作品信息不符，已停止安装。";
+      return text(
+        "下载的插件与作品信息不符，已停止安装。",
+        "Installation stopped because the download does not match the plugin’s listing.",
+      );
     case "plugin_community_script_unsupported":
-      return "服务器暂时还不接受脚本插件，可能尚未更新，请稍后再试。数据类插件不受影响。";
+      return text(
+        "服务器暂时还不接受脚本插件，可能尚未更新，请稍后再试。数据类插件不受影响。",
+        "The server cannot accept script plugins yet. Try again later or publish a data plugin.",
+      );
     case "storage":
-      return "无法读写插件目录，请检查数据目录的权限。";
+      return text(
+        "无法读写插件目录，请检查数据目录的权限。",
+        "Could not read or write the plugin folder. Check permissions for the data folder.",
+      );
   }
-  return pluginErrorMessage(error, "社区暂时不可用，请稍后重试。");
+  return pluginErrorMessage(
+    error,
+    text(
+      "社区暂时不可用，请稍后重试。",
+      "The community is temporarily unavailable. Try again later.",
+    ),
+    text,
+  );
 }
 
 /** A package size in megabytes with one decimal, as the publish dialog states it against the 2 MB limit. */
@@ -216,17 +315,29 @@ export function communityLicenseLine(license: {
 /**
  * 屏蔽作者、读名单和取消屏蔽失败时的说明。`community_cancelled`（请求途中账号换了）不说话，返回 null。`blocking` 为真时是「屏蔽」这一步：服务端的 `community_invalid` 只可能是屏蔽自己的作品，`community_conflict` 是达到了屏蔽上限，没有登录时是请用户登录的那句（调用方另给「去登录」）。
  */
-export function communityBlockMessage(error: unknown, blocking = false): string | null {
+export function communityBlockMessage(
+  error: unknown,
+  blocking = false,
+  text: SettingsText = chineseText,
+): string | null {
   const code = errorCode(error);
   if (code === "community_cancelled") return null;
-  if (code === "community_unauthorized") return communityBlockSignInMessage;
-  if (blocking && code === "community_invalid") return "不能屏蔽自己。";
+  if (code === "community_unauthorized")
+    return text(communityBlockSignInMessage, "Sign in to block an author.");
+  if (blocking && code === "community_invalid")
+    return text("不能屏蔽自己。", "You cannot block yourself.");
   if (blocking && code === "community_conflict")
-    return `最多屏蔽 ${communityBlockLimit} 位作者，请先取消一些。`;
+    return text(
+      `最多屏蔽 ${communityBlockLimit} 位作者，请先取消一些。`,
+      `You can block up to ${communityBlockLimit} authors. Unblock an author to continue.`,
+    );
   return (
-    communityModerationMessage(error) ??
-    communityStatusMessage(error) ??
-    "社区暂时不可用，请稍后重试。"
+    communityModerationMessage(error, text) ??
+    communityStatusMessage(error, {}, text) ??
+    text(
+      "社区暂时不可用，请稍后重试。",
+      "The community is temporarily unavailable. Try again later.",
+    )
   );
 }
 
@@ -320,6 +431,12 @@ export function appendUniqueById<T extends Identified>(current: T[], incoming: T
   return [...current, ...additions];
 }
 
-export function communityRating(count: number, average: number): string {
-  return count === 0 ? "暂无评分" : `${average.toFixed(1)} 分`;
+export function communityRating(
+  count: number,
+  average: number,
+  text: SettingsText = chineseText,
+): string {
+  return count === 0
+    ? text("暂无评分", "No ratings yet")
+    : text(`${average.toFixed(1)} 分`, average.toFixed(1));
 }

@@ -30,7 +30,7 @@ int main() {
             require(MSIMEInputModesWithGlyphIcons(modes, info, @{@"input_mode_glyph_icons": invalid}, exists) == modes,
                     "非 JSON true 选择了字形图标");
         NSDictionary *changed = MSIMEInputModesWithGlyphIcons(modes, info, on, exists);
-        NSDictionary *names = @{@"Hans": @"Chinese", @"Shuangpin": @"Shuangpin", @"Wubi": @"Wubi", @"Cantonese": @"Cantonese",
+        NSDictionary *names = @{@"Hans": @"Chinese", @"Hant": @"Chinese", @"Shuangpin": @"Shuangpin", @"Wubi": @"Wubi", @"Cantonese": @"Cantonese",
             @"Zhuyin": @"Zhuyin", @"Japanese": @"Japanese", @"Korean": @"Korean", @"Vietnamese": @"Vietnamese",
             @"Tibetan": @"Tibetan", @"Stroke": @"Stroke", @"Roman": @"English"};
         require([changed[@"tsInputModeListKey"] count] == names.count, "模式数改变或测试漏了模式");
@@ -89,6 +89,6 @@ int main() {
         NSDictionary *futureModes = @{@"tsInputModeListKey": @{MSIMEChineseInputModeID: @{@"original": @42}}};
         require([MSIMEInputModesWithGlyphIcons(futureModes, futureEdition, on, exists) isEqual:futureModes],
                 "未知版本方案被错误标成全拼字形");
-        std::puts("input-mode-icons: 11 个模式、10 个版本及兼容回退通过");
+        std::puts("input-mode-icons: 12 个模式、10 个版本及兼容回退通过");
     }
 }

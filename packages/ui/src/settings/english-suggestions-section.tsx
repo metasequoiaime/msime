@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { SwitchRow } from "./switch-row";
+import { useSettingsText } from "./settings-language";
 
 export interface EnglishSuggestionsSectionProps {
   value?: boolean;
@@ -15,14 +16,22 @@ export interface EnglishSuggestionsSectionProps {
 export function EnglishSuggestionsSection({
   value,
   disabled = false,
-  title = "英文建议",
-  description = "英文 26 键直接输入时，在候选栏显示当前单词的补全建议；关闭后仍可正常输入英文。",
+  title,
+  description,
   onChange,
 }: EnglishSuggestionsSectionProps) {
+  const text = useSettingsText();
   return (
     <SwitchRow
-      title={title}
-      description={description}
+      title={title ?? text("英文建议", "English suggestions")}
+      description={
+        description === undefined
+          ? text(
+              "英文 26 键直接输入时，在候选栏显示当前单词的补全建议；关闭后仍可正常输入英文。",
+              "Show word completions in the candidate bar when typing on the 26-key English keyboard. English typing still works with suggestions off.",
+            )
+          : description
+      }
       disabled={disabled}
       checked={value ?? true}
       onChange={onChange}

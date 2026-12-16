@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import {
   ASR_PROVIDER_DEFAULTS,
   DOUBAO_STREAM_ENDPOINTS,
@@ -26,16 +27,21 @@ export interface DoubaoStreamEndpointSelectProps {
 /** 「自定义地址」的选项值。 */
 const CUSTOM = "custom";
 
+const englishStreamTitles: Readonly<Record<string, string>> = {
+  nostream: "Whole sentence",
+  async: "Bidirectional",
+};
+
 /** 一个返回 Fragment 的普通函数而不是组件：`SelectRow` 在 HarmonyOS 上只认直接的 `<option>` 和 Fragment 子元素。 */
-function doubaoStreamEndpointOptions() {
+function doubaoStreamEndpointOptions(text: ReturnType<typeof useSettingsText>) {
   return (
     <>
       {DOUBAO_STREAM_ENDPOINTS.map((option) => (
         <option key={option.id} value={option.id}>
-          {option.title}
+          {text(option.title, englishStreamTitles[option.id] ?? option.title)}
         </option>
       ))}
-      <option value={CUSTOM}>自定义地址</option>
+      <option value={CUSTOM}>{text("自定义地址", "Custom endpoint")}</option>
     </>
   );
 }
@@ -52,17 +58,18 @@ export function DoubaoStreamEndpointSelect({
   custom = false,
   onCustomChange,
 }: DoubaoStreamEndpointSelectProps) {
+  const text = useSettingsText();
   const selected = custom ? CUSTOM : doubaoStreamEndpointId(endpoint);
   return (
     <ControlledSelect
-      aria-label="流式接口"
+      aria-label={text("流式接口", "Streaming endpoint")}
       value={selected}
       onChange={(value) => {
         onCustomChange?.(value === CUSTOM);
         updateDoubaoStreamEndpoint(value, onChange);
       }}
     >
-      {doubaoStreamEndpointOptions()}
+      {doubaoStreamEndpointOptions(text)}
     </ControlledSelect>
   );
 }
@@ -76,14 +83,19 @@ export function DoubaoStreamEndpointSection({
   endpoint,
   onChange,
 }: DoubaoStreamEndpointSectionProps) {
+  const text = useSettingsText();
+  const title = text("流式接口", "Streaming endpoint");
   const presetId = doubaoStreamEndpointId(endpoint.trim() || ASR_PROVIDER_DEFAULTS.doubao.endpoint);
   const { custom, setCustom } = useCustomEndpointIntent({ baseCustom: presetId === CUSTOM });
   return (
     <>
       <SelectRow
-        title="流式接口"
-        description="整句流式边录边传、说完返回整句，服务方称准确率更高并推荐用于输入法；双向流式返回增量结果，边说边显示刷新更频繁。"
-        aria-label="流式接口"
+        title={title}
+        description={text(
+          "整句流式边录边传、说完返回整句，服务方称准确率更高并推荐用于输入法；双向流式返回增量结果，边说边显示刷新更频繁。",
+          "Whole-sentence streaming sends audio as you speak and returns complete sentences. Doubao reports higher accuracy and recommends it for input methods. Bidirectional streaming updates the text more frequently.",
+        )}
+        aria-label={title}
         value={custom ? CUSTOM : presetId}
         onChange={(event) => {
           const value = event.target.value;
@@ -91,13 +103,16 @@ export function DoubaoStreamEndpointSection({
           updateDoubaoStreamEndpoint(value, onChange);
         }}
       >
-        {doubaoStreamEndpointOptions()}
+        {doubaoStreamEndpointOptions(text)}
       </SelectRow>
       {custom && (
         <EndpointSettingRow
-          title="自定义接口地址"
-          description="留空使用豆包的默认地址"
-          inputLabel="识别接口地址"
+          title={text("自定义接口地址", "Custom endpoint URL")}
+          description={text(
+            "留空使用豆包的默认地址",
+            "Leave blank to use the default Doubao endpoint.",
+          )}
+          inputLabel={text("识别接口地址", "Recognition endpoint URL")}
           value={endpoint}
           onChange={(value) => {
             setCustom(true);

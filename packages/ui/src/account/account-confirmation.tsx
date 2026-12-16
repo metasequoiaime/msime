@@ -1,4 +1,5 @@
 import * as account from "./account-style";
+import { useSettingsText, type SettingsText } from "../settings/settings-language";
 import { ActionButton } from "../core/action-button";
 
 export type AccountConfirmationAction = "logout" | "logout-all" | "relogin" | "delete";
@@ -12,7 +13,7 @@ export interface AccountConfirmationProps {
 }
 
 /** 每种账号操作的确认文案：页内确认卡片和鸿蒙「个人资料」页的居中确认弹窗共用。 */
-export const accountConfirmationDetails: Record<
+const accountConfirmationDetails: Record<
   AccountConfirmationAction,
   { label: string; message: string }
 > = {
@@ -34,6 +35,35 @@ export const accountConfirmationDetails: Record<
   },
 };
 
+const englishAccountConfirmationDetails: typeof accountConfirmationDetails = {
+  logout: {
+    label: "Confirm sign-out",
+    message: "Sign in again to use cloud features or publish in the community.",
+  },
+  "logout-all": {
+    label: "Confirm sign-out on all devices",
+    message: "You will need to sign in again on all devices.",
+  },
+  relogin: {
+    label: "Confirm sign-in reset",
+    message: "You will need to sign in again after clearing this device’s sign-in state.",
+  },
+  delete: {
+    label: "Confirm account deletion",
+    message:
+      "Deleting your account removes your published skins, ratings, and other cloud account data. This action cannot be undone.",
+  },
+};
+
+export function accountConfirmationDetail(action: AccountConfirmationAction, text: SettingsText) {
+  const chinese = accountConfirmationDetails[action];
+  const english = englishAccountConfirmationDetails[action];
+  return {
+    label: text(chinese.label, english.label),
+    message: text(chinese.message, english.message),
+  };
+}
+
 export function AccountConfirmation({
   action,
   busy,
@@ -41,7 +71,8 @@ export function AccountConfirmation({
   onConfirm,
   onCancel,
 }: AccountConfirmationProps) {
-  const detail = accountConfirmationDetails[action];
+  const text = useSettingsText();
+  const detail = accountConfirmationDetail(action, text);
   return (
     <div className={account.confirmation} role="alertdialog" aria-label={detail.label}>
       <p className={account.note}>{detail.message}</p>
@@ -52,7 +83,7 @@ export function AccountConfirmation({
           disabled={busy}
           label={confirmLabel ?? detail.label}
         />
-        <ActionButton action={onCancel} disabled={busy} label="取消" />
+        <ActionButton action={onCancel} disabled={busy} label={text("取消", "Cancel")} />
       </div>
     </div>
   );

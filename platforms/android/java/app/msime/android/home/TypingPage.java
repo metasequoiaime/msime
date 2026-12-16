@@ -13,6 +13,7 @@ import app.msime.android.FirstRunPreparation;
 import app.msime.android.AndroidLocalSettings;
 import app.msime.android.CandidateSourceMark;
 import app.msime.android.CandidateTranslationPolicy;
+import app.msime.android.HostDeepLink;
 import app.msime.android.HttpBodyPolicy;
 import app.msime.android.InputFeatureToggle;
 import app.msime.android.KeyboardScheme;
@@ -24,7 +25,7 @@ import app.msime.android.ResourcePackService;
 import app.msime.android.ResourcePacks;
 import app.msime.android.SchemePreferences;
 import app.msime.android.policy.HostOptionsPolicy;
-import app.msime.android.core.InputViewValuePolicy;
+import app.msime.android.policy.ShuangpinLayoutEntryPolicy;
 import app.msime.android.core.InputViewValuePolicy;
 import java.io.IOException;
 import java.io.InputStream;
@@ -80,7 +81,8 @@ public final class TypingPage extends ReloadingDetailPage {
         ZHUYIN("注", "注音", KeyboardScheme.ZHUYIN, KeyboardScheme.ZHUYIN_NINE_KEY),
         STROKE("笔", "笔画", KeyboardScheme.STROKE),
         HANDWRITING("写", "手写", KeyboardScheme.HANDWRITING),
-        CANTONESE("粤", "粤拼", KeyboardScheme.CANTONESE, KeyboardScheme.CANTONESE_SHUANGPIN),
+        CANTONESE("粤", "粤拼", KeyboardScheme.CANTONESE, KeyboardScheme.CANTONESE_NINE_KEY,
+            KeyboardScheme.CANTONESE_SHUANGPIN),
         JAPANESE("あ", "日语", KeyboardScheme.JAPANESE, KeyboardScheme.JAPANESE_NINE_KEY),
         KOREAN("한", "韩语", KeyboardScheme.KOREAN),
         VIETNAMESE("越", "越南语", KeyboardScheme.VIETNAMESE),
@@ -301,6 +303,14 @@ public final class TypingPage extends ReloadingDetailPage {
                     "nine_key_shuangpin_profile", NineKeyShuangpinKeypad.DEFAULT_PROFILE));
                 languages.nav("九键双拼方案与自定义", null, NineKeyShuangpinKeypad.profileTitle(table),
                     () -> SettingsNavigator.open(context, PageId.NINE_KEY_SHUANGPIN, null));
+            }
+            if (language == Language.SHUANGPIN && ShuangpinLayoutEntryPolicy.available(applied)) {
+                String layout = InputViewValuePolicy.textOr(preferences, "touch_shuangpin_layout", "twenty_six_key");
+                Bundle keyboardArgs = new Bundle();
+                keyboardArgs.putString(HostDeepLink.ARG_ROW, "中文键盘");
+                languages.nav("双拼键盘布局", null, ShuangpinLayoutEntryPolicy.label(layout),
+                    () -> SettingsNavigator.open(context, PageId.KEYBOARD_OPTIONS, keyboardArgs))
+                    .help("选择普通双拼方案后，前往「键盘 → 中文键盘」选择 26、14 或 18 键");
             }
             if (language == Language.JAPANESE && offered.contains(KeyboardScheme.JAPANESE_NINE_KEY)) {
                 InputFeatureToggle toggle = InputFeatureToggle.JAPANESE_TOGGLE_INPUT;
@@ -583,8 +593,6 @@ public final class TypingPage extends ReloadingDetailPage {
     private static String schemeLabel(KeyboardScheme scheme, JSONObject preferences) {
         return switch (scheme) {
             case QUANPIN, QUANPIN_FOURTEEN_KEY, QUANPIN_EIGHTEEN_KEY, QUANPIN_NINE_KEY -> scheme.title();
-            case CANTONESE -> "粤拼";
-            case CANTONESE_SHUANGPIN -> "粤语双拼";
             case WUBI -> scheme.title(InputViewValuePolicy.textOr(preferences, "wubi_profile", KeyboardScheme.WUBI_86));
             case JAPANESE -> "26 键";
             case JAPANESE_NINE_KEY -> "9 键";

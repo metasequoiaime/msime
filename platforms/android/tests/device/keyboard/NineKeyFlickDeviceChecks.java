@@ -21,8 +21,13 @@ final class NineKeyFlickDeviceChecks {
 
     NineKeyFlickDeviceChecks(DeviceSmoke test) { t = test; }
 
-    void run(boolean before) throws Exception {
+    void run(String mode) throws Exception {
+        boolean before = "before".equals(mode);
+        boolean mappingBefore = "mapping-before".equals(mode);
+        boolean mappingAfter = "mapping-after".equals(mode);
         File preferences = t.sharedPreferencesFile();
+        File local = new File(t.getTargetContext().getFilesDir(), "bootstrap/state/android-settings.json");
+        byte[] originalLocal = local.isFile() ? Files.readAllBytes(local.toPath()) : null;
         byte[] original = preferences.isFile() ? Files.readAllBytes(preferences.toPath()) : null;
         long revision = original == null ? 0 : new JSONObject(new String(original, StandardCharsets.UTF_8)).getLong("revision");
         JSONObject options = new JSONObject(new String(Files.readAllBytes(new File(t.getTargetContext().getFilesDir(), "runtime-options.json").toPath()), StandardCharsets.UTF_8));
@@ -31,16 +36,30 @@ final class NineKeyFlickDeviceChecks {
             .put("touch_nine_key_flick_threshold", 24).put("touch_spelling_position", "candidate_bar")
             .put("default_ime_mode", "chinese").put("ime_mode_scope", "global")
             .put("character_width", "halfwidth").put("learning", false).put("cloud_candidates", false)
+            .put("traditional_chinese_output", false)
+            .put("android_nine_key_flick_layout", "standard").put("android_nine_key_flick_pinyin", false)
             .put("touch_keyboard_schemes", new JSONObject().put("enabled", new JSONArray().put("nine_key")).put("selected", "nine_key"));
         try {
             t.stage = "prepare nine-key flick";
+            JSONObject document = originalLocal == null ? new JSONObject().put("version", 1).put("settings", new JSONObject())
+                : new JSONObject(new String(originalLocal, StandardCharsets.UTF_8));
+            document.getJSONObject("settings").put("platform.android.nine_key_flick_letters", true);
+            t.publish(local, document.toString().getBytes(StandardCharsets.UTF_8));
             t.publish(preferences, new JSONObject().put("format_version", 1).put("revision", ++revision)
                 .put("preferences", base).toString().getBytes(StandardCharsets.UTF_8));
             t.restartIme();
             editor();
             screenshot(before ? "before-keyboard" : "after-keyboard");
-            setting(before);
+            setting(before ? "九键滑动输入数字" : "九键 flick 阈值",
+                before || mappingBefore ? "before-setting" : "after-setting");
             if (before) return;
+            if (mappingAfter) {
+                t.stage = "nine-key threshold help reflects the configured directions";
+                t.await(t.describedPrefix("九键 flick 阈值的说明：").and(node -> {
+                    String help = node.getContentDescription().toString();
+                    return help.contains("所选方向") && help.contains("数字请长按输入");
+                }));
+            }
             editor();
             String[] faces = {"ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"};
             for (String face : faces) {
@@ -89,16 +108,45 @@ final class NineKeyFlickDeviceChecks {
             expected += "a";
             expect();
             t.stage = "maximum threshold preserves a short tap";
-            t.putSharedPreference("touch_nine_key_flick_threshold", 48);
+            t.putSharedPreference("touch_nine_key_flick_threshold", 64);
             SystemClock.sleep(1300);
+            // 20 dp 仍在按键内，低于 64 dp 阈值时保持点按触发组字；超界手势应单独测超过 64 dp 的滑动。
             gesture("ABC", 0, -20, false);
             t.await(t.described("编辑拼写"));
             t.tap(t.key("⌫"));
             expect();
-            screenshot("after-result");
+            t.stage = "maximum threshold still allows flick above 64 dp";
+            gesture("ABC", 0, -70, false);
+            expected += "a";
+            expect();
+            screenshot(mappingBefore ? "before-result" : "after-result");
+            if (mappingAfter) checkMappingsAndPinyin();
+            t.stage = "关闭九键字母滑动，空闲时三个方向均按点按，仍能长按输入数字";
+            document.getJSONObject("settings").put("platform.android.nine_key_flick_letters", false);
+            t.publish(local, document.toString().getBytes(StandardCharsets.UTF_8));
+            t.putSharedPreference("touch_nine_key_flick_threshold", 24);
+            t.restartIme();
+            editor();
+            expected = "";
+            t.tap(t.key("ABC"));
+            String first = reading(null);
+            for (int direction = 0; direction < 3; direction++) {
+                t.tap(t.key("⌫"));
+                GridSwipeTouch.awaitGone(t, t.described("编辑拼写"));
+                gesture("ABC", direction == 1 ? -60 : direction == 2 ? 60 : 0, direction == 0 ? -60 : 0, false);
+                t.await(spelling(first));
+            }
+            t.tap(t.key("⌫"));
+            GridSwipeTouch.awaitGone(t, t.described("编辑拼写"));
+            expect();
+            hold("ABC");
+            t.tap(t.key("2"));
+            expected += "2";
+            expect();
         } finally {
             t.shellDiscard("am start -W -n app.msime.android/app.msime.android.home.HomeActivity");
             if (original == null) Files.deleteIfExists(preferences.toPath()); else t.publish(preferences, original);
+            if (originalLocal == null) Files.deleteIfExists(local.toPath()); else t.publish(local, originalLocal);
         }
     }
 
@@ -109,18 +157,82 @@ final class NineKeyFlickDeviceChecks {
         t.await(t.key("ABC"));
     }
 
-    private void setting(boolean before) throws Exception {
-        t.stage = before ? "capture previous nine-key setting" : "capture shared flick threshold setting";
+    private void setting(String title, String screen) throws Exception {
+        t.stage = "capture nine-key setting " + title;
         Bundle args = new Bundle();
-        args.putString("row", before ? "九键滑动输入数字" : "九键 flick 阈值");
+        args.putString("row", title);
         t.getTargetContext().startActivity(new Intent().setClassName("app.msime.android", "app.msime.android.home.HomeActivity")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra("msime_open_page", "KEYBOARD_OPTIONS").putExtra("msime_page_args", args));
         AccessibilityNodeInfo ready = t.await(node -> DeviceSmoke.equalsText("临时说明（首次运行）", node.getText())
-            || DeviceSmoke.equalsText(before ? "九键滑动输入数字" : "九键 flick 阈值", node.getText()));
+            || DeviceSmoke.equalsText(title, node.getText()));
         if (DeviceSmoke.equalsText("临时说明（首次运行）", ready.getText())) t.tap(t.key("知道了"));
-        t.await(node -> DeviceSmoke.equalsText(before ? "九键滑动输入数字" : "九键 flick 阈值", node.getText()));
-        screenshot(before ? "before-setting" : "after-setting");
+        t.await(t.key(title));
+        screenshot(screen);
+    }
+
+    private void checkMappingsAndPinyin() throws Exception {
+        t.putSharedPreference("touch_nine_key_flick_threshold", 24);
+        t.putSharedPreference("android_nine_key_flick_layout", "ios");
+        t.restartIme();
+        editor();
+        expected = "";
+        t.stage = "iOS layout reaches the fourth letter by flicking down";
+        gesture("PQRS", -36, 0, false);
+        gesture("PQRS", 0, 25, false);
+        expected = "ps";
+        expect();
+
+        setting("九键滑动方向", "after-mapping-setting");
+        t.tap(t.key("九键滑动方向"));
+        t.await(t.key("Gboard 风格"));
+        screenshot("after-mapping-options");
+        t.tap(t.key("Gboard 风格"));
+        t.await(t.described("九键滑动方向，Gboard 风格").or(t.key("Gboard 风格")));
+        t.restartIme();
+        editor();
+        expected = "";
+        t.stage = "Gboard layout distinguishes three and four letter groups";
+        gesture("ABC", 36, 0, false);
+        gesture("WXYZ", 0, 25, false);
+        gesture("WXYZ", 36, 0, false);
+        expected = "cyz";
+        expect();
+
+        setting("九键滑动拼音", "after-pinyin-setting");
+        t.tap(t.key("九键滑动拼音"));
+        t.restartIme();
+        editor();
+        expected = "";
+        t.stage = "cancelled exact pinyin flick has no output";
+        gesture("MNO", 0, -36, true);
+        expect();
+        t.stage = "two exact flicks select 你";
+        gesture("MNO", 0, -36, false);
+        gesture("GHI", 36, 0, false);
+        t.await(spelling("ni"));
+        screenshot("after-exact-pinyin");
+        t.tap(candidate("你"));
+        expected = "你";
+        expect();
+        t.stage = "exact pinyin and an ordinary tap select 你";
+        gesture("MNO", 0, -36, false);
+        t.tap(t.key("GHI"));
+        t.await(spelling("ni"));
+        t.tap(candidate("你"));
+        expected += "你";
+        expect();
+    }
+
+    private Predicate<AccessibilityNodeInfo> candidate(String text) {
+        return t.describedPrefix("候选 ").and(node -> {
+            if (!node.isClickable() || node.getContentDescription() == null) return false;
+            String description = node.getContentDescription().toString();
+            int delimiter = description.indexOf('：');
+            if (delimiter < 0) return false;
+            String value = description.substring(delimiter + 1);
+            return text.equals(value.split("；", 2)[0]);
+        });
     }
 
     private void gesture(String face, float dx, float dy, boolean cancel) {
@@ -128,30 +240,29 @@ final class NineKeyFlickDeviceChecks {
         t.await(t.key(face)).getBoundsInScreen(bounds);
         float density = t.getTargetContext().getResources().getDisplayMetrics().density;
         long down = SystemClock.uptimeMillis();
-        event(down, MotionEvent.ACTION_DOWN, bounds.centerX(), bounds.centerY());
-        for (int step = 1; step <= 5; step++) {
-            SystemClock.sleep(12);
-            event(down, MotionEvent.ACTION_MOVE, bounds.centerX() + dx * density * step / 5,
-                bounds.centerY() + dy * density * step / 5);
-        }
-        event(down, cancel ? MotionEvent.ACTION_CANCEL : MotionEvent.ACTION_UP,
-            bounds.centerX() + dx * density, bounds.centerY() + dy * density);
+        float x = bounds.centerX() + dx * density;
+        float y = bounds.centerY() + dy * density;
+        // 快滑只需一帧跨过阈值，异步排队避免宿主负载把注入间隔拖成长按。
+        event(down, MotionEvent.ACTION_DOWN, bounds.centerX(), bounds.centerY(), false);
+        SystemClock.sleep(12);
+        event(down, MotionEvent.ACTION_MOVE, x, y, false);
+        event(down, cancel ? MotionEvent.ACTION_CANCEL : MotionEvent.ACTION_UP, x, y, false);
     }
 
     private void hold(String face) {
         Rect bounds = new Rect();
         t.await(t.key(face)).getBoundsInScreen(bounds);
         long down = SystemClock.uptimeMillis();
-        event(down, MotionEvent.ACTION_DOWN, bounds.centerX(), bounds.centerY());
+        event(down, MotionEvent.ACTION_DOWN, bounds.centerX(), bounds.centerY(), true);
         t.await(t.key("2"));
-        event(down, MotionEvent.ACTION_UP, bounds.centerX(), bounds.centerY());
+        event(down, MotionEvent.ACTION_UP, bounds.centerX(), bounds.centerY(), true);
     }
 
-    private void event(long down, int action, float x, float y) {
+    private void event(long down, int action, float x, float y, boolean sync) {
         MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
         event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
         try {
-            if (!t.getUiAutomation().injectInputEvent(event, true)) throw new AssertionError("合成触摸注入失败");
+            if (!t.getUiAutomation().injectInputEvent(event, sync)) throw new AssertionError("合成触摸注入失败");
         } finally { event.recycle(); }
     }
 

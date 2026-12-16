@@ -106,7 +106,7 @@ std::string Polish(std::string text, NSDictionary *options, const std::shared_pt
         const auto endpoint = msime::voice::resolved_asr_endpoint(provider, String(snapshot, @"asr_endpoint"));
         // 只接整句上传的服务（multipart 或 chat_audio），请求体由 shared/voice 按 asr_request_format 拼。豆包是流式 WebSocket，不会走到这里；其他值是过期的配置，不是用户选的服务。
         const auto format = msime::voice::asr_request_format(provider);
-        if ((format != "multipart" && format != "chat_audio") ||
+        if ((format != "multipart" && format != "chat_audio" && format != "chat_audio_wav") ||
             !Endpoint(endpoint) || ![snapshot[@"asr_token"] length]) {
             if (error) *error = Failure(); return nil;
         }

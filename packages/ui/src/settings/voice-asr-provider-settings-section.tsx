@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import type { ReactNode } from "react";
 import type { VoiceInputPreferences } from "../index";
 import { defaultVoiceInput, voiceAsrTokenLabel } from "./voice-input-defaults";
@@ -50,6 +51,7 @@ export function VoiceAsrProviderSettingsSection({
   foldAdvanced = false,
   advanced,
 }: VoiceAsrProviderSettingsSectionProps) {
+  const text = useSettingsText();
   const isDoubao = voiceInput.asr_provider === "doubao";
   if (!showProviderSettings || (!serviceVoice && !isDoubao)) return null;
 
@@ -80,7 +82,7 @@ export function VoiceAsrProviderSettingsSection({
     <VoiceCredentialFieldsSection
       showAppKey={isDoubao && doubaoAuthMode === "legacy"}
       appKey={voiceInput.asr_app_key ?? ""}
-      tokenLabel={voiceAsrTokenLabel(voiceInput.asr_provider, doubaoAuthMode)}
+      tokenLabel={voiceAsrTokenLabel(voiceInput.asr_provider, doubaoAuthMode, text)}
       token={voiceInput.asr_token ?? ""}
       onAppKeyChange={(asr_app_key) => updateVoice({ asr_app_key })}
       onTokenChange={(asr_token) => updateVoice({ asr_token })}
@@ -103,7 +105,7 @@ export function VoiceAsrProviderSettingsSection({
   const documentation =
     serviceVoice &&
     providerPresetControls(
-      "识别服务",
+      text("识别服务", "Recognition service"),
       ASR_PROVIDER_DEFAULTS[String(voiceInput.asr_provider)],
       providerPresetClassName,
     );

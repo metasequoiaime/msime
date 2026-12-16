@@ -3,7 +3,13 @@ import { testHost } from "../support/host";
 import { saveSettingsNow, settingsFormReady } from "../support/settings-form";
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { SettingsPage, type MobileKeyboardFeedback, type Snapshot } from "@msime/ui";
+import {
+  SettingsPage,
+  type MobileKeyboardFeedback,
+  type SettingsClient,
+  type SettingsLanguage,
+  type Snapshot,
+} from "@msime/ui";
 import { doubaoServiceStatus } from "../../../../packages/ui/src/settings/voice-settings-content";
 
 afterEach(() => {
@@ -45,6 +51,10 @@ function renderSettings({
   devices = false,
   voiceHotkeys,
   aiGeneration,
+  osName,
+  language,
+  splitKeyboard = false,
+  testApiCredential,
 }: {
   page: string;
   preferences?: Record<string, unknown>;
@@ -56,6 +66,11 @@ function renderSettings({
   devices?: boolean;
   /** 宿主报的 `ai_generation`；缺省按鸿蒙现在的值（关），语音页没有 AI 润色。 */
   aiGeneration?: boolean;
+  /** 宿主自报的系统显示名（非华为设备报 `OpenHarmony`）。 */
+  osName?: string;
+  language?: SettingsLanguage;
+  splitKeyboard?: boolean;
+  testApiCredential?: SettingsClient["testApiCredential"];
 }) {
   const save = vi.fn().mockImplementation(async (_revision: number, next: unknown) => ({
     ...snapshot(),
@@ -66,18 +81,22 @@ function renderSettings({
   render(
     <SettingsPage
       initialPage={page}
+      language={language}
       client={{
         load: vi.fn().mockResolvedValue(snapshot(preferences)),
         save,
+        testApiCredential,
         host: testHost({
           platform: "harmony",
           mobile_settings: mobile,
           panel_windows: !mobile,
           // 鸿蒙的设置桥只在手机上报告工具栏的显示方式和工具开关（`SettingsFormFactorCapabilities`）。
           touch_toolbar_tools: mobile,
+          touch_keyboard_split: splitKeyboard,
           voice_capture_devices: devices,
           ...(voiceHotkeys === undefined ? {} : { voice_hotkeys: voiceHotkeys }),
           ...(aiGeneration === undefined ? {} : { ai_generation: aiGeneration }),
+          ...(osName === undefined ? {} : { os_name: osName }),
         }),
         ...(devices ? { listVoiceCaptureDevices: vi.fn().mockResolvedValue([]) } : {}),
         openSystemKeyboardSettings: vi.fn(),
@@ -268,6 +287,52 @@ test("the phone voice page keeps service details behind 服务配置", async () 
   fireEvent.click(within(dialog).getByRole("button", { name: "返回" }));
   expect(await screen.findByRole("button", { name: "服务配置" })).toBeTruthy();
   expect(screen.queryByRole("dialog", { name: "服务配置" })).toBeNull();
+});
+
+test("二合一的英文识别配置保留原有的模型、凭据和测试请求", async () => {
+  const testApiCredential = vi.fn().mockResolvedValue({ ok: true, message: "Connected" });
+  renderSettings({
+    page: "voice",
+    mobile: false,
+    language: "en",
+    testApiCredential,
+    preferences: {
+      voice_input: {
+        enabled: true,
+        asr_provider: "siliconflow",
+        asr_token: "fixture-key",
+        asr_model: "fixture-model",
+        asr_endpoint: "https://speech.example.test/recognition",
+      },
+    },
+  });
+  await settingsFormReady();
+  fireEvent.click(screen.getByRole("button", { name: "Service settings" }));
+  const config = within(screen.getByRole("region", { name: "Service settings" }));
+  expect((config.getByLabelText("Recognition API token") as HTMLInputElement).value).toBe(
+    "fixture-key",
+  );
+  expect((config.getByLabelText("Recognition model (custom)") as HTMLInputElement).value).toBe(
+    "fixture-model",
+  );
+  expect((config.getByLabelText("Recognition endpoint URL") as HTMLInputElement).value).toBe(
+    "https://speech.example.test/recognition",
+  );
+  expect(config.getByText(/one second of synthetic silence/)).toBeTruthy();
+  const testSettings = config.getByRole("button", { name: "Test recognition settings" });
+  expect(testSettings.textContent).toBe("Test settings");
+  fireEvent.click(testSettings);
+  expect((await config.findByRole("status")).textContent).toBe("Connected");
+  expect(testApiCredential).toHaveBeenCalledOnce();
+  expect(testApiCredential).toHaveBeenCalledWith(
+    "voice.asr",
+    expect.objectContaining({
+      provider: "siliconflow",
+      token: "fixture-key",
+      model: "fixture-model",
+      endpoint: "https://speech.example.test/recognition",
+    }),
+  );
 });
 
 // 豆包的状态与键盘的判断一致：密钥可以在分槽里；一项都没填是系统识别，填了一部分是没填完整。
@@ -555,6 +620,79 @@ test("the 2-in-1 handwriting instructions sit on the merged screen keyboard page
   expect(groupTitles(handwriting)).toEqual(["HarmonyOS 键盘手写"]);
 });
 
+test("鸿蒙手机手写页用英语保留预览、颜色枚举及识别延迟", async () => {
+  const loadFeedback = vi.fn().mockResolvedValue(padFeedback);
+  const saveFeedback = vi.fn(async (next: MobileKeyboardFeedback) => next);
+  const client: SettingsClient = {
+    load: vi.fn().mockResolvedValue(snapshot()),
+    save: vi.fn(),
+    host: testHost({ platform: "harmony", mobile_settings: true }),
+    home: { openKeyboard: vi.fn() },
+    mobileKeyboardFeedback: { load: loadFeedback, save: saveFeedback },
+  };
+  const view = (language: SettingsLanguage) => (
+    <SettingsPage initialPage="handwriting" client={client} language={language} />
+  );
+  const { rerender } = render(view("en"));
+  await settingsFormReady();
+  const page = screen.getByRole("group", { name: "Handwriting" });
+  await waitFor(() => expect(groupTitles(page)).toEqual(["Preview", "Writing", "Strokes"]));
+  expect(
+    within(page).getByRole("button", { name: /Help for Strokes: Handwriting uses the system/ }),
+  ).toBeTruthy();
+  const preview = page.querySelector("[data-handwriting-preview]");
+  expect(preview?.querySelectorAll("path")).toHaveLength(4);
+  const delay = within(page).getByRole("slider", { name: "Recognition delay" });
+  expect(delay).toHaveProperty("value", "600");
+  const loads = loadFeedback.mock.calls.length;
+  const picker = openSheet("Stroke color");
+  expect(within(picker).getByRole("button", { name: "Follow skin" })).toBeTruthy();
+  rerender(view("zh-CN"));
+  expect(screen.getByRole("dialog", { name: "笔迹颜色" })).toBe(picker);
+  expect(within(picker).getByRole("button", { name: "蓝色" })).toBeTruthy();
+  expect(loadFeedback).toHaveBeenCalledTimes(loads);
+  expect(saveFeedback).not.toHaveBeenCalled();
+  rerender(view("en"));
+  fireEvent.click(within(picker).getByRole("button", { name: "Blue" }));
+  await waitFor(() =>
+    expect(saveFeedback).toHaveBeenCalledExactlyOnceWith({
+      ...padFeedback,
+      handwritingStrokeColor: "blue",
+    }),
+  );
+  expect(preview?.querySelector("svg")?.getAttribute("stroke")).toBe("#2F6FDB");
+  fireEvent.change(delay, { target: { value: "900" } });
+  await waitFor(() =>
+    expect(saveFeedback).toHaveBeenLastCalledWith({
+      ...padFeedback,
+      handwritingStrokeColor: "blue",
+      handwritingDelayMs: 900,
+    }),
+  );
+  expect(client.save).not.toHaveBeenCalled();
+});
+
+test("鸿蒙二合一的英语手写标签显示 OpenHarmony 主机名与启用说明", async () => {
+  const { saveFeedback } = renderSettings({
+    page: "handwriting",
+    mobile: false,
+    osName: "OpenHarmony",
+    feedback: padFeedback,
+    language: "en",
+  });
+  await settingsFormReady();
+  const page = within(screen.getByRole("group", { name: "Keyboard & Handwriting" }));
+  fireEvent.click(page.getByRole("tab", { name: "Handwriting" }));
+  const panel = within(page.getByRole("tabpanel", { name: "Handwriting" }));
+  expect(screen.getByText("Set up handwriting recognition and input.")).toBeTruthy();
+  const section = within(panel.getByRole("region", { name: "OpenHarmony keyboard handwriting" }));
+  expect(section.getByText(/Open the on-screen keyboard from the floating toolbar/)).toBeTruthy();
+  expect(section.getByText(/Your strokes stay on this device/)).toBeTruthy();
+  expect(section.getByRole("button", { name: "Open system input settings" })).toBeTruthy();
+  expect(section.queryByRole("slider")).toBeNull();
+  expect(saveFeedback).not.toHaveBeenCalled();
+});
+
 // ---- 键盘 ----
 
 test("the phone keyboard page opens with 布局 and its Chinese keyboard choice", async () => {
@@ -764,6 +902,40 @@ test("the phone keyboard page edits which toolbar tools are shown and whether th
   });
 });
 
+test("英语触屏工具栏和分体设置保留原开关及保存字段", async () => {
+  const { save } = renderSettings({
+    page: "screen-keyboard",
+    language: "en",
+    splitKeyboard: true,
+    feedback: padFeedback,
+    preferences: { harmony_toolbar: { clipboard: false } },
+  });
+  await settingsFormReady();
+  const toolbar = screen.getByRole("region", { name: "Toolbar" });
+  fireEvent.click(within(toolbar).getByRole("switch", { name: "Toolbar: Quick phrases" }));
+  fireEvent.click(within(openSheet("Visibility")).getByRole("button", { name: "Hidden" }));
+  expect(within(toolbar).getByText(/The hidden toolbar makes the keyboard shorter/)).toBeTruthy();
+  const split = screen.getByRole("switch", { name: "Split keyboard" });
+  const portrait = screen.getByRole("switch", { name: "Split in portrait" });
+  expect(portrait).toHaveProperty("disabled", true);
+  fireEvent.click(split);
+  fireEvent.click(portrait);
+  saveSettingsNow();
+  await waitFor(() => expect(save).toHaveBeenCalled());
+  expect(save.mock.calls.at(-1)?.[1]).toMatchObject({
+    harmony_toolbar: {
+      emoji: true,
+      phrase: false,
+      clipboard: false,
+      skin: true,
+      scheme: true,
+      hidden: true,
+    },
+    touch_keyboard_split: true,
+    touch_keyboard_split_portrait: true,
+  });
+});
+
 test("the 2-in-1 keyboard page has no toolbar tools, as its keyboard has no toolbar row", async () => {
   renderSettings({ page: "screen-keyboard", mobile: false });
   await settingsFormReady();
@@ -789,4 +961,43 @@ test("the 2-in-1 keyboard page offers no Wubi 14-key layout", async () => {
   const page = screen.getByRole("group", { name: "键盘与手写" });
   expect(within(page).queryByText("五笔键盘")).toBeNull();
   expect(within(page).queryByText("QW")).toBeNull();
+});
+
+test("非华为 OpenHarmony 设备不提供系统语音识别，已有 system 配置展示为当前平台不可用", async () => {
+  renderSettings({
+    page: "voice",
+    mobile: false,
+    osName: "OpenHarmony",
+    preferences: { voice_input: { enabled: true, language: "zh-CN", asr_provider: "system" } },
+  });
+  await settingsFormReady();
+  const select = screen.getByRole("combobox", { name: "识别服务" });
+  expect(within(select).queryByRole("option", { name: /系统识别$/ })).toBeNull();
+  const fallback = within(select).getByRole("option", {
+    name: "系统识别（当前平台不可用）",
+  }) as HTMLOptionElement;
+  expect(fallback.disabled).toBe(true);
+});
+
+test("鸿蒙英文语音菜单保存识别语种值", async () => {
+  const { save } = renderSettings({
+    page: "voice",
+    language: "en",
+    preferences: { voice_input: { enabled: true, language: "zh-cn", asr_provider: "doubao" } },
+  });
+  await settingsFormReady();
+  expect(screen.getByRole("heading", { name: "Voice Input" })).toBeTruthy();
+  const sheet = openSheet("Recognition language");
+  expect(within(sheet).getByRole("button", { name: "Mandarin" }).getAttribute("aria-current")).toBe(
+    "true",
+  );
+  fireEvent.click(within(sheet).getByRole("button", { name: "Cantonese" }));
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({
+        voice_input: expect.objectContaining({ language: "yue", asr_provider: "doubao" }),
+      }),
+    ),
+  );
 });

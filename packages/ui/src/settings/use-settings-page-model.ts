@@ -1,6 +1,7 @@
 import type { SettingsClient } from "../core/settings-client";
 import type { Preferences, Snapshot } from "../core/preferences-model";
 import { useConfirm } from "../core/confirm";
+import type { SettingsLanguage } from "./settings-language";
 import { mobilePageTitle } from "./mobile-tab-helpers";
 import { desktopDownloadUrl, fallbackAppVersion } from "./app-resources";
 import { useSettingsNavigation } from "./use-settings-navigation";
@@ -68,6 +69,8 @@ export type SettingsPageProps = {
   client: SettingsClient;
   /** 页面首次挂载时读取的初始设置页。 */
   initialPage?: string;
+  /** 由宿主提供的设置界面语言，不进入输入法偏好。 */
+  language?: SettingsLanguage;
   /** 和 `initialPage` 一起读取的、那一页里要直接打开的一处（见 `SettingsLinkTarget`）。 */
   initialTarget?: string;
   /** 挂载后的页面请求；新的 `nonce` 触发导航并保留当前草稿，`target` 是那一页里要直接打开的一处。 */
@@ -78,6 +81,7 @@ export type SettingsPageProps = {
 /** 设置窗口的状态、副作用和处理器；外壳与各设置页面消费同一份模型。 */
 export function useSettingsPageModel({
   client: hostClient,
+  language,
   initialPage,
   initialTarget,
   route,
@@ -194,6 +198,7 @@ export function useSettingsPageModel({
     ios: iosPlatform,
     mobile: mobilePlatform,
     windows: windowsPlatform,
+    host,
     clientHostedPlatform,
   });
   const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -418,6 +423,7 @@ export function useSettingsPageModel({
     busy: updateBusy,
     checkForUpdate,
     installerDetailsStale: updateInstallerDetailsStale,
+    isCurrentVersion: updateIsCurrentVersion,
     status: updateStatus,
     supported: updateCheckSupported,
   } = useUpdateCheck({
@@ -656,6 +662,7 @@ export function useSettingsPageModel({
     hasCommunityBlocks: Boolean(client.communityBlocks && client.account),
     mobileHiddenPageIds,
     mobilePageTitle,
+    language: harmonyPlatform ? language : undefined,
   });
   const {
     mobileActiveTab,
@@ -847,6 +854,7 @@ export function useSettingsPageModel({
     settingsContentRef,
     communityDestination,
     updateStatus,
+    updateIsCurrentVersion,
     updateBusy,
     updateCheckSupported,
     availableUpdate,

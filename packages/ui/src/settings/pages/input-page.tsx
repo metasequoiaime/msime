@@ -1,3 +1,4 @@
+import { useSettingsText } from "../settings-language";
 import { useMemo, useState } from "react";
 import { useSettingsTabs } from "../use-settings-tabs";
 import { NavigationSection } from "../navigation-section";
@@ -45,6 +46,7 @@ import { preeditControlState } from "../preedit-preferences";
 
 /** 输入设置页。 */
 export function InputSettingsPage() {
+  const text = useSettingsText();
   const {
     client,
     confirm,
@@ -125,7 +127,24 @@ export function InputSettingsPage() {
     [readNineKeyLayout],
   );
   const [nineKeyEditorOpen, setNineKeyEditorOpen] = useState(false);
-  const { tabList, panel } = useSettingsTabs(inputTabs, "输入设置分类", !mobilePlatform);
+  const { tabList, panel } = useSettingsTabs(
+    inputTabs.map((tab) => ({
+      ...tab,
+      title: text(
+        tab.title,
+        {
+          scheme: "Input Schemes",
+          mode: "Chinese & English",
+          selection: "Candidate Selection & Paging",
+          candidates: "Candidates & Suggestions",
+          output: "Output",
+          advanced: "Advanced",
+        }[tab.id],
+      ),
+    })),
+    text("输入设置分类", "Input settings"),
+    !mobilePlatform,
+  );
   const [shuangpinEditorOpen, setShuangpinEditorOpen] = useState(false);
   const { onLocalModesChange } = createUtilitiesSettingsActions({ setDraft });
   const { onPreferencesChange, onVoiceChange } = createSettingsDraftActions({ setDraft });
@@ -180,7 +199,11 @@ export function InputSettingsPage() {
   );
   if (nineKeyEditorOpen && nineKeyClient)
     return (
-      <SettingsPageFieldset disabled={busy} hidden={page !== "input"} ariaLabel="输入">
+      <SettingsPageFieldset
+        disabled={busy}
+        hidden={page !== "input"}
+        ariaLabel={text("输入", "Input")}
+      >
         <NineKeyShuangpinEditor
           client={nineKeyClient}
           saved={draft.nine_key_shuangpin_custom_profile}
@@ -199,7 +222,11 @@ export function InputSettingsPage() {
     );
   if (shuangpinEditorOpen && shuangpinCustomClient)
     return (
-      <SettingsPageFieldset disabled={busy} hidden={page !== "input"} ariaLabel="输入">
+      <SettingsPageFieldset
+        disabled={busy}
+        hidden={page !== "input"}
+        ariaLabel={text("输入", "Input")}
+      >
         <ShuangpinCustomEditor
           client={shuangpinCustomClient}
           saved={draft.shuangpin_custom_profile}
@@ -214,7 +241,11 @@ export function InputSettingsPage() {
       </SettingsPageFieldset>
     );
   return (
-    <SettingsPageFieldset disabled={busy} hidden={page !== "input"} ariaLabel="输入">
+    <SettingsPageFieldset
+      disabled={busy}
+      hidden={page !== "input"}
+      ariaLabel={text("输入", "Input")}
+    >
       {tabList}
       {/* 组的顺序按「基础 → 进阶」排：先选方案，再是每次打字都会碰到的中英文、选词与翻页，然后是候选从哪来（含中英混输）、以什么形式输出，最后是少数人才调的快捷模式、模糊音、辅助码和调频。这里不再沿用参考窗口的顺序，不要按参考窗口把它们挪回去。方案相关的行在当前方案用不到时隐藏而不删除，换方案时原样出现。 */}
 
@@ -261,9 +292,9 @@ export function InputSettingsPage() {
             }
           />
           {nineKeyClient && selectedTouchKeyboardScheme === "nine_key_shuangpin" && (
-            <GroupList title="九键双拼">
+            <GroupList title={text("九键双拼", "9-key Shuangpin")}>
               <SelectRow
-                title="九键双拼方案"
+                title={text("九键双拼方案", "9-key Shuangpin layout")}
                 value={draft.nine_key_shuangpin_profile ?? "migala3"}
                 onChange={(event) => {
                   const profile = event.target.value;
@@ -279,11 +310,17 @@ export function InputSettingsPage() {
                     {title}
                   </option>
                 ))}
-                <option value="custom">自定义九键双拼</option>
+                <option value="custom">{text("自定义九键双拼", "Custom 9-key Shuangpin")}</option>
               </SelectRow>
-              <Row title="自定义键位" description="从内置方案开始编辑，或导入、导出数字键位表。">
+              <Row
+                title={text("自定义键位", "Custom key layout")}
+                description={text(
+                  "从内置方案开始编辑，或导入、导出数字键位表。",
+                  "Start with a built-in layout, or import or export a number-key layout.",
+                )}
+              >
                 <ActionButton
-                  label="编辑自定义九键双拼"
+                  label={text("编辑自定义九键双拼", "Edit custom 9-key Shuangpin")}
                   action={() => setNineKeyEditorOpen(true)}
                 />
               </Row>
@@ -293,9 +330,9 @@ export function InputSettingsPage() {
       )}
       {harmonyPhone && (
         <>
-          <GroupList title="中文">
+          <GroupList title={text("中文", "Chinese")}>
             <SelectRow
-              title="中文字符集"
+              title={text("中文字符集", "Chinese character set")}
               value={draft.traditional_chinese_output ? "traditional" : "simplified"}
               onChange={(event) =>
                 onPreferencesChange({
@@ -303,11 +340,11 @@ export function InputSettingsPage() {
                 })
               }
             >
-              <option value="simplified">简体</option>
-              <option value="traditional">繁体</option>
+              <option value="simplified">{text("简体", "Simplified")}</option>
+              <option value="traditional">{text("繁体", "Traditional")}</option>
             </SelectRow>
             <SwitchRow
-              title="拼音邻键纠错"
+              title={text("拼音邻键纠错", "Correct adjacent-key typos")}
               checked={draft.quanpin?.autocorrect_neighbor ?? true}
               onChange={(checked) =>
                 onPreferencesChange({
@@ -319,7 +356,7 @@ export function InputSettingsPage() {
               }
             />
             <SwitchRow
-              title="拼音乱序纠错"
+              title={text("拼音乱序纠错", "Correct transposed Pinyin letters")}
               checked={draft.quanpin?.autocorrect_transposition ?? true}
               onChange={(checked) =>
                 onPreferencesChange({
@@ -333,7 +370,7 @@ export function InputSettingsPage() {
             {client.fuzzyPinyin && fuzzyPinyinSection("row")}
           </GroupList>
           {helpcodeGroup}
-          <GroupList title="翻译">
+          <GroupList title={text("翻译", "Translation")}>
             <CandidateTranslationOptionsSection
               layout="phone"
               enabled={candidateTranslations}
@@ -538,7 +575,9 @@ export function InputSettingsPage() {
               />
             )}
             {!harmonyPhone && client.fuzzyPinyin && (
-              <GroupList title="模糊音">{fuzzyPinyinSection("section")}</GroupList>
+              <GroupList title={text("模糊音", "Fuzzy Pinyin")}>
+                {fuzzyPinyinSection("section")}
+              </GroupList>
             )}
             {/* 桌面共享设置页把这两个开关放在高级选项；鸿蒙手机的在「中文」组里，iOS、Android 的拼音纠错在各自的原生设置里，这里都不画。全拼和双拼都读 quanpin 下这两个字段（字段名带 quanpin 是历史原因，见 `shuangpin::engine::request_autocorrect_types`），所以两个方案下都列出，标题和说明按当前方案写。五笔的混输拼音和 z 键拼音反查也带着这两个字段查全拼（`ime::apply_request_options`），但两者都是五笔里的附属输入、混输默认关，这里不为它们单列一组：五笔用户切回全拼方案关掉后，回到五笔照样生效；其他方案不纠错，不列出。Windows 发布的设置窗口是原生的 `msime-client-settings.exe`，不用这个共享页，那里的「高级选项」同样在模糊音之后提供这一组，标题、说明与这里逐字相同（`build_autocorrect_group`，见 platforms/windows/settings/README.md），改文案时两边一起改，`scripts/test-windows-autocorrect-settings-copy.py` 逐句比较两边。全拼两个都关掉时漏字、多字的纠错一起关闭（`request_autocorrect_mask`），双拼没有这一类。 */}
             {!mobilePlatform && (draft.scheme === "quanpin" || draft.scheme === "shuangpin") && (

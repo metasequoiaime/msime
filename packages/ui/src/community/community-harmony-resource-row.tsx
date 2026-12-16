@@ -1,4 +1,5 @@
 import { boundedGraphemes } from "../core/text";
+import { useSettingsText } from "../settings/settings-language";
 import { resourceKindTitle } from "./community-helpers";
 import { communityResourceSubtitle, type CommunityResource } from "./community-resource-model";
 import * as style from "./community-style";
@@ -10,6 +11,12 @@ const resourcePillLabels: Record<CommunityResourcePillState, string> = {
   add: "添加",
   adding: "添加中",
   added: "已添加",
+};
+
+const englishResourcePillLabels: Record<CommunityResourcePillState, string> = {
+  add: "Add",
+  adding: "Adding…",
+  added: "Added",
 };
 
 export interface CommunityHarmonyResourceRowProps {
@@ -26,7 +33,8 @@ export function CommunityHarmonyResourceRow({
   open,
   add,
 }: CommunityHarmonyResourceRowProps) {
-  const subtitle = communityResourceSubtitle(item);
+  const text = useSettingsText();
+  const subtitle = communityResourceSubtitle(item, text);
   return (
     // 整行是打开详情的指针目标；行内文字是可聚焦的按钮，为键盘和读屏用户做同样的事，该按钮的点击会像轻点一样传到整行。
     <div className={style.harmonyRow} onClick={open}>
@@ -36,7 +44,7 @@ export function CommunityHarmonyResourceRow({
       <button
         type="button"
         className={style.harmonyRowText}
-        aria-label={`查看${resourceKindTitle(item.kind)} ${item.name}`}
+        aria-label={text(`查看${resourceKindTitle(item.kind)} ${item.name}`, `Open ${item.name}`)}
       >
         <span className={style.harmonyRowName}>{item.name}</span>
         {subtitle && <span className={style.harmonyRowMeta}>{subtitle}</span>}
@@ -47,7 +55,10 @@ export function CommunityHarmonyResourceRow({
       <button
         type="button"
         className={`${style.harmonyRowPill} ${pill === "added" ? style.harmonyPillDone : style.harmonyPillTonal}`}
-        aria-label={`${resourcePillLabels[pill]}${resourceKindTitle(item.kind)} ${item.name}`}
+        aria-label={text(
+          `${resourcePillLabels[pill]}${resourceKindTitle(item.kind)} ${item.name}`,
+          `${englishResourcePillLabels[pill]} ${item.name}`,
+        )}
         disabled={pill !== "add"}
         onClick={(event) => {
           // 胶囊按钮作用于本行的条目，不打开其详情。
@@ -55,7 +66,7 @@ export function CommunityHarmonyResourceRow({
           add();
         }}
       >
-        {resourcePillLabels[pill]}
+        {text(resourcePillLabels[pill], englishResourcePillLabels[pill])}
       </button>
     </div>
   );

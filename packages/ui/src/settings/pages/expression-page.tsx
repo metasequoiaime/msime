@@ -1,3 +1,4 @@
+import { useSettingsText } from "../settings-language";
 import { useSettingsForm } from "../settings-form-context";
 import { createSettingsDraftActions } from "../settings-draft-actions";
 import { GroupList, MoreOptions } from "../../core/platform-controls";
@@ -34,6 +35,7 @@ function targetReadingLanguage(draft: Partial<Preferences>): boolean {
  * 在鸿蒙手机上这是设计稿的「表达」页：「标点」分组和「智能」分组（整句联想档位和英文联想），对应 Android 的 `ExpressionPage`。候选翻译和「显示英文释义」在那里放在「输入」页的「翻译」分组，翻译服务及其凭据仍可在「更多选项」下找到，「高情商回复」卡片已移除。社区「发现短语」列表不提供，因为鸿蒙没有可供安装的短语库。
  */
 export function ExpressionSettingsPage() {
+  const text = useSettingsText();
   const {
     client,
     linuxPlatform,
@@ -89,6 +91,7 @@ export function ExpressionSettingsPage() {
     },
   );
   const translation = createTranslationSettingsBindings({
+    text,
     grouped: true,
     client,
     candidateTranslations,
@@ -130,8 +133,20 @@ export function ExpressionSettingsPage() {
     onError: setError,
   });
   const { tabList, panel } = useSettingsTabs(
-    expressionTabs.filter((tab) => tab.id !== "providers" || Boolean(translation.providers)),
-    "标点与翻译设置分类",
+    expressionTabs
+      .filter((tab) => tab.id !== "providers" || Boolean(translation.providers))
+      .map((tab) => ({
+        ...tab,
+        title: text(
+          tab.title,
+          {
+            punctuation: "Punctuation",
+            gloss: "Candidate definitions",
+            providers: "Translation services",
+          }[tab.id],
+        ),
+      })),
+    text("标点与翻译设置分类", "Punctuation and translation settings"),
     !mobilePlatform,
   );
   // 「显示读音」是释义的子行，画在目标语言之后：桌面只给释义标读音，没有任何释义来源打开时没有东西可读，这一行不出现，已存的值不动。鸿蒙键盘给英文候选标音标不看释义开关，这一行一直在，关掉释义后仍能关掉音标。
@@ -163,15 +178,17 @@ export function ExpressionSettingsPage() {
       ),
   };
   const harmonyPhone = harmonyPlatform && mobilePlatform;
-  const ariaLabel = mobilePlatform ? "表达" : "标点与翻译";
+  const ariaLabel = mobilePlatform
+    ? text("表达", "Expression")
+    : text("标点与翻译", "Punctuation & Translation");
   if (harmonyPhone) {
     const providers = translation.providers;
     return (
       <SettingsPageFieldset disabled={busy} hidden={page !== "expression"} ariaLabel={ariaLabel}>
-        <GroupList title="标点">
+        <GroupList title={text("标点", "Punctuation")}>
           <PhonePunctuationSection preferences={draft} onChange={onPreferencesChange} />
         </GroupList>
-        <GroupList title="智能">
+        <GroupList title={text("智能", "Suggestions")}>
           <SentenceAssociationLevelRow
             value={draft.sentence_association}
             // 没有键盘模型的版本（`host-api` 在那里关闭了 `neural_keyboard`）不提供「增强」。
@@ -188,7 +205,7 @@ export function ExpressionSettingsPage() {
           )}
           {showEnglishSuggestions && (
             <EnglishSuggestionsSection
-              title="英文联想"
+              title={text("英文联想", "English suggestions")}
               description={null}
               value={englishSuggestions}
               onChange={(english_suggestions) => onPreferencesChange({ english_suggestions })}
@@ -196,7 +213,7 @@ export function ExpressionSettingsPage() {
           )}
         </GroupList>
         {providers && (
-          <GroupList title="翻译服务">
+          <GroupList title={text("翻译服务", "Translation services")}>
             <MoreOptions>
               <TranslationServiceSelectorSection
                 grouped
@@ -224,7 +241,7 @@ export function ExpressionSettingsPage() {
       {tabList}
       {panel(
         "punctuation",
-        <GroupList title="标点">
+        <GroupList title={text("标点", "Punctuation")}>
           <PunctuationSection
             preferences={draft}
             showCharacterWidth={false}

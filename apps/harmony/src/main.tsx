@@ -1,9 +1,11 @@
+import { useHarmonySettingsLanguage } from "./settings-language";
 import { HarmonyLaunch } from "./launch";
 import { pendingSettingsLink, settingsLink, type SettingsLink } from "./settings-link";
 import { StrictMode } from "react";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  SettingsLanguageContext,
   SettingsPage,
   SettingsStartupPage,
   WelcomeFlowPage,
@@ -136,6 +138,7 @@ interface NativeBridge {
   savePreferences(expectedRevision: number, document: string): string;
   /** The capability record for this host, as client-core writes it. */
   hostCapabilities(): string;
+  settingsLanguage(): string;
   scanSkinCatalog(): string;
   readSkinImage(id: string, relative: string): string;
   readSkinFont(id: string, relative: string): string;
@@ -150,6 +153,8 @@ interface NativeBridge {
   nineKeyShuangpinLayout(request: string): string;
   /** 昵称草稿的共享纯计算，不读取登录会话。 */
   accountName(request: string): string;
+  /** 设备有没有华为账号服务（Account Kit 系统能力）。非华为设备（KaihongOS 等无 HMS）为 false，共享账号页据此不画「华为账号登录」。 */
+  huaweiAccountAvailable(): boolean;
   cloudDictionaryDownload(entry: string): string;
   typingStatistics(action: string): string;
   /**
@@ -183,8 +188,6 @@ interface NativeBridge {
   onboardingStatus(): string;
   /** The system's keyboard picker, which is where the second setup step happens. */
   showInputMethodPicker(): string;
-  /** Starts the picker and answers at once; the panel's own rescan is what shows the result. */
-  importSkinFolder(): string;
   /**
    * The 插件 page's pack store, plugin editor and @ name list: `{operation:"catalog"|"remove"|"load_mentions"|"save_mentions"|"authoring_load"|"authoring_save",...}`, answered by `msime_client_plugins` as `{ok,value}` or `{ok:false,error,detail?}`. An import waits for the system picker, so it goes through `startRequest` as `plugin_import` instead.
    */
@@ -224,7 +227,7 @@ interface NativeBridge {
 
 declare global {
   // eslint-disable-next-line no-var
-  var msimeHarmonyPreferencesChanged: ((reply: string) => void) | undefined;
+  var msimeHarmonyPreferencesChanged: ((reply: string) => boolean) | undefined;
   // 宿主把 `{enabled,current}` 值本身作为脚本字面量传进来。
   // eslint-disable-next-line no-var
   var msimeHarmonySetupChanged: ((state: unknown) => void) | undefined;
@@ -804,15 +807,22 @@ function accountClient(native: NativeBridge): AccountClient {
         code,
       }),
     // 宿主经 Account Kit 拉起华为账号授权页，challenge、nonce 和 ID token 都在原生层，页面只看到登录结果。
-    huaweiLogin: async () =>
-      unwrap<{ user: AccountUser | null }>(
-        await bridgeRequest(
-          native,
-          "account",
-          JSON.stringify({ operation: "huawei_sign_in" }),
-          HUAWEI_SIGN_IN_TIMEOUT_MS,
-        ),
-      ),
+    // 非华为设备（KaihongOS 等，`huaweiAccountAvailable` 为 false）不提供 huaweiLogin，共享账号页据此不画
+    // 「华为账号登录」；旧版 HAP 没有这个方法时照旧提供（华为渠道设备）。
+    ...(typeof native.huaweiAccountAvailable === "function" &&
+    native.huaweiAccountAvailable() === false
+      ? {}
+      : {
+          huaweiLogin: async () =>
+            unwrap<{ user: AccountUser | null }>(
+              await bridgeRequest(
+                native,
+                "account",
+                JSON.stringify({ operation: "huawei_sign_in" }),
+                HUAWEI_SIGN_IN_TIMEOUT_MS,
+              ),
+            ),
+        }),
     ...(HARMONY_GOOGLE_SIGN_IN ? googleSignIn(native) : {}),
     profile: () => request<AccountProfile>({ operation: "profile" }),
     rename: (displayName) =>
@@ -1689,9 +1699,10 @@ function makeClient(
       globalThis.msimeHarmonyPreferencesChanged = (reply: string) => {
         try {
           listener(unwrap<Snapshot>(reply));
+          return true;
         } catch {
-          // A document this cannot read is not worth interrupting the page for; the next save still
-          // has the store's revision check behind it.
+          // 未收到可用快照，下一次窗口激活仍需重试。
+          return false;
         }
       };
       return () => {
@@ -1778,13 +1789,9 @@ function makeClient(
     openExternalUrl: async (url: string) => native.openExternalUrl(url),
     copyText: async (text: string) => native.copyText(text),
     openSystemKeyboardSettings: async () => native.openSystemKeyboardSettings(),
-    // The source opens its skin folder so a skin can be dropped in. That folder is inside the
-    // sandbox here, so the direction is reversed: the user points at a skin and it is copied in.
-    // The page renders this behind the same control and says 导入皮肤 instead, because the host
-    // capability tells it which of the two this is.
-    openSkinDirectory: async () => {
-      native.importSkinFolder();
-    },
+    // 选择器和导入都结束后才刷新清单。等待时限与系统保存选择器一致。
+    openSkinDirectory: async () =>
+      unwrap<boolean>(await bridgeRequest(native, "skin_import", "{}", 30 * 60 * 1000)),
     // ArkWeb drops the page's download link, so the host saves the export through the system save picker instead. The deadline covers a user who leaves the picker open: timing out under them would report a failure for a file that is then written anyway.
     saveExport: async (name: string, contents: string) => {
       const reply = await bridgeRequest(
@@ -2071,6 +2078,7 @@ function HarmonySettings({
   // the flow replaces the page rather than sitting somewhere inside it. Skipping is allowed: a
   // keyboard the user has decided to set up later is not a reason to withhold its settings.
   const [bootstrapRequired, setBootstrapRequired] = useState(onboarding);
+  const language = useHarmonySettingsLanguage(native);
   // 流程绘制所用的外观：首次启动用系统外观，重放时用用户自己的选择。
   const [flowTheme, setFlowTheme] = useState<FlowTheme>(SYSTEM_THEME);
   // 设置打开时所在的页面：键盘链接到的页面，或流程最后「登录」之后的「我的」，登录入口就在那里。
@@ -2141,14 +2149,16 @@ function HarmonySettings({
   const dark = useDocumentDark();
   const appTheme = useResolvedAppTheme(client.appTheme, dark);
   const withLaunch = (content: ReactNode) => (
-    <HarmonyLaunch
-      mobile={client.host?.mobile_settings !== false}
-      appTheme={appTheme}
-      chrome={client.chrome}
-      dark={dark}
-    >
-      {content}
-    </HarmonyLaunch>
+    <SettingsLanguageContext.Provider value={language}>
+      <HarmonyLaunch
+        mobile={client.host?.mobile_settings !== false}
+        appTheme={appTheme}
+        chrome={client.chrome}
+        dark={dark}
+      >
+        {content}
+      </HarmonyLaunch>
+    </SettingsLanguageContext.Provider>
   );
   if (bootstrapRequired) {
     // 流程中选的方案正是那一步的意义所在；丢掉它会让用户的键盘仍是他们刚刚放弃的布局。写入方式与移动端宿主相同，这样在它们之间同步的配置含义一致。「跳过」也保留它：提前离开引导不等于放弃已在其中做出的选择。
@@ -2187,6 +2197,7 @@ function HarmonySettings({
       <div className="contents" inert={cloudClipboardOpen || cloudDictionaryOpen}>
         <SettingsPage
           client={client}
+          language={language}
           initialPage={initialLink?.page}
           initialTarget={initialLink?.target}
           route={route}
@@ -2204,7 +2215,15 @@ function HarmonySettings({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={cloudClipboardOpen ? "云剪贴板" : "云词库"}
+          aria-label={
+            language === "en"
+              ? cloudClipboardOpen
+                ? "Cloud Clipboard"
+                : "Cloud dictionary"
+              : cloudClipboardOpen
+                ? "云剪贴板"
+                : "云词库"
+          }
           className="fixed inset-0 z-[500] overflow-y-auto bg-chrome"
         >
           {cloudClipboardOpen && <CloudClipboardPanel client={cloudClipboard} />}

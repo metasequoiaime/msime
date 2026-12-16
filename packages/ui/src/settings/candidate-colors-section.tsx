@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import { SettingsGroupNote } from "./settings-group-note";
 import type { ReactNode } from "react";
 import { candidateTextColor } from "../candidate/candidate-text-color";
@@ -50,6 +51,7 @@ export function CandidateColorRow({
   /** The surface and border resets have never reported a pressed state, and a test of each pins that. */
   pressed?: boolean;
 }) {
+  const text = useSettingsText();
   const set = candidateTextColor(value);
   return (
     <Row title={title} description={description}>
@@ -67,7 +69,7 @@ export function CandidateColorRow({
           ariaLabel={resetLabel}
           ariaPressed={pressed ? !set : undefined}
           className={`candidate-color-reset${set ? "" : " is-active"}`}
-          label="跟随主题"
+          label={text("跟随主题", "Follow theme")}
         />
       </span>
     </Row>
@@ -85,24 +87,30 @@ export function CandidateColorsSection({
   linux,
   onChange,
 }: CandidateColorsSectionProps) {
+  const text = useSettingsText();
   const light = previewTheme === "light";
   // Linux 上只有原生画布给出选中外观；没有它时候选窗由 classicui 或 IBus 面板画，编号和强调色只有 IBus 读。
   const classicColorNote =
-    linux && !showSelectionAppearance ? linuxFcitxClassicColorNote : undefined;
+    linux && !showSelectionAppearance
+      ? text(
+          linuxFcitxClassicColorNote,
+          "Only IBus uses this color. The Fcitx5 classic interface uses the same color for candidate numbers and text, and does not color pinned candidates separately.",
+        )
+      : undefined;
   return (
     <>
       {/* 先是背景，然后是写在背景上的内容，再是一行可能处于的各种状态，最后是边框。 */}
       <CandidateColorRow
-        title="候选表面色"
+        title={text("候选表面色", "Candidate background color")}
         slot="surface"
         value={preferences.surface}
         fallback={light ? "#ffffff" : "#202020"}
         onChange={onChange}
-        resetLabel="候选表面色跟随主题"
+        resetLabel={text("候选表面色跟随主题", "Reset candidate background color to theme")}
         pressed={false}
       />
       <CandidateColorRow
-        title="候选文字颜色"
+        title={text("候选文字颜色", "Candidate text color")}
         slot="text"
         value={preferences.text}
         fallback={light ? "#1a1a1a" : "#e9e8e8"}
@@ -110,74 +118,91 @@ export function CandidateColorsSection({
       />
       {showNumberColor && (
         <CandidateColorRow
-          title="候选编号颜色"
+          title={text("候选编号颜色", "Candidate number color")}
           slot="number"
           value={preferences.number}
           fallback={light ? "#5f6368" : "#bdc1c6"}
           onChange={onChange}
-          resetLabel="候选编号颜色跟随主题"
+          resetLabel={text("候选编号颜色跟随主题", "Reset candidate number color to theme")}
           description={classicColorNote}
         />
       )}
       {showRowColors ? (
         <>
           <CandidateColorRow
-            title="候选强调色"
+            title={text("候选强调色", "Candidate accent color")}
             slot="accent"
             value={preferences.accent}
             fallback={light ? "#1a73e8" : "#8ab4f8"}
             onChange={onChange}
-            resetLabel="候选强调色跟随主题"
+            resetLabel={text("候选强调色跟随主题", "Reset candidate accent color to theme")}
             description={classicColorNote}
           />
           <CandidateColorRow
-            title="候选选中色"
+            title={text("候选选中色", "Candidate selection color")}
             slot="selected"
             value={preferences.selected}
             fallback={light ? "#e8e8e8" : "#3e3e3e"}
             onChange={onChange}
-            resetLabel="候选选中色跟随主题"
+            resetLabel={text("候选选中色跟随主题", "Reset candidate selection color to theme")}
           />
           {/* #10740 维护者特许：迁移期 packages/ui 不加新设置，这一行是例外。没设时选中行文字照旧由选中色、皮肤和强调色推出。 */}
           <CandidateColorRow
-            title="候选选中文字色"
+            title={text("候选选中文字色", "Selected candidate text color")}
             slot="selected_text"
             value={preferences.selected_text}
             fallback="#ffffff"
             onChange={onChange}
-            resetLabel="候选选中文字色跟随主题"
+            resetLabel={text(
+              "候选选中文字色跟随主题",
+              "Reset selected candidate text color to theme",
+            )}
           />
         </>
       ) : (
-        <SettingsGroupNote inline>当前宿主的候选窗口不支持强调或选中行颜色。</SettingsGroupNote>
+        <SettingsGroupNote inline>
+          {text(
+            "当前宿主的候选窗口不支持强调或选中行颜色。",
+            "This platform's candidate window does not support accent or selection colors.",
+          )}
+        </SettingsGroupNote>
       )}
       {showSelectionAppearance ? (
         <CandidateColorRow
-          title="候选悬停色"
+          title={text("候选悬停色", "Candidate hover color")}
           slot="hover"
           value={preferences.hover}
           fallback={light ? "#ececec" : "#414141"}
           onChange={onChange}
-          resetLabel="候选悬停色跟随主题"
+          resetLabel={text("候选悬停色跟随主题", "Reset candidate hover color to theme")}
         />
       ) : (
         <SettingsGroupNote inline>
           {/* Linux 的边框色跟随主题（`candidate_border_color` 为假）时没有边框取色器，说明只讲悬停。 */}
           {linux
             ? showBorderColor
-              ? "悬停颜色不支持；边框仅在 Fcitx5 经典界面绘制，IBus 候选窗口无边框。"
-              : "悬停颜色不支持：Linux 的候选面板没有悬停状态。"
-            : "当前宿主的候选窗口不支持悬停或边框颜色。"}
+              ? text(
+                  "悬停颜色不支持；边框仅在 Fcitx5 经典界面绘制，IBus 候选窗口无边框。",
+                  "Hover colors are unavailable. Only the Fcitx5 classic interface draws the border.",
+                )
+              : text(
+                  "悬停颜色不支持：Linux 的候选面板没有悬停状态。",
+                  "The Linux candidate window does not use hover colors.",
+                )
+            : text(
+                "当前宿主的候选窗口不支持悬停或边框颜色。",
+                "This platform's candidate window does not support hover or border colors.",
+              )}
         </SettingsGroupNote>
       )}
       {showBorderColor && (
         <CandidateColorRow
-          title="候选边框色"
+          title={text("候选边框色", "Candidate border color")}
           slot="border"
           value={preferences.border}
           fallback={light ? "#dedede" : "#303030"}
           onChange={onChange}
-          resetLabel="候选边框色跟随主题"
+          resetLabel={text("候选边框色跟随主题", "Reset candidate border color to theme")}
           pressed={false}
         />
       )}

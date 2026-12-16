@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import type { ReactNode } from "react";
 import { SettingsGroupNote } from "./settings-group-note";
 import { GroupList } from "../core/platform-controls";
@@ -81,8 +82,6 @@ const oneHandedSidePanelDescription =
 
 /** 间距以十分之一 dp 存，手机上显示成不带单位的数：6、6.5。 */
 const spacingText = (tenths: number) => String(tenths / 10);
-/** 高度调整以 dp 存，手机上 0 显示成「标准」，其余带正负号。 */
-const heightText = (value: number) => (value === 0 ? "标准" : `${value > 0 ? "+" : ""}${value}`);
 
 /** 「屏幕键盘」页共用的触屏键盘控件，即预览之后的各组：「尺寸」（高度、间距和重置）、「工具栏」，宿主有 iPad 数字行和 Tab 键或横屏分离式键盘时的「布局」，以及宿主有滑行输入时的「手势」。 */
 export function TouchKeyboardGeometrySection({
@@ -127,16 +126,20 @@ export function TouchKeyboardGeometrySection({
   layoutRows,
   preview,
 }: TouchKeyboardGeometrySectionProps) {
+  const text = useSettingsText();
   const showVoiceShortcut = voiceShortcutKind !== "hidden";
   // HarmonyOS 手机一屏只有约 360px 宽，每行挂两三行说明会把页面撑得又长又乱，所以那里的行只留标题和取值。
   const phone = Boolean(layoutRows);
   const shuangpinKeyHintsRow = shuangpinKeyHints !== undefined && (
     <SwitchRow
-      title="双拼键位提示"
+      title={text("双拼键位提示", "Shuangpin key hints")}
       description={
         phone
           ? undefined
-          : "双拼方案和粤语双拼的 26 键键盘在字母键底部显示这个键代表的声母和韵母；关闭后键面只留字母。"
+          : text(
+              "双拼方案和粤语双拼的 26 键键盘在字母键底部显示这个键代表的声母和韵母；关闭后键面只留字母。",
+              "Show the initials and finals at the bottom of the letter keys on 26-key Shuangpin and Cantonese Shuangpin keyboards.",
+            )
       }
       checked={shuangpinKeyHints}
       onChange={(enabled) => onShuangpinKeyHintsChange?.(enabled)}
@@ -144,11 +147,14 @@ export function TouchKeyboardGeometrySection({
   );
   const quanpinShiftRow = quanpinShift !== undefined && (
     <SwitchRow
-      title="组字时保留 Shift"
+      title={text("组字时保留 Shift", "Keep Shift while composing")}
       description={
         phone
           ? undefined
-          : "全拼 26 键组字时左下角保留 ⇧，点一下再输字母即辅助码；默认开启，关闭后这一键改为「分词」，用来断开音节。"
+          : text(
+              "全拼 26 键组字时左下角保留 ⇧，点一下再输字母即辅助码；默认开启，关闭后这一键改为「分词」，用来断开音节。",
+              "Keep ⇧ in the bottom left of the 26-key Pinyin keyboard while composing. Tap it before a letter to enter a shape code. When off, the key separates syllables.",
+            )
       }
       checked={quanpinShift}
       onChange={(enabled) => onQuanpinShiftChange?.(enabled)}
@@ -157,8 +163,11 @@ export function TouchKeyboardGeometrySection({
   // 标题和说明与 Android、iOS 原生设置页逐字相同。手机排法里也带说明：这一行只在平板和可折叠手机上出现，不在窄屏上挤；没有说明时，打开后在 26 键或双手模式下看不到任何变化，也不知道为什么。
   const oneHandedSidePanelRow = oneHandedSidePanel !== undefined && (
     <SwitchRow
-      title={oneHandedSidePanelTitle}
-      description={oneHandedSidePanelDescription}
+      title={text(oneHandedSidePanelTitle, "Show number pad beside one-handed keyboard")}
+      description={text(
+        oneHandedSidePanelDescription,
+        "When using a one-handed 9-key layout, show a number pad on the free side. Available on tablets and unfolded foldables with a full-width keyboard.",
+      )}
       checked={oneHandedSidePanel}
       onChange={(enabled) => onOneHandedSidePanelChange?.(enabled)}
     />
@@ -171,20 +180,26 @@ export function TouchKeyboardGeometrySection({
     />
   );
   // 只列这一页上看得到的几项：工具栏按钮只在触屏宿主的「工具栏」组里出现，以前桌面上也写着它。
-  const resetSubjects = touchKeyboardResetSubjects({
-    height: showHeight,
-    spacing: showSpacing,
-    voiceShortcut: showVoiceShortcut,
-    toolbar: toolbarComponents || harmonyToolbar !== undefined,
-  });
-  const resetDescription = `${resetSubjects}回到默认`;
+  const resetSubjects = touchKeyboardResetSubjects(
+    {
+      height: showHeight,
+      spacing: showSpacing,
+      voiceShortcut: showVoiceShortcut,
+      toolbar: toolbarComponents || harmonyToolbar !== undefined,
+    },
+    text,
+  );
+  const resetDescription = text(
+    `${resetSubjects}回到默认`,
+    `Restore default values for ${resetSubjects}.`,
+  );
 
   return (
     <>
       {phone ? (
         <>
           {/* 双拼键位提示跟 Android 一样紧跟在「中文键盘」之后。 */}
-          <GroupList title="布局">
+          <GroupList title={text("布局", "Layout")}>
             {layoutRows}
             {shuangpinKeyHintsRow}
             {quanpinShiftRow}
@@ -192,12 +207,16 @@ export function TouchKeyboardGeometrySection({
             {oneHandedSidePanelRow}
           </GroupList>
           {/* 预览和它调的三个滑块在同一张卡片里；「恢复默认」是卡片末尾的一行文字按钮，它也照旧重置工具栏按钮。 */}
-          <GroupList title="尺寸">
+          <GroupList title={text("尺寸", "Size")}>
             {preview}
             <SliderRow
-              title="键盘高度"
+              title={text("键盘高度", "Keyboard height")}
               wide
-              displayValue={heightText(heightAdjustment)}
+              displayValue={
+                heightAdjustment === 0
+                  ? text("标准", "Standard")
+                  : `${heightAdjustment > 0 ? "+" : ""}${heightAdjustment}`
+              }
               valueText={`${heightAdjustment} dp`}
               min={-12}
               max={48}
@@ -205,7 +224,7 @@ export function TouchKeyboardGeometrySection({
               onChange={onHeightAdjustmentChange}
             />
             <SliderRow
-              title="按键间距"
+              title={text("按键间距", "Key spacing")}
               wide
               displayValue={spacingText(keySpacingTenths)}
               valueText={`${spacingText(keySpacingTenths)} dp`}
@@ -215,7 +234,7 @@ export function TouchKeyboardGeometrySection({
               onChange={onKeySpacingChange}
             />
             <SliderRow
-              title="行间距"
+              title={text("行间距", "Row spacing")}
               wide
               displayValue={spacingText(rowSpacingTenths)}
               valueText={`${spacingText(rowSpacingTenths)} dp`}
@@ -227,24 +246,30 @@ export function TouchKeyboardGeometrySection({
             <button
               type="button"
               className={settings.centeredDangerRow}
-              aria-label="恢复屏幕键盘默认设置"
+              aria-label={text("恢复屏幕键盘默认设置", "Restore keyboard defaults")}
               onClick={() => onReset(resetSubjects)}
             >
-              恢复默认
+              {text("恢复默认", "Restore defaults")}
             </button>
           </GroupList>
         </>
       ) : (
         (showHeight || showSpacing) && (
-          <GroupList title="尺寸">
+          <GroupList title={text("尺寸", "Size")}>
             <SettingsGroupNote>
               {showSpacing
-                ? "只改变触屏键位的外观，不改变输入方案；也可以直接在上方预览上左右拖动调节键距、上下拖动调节行距。"
-                : "只改变触屏键位的外观，不改变输入方案。"}
+                ? text(
+                    "只改变触屏键位的外观，不改变输入方案；也可以直接在上方预览上左右拖动调节键距、上下拖动调节行距。",
+                    "Adjust the appearance of the keyboard. You can also drag the preview horizontally to adjust key spacing or vertically to adjust row spacing.",
+                  )
+                : text(
+                    "只改变触屏键位的外观，不改变输入方案。",
+                    "Adjust the appearance of the keyboard without changing the input scheme.",
+                  )}
             </SettingsGroupNote>
             {showHeight && (
               <SliderRow
-                title="键盘高度"
+                title={text("键盘高度", "Keyboard height")}
                 description={`${heightAdjustment > 0 ? "+" : ""}${heightAdjustment} dp`}
                 min={-12}
                 max={48}
@@ -255,7 +280,7 @@ export function TouchKeyboardGeometrySection({
             {showSpacing && (
               <>
                 <SliderRow
-                  title="按键间距"
+                  title={text("按键间距", "Key spacing")}
                   description={`${(keySpacingTenths / 10).toFixed(1)} dp`}
                   min={touchKeyboardSpacingLimits.key.min}
                   max={touchKeyboardSpacingLimits.key.max}
@@ -263,7 +288,7 @@ export function TouchKeyboardGeometrySection({
                   onChange={onKeySpacingChange}
                 />
                 <SliderRow
-                  title="行间距"
+                  title={text("行间距", "Row spacing")}
                   description={`${(rowSpacingTenths / 10).toFixed(1)} dp`}
                   min={touchKeyboardSpacingLimits.row.min}
                   max={touchKeyboardSpacingLimits.row.max}
@@ -274,12 +299,12 @@ export function TouchKeyboardGeometrySection({
             )}
             {/* 重置一如既往也覆盖下面的「工具栏」组；它放在这里，也就是它所重置的第一组的末尾。 */}
             <ActionRow
-              title="恢复默认"
+              title={text("恢复默认", "Restore defaults")}
               description={resetDescription}
               action={() => onReset(resetSubjects)}
               className="danger-text"
-              ariaLabel="恢复屏幕键盘默认设置"
-              label="恢复默认"
+              ariaLabel={text("恢复屏幕键盘默认设置", "Restore keyboard defaults")}
+              label={text("恢复默认", "Restore defaults")}
             />
           </GroupList>
         )
@@ -300,7 +325,7 @@ export function TouchKeyboardGeometrySection({
         (quanpinShift !== undefined && !phone) ||
         (splitKeyboard !== undefined && !phone) ||
         (oneHandedSidePanel !== undefined && !phone)) && (
-        <GroupList title="布局">
+        <GroupList title={text("布局", "Layout")}>
           {!phone && shuangpinKeyHintsRow}
           {!phone && quanpinShiftRow}
           {tabletFullKeys !== undefined && (
@@ -328,38 +353,47 @@ export function TouchKeyboardGeometrySection({
       {(glideTyping !== undefined ||
         swipeSymbols !== undefined ||
         letterCornerHints !== undefined) && (
-        <GroupList title="手势">
+        <GroupList title={text("手势", "Gestures")}>
           {swipeSymbols !== undefined && (
             <>
               <SwitchRow
-                title="滑动输入符号"
+                title={text("滑动输入符号", "Swipe to type symbols")}
                 description={
                   phone
-                    ? "在字母键上滑动输入角标符号"
-                    : "在字母键上滑动，输入角标符号；长按字母键始终可以输入"
+                    ? text(
+                        "在字母键上滑动输入角标符号",
+                        "Swipe a letter key to type its corner symbol.",
+                      )
+                    : text(
+                        "在字母键上滑动，输入角标符号；长按字母键始终可以输入",
+                        "Swipe a letter key to type its corner symbol. You can also press and hold the key.",
+                      )
                 }
                 disabled={tabletFullKeysBusy}
                 checked={swipeSymbols}
                 onChange={(enabled) => onSwipeSymbolsChange?.(enabled)}
               />
               <SelectRow
-                title="滑动方向"
+                title={text("滑动方向", "Swipe direction")}
                 disabled={tabletFullKeysBusy || !swipeSymbols}
                 value={swipeSymbolsDirection}
                 onChange={(event) =>
                   onSwipeSymbolsDirectionChange?.(event.target.value as SwipeSymbolsDirection)
                 }
               >
-                <option value="down">下滑</option>
-                <option value="up">上滑</option>
+                <option value="down">{text("下滑", "Swipe down")}</option>
+                <option value="up">{text("上滑", "Swipe up")}</option>
               </SelectRow>
             </>
           )}
           {/* 只管画不画，不跟着「滑动输入符号」置灰：关掉滑动后长按仍输入角标，键面上的角标仍有用（#10587）。与 Android、iOS 的「手势」组同一位置。 */}
           {letterCornerHints !== undefined && (
             <SwitchRow
-              title="显示字母键角标"
-              description="26 键字母键右上角显示长按或滑动输入的符号；关闭后只是不显示，长按和滑动照样输入"
+              title={text("显示字母键角标", "Show corner symbols on letter keys")}
+              description={text(
+                "26 键字母键右上角显示长按或滑动输入的符号；关闭后只是不显示，长按和滑动照样输入",
+                "Show the symbol you can type by pressing and holding or swiping a letter key. The gestures still work when the symbols are hidden.",
+              )}
               disabled={tabletFullKeysBusy}
               checked={letterCornerHints}
               onChange={(enabled) => onLetterCornerHintsChange?.(enabled)}
@@ -367,11 +401,14 @@ export function TouchKeyboardGeometrySection({
           )}
           {glideTyping !== undefined && (
             <SwitchRow
-              title="滑行输入"
+              title={text("滑行输入", "Glide typing")}
               description={
                 phone
-                  ? "只在全拼 26 键生效"
-                  : "在字母键上连续滑动输入拼音，停留可确认经过的键；只在全拼 26 键的字母面生效。"
+                  ? text("适用于全拼、普通话双拼和粤语双拼 26 键", "Available for 26-key Pinyin, Mandarin Shuangpin and Cantonese Shuangpin.")
+                  : text(
+                      "在全拼、普通话双拼或粤语双拼的 26 键字母面连续滑动输入，停留可确认经过的键。",
+                      "Glide across the 26-key Pinyin, Mandarin Shuangpin or Cantonese Shuangpin layout. Pause to include a key along the path.",
+                    )
               }
               disabled={tabletFullKeysBusy}
               checked={glideTyping}

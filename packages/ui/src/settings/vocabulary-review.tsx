@@ -1,6 +1,7 @@
 import { InfoTip } from "../core/info-tip";
 import { useEffect, useRef, useState } from "react";
 import { useConfirm } from "../core/confirm";
+import { useLatestRef } from "../core/use-latest-ref";
 import { readDictionaryFile } from "../dictionary/dictionary-file";
 import { useMountedRef } from "./use-mounted-ref";
 import { useAsyncGeneration } from "./use-async-generation";
@@ -11,6 +12,7 @@ import { compactMutedNote } from "../core/text-style";
 import { downloadBlob } from "../core/download-blob";
 import { FluentIcon } from "../core/fluent-icons";
 import { readAloudText } from "./read-aloud";
+import { useSettingsText, type SettingsText } from "./settings-language";
 
 // The largest word list the page reads. The shared layer takes at most 8 MiB of decoded text (`vocabulary::session::MAX_IMPORT_BYTES`), well under the dictionary import's bound, so this keeps the 1 MiB the page has always read rather than following that one.
 const WORDBOOK_FILE_BYTES = 1_048_576;
@@ -42,6 +44,16 @@ const answerKnown =
 const field = "flex items-center justify-between gap-3 py-1.5";
 const cardAside = "mt-2.5 flex justify-center";
 const speakLabel = "inline-flex items-center gap-1.5";
+const englishBuiltinWordbookNames: Record<string, string> = {
+  zk: "Zhongkao",
+  gk: "Gaokao",
+  cet4: "CET-4",
+  cet6: "CET-6",
+  ky: "Graduate entrance exam",
+  ielts: "IELTS",
+  toefl: "TOEFL",
+  gre: "GRE",
+};
 
 /** A word list the host can draw a session from. */
 export type VocabularyWordbook = {
@@ -134,6 +146,10 @@ export function VocabularyReviewPage({
   /** 宿主把导出文件写进「下载」并回答写到了哪里（`SettingsClient.saveExport`）；没有时退回下载链接。 */
   saveExport?: (name: string, contents: string) => Promise<string | null>;
 }) {
+  const text = useSettingsText();
+  const currentText = useLatestRef(text);
+  const liveText: SettingsText = (chinese, english) => currentText.current(chinese, english);
+  const title = text("背单词", "Vocabulary Practice");
   const { confirm, confirmation } = useConfirm();
   const [status, setStatus] = useState<VocabularyReviewStatus>();
   const [busy, setBusy] = useState(true);
@@ -176,7 +192,12 @@ export function VocabularyReviewPage({
       setRevealed(false);
     } catch {
       if (mounted.current && generation.current === current && requestRef.current === request)
-        setError("无法读取或保存背单词进度，请稍后重试。已有的进度不会被自动清空。");
+        setError(
+          liveText(
+            "无法读取或保存背单词进度，请稍后重试。已有的进度不会被自动清空。",
+            "Could not read or save your progress. Try again later. Your existing progress is retained.",
+          ),
+        );
     } finally {
       if (generation.current === current && requestRef.current === request) {
         requestRef.current = null;
@@ -219,7 +240,7 @@ export function VocabularyReviewPage({
     // shared decoder exists rather than a bare File.text().
     let text: string;
     try {
-      text = await readDictionaryFile(file, WORDBOOK_FILE_BYTES);
+      text = await readDictionaryFile(file, WORDBOOK_FILE_BYTES, liveText);
     } catch (cause) {
       // The read happens outside `update`, so nothing else would report it. Only the size refusal
       // carries a message worth showing; a failed read's own is technical and often English.
@@ -227,7 +248,10 @@ export function VocabularyReviewPage({
         setImportNote(
           file.size > WORDBOOK_FILE_BYTES && cause instanceof Error
             ? cause.message
-            : "无法读取所选文件，请重新选择。",
+            : liveText(
+                "无法读取所选文件，请重新选择。",
+                "Could not read the file. Select it again.",
+              ),
         );
       return;
     }
@@ -235,7 +259,7 @@ export function VocabularyReviewPage({
     const name = file.name.replace(/\.[^.]+$/, "").slice(0, 64) || "导入的词表";
     await update(async () => {
       const next = await client.importWordbook!(name, text);
-      if (isCurrent()) setImportNote(`已导入「${name}」。`);
+      if (isCurrent()) setImportNote(liveText(`已导入「${name}」。`, `Imported “${name}”.`));
       return next;
     }, current);
   }
@@ -249,28 +273,33 @@ export function VocabularyReviewPage({
       const text = await client.exportPersonalWordbook();
       if (!mounted.current || generation.current !== current) return;
       if (text === null) {
-        setImportNote("生词本还是空的。");
+        setImportNote(liveText("生词本还是空的。", "Your saved words list is empty."));
         return;
       }
-      const name = "生词本.csv";
+      const name = liveText("生词本.csv", "saved-words.csv");
       if (saveExport) {
         const path = await saveExport(name, text);
         if (path !== null && mounted.current && generation.current === current)
-          setImportNote(`已导出到 ${path}`);
+          setImportNote(liveText(`已导出到 ${path}`, `Exported to ${path}`));
         return;
       }
       downloadBlob(new Blob([text], { type: "text/csv;charset=utf-8" }), name);
-      setImportNote(`已导出「${name}」。`);
+      setImportNote(liveText(`已导出「${name}」。`, `Exported “${name}”.`));
     } catch {
       if (mounted.current && generation.current === current)
-        setImportNote("生词本导出失败，请稍后重试。");
+        setImportNote(
+          liveText(
+            "生词本导出失败，请稍后重试。",
+            "Could not export saved words. Try again later.",
+          ),
+        );
     }
   }
 
   if (!status && busy) {
     return (
       <section className={page} aria-busy="true">
-        <SettingsEmptyMessage centered>正在读取…</SettingsEmptyMessage>
+        <SettingsEmptyMessage centered>{text("正在读取…", "Loading…")}</SettingsEmptyMessage>
       </section>
     );
   }
@@ -278,8 +307,10 @@ export function VocabularyReviewPage({
   if (!status) {
     return (
       <section className={page}>
-        <SettingsEmptyMessage centered>{error || "无法读取背单词进度。"}</SettingsEmptyMessage>
-        <ActionButton action={() => update(() => client.load())} label="重试" />
+        <SettingsEmptyMessage centered>
+          {error || text("无法读取背单词进度。", "Could not load your vocabulary progress.")}
+        </SettingsEmptyMessage>
+        <ActionButton action={() => update(() => client.load())} label={text("重试", "Retry")} />
       </section>
     );
   }
@@ -290,17 +321,26 @@ export function VocabularyReviewPage({
         {/* 背单词怎么用、进度存在哪里：收进标题旁的「?」，不常驻在统计下面。 */}
         <div className="flex items-center gap-1.5">
           <h2 className={heading} id="vocabulary-heading">
-            背单词
+            {title}
           </h2>
-          <InfoTip subject="背单词">
+          <InfoTip subject={title}>
             <span className="block">
               {reviewing
-                ? "复习不会改变打字时的候选或组词。进度保存在本机，不会上传。"
-                : "在这里管理词书；复习在背单词面板里进行。进度保存在本机，不会上传。"}
+                ? text(
+                    "复习不会改变打字时的候选或组词。进度保存在本机，不会上传。",
+                    "Reviewing keeps your typing suggestions and composition unchanged. Progress stays on this device.",
+                  )
+                : text(
+                    "在这里管理词书；复习在背单词面板里进行。进度保存在本机，不会上传。",
+                    "Manage word lists here. Review in the Vocabulary Practice panel. Progress stays on this device.",
+                  )}
             </span>
             {client.removePersonalWord && (
               <span className="mt-1.5 block">
-                打字时在候选的操作菜单里选「加入生词本」，候选旁显示的释义就会收进生词本；它只存在这台设备上。
+                {text(
+                  "打字时在候选的操作菜单里选「加入生词本」，候选旁显示的释义就会收进生词本；它只存在这台设备上。",
+                  "While typing, choose Add to saved words from a suggestion’s menu to save its definition on this device.",
+                )}
               </span>
             )}
           </InfoTip>
@@ -308,25 +348,25 @@ export function VocabularyReviewPage({
         <div className={metricRow} role="status" aria-live="polite">
           <div className={metric}>
             <span className={metricValue}>{status.due}</span>
-            <span className={metricLabel}>今日待复习</span>
+            <span className={metricLabel}>{text("今日待复习", "Due today")}</span>
           </div>
           <div className={metric}>
             <span className={metricValue}>{status.answeredToday}</span>
-            <span className={metricLabel}>已完成</span>
+            <span className={metricLabel}>{text("已完成", "Completed")}</span>
           </div>
           <div className={metric}>
             <span className={metricValue}>{status.remaining}</span>
-            <span className={metricLabel}>未开始</span>
+            <span className={metricLabel}>{text("未开始", "Not started")}</span>
           </div>
         </div>
         {managing && openPanel && (
           <ActionButton
             action={() => void openPanel()}
             ariaBusy={busy}
-            ariaLabel="打开背单词面板"
+            ariaLabel={text("打开背单词面板", "Open Vocabulary Practice")}
             className="secondary"
             disabled={busy || !selected}
-            label="开始复习"
+            label={text("开始复习", "Start review")}
           />
         )}
       </div>
@@ -334,7 +374,7 @@ export function VocabularyReviewPage({
       {managing && (
         <div className="section">
           <label className={field} htmlFor="vocabulary-wordbook">
-            <span>词书</span>
+            <span>{text("词书", "Word list")}</span>
             <select
               id="vocabulary-wordbook"
               value={selected}
@@ -345,16 +385,26 @@ export function VocabularyReviewPage({
                 )
               }
             >
-              <option value="">未选择</option>
-              {books.map((book) => (
-                <option key={book.id} value={book.id}>
-                  {book.name}（{book.total} 词）{book.pack ? " · 插件" : ""}
-                </option>
-              ))}
+              <option value="">{text("未选择", "Select a word list")}</option>
+              {books.map((book) => {
+                const name = book.personal
+                  ? text(book.name, "Saved words")
+                  : book.builtin && !book.pack
+                    ? text(book.name, englishBuiltinWordbookNames[book.id] ?? book.name)
+                    : book.name;
+                return (
+                  <option key={book.id} value={book.id}>
+                    {text(
+                      `${name}（${book.total} 词）${book.pack ? " · 插件" : ""}`,
+                      `${name} (${book.total} ${book.total === 1 ? "word" : "words"})${book.pack ? " · Plugin" : ""}`,
+                    )}
+                  </option>
+                );
+              })}
             </select>
           </label>
           <label className={field} htmlFor="vocabulary-new-per-day">
-            <span>每日新词</span>
+            <span>{text("每日新词", "New words per day")}</span>
             <input
               id="vocabulary-new-per-day"
               type="number"
@@ -387,25 +437,43 @@ export function VocabularyReviewPage({
               <ActionButton
                 action={() => fileRef.current?.click()}
                 ariaBusy={busy}
-                ariaLabel="导入词表文件"
+                ariaLabel={text("导入词表文件", "Import word list file")}
                 className="secondary"
                 disabled={busy}
-                label="导入词表（CSV / TXT）"
+                label={text("导入词表（CSV / TXT）", "Import word list (CSV or TXT)")}
               />
               <p className={note}>
-                每行一个词，用逗号或制表符分隔：<code>单词,音标,释义</code> 或{" "}
-                <code>单词,释义</code>
-                。释义里有逗号时用英文引号括起来。
+                {text(
+                  "每行一个词，用逗号或制表符分隔：",
+                  "Put one word per line and separate fields with commas or tabs. Use ",
+                )}
+                <code>{text("单词,音标,释义", "word,phonetics,definition")}</code>
+                {text(" 或 ", " or ")}
+                <code>{text("单词,释义", "word,definition")}</code>
+                {text(
+                  "。释义里有逗号时用英文引号括起来。",
+                  ". Put definitions containing commas in double quotes.",
+                )}
               </p>
             </>
           )}
           {importNote && <p className={note}>{importNote}</p>}
           {selectedBook?.pack && (
-            <p className={note}>这本书来自插件，在「插件」页卸载；卸载后复习进度仍会保留。</p>
+            <p className={note}>
+              {text(
+                "这本书来自插件，在「插件」页卸载；卸载后复习进度仍会保留。",
+                "This word list comes from a plugin. Uninstall it in Plugins to remove the list and keep your progress.",
+              )}
+            </p>
           )}
           {client.removePersonalWord && (
             <p className={note}>
-              {personalBook ? `生词本里有 ${personalBook.total} 个词。` : "生词本还是空的。"}
+              {personalBook
+                ? text(
+                    `生词本里有 ${personalBook.total} 个词。`,
+                    `Saved words: ${personalBook.total}.`,
+                  )
+                : text("生词本还是空的。", "Your saved words list is empty.")}
             </p>
           )}
           {client.exportPersonalWordbook && personalBook && (
@@ -414,7 +482,7 @@ export function VocabularyReviewPage({
               ariaBusy={busy}
               className="secondary"
               disabled={busy}
-              label="导出生词本"
+              label={text("导出生词本", "Export saved words")}
             />
           )}
           {client.removeWordbook && selectedBook && !selectedBook.builtin && !selectedBook.pack && (
@@ -425,15 +493,23 @@ export function VocabularyReviewPage({
                   !(await confirm(
                     selectedBook.personal
                       ? {
-                          title: "清空生词本",
-                          message: `清空生词本里的 ${selectedBook.total} 个词及其复习进度？此操作无法撤销。`,
-                          confirmLabel: "清空",
+                          title: text("清空生词本", "Clear saved words"),
+                          message: text(
+                            `清空生词本里的 ${selectedBook.total} 个词及其复习进度？此操作无法撤销。`,
+                            `Permanently clear all saved words (${selectedBook.total}) and their review progress?`,
+                          ),
+                          confirmLabel: text("清空", "Clear"),
+                          cancelLabel: text("取消", "Cancel"),
                           danger: true,
                         }
                       : {
-                          title: "删除词表",
-                          message: `删除「${selectedBook.name}」及其复习进度？此操作无法撤销。`,
-                          confirmLabel: "删除",
+                          title: text("删除词表", "Delete word list"),
+                          message: text(
+                            `删除「${selectedBook.name}」及其复习进度？此操作无法撤销。`,
+                            `Permanently delete “${selectedBook.name}” and its review progress?`,
+                          ),
+                          confirmLabel: text("删除", "Delete"),
+                          cancelLabel: text("取消", "Cancel"),
                           danger: true,
                         },
                   ))
@@ -444,7 +520,11 @@ export function VocabularyReviewPage({
               ariaBusy={busy}
               className="secondary"
               disabled={busy}
-              label={selectedBook.personal ? "清空生词本" : "删除这个词表"}
+              label={
+                selectedBook.personal
+                  ? text("清空生词本", "Clear saved words")
+                  : text("删除这个词表", "Delete this word list")
+              }
             />
           )}
         </div>
@@ -453,14 +533,22 @@ export function VocabularyReviewPage({
       {reviewing && (
         <div className="section">
           {!selected ? (
-            <SettingsEmptyMessage centered>先选一本词书。</SettingsEmptyMessage>
+            <SettingsEmptyMessage centered>
+              {text("先选一本词书。", "Select a word list first.")}
+            </SettingsEmptyMessage>
           ) : !card ? (
-            <SettingsEmptyMessage centered>今天的复习已经完成。</SettingsEmptyMessage>
+            <SettingsEmptyMessage centered>
+              {text("今天的复习已经完成。", "Today’s review is complete.")}
+            </SettingsEmptyMessage>
           ) : (
             <>
               <ActionButton
                 action={() => setRevealed(true)}
-                ariaLabel={revealed ? `${card.word} 的释义` : `显示 ${card.word} 的释义`}
+                ariaLabel={
+                  revealed
+                    ? text(`${card.word} 的释义`, `Definition of ${card.word}`)
+                    : text(`显示 ${card.word} 的释义`, `Show the definition of ${card.word}`)
+                }
                 ariaPressed={revealed}
                 className={cardFace(mobile)}
                 label={
@@ -470,7 +558,7 @@ export function VocabularyReviewPage({
                     {revealed ? (
                       <p className={cardMeaning}>{card.meaning}</p>
                     ) : (
-                      <p className={cardHint}>点击查看释义</p>
+                      <p className={cardHint}>{text("点击查看释义", "Show definition")}</p>
                     )}
                   </>
                 }
@@ -483,15 +571,20 @@ export function VocabularyReviewPage({
                       try {
                         await client.speak!(readAloudText(card.word)!);
                       } catch (reason) {
-                        setError(reason instanceof Error ? reason.message : String(reason));
+                        setError(
+                          liveText(
+                            reason instanceof Error ? reason.message : String(reason),
+                            "Could not read the word aloud.",
+                          ),
+                        );
                       }
                     }}
-                    ariaLabel={`朗读 ${card.word}`}
+                    ariaLabel={text(`朗读 ${card.word}`, `Read ${card.word} aloud`)}
                     className="secondary"
                     label={
                       <span className={speakLabel}>
                         <FluentIcon name="speaker_2" size={16} />
-                        朗读
+                        {text("朗读", "Read aloud")}
                       </span>
                     }
                   />
@@ -503,14 +596,14 @@ export function VocabularyReviewPage({
                   ariaBusy={busy}
                   className={answerButton}
                   disabled={busy}
-                  label="不认识"
+                  label={text("不认识", "Again")}
                 />
                 <ActionButton
                   action={() => void answer(true)}
                   ariaBusy={busy}
                   className={answerKnown}
                   disabled={busy}
-                  label="认识"
+                  label={text("认识", "I know it")}
                 />
               </div>
               {client.removePersonalWord && selectedBook?.personal && (
@@ -518,15 +611,21 @@ export function VocabularyReviewPage({
                   <ActionButton
                     action={() => void update(() => client.removePersonalWord!(card.word))}
                     ariaBusy={busy}
-                    ariaLabel={`把 ${card.word} 移出生词本`}
+                    ariaLabel={text(
+                      `把 ${card.word} 移出生词本`,
+                      `Remove ${card.word} from saved words`,
+                    )}
                     className="secondary"
                     disabled={busy}
-                    label="移出生词本"
+                    label={text("移出生词本", "Remove from saved words")}
                   />
                 </div>
               )}
               <p className={note}>
-                答「不认识」的词会在本次复习里再次出现；答「认识」的词按间隔安排到以后的某一天。
+                {text(
+                  "答「不认识」的词会在本次复习里再次出现；答「认识」的词按间隔安排到以后的某一天。",
+                  "“Again” shows the word later in this session. “I know it” schedules it for a future review.",
+                )}
               </p>
             </>
           )}
@@ -540,9 +639,13 @@ export function VocabularyReviewPage({
               const current = generation.current;
               if (
                 !(await confirm({
-                  title: "清空进度",
-                  message: "清空全部词书的复习进度？已经学过的词会从头开始，此操作无法撤销。",
-                  confirmLabel: "清空",
+                  title: text("清空进度", "Reset progress"),
+                  message: text(
+                    "清空全部词书的复习进度？已经学过的词会从头开始，此操作无法撤销。",
+                    "Permanently reset review progress for all word lists? Previously studied words will start over.",
+                  ),
+                  confirmLabel: text("清空", "Reset"),
+                  cancelLabel: text("取消", "Cancel"),
                   danger: true,
                 }))
               )
@@ -552,7 +655,7 @@ export function VocabularyReviewPage({
             ariaBusy={busy}
             className="secondary"
             disabled={busy}
-            label="清空复习进度"
+            label={text("清空复习进度", "Reset review progress")}
           />
         </div>
       )}

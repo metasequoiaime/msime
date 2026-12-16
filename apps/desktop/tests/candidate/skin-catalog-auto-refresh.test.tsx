@@ -262,6 +262,46 @@ test("an automatic rescan that finds nothing new keeps the catalog and does not 
   expect(result.current.revision).toBe(revision + 1);
 });
 
+test("同名皮肤导入完成时补扫进行中的目录，并重新读取预览图片", async () => {
+  const original = catalog(["sample"]);
+  const foreground = deferred<SkinCatalog>();
+  const opening = deferred<boolean>();
+  const scan = vi
+    .fn(async () => original)
+    .mockImplementationOnce(async () => original)
+    .mockImplementationOnce(() => foreground.promise);
+  const open = vi.fn(() => opening.promise);
+  const { result } = renderHook(() => useSkinCatalog(scan, open, true, true));
+  await settle();
+  const revision = result.current.revision;
+
+  act(() => void result.current.openFolder());
+  await settle();
+  expect(scan).toHaveBeenCalledTimes(1);
+  expect(result.current.opening).toBe(true);
+
+  act(() => window.dispatchEvent(new Event("focus")));
+  expect(scan).toHaveBeenCalledTimes(2);
+  await act(async () => opening.resolve(true));
+  expect(scan).toHaveBeenCalledTimes(2);
+  await act(async () => foreground.resolve(original));
+  await waitFor(() => expect(scan).toHaveBeenCalledTimes(3));
+  expect(result.current.revision).toBe(revision + 1);
+  expect(result.current.catalog?.packages).toEqual(original.packages);
+});
+
+test("取消鸿蒙皮肤导入时保留当前预览", async () => {
+  const scan = vi.fn(async () => catalog(["sample"]));
+  const open = vi.fn(async () => false);
+  const { result } = renderHook(() => useSkinCatalog(scan, open, true, true));
+  await settle();
+  const revision = result.current.revision;
+  await act(async () => result.current.openFolder());
+  expect(scan).toHaveBeenCalledTimes(1);
+  expect(result.current.revision).toBe(revision);
+  expect(result.current.openFailed).toBe(false);
+});
+
 test("a rescan that adds a skin keeps the carousel on the card being viewed", async () => {
   let directory = catalog(["sample"]);
   render(

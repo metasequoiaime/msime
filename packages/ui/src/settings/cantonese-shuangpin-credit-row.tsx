@@ -2,6 +2,7 @@ import * as doc from "./document-style";
 import { useConfirm } from "../core/confirm";
 import { LinkRow, Row } from "../core/platform-controls";
 import { ActionButton } from "./action-button";
+import { useSettingsText } from "./settings-language";
 
 /** 粤语双拼键位方案设计者的方案仓库，致谢里的「查看方案仓库」打开它。 */
 export const cantoneseShuangpinSchemeRepository =
@@ -23,29 +24,35 @@ export function CantoneseShuangpinCreditRow({
   harmony: boolean;
   openExternalUrl: (url: string) => void | Promise<void>;
 }) {
+  const text = useSettingsText();
+  const title = text("粤语双拼键位方案", "Cantonese Double Pinyin layout");
+  const credit = text("陳澍鋒设计", "Designed by 陳澍鋒");
   const { confirm, confirmation } = useConfirm();
   const show = async () => {
     const open = await confirm({
-      title: "粤语双拼键位方案",
-      message: cantoneseShuangpinCreditText,
-      confirmLabel: "查看方案仓库",
-      cancelLabel: "关闭",
+      title,
+      message: text(
+        cantoneseShuangpinCreditText,
+        "陳澍鋒 (swithinchan) designed the Ziranma-compatible Cantonese Double Pinyin layout and proposed adding it to Metasequoia IME in #9799. Metasequoia IME implements the layout independently without using files from the layout repository.",
+      ),
+      confirmLabel: text("查看方案仓库", "View layout repository"),
+      cancelLabel: text("关闭", "Close"),
     });
     if (open) await openExternalUrl(cantoneseShuangpinSchemeRepository);
   };
   return (
     <>
       {harmony ? (
-        <Row title="粤语双拼键位方案" detail="陳澍鋒设计">
+        <Row title={title} detail={credit}>
           <ActionButton
             action={show}
             className={doc.rowButton}
-            ariaLabel="查看粤语双拼键位方案的致谢"
-            label="查看"
+            ariaLabel={text("查看粤语双拼键位方案的致谢", "View Cantonese Double Pinyin credits")}
+            label={text("查看", "View")}
           />
         </Row>
       ) : (
-        <LinkRow title="粤语双拼键位方案" value="陳澍鋒设计" onClick={() => void show()} />
+        <LinkRow title={title} value={credit} onClick={() => void show()} />
       )}
       {confirmation}
     </>

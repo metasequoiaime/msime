@@ -8,6 +8,7 @@ import type {
   CommunityResourcePage,
 } from "../../../../packages/ui/src/community/community-resource-model";
 import type { DictionaryCollectionsView } from "../../../../packages/ui/src/dictionary/dictionary-collections";
+import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 
 afterEach(cleanup);
 
@@ -171,4 +172,28 @@ test.each(["空列表", "失败"])("发现词库显示%s反馈，仍可浏览更
   expect(Boolean(screen.queryByRole("alert"))).toBe(outcome === "失败");
   fireEvent.click(screen.getByRole("button", { name: "浏览更多词库" }));
   expect(onBrowseMore).toHaveBeenCalledOnce();
+});
+
+test("英语发现列表切换客户端后用新空列表替换旧错误", async () => {
+  const failing = deferred<CommunityResourcePage>();
+  const props = { view: null, busy: false, onInstall: vi.fn(), onBrowseMore: vi.fn() };
+  const tree = (client: CommunityResourceClient) => (
+    <SettingsLanguageContext.Provider value="en">
+      <DiscoverDictionaries {...props} community={client} />
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(tree(community(() => failing.promise)));
+  expect(screen.getByText("Loading community dictionaries…")).toBeTruthy();
+  await act(async () => failing.reject(new Error("合成请求失败")));
+  expect(screen.getByRole("alert").textContent).toBe(
+    "Could not load community dictionaries. Try again later.",
+  );
+  const next = deferred<CommunityResourcePage>();
+  rerender(tree(community(() => next.promise)));
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("Loading community dictionaries…")).toBeTruthy();
+  await act(async () => next.resolve({ items: [], has_more: false }));
+  expect(screen.getByText("No community dictionaries yet.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Browse more dictionaries" }));
+  expect(props.onBrowseMore).toHaveBeenCalledOnce();
 });

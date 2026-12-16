@@ -36,6 +36,7 @@
 #include "ReplacedProgram.h"
 #include "SmartPunctuationSpace.h"
 #include "SmartPunctuationChoice.h"
+#include "SmartPunctuationContext.h"
 #include "SpellingSymbols.h"
 #include "PreparePaths.h"
 #include "LocalModeSwitches.h"
@@ -73,10 +74,12 @@
 #include "../candidates/ReadAloud.h"
 #include "../candidates/CandidateLocalModeLabels.h"
 #include "../candidates/CandidatePanelStatus.h"
+#include "../candidates/GnomeLookupPage.h"
 #include "../candidates/CandidateScriptAnnotation.h"
 #include "../candidates/CandidateRowText.h"
 #include "../candidates/CandidatePronunciation.h"
 #include "../candidates/CandidateSources.h"
+#include "ShiftCandidateTap.h"
 #include "CharacterSetTogglePolicy.h"
 #include "../candidates/CandidateTranslationPolicy.h"
 #include "../candidates/CandidateTranslationScope.h"
@@ -307,7 +310,7 @@ msime::linux_host::CandidateTheme candidate_theme(const Json &preferences) {
 IBusOrientation candidate_orientation(const Json &preferences);
 std::string preedit_style(const Json &preferences);
 bool launch_desktop_panel(const char *panel);
-enum class MenuPreference { Toolbar, CloudCandidates, CandidateTranslations, TranslationLanguage, CandidateTheme, PreeditStyle, CandidateLayout, GlobalTheme, CandidatePageSize, FrequencyMode, FrequencyTriggerCount, FrequencyLinearStep, Learning, ShuangpinPreedit, WubiCodeHint, WubiAutoCommitUnique, SmartPunctuation, SmartPunctuationRepeat, PairedPunctuation, PunctuationLock, AutocorrectTransposition, AutocorrectNeighbor, EnglishCandidates, EmojiCandidates, KaomojiCandidates, SymbolCandidates, QuanpinHelpcode, ShuangpinHelpcode, QuanpinHelpcodeSchema, ShuangpinHelpcodeSchema, ShuangpinProfile, InputScheme, JapaneseToggle, NineKey, LocalMode, NumberRowSelection, WordCharacter, TraditionalOutput, CantoneseSimplifiedOutput, ChinesePunctuation, ClipboardHistoryEnabled, CharacterWidth, VoiceEnabled };
+enum class MenuPreference { Toolbar, CloudCandidates, CandidateTranslations, TranslationLanguage, CandidateTheme, PreeditStyle, CandidateLayout, GlobalTheme, CandidatePageSize, FrequencyMode, FrequencyTriggerCount, FrequencyLinearStep, Learning, ShuangpinPreedit, CantoneseReading, WubiCodeHint, WubiAutoCommitUnique, SmartPunctuation, SmartPunctuationRepeat, PairedPunctuation, PunctuationLock, AutocorrectTransposition, AutocorrectNeighbor, EnglishCandidates, EmojiCandidates, KaomojiCandidates, SymbolCandidates, QuanpinHelpcode, ShuangpinHelpcode, QuanpinHelpcodeSchema, ShuangpinHelpcodeSchema, ShuangpinProfile, InputScheme, JapaneseToggle, NineKey, LocalMode, NumberRowSelection, WordCharacter, TraditionalOutput, CantoneseSimplifiedOutput, ChinesePunctuation, ClipboardHistoryEnabled, CharacterWidth, VoiceEnabled };
 void save_menu_preference(IBusEngine *engine, MenuPreference preference, Json value);
 struct FailedMenuSave {
   MenuPreference preference;
@@ -360,6 +363,7 @@ struct State {
   // asynchronous Engine refresh cannot make that index resolve against a
   // different page.
   Json rendered_candidates = Json::array();
+  msime::linux_host::GnomeLookupPage rendered_lookup;
   // Ctrl+Enter can expose multiple senses as a short-lived Linux-native
   // candidate page. Keep the Engine view immutable while that page is shown.
   bool translation_candidates_active = false;
@@ -436,6 +440,7 @@ struct State {
   std::optional<uint8_t> frequency_trigger_count_override, frequency_linear_step_override;
   std::optional<bool> learning_override;
   std::optional<bool> shuangpin_preedit_override;
+  std::optional<bool> cantonese_reading_override;
   std::optional<bool> wubi_code_hint_override;
   std::optional<bool> wubi_auto_commit_unique_override;
   std::optional<std::string> layout_override, preedit_override, theme_override;
@@ -457,6 +462,7 @@ struct State {
   uint8_t frequency_trigger_count = 1;
   uint8_t frequency_linear_step = 1;
   bool shuangpin_preedit_uses_raw = true;
+  bool cantonese_reading = false;
   bool wubi_code_hint = true;
   bool wubi_auto_commit_unique = true;
   bool smart_punctuation = true;
@@ -467,6 +473,8 @@ struct State {
   bool smart_punctuation_direct_letter = true;
   bool paired_punctuation = true;
   bool pure_shift_candidate = false;
+  msime::linux_host::ShiftCandidateTap shift_candidate_tap;
+  bool shift_tap_select_candidates = false;
   bool pure_ctrl_candidate = false;
   bool shift_down = false;
   // Wayland 下 Shift 还按着时不能转发方向键，排到松开 Shift 再发。
@@ -483,6 +491,7 @@ struct State {
   gint64 modifier_toggle_deadline = 0;
   void reset_mode_modifiers() {
     pure_shift_candidate = false;
+    shift_candidate_tap = {};
     pure_ctrl_candidate = false;
     shift_down = false;
     ctrl_down = false;
@@ -555,15 +564,54 @@ struct State {
   bool smart_punctuation_shadow_valid = false;
   // 最近一次转发给应用的 ASCII 字母或数字，只保留到紧接着的智能标点，用来覆盖客户端发布的过期光标位置。
   std::optional<unsigned char> smart_punctuation_passthrough;
+  // 最近一次由输入法自己上屏文本的末字节。Firefox 可能在提交后继续发布旧 surrounding，临时值用来识别这类过期前文并保留数字/字母直出区分。
+  std::optional<unsigned char> smart_punctuation_commit_last;
+  // 提交前输入框发布的 surrounding 快照。只有后续仍收到同一份内容和光标位置时，才把它视为客户端尚未刷新的旧前文。
+  bool smart_punctuation_commit_snapshot_valid = false;
+  std::string smart_punctuation_commit_snapshot;
+  guint smart_punctuation_commit_snapshot_cursor = 0;
+  guint smart_punctuation_commit_snapshot_anchor = 0;
+  std::string smart_punctuation_inline_preedit;
+  std::optional<msime::linux_host::StalePreeditSurrounding> smart_punctuation_stale_preedit;
   void forget_smart_punctuation_passthrough() {
     smart_punctuation_passthrough.reset();
+  }
+  void forget_smart_punctuation_commit() {
+    smart_punctuation_commit_last.reset();
+    smart_punctuation_commit_snapshot_valid = false;
+    smart_punctuation_commit_snapshot.clear();
+    smart_punctuation_commit_snapshot_cursor = 0;
+    smart_punctuation_commit_snapshot_anchor = 0;
+    smart_punctuation_stale_preedit.reset();
   }
   void remember_smart_punctuation_commit(const std::string &text) {
     forget_smart_punctuation_passthrough();
     if (!focused || blocked || private_input) {
       smart_punctuation_shadow.clear();
       smart_punctuation_shadow_valid = false;
+      forget_smart_punctuation_commit();
       return;
+    }
+    if (!text.empty()) {
+      smart_punctuation_commit_snapshot_valid = surrounding_valid;
+      if (surrounding_valid) {
+        smart_punctuation_commit_snapshot = surrounding_text;
+        smart_punctuation_commit_snapshot_cursor = surrounding_cursor;
+        smart_punctuation_commit_snapshot_anchor = surrounding_anchor;
+      } else {
+        smart_punctuation_commit_snapshot.clear();
+        smart_punctuation_commit_snapshot_cursor = 0;
+        smart_punctuation_commit_snapshot_anchor = 0;
+      }
+      smart_punctuation_commit_last = static_cast<unsigned char>(text.back());
+      smart_punctuation_stale_preedit =
+          smart_punctuation && surrounding_valid && !surrounding_utf16
+              ? msime::linux_host::stale_preedit_surrounding(
+                    surrounding_text, surrounding_cursor, surrounding_anchor,
+                    smart_punctuation_inline_preedit, text)
+              : std::nullopt;
+    } else {
+      forget_smart_punctuation_commit();
     }
     smart_punctuation_shadow += text;
     if (smart_punctuation_shadow.size() > 1024) {
@@ -586,11 +634,13 @@ struct State {
       forget_smart_punctuation_shadow();
       return;
     }
+    forget_smart_punctuation_commit();
     smart_punctuation_passthrough = static_cast<unsigned char>(key);
   }
   void forget_smart_punctuation_shadow() {
     smart_punctuation_shadow.clear();
     smart_punctuation_shadow_valid = false;
+    forget_smart_punctuation_commit();
     forget_smart_punctuation_passthrough();
   }
   void erase_smart_punctuation_shadow_last() {
@@ -972,6 +1022,8 @@ struct State {
     if (learning_override) preferences["learning"] = *learning_override;
     if (shuangpin_preedit_override)
       preferences["shuangpin_preedit_uses_raw"] = *shuangpin_preedit_override;
+    if (cantonese_reading_override)
+      preferences["cantonese_reading"] = *cantonese_reading_override;
     if (wubi_code_hint_override)
       preferences["wubi_code_hint"] = *wubi_code_hint_override;
     if (wubi_auto_commit_unique_override)
@@ -1012,6 +1064,7 @@ struct State {
     const auto keybindings = preferences.value("keybindings", Json::object());
     mode_ctrl_space_enabled = keybindings.value("switch_language_ctrl_space", true);
     mode_shift_enabled = keybindings.value("switch_language_shift", true);
+    shift_tap_select_candidates = keybindings.value("shift_tap_select_candidates", false);
     mode_ctrl_enabled = keybindings.value("switch_language_ctrl", false);
     mode_ctrl_alt_space_enabled =
         keybindings.value("switch_language_ctrl_alt_space", true);
@@ -1135,6 +1188,7 @@ struct State {
         frequency_preferences.value("linear_step", 1), 1, 10));
     shuangpin_preedit_uses_raw = options.at("preferences").value(
         "shuangpin_preedit_uses_raw", true);
+    cantonese_reading = options.at("preferences").value("cantonese_reading", false);
     wubi_code_hint = options.at("preferences").value("wubi_code_hint", true);
     wubi_auto_commit_unique = options.at("preferences").value("wubi_auto_commit_unique", true);
     view = response(
@@ -1279,6 +1333,8 @@ struct State {
         frequency_preferences.value("linear_step", 1), 1, 10)));
     shuangpin_preedit_uses_raw = shuangpin_preedit_override.value_or(
         preferences.value("shuangpin_preedit_uses_raw", true));
+    cantonese_reading = cantonese_reading_override.value_or(
+        preferences.value("cantonese_reading", false));
     wubi_code_hint = wubi_code_hint_override.value_or(
         preferences.value("wubi_code_hint", true));
     wubi_auto_commit_unique = wubi_auto_commit_unique_override.value_or(
@@ -1307,6 +1363,7 @@ struct State {
     const auto keybindings = preferences.value("keybindings", Json::object());
     mode_ctrl_space_enabled = keybindings.value("switch_language_ctrl_space", true);
     mode_shift_enabled = keybindings.value("switch_language_shift", true);
+    shift_tap_select_candidates = keybindings.value("shift_tap_select_candidates", false);
     mode_ctrl_enabled = keybindings.value("switch_language_ctrl", false);
     mode_ctrl_alt_space_enabled =
         keybindings.value("switch_language_ctrl_alt_space", true);
@@ -1392,6 +1449,8 @@ struct State {
       preferences["learning"] = *learning_override;
     if (shuangpin_preedit_override)
       preferences["shuangpin_preedit_uses_raw"] = *shuangpin_preedit_override;
+    if (cantonese_reading_override)
+      preferences["cantonese_reading"] = *cantonese_reading_override;
     if (wubi_code_hint_override)
       preferences["wubi_code_hint"] = *wubi_code_hint_override;
     if (wubi_auto_commit_unique_override)
@@ -2173,6 +2232,10 @@ bool smart_punctuation_preceded_by_ascii_alphanumeric(const State &s) {
       return false;
     const auto last = static_cast<unsigned char>(s.smart_punctuation_shadow.back());
     return smart_punctuation_keeps_ascii_after(s, last);
+  }
+  // 客户端尚未更新 surrounding（或重复发布提交前快照）时，暂以内存中最近一次由输入法上屏的末字节为准，同时遵守数字/字母直出开关。
+  if (s.smart_punctuation_commit_last) {
+    return smart_punctuation_keeps_ascii_after(s, *s.smart_punctuation_commit_last);
   }
   const auto &surrounding = s.surrounding_text;
   // A commit replaces the selection, so inspect the character before its start.
@@ -3381,6 +3444,14 @@ IBusProperty *gnome_settings_property(IBusEngine *engine) {
       ibus_text_new_from_static_string("打开" MSIME_EDITION_DISPLAY_NAME "设置"),
       s.focused && !s.blocked, TRUE, PROP_STATE_UNCHECKED, nullptr);
 }
+IBusProperty *cantonese_reading_property(const State &s, bool active, bool visible) {
+  return ibus_property_new(
+      "CantoneseReading", PROP_TYPE_TOGGLE,
+      ibus_text_new_from_static_string("显示粤拼读音"), "",
+      ibus_text_new_from_static_string("在粤拼候选后显示完整粤拼"),
+      s.focused && !s.blocked && s.input_enabled && active && !menu_save_pending,
+      visible, s.cantonese_reading ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED, nullptr);
+}
 void publish_mode(IBusEngine *engine, bool registration) {
   auto &s = state(engine);
   // 模式、开关或偏好变了的地方都会走到这里；悬浮工具栏跟着刷新（只有属主的状态会画出来）。
@@ -3391,15 +3462,21 @@ void publish_mode(IBusEngine *engine, bool registration) {
   if (candidate_panel_is_gnome_shell()) {
     auto *mode = input_mode_property(engine);
     auto *settings = gnome_settings_property(engine);
+    const bool cantonese = effective_scheme(s) == "cantonese";
+    // 先注册属性键，切入或退出粤拼时只更新该属性的可见性。
+    auto *reading = msime::linux_host::edition_offers_scheme("cantonese")
+        ? cantonese_reading_property(s, cantonese, cantonese) : nullptr;
     if (registration) {
       auto *properties = ibus_prop_list_new();
       ibus_prop_list_append(properties, mode);
       ibus_prop_list_append(properties, settings);
+      if (reading) ibus_prop_list_append(properties, reading);
       ibus_prop_list_append(properties, vocabulary_due_property(engine));
       ibus_engine_register_properties(engine, properties);
     } else {
       ibus_engine_update_property(engine, mode);
       ibus_engine_update_property(engine, settings);
+      if (reading) ibus_engine_update_property(engine, reading);
       ibus_engine_update_property(engine, vocabulary_due_property(engine));
     }
     return;
@@ -3462,7 +3539,7 @@ void publish_mode(IBusEngine *engine, bool registration) {
   const auto global_theme = msime::linux_host::current_theme_choice(
       theme_preferences, themes, msime::linux_host::candidate_dark_theme(theme_preferences, system_dark));
   auto property = input_mode_property(engine);
-  const auto voice_label = s.voice_active
+  const auto voice_label = s.voice_active && !s.voice_phase.empty()
       ? (s.voice_space_locked && !s.voice_stopping
              ? std::string("录音已锁定") : s.voice_phase)
       : std::string(msime::linux_host::menu_label::kVoice);
@@ -3932,6 +4009,8 @@ void publish_mode(IBusEngine *engine, bool registration) {
           !menu_save_pending,
       msime::linux_host::edition_offers_scheme("shuangpin"), s.shuangpin_preedit_uses_raw ? PROP_STATE_CHECKED : PROP_STATE_UNCHECKED,
       nullptr);
+  auto reading_property = cantonese_reading_property(
+      s, active_scheme == "cantonese", msime::linux_host::edition_offers_scheme("cantonese"));
   auto wubi_code_hint_property = ibus_property_new(
       "WubiCodeHint", PROP_TYPE_TOGGLE,
       ibus_text_new_from_static_string("五笔剩余编码"), "",
@@ -4093,7 +4172,7 @@ void publish_mode(IBusEngine *engine, bool registration) {
     ibus_prop_list_append(properties, menu_group(
         "Group/Candidate", "候选与词频", "候选窗口、编码显示与词频学习",
         {layout_property, page_size_property, theme_property, preedit_property, shuangpin_preedit_property,
-         wubi_code_hint_property, wubi_auto_commit_unique_property,
+         reading_property, wubi_code_hint_property, wubi_auto_commit_unique_property,
          menu_separator("Group/Candidate/Separator"), learning_property,
          frequency_property, frequency_trigger_property, frequency_step_property}));
     ibus_prop_list_append(properties, desktop_tools_property(engine));
@@ -4139,6 +4218,7 @@ void publish_mode(IBusEngine *engine, bool registration) {
     ibus_engine_update_property(engine, theme_property);
     ibus_engine_update_property(engine, preedit_property);
     ibus_engine_update_property(engine, shuangpin_preedit_property);
+    ibus_engine_update_property(engine, reading_property);
     ibus_engine_update_property(engine, wubi_code_hint_property);
     ibus_engine_update_property(engine, wubi_auto_commit_unique_property);
     ibus_engine_update_property(engine, learning_property);
@@ -4213,6 +4293,7 @@ void clear(IBusEngine *engine) {
   s.translation_options.clear();
   s.translation_page = 0;
   s.translation_cursor = 0;
+  s.smart_punctuation_inline_preedit.clear();
   ibus_engine_update_preedit_text_with_mode(
       engine, ibus_text_new_from_static_string(""), 0, FALSE,
       IBUS_ENGINE_PREEDIT_CLEAR);
@@ -4432,6 +4513,7 @@ void hide_wave_overlay(IBusEngine *engine) {
   sync_wave_overlay_sources(engine);
 }
 void render(IBusEngine *engine, const Json &view) {
+  state(engine).smart_punctuation_inline_preedit.clear();
   sync_shuangpin_keymap(engine, view);
   sync_vocabulary_row(engine);
   // 每一帧渲染都收起右键自绘菜单：选择动作、翻页或输入变化都会触发渲染，菜单与组字一起消失。
@@ -4460,9 +4542,9 @@ void render(IBusEngine *engine, const Json &view) {
     s.rendered_view = nullptr;
     publish_candidate_properties(engine);
     s.wave_overlay.status = s.voice_phase;
-    s.wave_overlay.locked = s.voice_space_locked && !s.voice_stopping;
-    s.wave_overlay.listening = !s.voice_stopping;
-    if (s.wave_overlay_dismissed)
+    s.wave_overlay.listening = !s.voice_phase.empty() && !s.voice_stopping;
+    s.wave_overlay.locked = s.voice_space_locked && s.wave_overlay.listening;
+    if (s.wave_overlay_dismissed || s.voice_phase.empty())
       hide_wave_overlay(engine);
     else
       present_wave_overlay(engine);
@@ -4540,13 +4622,16 @@ void render(IBusEngine *engine, const Json &view) {
     } else if (style != "empty" || always_inline) {
       underline_preedit(preedit_text, preedit_length);
     }
+    const bool show_inline = (style != "empty" || always_inline) && !text.empty();
     ibus_engine_update_preedit_text_with_mode(
         engine, preedit_text,
         static_cast<guint>(style == "raw" && !always_inline
                                ? composed.caret_scalars
                                : msime::linux_host::utf8_scalar_count(text)),
-        (style != "empty" || always_inline) && !text.empty(),
-        always_inline ? IBUS_ENGINE_PREEDIT_COMMIT : IBUS_ENGINE_PREEDIT_CLEAR);
+        show_inline, always_inline ? IBUS_ENGINE_PREEDIT_COMMIT : IBUS_ENGINE_PREEDIT_CLEAR);
+    if (show_inline && state(engine).smart_punctuation &&
+        !state(engine).blocked && !state(engine).private_input)
+      state(engine).smart_punctuation_inline_preedit = std::move(text);
   }
   // 云候选的占位席位（来源 15）选不中，不画也不占序号：它后面每一行的数字都往前挪一位（CandidateSources.h）。这里画出来的就是这一页看得见的行，`rendered_candidates` 也存这一份，点选、数字键和右键动作都按它。
   const auto candidates =
@@ -4575,6 +4660,12 @@ void render(IBusEngine *engine, const Json &view) {
   auto table = ibus_lookup_table_new(static_cast<guint>(candidates.size()), 0,
                                      TRUE, FALSE);
   ibus_lookup_table_set_orientation(table, state(engine).candidate_orientation);
+  const auto lookup = msime::linux_host::GnomeLookupPage::for_panel(
+      candidate_panel_is_gnome_shell(), state(engine).show_candidate_page_number,
+      view.value("page", size_t{0}), view.value("page_count", size_t{0}), candidates.size());
+  for (size_t i = 0; i < lookup.prefix; ++i)
+    ibus_lookup_table_append_candidate(table, ibus_text_new_from_static_string(""));
+  size_t cursor = 0;
   const auto caret_edit = msime::linux_host::caret_edit_suffix(view);
   for (size_t index = 0; index < candidates.size(); ++index) {
     const auto &candidate = candidates.at(index);
@@ -4703,13 +4794,16 @@ void render(IBusEngine *engine, const Json &view) {
       ibus_text_append_attribute(label_text, IBUS_ATTR_TYPE_BACKGROUND,
                                  *row_background, 0, G_MAXUINT);
     ibus_lookup_table_append_label(table, label_text);
-    if (highlighted)
-      ibus_lookup_table_set_cursor_pos(table, static_cast<guint>(index));
+    if (highlighted) cursor = index;
   }
+  if (lookup.has_next)
+    ibus_lookup_table_append_candidate(table, ibus_text_new_from_static_string(""));
+  ibus_lookup_table_set_cursor_pos(table, static_cast<guint>(lookup.prefix + cursor));
   ibus_engine_update_lookup_table(engine, table, TRUE);
   auto &s = state(engine);
   s.rendered_view = view;
   s.rendered_candidates = candidates;
+  s.rendered_lookup = lookup;
   s.rendered_scheme = view.value("scheme", 255);
   s.rendered_session = s.session;
   schedule_candidate_properties(engine);
@@ -5067,10 +5161,9 @@ void voice_start_impl(IBusEngine *engine) {
   const auto focus_epoch = s.focus_epoch;
   s.voice_active = true;
   sync_music(engine);
-  s.voice_phase = msime::linux_host::kVoiceStatusRecording;
+  s.voice_phase.clear();
   s.voice_level.reset();
   s.wave_overlay.reset();
-  s.wave_overlay.listening = true;
   s.wave_overlay_dismissed = false;
   s.voice_stopping = false;
   s.voice_generation = generation;
@@ -5132,11 +5225,16 @@ void voice_start_impl(IBusEngine *engine) {
                                       result->focus_epoch))
               return G_SOURCE_REMOVE;
             if (s.voice_level != result->level) {
+              const bool capture_ready = s.voice_phase.empty();
+              if (capture_ready)
+                s.voice_phase = msime::linux_host::kVoiceStatusRecording;
               s.voice_level = result->level;
               s.wave_overlay.set_input_level(result->level / 10.0f);
-              // 画出来的波形在下一帧取用音量；只有文本回退的音量条需要重画。
-              if (!s.wave_overlay_surface || !s.wave_overlay_surface->animates())
+              // 浮层出现后的音量由动画帧读取，辅助文本需要重画。
+              if (capture_ready || !s.wave_overlay_surface || !s.wave_overlay_surface->animates())
                 render(result->engine, s.view);
+              if (capture_ready)
+                publish_mode(result->engine);
             }
             return G_SOURCE_REMOVE;
           }, result, nullptr);
@@ -5183,6 +5281,9 @@ void voice_start_impl(IBusEngine *engine) {
                                         result->focus_epoch))
                 return G_SOURCE_REMOVE;
               auto text = msime_voice_bound_result(std::move(result->text));
+              const bool capture_ready = s.voice_phase.empty() && !text.empty();
+              if (capture_ready)
+                s.voice_phase = msime::linux_host::kVoiceStatusRecording;
               if (result->inline_preedit) {
                 s.voice_preedit = std::move(text);
                 s.voice_transcript.clear();
@@ -5193,6 +5294,8 @@ void voice_start_impl(IBusEngine *engine) {
                 s.voice_preedit.clear();
               }
               render(result->engine, s.view);
+              if (capture_ready)
+                publish_mode(result->engine);
               return G_SOURCE_REMOVE;
             },
             result, nullptr);
@@ -5386,6 +5489,19 @@ void set_surrounding(IBusEngine *engine, IBusText *text, guint cursor, guint anc
     s.smart_punctuation_shadow.clear();
     s.smart_punctuation_shadow_valid = false;
     // 保留刚转发的字母或数字到下一次智能标点；部分客户端在按键后重复发布旧的 surrounding text。
+    const auto *value = ibus_text_get_text(text);
+    const std::string incoming = value ? value : "";
+    const bool same_as_commit_snapshot =
+        s.smart_punctuation_commit_snapshot_valid &&
+        s.smart_punctuation_commit_snapshot == incoming &&
+        s.smart_punctuation_commit_snapshot_cursor == cursor &&
+        s.smart_punctuation_commit_snapshot_anchor == anchor;
+    const bool old_marked_text = s.smart_punctuation_stale_preedit &&
+        s.smart_punctuation_stale_preedit->matches(incoming, cursor, anchor);
+    if (!same_as_commit_snapshot && !old_marked_text)
+      s.forget_smart_punctuation_commit();
+  } else {
+    s.forget_smart_punctuation_commit();
   }
   s.surrounding_valid = text != nullptr;
   s.surrounding_text = text && ibus_text_get_text(text) ? ibus_text_get_text(text) : "";
@@ -5917,6 +6033,7 @@ void property_activate(IBusEngine *engine, const gchar *name, guint value) {
        std::string(name) != "VoiceInput" &&
        std::string(name) != "CloudCandidates" &&
        std::string(name) != "CandidateTranslations" &&
+       property_name != "CantoneseReading" &&
        property_name.rfind("TranslationLanguage/", 0) != 0 &&
        std::string(name) != "Punctuation" &&
        std::string(name) != "SmartPunctuation" &&
@@ -6289,23 +6406,25 @@ void property_activate(IBusEngine *engine, const gchar *name, guint value) {
       publish_mode(engine);
       return;
     }
-    if (property_name == "WubiCodeHint") {
-      const auto active_scheme = effective_scheme(s);
-      if (active_scheme != "wubi" || menu_save_pending)
+    if (property_name == "WubiCodeHint" || property_name == "CantoneseReading") {
+      const bool cantonese = property_name == "CantoneseReading";
+      if (!s.input_enabled || effective_scheme(s) != (cantonese ? "cantonese" : "wubi") || menu_save_pending)
         return;
       const bool enabled = value == PROP_STATE_CHECKED;
-      if (enabled == s.wubi_code_hint)
+      if (enabled == (cantonese ? s.cantonese_reading : s.wubi_code_hint))
         return;
       const auto directory = configured.value("preferences_directory", std::string{});
       if (!directory.empty() && directory.front() == '/') {
-        save_menu_preference(engine, MenuPreference::WubiCodeHint, enabled);
+        save_menu_preference(engine, cantonese ? MenuPreference::CantoneseReading
+                                             : MenuPreference::WubiCodeHint, enabled);
         return;
       }
-      // 这个开关现在由引擎判定要不要给五笔候选附编码，没有偏好目录就不会重读，和下面的四码唯一自动上屏一样只能重建会话把 override 交给它。
+      // 没有偏好目录时只能重建会话，把本次的注释开关交给引擎。
       if (s.session)
         apply(engine, msime_client_command(s.session, MSIME_FINISH_COMPOSITION));
       s.close();
-      s.wubi_code_hint_override = enabled;
+      if (cantonese) s.cantonese_reading_override = enabled;
+      else s.wubi_code_hint_override = enabled;
       s.open();
       if (s.session)
         apply(engine, s.focus_session(true));
@@ -6851,6 +6970,7 @@ void property_activate(IBusEngine *engine, const gchar *name, guint value) {
 void reset(IBusEngine *engine) {
   guarded(engine, "reset", [&] {
     state(engine).host_shortcut_strokes.clear();
+    state(engine).shift_candidate_tap.interrupt();
     state(engine).candidate_menu.release();
     // A chord release that never arrives must not swallow the next stroke of the same key.
     state(engine).mode_chord_held = false;
@@ -7447,6 +7567,28 @@ bool toggle_japanese_scheme(IBusEngine *engine) {
                        Json{{"scheme", next}, {"last_chinese_scheme", leaving_chinese ? running : next}});
   return true;
 }
+void select_shift_candidate(IBusEngine *engine, size_t slot) {
+  auto &s = state(engine);
+  if ((s.content_hints & IBUS_INPUT_HINT_PRIVATE) || !s.session ||
+      s.rendered_session != s.session || slot >= s.rendered_candidates.size() || !s.rendered_view.is_object() ||
+      !s.view.is_object() ||
+      s.rendered_view.value("generation", uint64_t{0}) != s.view.value("generation", uint64_t{0}))
+    return;
+  const auto &id = s.rendered_candidates.at(slot).at("id");
+  const auto generation = id.at("generation").get<uint64_t>();
+  if (id.at("session").get<uint64_t>() != s.session ||
+      generation != s.rendered_view.value("generation", uint64_t{0}))
+    return;
+  const auto index = id.at("index").get<size_t>();
+  if (s.translation_candidates_active) {
+    if (s.rendered_view.value("translation_page", SIZE_MAX) == s.translation_page &&
+        index < s.translation_options.size())
+      commit_translation_candidate(engine, index);
+    return;
+  }
+  apply(engine, msime_client_select(s.session, generation, index));
+}
+
 gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) {
   auto &s = state(engine);
   // A router lease cannot be issued before engine construction completes.
@@ -7468,6 +7610,10 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
   const bool shift_key = key == IBUS_Shift_L || key == IBUS_Shift_R;
   const bool ctrl_key = key == IBUS_Control_L || key == IBUS_Control_R;
   const bool release = (flags & IBUS_RELEASE_MASK) != 0;
+  using msime::linux_host::ShiftSide;
+  const auto shift_slot = s.shift_candidate_tap.observe(
+      shift_key ? std::optional{key == IBUS_Shift_L ? ShiftSide::Left : ShiftSide::Right} : std::nullopt,
+      release);
   // Wayland 下排队的方向键在 Shift 松开时补发，避免被应用当成选中文字；放在所有提前返回之前，免得 Shift 松开被别的分支吞掉后队列残留。
   if (shift_key && release) flush_paired_caret(engine);
   // Esc 收起语音失败提示，与 macOS 一样，这个键照常交给编辑器或当前组字。
@@ -7546,16 +7692,20 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
       (IBUS_CONTROL_MASK | IBUS_MOD1_MASK | IBUS_MOD4_MASK | IBUS_SUPER_MASK |
        IBUS_META_MASK | IBUS_HYPER_MASK | IBUS_MOD5_MASK);
   if (shift_key && (flags & IBUS_RELEASE_MASK)) {
-    if (!s.mode_shift_enabled || !s.pure_shift_candidate || chord_modifiers ||
+    if (!s.pure_shift_candidate || chord_modifiers ||
         g_get_monotonic_time() >= s.modifier_toggle_deadline) {
       s.pure_shift_candidate = false;
       return FALSE;
     }
     s.pure_shift_candidate = false;
-    if (!s.focused || s.blocked)
+    if (!s.focused || s.blocked || (s.shift_tap_select_candidates && !shift_slot))
       return FALSE;
     guarded(engine, "process_key", [&] {
-      toggle_input_mode(engine);
+      if (s.shift_tap_select_candidates && s.input_enabled && !s.rendered_candidates.empty()) {
+        select_shift_candidate(engine, *shift_slot);
+      } else if (s.mode_shift_enabled) {
+        toggle_input_mode(engine);
+      }
     });
     // Windows toggles on the bare modifier release but still lets the application see it, so a program tracking Shift state does not keep it latched.
     return FALSE;
@@ -7568,7 +7718,8 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
     // Ignore Caps/Num Lock; IBus includes Shift in the modifier mask for
     // the Shift key event itself.
     s.pure_shift_candidate =
-        s.mode_shift_enabled && s.focused && !s.blocked && chord_modifiers == 0;
+        (s.mode_shift_enabled || s.shift_tap_select_candidates) &&
+        s.focused && !s.blocked && chord_modifiers == 0;
     return FALSE;
   }
   if (ctrl_key && (flags & IBUS_RELEASE_MASK)) {
@@ -7915,9 +8066,9 @@ gboolean process_key(IBusEngine *engine, guint key, guint keycode, guint flags) 
   const bool narrow_scheme = korean_scheme || vietnamese_scheme || tibetan_scheme;
   const bool without_host_punctuation = korean_scheme || zhuyin_scheme || vietnamese_scheme || tibetan_scheme;
   if (!release &&
-      (!s.smart_punctuation_passthrough ||
-       !(modifiers == 0 && is_smart_punctuation_key(key)))) {
+      !((modifiers & ~IBUS_SHIFT_MASK) == 0 && is_smart_punctuation_key(key))) {
     s.forget_smart_punctuation_passthrough();
+    s.forget_smart_punctuation_commit();
   }
   const auto fullwidth_idle_commit = [&](guint value) {
     if (!s.fullwidth || narrow_scheme || value < 0x21 || value > 0x7e)
@@ -8916,6 +9067,7 @@ void show_candidate_menu_hint(IBusEngine *engine, uint64_t generation, const std
 // 指针点选和翻页同样先开启新的一轮（msime_client.h 的顺序契约）：MSIME_KEY_POINTER 不出声、不画。
 void pointer_turn(IBusEngine *engine) {
   auto &s = state(engine);
+  s.shift_candidate_tap.interrupt();
   if (!s.session)
     return;
   s.report_field_traits();
@@ -8928,13 +9080,15 @@ void candidate_clicked(IBusEngine *engine, guint index, guint button,
       state(engine).blocked || !state(engine).input_enabled) return;
   guarded(engine, "candidate_clicked", [&] {
     auto &s = state(engine);
-    // IBus 的点击只带面板上那一页里的槽位号，指的是面板正显示的那份快照：滚轮和点选都先确认快照还属于本会话、还是当前这一代（滚轮事件在 IBus 收起候选表之后还可能到达），再从快照里取被点那一行的身份，不在点击时按当前状态重新算。没通过的点击什么都不做，也不开新的一轮：MSIME_KEY_POINTER 只报给真正派发的点击，与 macOS 一致。落后的选择交给运行时会被拒绝，而拒绝在 guarded 里会关掉会话、丢掉组字。
+    // IBus 的点击只带槽位号，指的是面板正显示的那份快照：滚轮和点选都先确认快照还属于本会话、还是当前这一代（滚轮事件在 IBus 收起候选表之后还可能到达），再从快照里取被点那一行的身份，不在点击时按当前状态重新算。没通过的点击什么都不做，也不开新的一轮：MSIME_KEY_POINTER 只报给真正派发的点击，与 macOS 一致。落后的选择交给运行时会被拒绝，而拒绝在 guarded 里会关掉会话、丢掉组字。
     if (!s.session || s.rendered_session != s.session ||
         !s.rendered_candidates.is_array() || s.rendered_candidates.empty() ||
         !s.rendered_view.is_object() || !s.view.is_object() ||
         s.rendered_view.value("generation", uint64_t{0}) !=
             s.view.value("generation", uint64_t{0}))
       return;
+    if (button == 1)
+      index = static_cast<guint>(s.rendered_lookup.clicked_slot(index));
     if (s.translation_candidates_active) {
       // 面板上必须正是当前这一页译文：快照的 translation_page 由 render_translation_candidates 写入，别的视图没有它。
       const auto rendered_page = s.rendered_view.find("translation_page");
@@ -9236,6 +9390,8 @@ void save_menu_preference(IBusEngine *engine, MenuPreference preference, Json va
             self->state->learning_override.reset();
           if (request.preference == MenuPreference::ShuangpinPreedit)
             self->state->shuangpin_preedit_override.reset();
+          if (request.preference == MenuPreference::CantoneseReading)
+            self->state->cantonese_reading_override.reset();
           if (request.preference == MenuPreference::WubiCodeHint)
             self->state->wubi_code_hint_override.reset();
           if (request.preference == MenuPreference::WubiAutoCommitUnique)
@@ -9349,6 +9505,9 @@ void save_menu_preference(IBusEngine *engine, MenuPreference preference, Json va
             break;
           case MenuPreference::ShuangpinPreedit:
             snapshot["preferences"]["shuangpin_preedit_uses_raw"] = request.value;
+            break;
+          case MenuPreference::CantoneseReading:
+            snapshot["preferences"]["cantonese_reading"] = request.value;
             break;
           case MenuPreference::WubiCodeHint:
             snapshot["preferences"]["wubi_code_hint"] = request.value;

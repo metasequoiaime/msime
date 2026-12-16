@@ -1,5 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "../core/toast";
+import { useLatestRef } from "../core/use-latest-ref";
+import { useSettingsText } from "../settings/settings-language";
 import { pushMobileSettingsState } from "../settings/mobile-navigation";
 import { communityNeedsSignIn, communitySkinMessage } from "./community-helpers";
 import {
@@ -10,7 +12,7 @@ import {
 import { useCommunityDetailHistory } from "./use-community-detail-history";
 import { useCommunitySkinCategoryFilter } from "./use-community-skin-category-filter";
 import {
-  communitySkinCategoryLabels,
+  communitySkinCategoryLabel,
   type CommunitySkinCategory,
 } from "./community-skin-category-model";
 import type {
@@ -35,6 +37,7 @@ export function useCommunitySkinGallery({
   historyPage = "community",
   harmony = false,
 }: UseCommunitySkinGalleryOptions) {
+  const text = useLatestRef(useSettingsText());
   const categoryFilter = useCommunitySkinCategoryFilter();
   const categoryRequest = categoryFilter.request;
   const galleryClient = useMemo<CommunityGalleryClient<CommunitySkin>>(
@@ -49,10 +52,14 @@ export function useCommunitySkinGallery({
       ),
     [client, categoryRequest],
   );
+  const errorMessage = useCallback(
+    (failure: unknown) => communitySkinMessage(failure, text.current),
+    [text],
+  );
   const gallery = useCommunityGallery({
     client: galleryClient,
     initialMine,
-    errorMessage: communitySkinMessage,
+    errorMessage,
     needsSignIn: communityNeedsSignIn,
   });
   const {
@@ -146,7 +153,10 @@ export function useCommunitySkinGallery({
         setSelected((current) => (current ? { ...current, design: result.skin.design } : current));
         trialRef.current = result.trial;
         setTrial(result.trial);
-        setActionNotice("已下载并开始试用；关闭此页会恢复原皮肤。");
+        setActionNotice([
+          "已下载并开始试用；关闭此页会恢复原皮肤。",
+          "Downloaded and trying this skin. Closing this page will restore your previous skin.",
+        ]);
       },
       { clearNotice: true },
     );
@@ -160,7 +170,11 @@ export function useCommunitySkinGallery({
       if (!gallery.isCurrent(currentClient)) return;
       trialRef.current = null;
       setTrial(null);
-      setActionNotice(keep ? "已保留这款皮肤。" : "已恢复试用前的皮肤。");
+      setActionNotice(
+        keep
+          ? ["已保留这款皮肤。", "Kept this skin."]
+          : ["已恢复试用前的皮肤。", "Restored your previous skin."],
+      );
     });
   };
 
@@ -170,13 +184,19 @@ export function useCommunitySkinGallery({
   const changeOwnCategory = async (next: CommunitySkinCategory) => {
     await updateSelected(
       (id) => client.setCategory(id, next),
-      `已改为「${communitySkinCategoryLabels[next]}」分类。`,
+      [
+        `已改为「${communitySkinCategoryLabel(next)}」分类。`,
+        `Changed category to ${communitySkinCategoryLabel(next, (_, english) => english)}.`,
+      ],
     );
   };
 
   const unpublish = () => {
     if (trial) return;
-    void unpublishSelected("已下架这款皮肤；其他用户将无法再下载，已有本地副本不会受影响。");
+    void unpublishSelected([
+      "已下架这款皮肤；其他用户将无法再下载，已有本地副本不会受影响。",
+      "Removed this skin from the community. Existing downloads are still available locally.",
+    ]);
   };
 
   /** 屏蔽了详情里这款皮肤的作者之后：关掉详情（正在试用就先恢复原皮肤），留下提示，再重读列表，服务端不再列出这位作者的作品。 */

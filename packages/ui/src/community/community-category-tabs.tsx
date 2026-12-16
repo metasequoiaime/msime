@@ -1,4 +1,5 @@
 import type { CommunityDestinationCategory } from "./community-destination";
+import { useSettingsText } from "../settings/settings-language";
 import * as style from "./community-style";
 
 export interface CommunityCategoryTabsProps {
@@ -18,18 +19,26 @@ export function CommunityCategoryTabs({
   look,
   onCategoryChange,
 }: CommunityCategoryTabsProps) {
+  const text = useSettingsText();
   const harmony = look === "harmony";
   // 设计稿把第三段命名为「短语」。本宿主没有接入短语包，所以在 HarmonyOS 上这一段放的是回复模板，使用它们自己的分区标题。
   const tabs: { category: CommunityDestinationCategory; label: string }[] = [
-    ...(hasSkins ? [{ category: "skin" as const, label: "皮肤" }] : []),
-    { category: "dictionary", label: "词库" },
-    ...(hasReplies ? [{ category: "reply" as const, label: harmony ? "短语" : "回复模板" }] : []),
+    ...(hasSkins ? [{ category: "skin" as const, label: text("皮肤", "Skins") }] : []),
+    { category: "dictionary", label: text("词库", "Dictionaries") },
+    ...(hasReplies
+      ? [
+          {
+            category: "reply" as const,
+            label: text(harmony ? "短语" : "回复模板", "Reply templates"),
+          },
+        ]
+      : []),
   ];
   return (
     <div
       className={harmony ? style.harmonySegments : style.categoryTabs}
       role="tablist"
-      aria-label="社区分类"
+      aria-label={text("社区分类", "Community categories")}
     >
       {tabs.map((tab) => (
         <button

@@ -92,3 +92,67 @@ test('Apple failures expose only endpoint, code and known parameter names', asyn
     return true;
   });
 });
+
+test('Apple retries the same read after a timeout and rate limit before consuming a page', async () => {
+  const calls = [];
+  const delays = [];
+  const rows = await applePages('/v1/builds?filter[app]=123', credentials, async (url, init) => {
+    calls.push({ url, signal: init.signal, redirect: init.redirect });
+    if (calls.length === 1) throw new DOMException('synthetic-private-timeout', 'TimeoutError');
+    if (calls.length === 2) return new Response(null, { status: 429, headers: { 'Retry-After': '2' } });
+    return answer([build('a')]);
+  }, async delay => { delays.push(delay); });
+  assert.deepEqual(rows, [build('a')]);
+  assert.equal(calls.length, 3);
+  assert.equal(new Set(calls.map(call => call.url)).size, 1);
+  assert.equal(new Set(calls.map(call => call.signal)).size, 3);
+  assert.ok(calls.every(call => call.redirect === 'error'));
+  assert.deepEqual(delays, [500, 2000]);
+});
+
+test('Apple transport diagnostics use fixed labels and a bounded retry budget', async () => {
+  let calls = 0;
+  const delays = [];
+  await assert.rejects(applePages('/v1/builds/synthetic-private-id/metrics/betaBuildUsages', credentials, async () => {
+    calls++;
+    throw new TypeError('synthetic-private-message', { cause: { code: 'ECONNRESET' } });
+  }, async delay => { delays.push(delay); }), error => {
+    assert.match(error.message, /ECONNRESET; endpoint=build usage; attempts=3$/);
+    assert.doesNotMatch(error.message, /synthetic-private|Bearer/);
+    return true;
+  });
+  assert.equal(calls, 3);
+  assert.deepEqual(delays, [500, 1000]);
+});
+
+test('Apple refuses long Retry-After, redirects and malformed successful responses without retrying', async () => {
+  for (const [request, expected] of [
+    [() => new Response(null, { status: 429, headers: { 'Retry-After': '120' } }), /HTTP 429.*attempts=1/],
+    [() => { throw new TypeError('synthetic-private-redirect'); }, /request error.*attempts=1/],
+    [() => new Response('synthetic-private-body'), /unreadable response.*attempts=1/],
+  ]) {
+    let calls = 0;
+    await assert.rejects(applePages('/v1/builds', credentials, async () => {
+      calls++;
+      return request();
+    }, async () => { assert.fail('unexpected retry'); }), error => {
+      assert.match(error.message, expected);
+      assert.doesNotMatch(error.message, /synthetic-private/);
+      return true;
+    });
+    assert.equal(calls, 1);
+  }
+});
+
+test('site dispatch reports an unknown outcome without repeating the POST', async () => {
+  let calls = 0;
+  await assert.rejects(dispatchStats({}, 'synthetic-private-token', async () => {
+    calls++;
+    throw new DOMException('synthetic-private-timeout', 'TimeoutError');
+  }), error => {
+    assert.match(error.message, /^Site stats dispatch transport failed: timeout; delivery unknown$/);
+    assert.doesNotMatch(error.message, /synthetic-private|Bearer/);
+    return true;
+  });
+  assert.equal(calls, 1);
+});

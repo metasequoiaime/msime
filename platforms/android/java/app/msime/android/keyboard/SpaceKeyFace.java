@@ -114,7 +114,7 @@ public final class SpaceKeyFace extends KeyboardPressButton {
                 ? "五笔 98" : "五笔 86";
             case JAPANESE, JAPANESE_NINE_KEY -> "日语";
             case KOREAN -> "韩语";
-            case CANTONESE -> "粤拼";
+            case CANTONESE, CANTONESE_NINE_KEY -> "粤拼";
             case CANTONESE_SHUANGPIN -> "粤语双拼";
             case ZHUYIN, ZHUYIN_NINE_KEY -> "注音";
             case VIETNAMESE -> "越南语";

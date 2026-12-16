@@ -1,6 +1,8 @@
 import { TouchShuangpinPanel } from './TouchShuangpinPanel';
 import { CustomShuangpinPanel } from './CustomShuangpinPanel';
 import { DictionaryCollectionsPanel } from './DictionaryCollectionsPanel';
+import { WebDavSettingsSyncPanel } from './WebDavSettingsSyncPanel';
+import { WebDavCall, WebDavScheduledSync, WebDavSettingsSync } from './WebDavSettingsSync';
 import { KeyboardLetterWidthsPanel } from './KeyboardLetterWidthsPanel';
 import { NineKeyFlickPanel } from './NineKeyFlickPanel';
 import { StatisticsAuthentication } from '../keyboard/settings/StatisticsAuthentication';
@@ -36,6 +38,7 @@ import { KeyboardSession } from '../keyboard/KeyboardSession';
 import { StagedResources } from '../keyboard/StagedResources';
 import { KeyboardScheme } from '../keyboard/KeyboardScheme';
 import { HarmonyAccountCloudBridge } from '../account/HarmonyAccountCloudBridge';
+import { HarmonyHuaweiSignIn } from '../account/HarmonyHuaweiSignIn';
 import { AccountSessionAdoption } from '../account/AccountSessionAdoption';
 import { utf8Length, utf8WriteComplete } from '../keyboard/Utf8';
 import { TextPolicy } from '../keyboard/TextPolicy';
@@ -70,7 +73,7 @@ import { SettingsFormFactorCapabilities, SettingsFormFactorProjection }
   from '../keyboard/settings/SettingsFormFactorCapabilities';
 import { VocabularyAction, VocabularyReviewRequest } from '../keyboard/settings/VocabularyReviewRequest';
 import { LocalVoiceModelAction, LocalVoiceModelPolicy } from '../keyboard/settings/LocalVoiceModelPolicy';
-import { HTTP_ASR_CHAT_AUDIO, HttpAsrConfigurationPolicy } from '../keyboard/input/HttpAsrConfigurationPolicy';
+import { HttpAsrConfigurationPolicy } from '../keyboard/input/HttpAsrConfigurationPolicy';
 import { AiAuthenticationPolicy } from '../keyboard/settings/AiAuthenticationPolicy';
 import { CredentialStatusPolicy } from '../keyboard/settings/CredentialStatusPolicy';
 import { AiEndpoint } from '../keyboard/settings/AiEndpoint';
@@ -671,7 +674,9 @@ struct Settings {
   });
   // 隐私政策的授权弹窗。`privacyGranted` 是当前版本是否已同意，从「隐私」页重新打开时弹窗据此多显示一句撤回的说明。
   @State privacyGranted: boolean = false;
+  @State privacyEnglish: boolean = false;
   @State private showDictionaryGroups: boolean = false;
+  @State private showWebDavSettingsSync: boolean = false;
   @State private showKeyboardLetterWidths: boolean = false;
   @State private keyboardLetterWidthsRefresh: number = 0;
   @State private showShuangpin: boolean = false;
@@ -688,6 +693,7 @@ struct Settings {
   private privacyDialog: CustomDialogController = new CustomDialogController({
     builder: PrivacyConsentDialog({
       granted: $privacyGranted,
+      english: $privacyEnglish,
       onDecide: (granted: boolean): void => this.decidePrivacy(granted),
       onOpenDocument: (url: string): void => this.bridge.openExternalUrl(url)
     }),
@@ -756,6 +762,7 @@ struct Settings {
       this.bridge.publishShared();
     };
     EntryAbility.onOpenPage = (link: SettingsLinkRequest): void => {
+      this.showWebDavSettingsSync = false;
       if (this.showShuangpin) this.closeShuangpin();
       if (this.showNineKeyFlick) this.closeNineKeyFlick();
       this.bridge.openPage(link);
@@ -776,6 +783,7 @@ struct Settings {
   private openPrivacyDialog(required: boolean): void {
     this.privacyRequired = required;
     this.privacyGranted = HarmonyPrivacyConsent.networkAllowed();
+    this.privacyEnglish = PrivacyConsentPolicy.usesEnglish(this.bridge.settingsLanguage());
     this.privacyDialog.open();
   }
 
@@ -804,6 +812,10 @@ struct Settings {
 
   /** 系统返回先退出原生面板，再走已有页面历史；无处可退时交给系统。 */
   onBackPress(): boolean {
+    if (this.showWebDavSettingsSync) {
+      this.showWebDavSettingsSync = false;
+      return true;
+    }
     if (this.showKeyboardLetterWidths) {
       this.closeKeyboardLetterWidths();
       return true;
@@ -984,12 +996,13 @@ struct Settings {
     Column() {
       if (!this.launchCover && !this.privacyRequired) {
       Flex({ direction: FlexDirection.Row, wrap: FlexWrap.Wrap, justifyContent: FlexAlign.End }) {
-        Button('键盘布局').onClick((): void => { this.showKeyboardLetterWidths = true; })
-        Button('双拼方案').onClick((): void => { this.showShuangpin = true; })
-        Button('自定义双拼').onClick((): void => { this.showCustomShuangpin = true; })
-        Button('九键四向滑动').onClick((): void => { this.showNineKeyFlick = true; })
+        Button($r('app.string.settings_keyboard_layout')).onClick((): void => { this.showKeyboardLetterWidths = true; })
+        Button($r('app.string.settings_shuangpin_layout')).onClick((): void => { this.showShuangpin = true; })
+        Button($r('app.string.settings_custom_shuangpin')).onClick((): void => { this.showCustomShuangpin = true; })
+        Button($r('app.string.settings_nine_key_swipes')).onClick((): void => { this.showNineKeyFlick = true; })
+        Button($r('app.string.settings_webdav_sync')).onClick((): void => { this.showWebDavSettingsSync = true; })
         if (this.privacyGranted) {
-          Button('词库分组').onClick((): void => { this.showDictionaryGroups = true; })
+          Button($r('app.string.settings_dictionary_groups')).onClick((): void => { this.showDictionaryGroups = true; })
         }
       }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
       }
@@ -1017,13 +1030,13 @@ struct Settings {
           .onControllerAttached(() => {
             try {
               this.controller.registerJavaScriptProxy(this.bridge, BRIDGE_NAME,
-                ['loadPreferences', 'savePreferences', 'hostCapabilities', 'appVersion', 'appReleaseDate',
+                ['loadPreferences', 'savePreferences', 'hostCapabilities', 'settingsLanguage', 'appVersion', 'appReleaseDate',
                   'scanSkinCatalog', 'readSkinImage', 'readSkinFont', 'readSkinToolbarCss',
                   'dictionaryManifest', 'dictionary', 'nineKeyShuangpinLayout', 'accountName', 'cloudDictionaryDownload',
                   'typingStatistics', 'openExternalUrl', 'copyText',
                   'openSystemKeyboardSettings', 'listVoiceCaptureDevices', 'listFontFamilies',
-                  'keyboardFeedback', 'onboardingStatus',
-                  'showInputMethodPicker', 'importSkinFolder', 'startRequest', 'plugins',
+                  'keyboardFeedback', 'onboardingStatus', 'huaweiAccountAvailable',
+                  'showInputMethodPicker', 'startRequest', 'plugins',
                   'resourcePacks', 'resourcePackCancel',
                   'setupStatus', 'refreshSetupStatus', 'oobeStatus', 'retryOobeResources', 'appTheme', 'setSystemBars', 'splashSeen', 'markSplashSeen',
                   'onboardingStarted', 'onboardingFinished', 'pendingPage', 'launchPainted', 'privacyConsent'],
@@ -1043,7 +1056,8 @@ struct Settings {
     }
     .width('100%')
     .height('100%')
-    .visibility(this.showDictionaryGroups || this.showKeyboardLetterWidths || this.showNineKeyFlick || this.showShuangpin || this.showCustomShuangpin ? Visibility.None : Visibility.Visible)
+    .visibility(this.showWebDavSettingsSync || this.showDictionaryGroups || this.showKeyboardLetterWidths ||
+      this.showNineKeyFlick || this.showShuangpin || this.showCustomShuangpin ? Visibility.None : Visibility.Visible)
     if (this.showShuangpin) {
       TouchShuangpinPanel({
         bridge: {
@@ -1093,6 +1107,13 @@ struct Settings {
         back: (): void => { this.showDictionaryGroups = false; }
       })
     }
+    if (this.showWebDavSettingsSync) {
+      WebDavSettingsSyncPanel({
+        request: (call: WebDavCall): Promise<string> => this.bridge.webDavSettingsSync(call),
+        networkAllowed: this.privacyGranted,
+        back: (): void => { this.showWebDavSettingsSync = false; }
+      })
+    }
     }.width('100%').height('100%')
     // web view 背后的页面自身背景，让页面绘制前的那段时间和它周围的空隙在深色模式下不会闪白；页面告知它绘制的颜色后就用那个颜色。
     .backgroundColor(this.pageBackground.length > 0 ? this.pageBackground : $r('app.color.settings_page_background'))
@@ -1126,6 +1147,7 @@ class SettingsBridge {
   // What the page was last handed, so an activation can tell a changed document from an unchanged
   // one. -1 until the page has loaded once, which never compares equal to a real revision.
   private observedRevision: number = -1;
+  private preferenceDeliveryGeneration: number = 0;
   private onboardingRequired: boolean = false;
   private onboardingReady: boolean = false;
   // 页面告知欢迎流程结束后置位，之后的设置状态读取不再压住通知卡片。
@@ -1343,7 +1365,7 @@ class SettingsBridge {
   loadPreferences(): string {
     const reply: string = client.loadPreferences(this.stateDirectory);
     this.rememberRevision(reply);
-    return PreferencesErrorCode.rewrite(reply);
+    return PreferencesErrorCode.rewrite(WebDavSettingsSync.pagePreferences(reply));
   }
 
   /**
@@ -1355,12 +1377,16 @@ class SettingsBridge {
     try {
       const parsed: RevisionReply = JSON.parse(reply) as RevisionReply;
       if (parsed.ok === true && parsed.value !== undefined && parsed.value !== null) {
-        this.observedRevision =
-          PreferenceRevisionPolicy.observe(this.observedRevision, parsed.value.revision);
+        this.observePreferenceRevision(parsed.value.revision);
       }
     } catch (error) {
       KeyboardLog.error(`preference revision unreadable: ${describeError(error)}`);
     }
+  }
+
+  private observePreferenceRevision(revision: number): void {
+    this.observedRevision = PreferenceRevisionPolicy.observe(this.observedRevision, revision);
+    this.preferenceDeliveryGeneration++;
   }
 
   /** 回前台时按修订号通知已有页面；退出原生面板时强制交回快照，原生读写已记过修订号。 */
@@ -1380,14 +1406,20 @@ class SettingsBridge {
     if (!force && !PreferenceRevisionPolicy.changed(this.observedRevision, current)) {
       return;
     }
-    this.observedRevision = current;
-    // The page parks a listener under this name; calling it with the reply the page would have got
-    // from loadPreferences keeps the two paths identical.
-    if (this.webview === undefined) {
+    const webview = this.webview;
+    if (webview === undefined) {
       return;
     }
-    this.webview.runJavaScript(
-      `globalThis.msimeHarmonyPreferencesChanged && globalThis.msimeHarmonyPreferencesChanged(${JSON.stringify(reply)})`)
+    // 页面可能还没有监听器，或 WebView 调用可能失败。等回执后再记修订号，下次激活仍能重试。
+    const generation: number = ++this.preferenceDeliveryGeneration;
+    const webReply: string = WebDavSettingsSync.pagePreferences(reply);
+    webview.runJavaScript(
+      `globalThis.msimeHarmonyPreferencesChanged?.(${JSON.stringify(webReply)}) === true`)
+      .then((result: string): void => {
+        if (result === 'true' && generation === this.preferenceDeliveryGeneration && this.webview === webview) {
+          this.observePreferenceRevision(current);
+        }
+      })
       .catch((error: Object): void => {
         KeyboardLog.error(`preference change not delivered: ${describeError(error)}`);
       });
@@ -1405,21 +1437,24 @@ class SettingsBridge {
    * stylesheet inside one and refuses anything else, so importing a single file would import
    * something the catalog would then decline to list.
    */
-  /** 同步桥接立即返回，选择器和导入完成后向用户反馈结果。 */
-  importSkinFolder(): string {
-    this.runSkinImport().then((raw: string): void => {
+  /** 目录安装完成后提示用户并通知设置页刷新，取消或失败由原生选择器和提示处理。 */
+  private async importSkinFolder(): Promise<string> {
+    let imported: boolean = false;
+    try {
+      const raw: string = await this.runSkinImport();
       const reply: TextReply = JSON.parse(raw) as TextReply;
+      imported = reply.ok && typeof reply.value === 'string' && reply.value.length > 0;
       const feedback: SkinImportFeedback = SkinImportPolicy.feedback(
         reply.ok, reply.value, reply.error, this.sharedMirror !== null);
       if (feedback.publish) this.schedulePublish();
       if (feedback.message.length > 0) {
         this.uiContext?.getPromptAction().showToast({ message: feedback.message, duration: 4000 });
       }
-    }).catch((error: Object): void => {
+    } catch (error) {
       KeyboardLog.error(`skin import failed: ${describeError(error)}`);
       this.uiContext?.getPromptAction().showToast({ message: '导入皮肤失败', duration: 4000 });
-    });
-    return JSON.stringify({ ok: true, value: '', error: '' } as TextReply);
+    }
+    return JSON.stringify({ ok: true, value: imported });
   }
 
   private async runSkinImport(): Promise<string> {
@@ -1653,6 +1688,8 @@ class SettingsBridge {
         KeyboardLog.error(`plugin import failed: ${describeError(error)}`);
         deliver(JSON.stringify({ ok: false, error: 'storage' }));
       });
+    } else if (kind === 'skin_import') {
+      this.importSkinFolder().then(deliver).catch(failed);
     } else if (kind === 'candidate_skin_editor') {
       this.candidateSkinEditor(payload).then(deliver).catch((error: Object): void => {
         KeyboardLog.error(`candidate skin editor request failed: ${describeError(error)}`);
@@ -2481,22 +2518,47 @@ class SettingsBridge {
     try {
       const parsed: RepairReply = JSON.parse(reply) as RepairReply;
       if (parsed.ok === true && parsed.value !== undefined) {
-        this.observedRevision = PreferenceRevisionPolicy.observe(this.observedRevision,
-          parsed.value.snapshot.revision);
+        this.observePreferenceRevision(parsed.value.snapshot.revision);
       }
     } catch (error) {
       KeyboardLog.error(`preference repair reply unreadable: ${describeError(error)}`);
     }
-    return PreferencesErrorCode.rewrite(reply);
+    return PreferencesErrorCode.rewrite(WebDavSettingsSync.pagePreferences(reply));
   }
 
   savePreferences(expectedRevision: number, document: string): string {
     this.schedulePublish();
-    const reply: string = client.savePreferences(this.stateDirectory, expectedRevision, document);
+    const current: string = client.loadPreferences(this.stateDirectory);
+    let safeDocument: string;
+    try {
+      safeDocument = WebDavSettingsSync.withLocalConnection(document, current);
+    } catch {
+      return WebDavSettingsSync.read<Object>(current).ok
+        ? JSON.stringify({ ok: false, error: 'invalid preferences snapshot' })
+        : PreferencesErrorCode.rewrite(WebDavSettingsSync.pagePreferences(current));
+    }
+    const reply: string = client.savePreferences(this.stateDirectory, expectedRevision, safeDocument);
     this.rememberRevision(reply);
     // 同步发布权威状态；关闭再开启不能被普通镜像的防抖合并掉。
     HarmonyTelemetry.preferencesChanged(this.stateDirectory);
-    return PreferencesErrorCode.rewrite(reply);
+    return PreferencesErrorCode.rewrite(WebDavSettingsSync.pagePreferences(reply));
+  }
+
+  /** 原生页面持有连接和设备操作，网页桥接不注册这个入口。 */
+  async webDavSettingsSync(call: WebDavCall): Promise<string> {
+    const operation: string = call.action.operation;
+    if (WebDavSettingsSync.needsNetwork(operation) && !HarmonyPrivacyConsent.networkAllowed()) {
+      return JSON.stringify({ ok: false, error: 'privacy_consent_required' });
+    }
+    const reply: string = await client.settingsWebDavSync(WebDavSettingsSync.request(this.stateDirectory, call));
+    const result = WebDavSettingsSync.read<WebDavScheduledSync>(reply);
+    if (result.ok && operation === 'configure') {
+      this.refreshPreferencesIfChanged();
+    } else if (result.ok && operation === 'scheduled' && result.value?.report?.Ok?.downloaded === true) {
+      this.schedulePublish();
+      this.refreshPreferencesIfChanged();
+    }
+    return reply;
   }
 
   /**
@@ -2529,9 +2591,15 @@ class SettingsBridge {
     }
   }
 
+  /** 随应用配置读取语言，不修改键盘方案或系统设置。 */
+  settingsLanguage(): string {
+    return this.context?.config.language ?? '';
+  }
+
   hostCapabilities(): string {
     const document: string = client.hostCapabilities(PLATFORM);
-    const release: string | null = OsVersionPolicy.release(deviceInfo.osFullName);
+    const release: string | null =
+      OsVersionPolicy.settingsVersion(deviceInfo.displayVersion, deviceInfo.osFullName);
     try {
       const reply: Record<string, Object> = JSON.parse(document) as Record<string, Object>;
       if (reply['ok'] !== true) {
@@ -2580,6 +2648,12 @@ class SettingsBridge {
       value['harmony_shared_sandbox'] = this.sharedSandboxAvailable;
       if (release !== null) {
         value['os_version'] = release;
+      }
+      // 设备真实形态与系统显示名：「关于」页页首按真实形态写（2in1 还是 KaihongOS 的 PC 级设备），
+      // 非华为设备（没有 HMS / Account Kit）把系统名显示成 OpenHarmony，不再印 HarmonyOS。
+      value['device_type'] = deviceInfo.deviceType;
+      if (!HarmonyHuaweiSignIn.available()) {
+        value['os_name'] = 'OpenHarmony';
       }
       // Cantonese, Zhuyin and Stroke are offered only with their dictionary installed, as the desktop app's `drop_uninstalled_language_schemes` does; the keyboard leaves such a scheme out of its picker by the same rule.
       const schemes: Object | undefined = value['input_schemes'];
@@ -2836,7 +2910,7 @@ class SettingsBridge {
     this.screenCaptureBusy = true;
     try {
       if (decision === ScreenCaptureProtectionDecision.AUTHENTICATE
-        && !(await this.screenCaptureAuthentication.authenticate(next))) {
+        && !(await this.screenCaptureAuthentication.authenticate(context, next))) {
         return JSON.stringify({ ok: false, error: 'screen_capture_authentication_failed' });
       }
       const saved: ScreenCaptureProtectionState = ScreenCaptureProtectionPolicy.after(current, next);
@@ -3353,10 +3427,10 @@ class SettingsBridge {
     }
     const boundary: string = '----MSIMEHarmonyCredentialProbe';
     // 按请求格式拼一秒静音：chat_audio 是 JSON，其余是 multipart。
-    const chat: boolean = format === HTTP_ASR_CHAT_AUDIO;
+    const chat: boolean = HttpAsrConfigurationPolicy.chat(format);
     const body: ArrayBuffer | string = chat
       ? HttpAsrConfigurationPolicy.chatAudioBody(model,
-        new util.Base64Helper().encodeToStringSync(this.silentWav()))
+        new util.Base64Helper().encodeToStringSync(this.silentWav()), format)
       : this.silentMultipart(boundary, model);
     const request = http.createHttp();
     installNoRedirectGuard(request);
@@ -3780,6 +3854,11 @@ class SettingsBridge {
     return JSON.stringify({
       ok: true, value: this.onboardingRequired && !this.onboardingDone, ready: this.onboardingReady, error: ''
     } as OnboardingReply);
+  }
+
+  /** 设备有没有华为账号服务（Account Kit）。没有时（KaihongOS 等非华为设备）共享设置页不画「华为账号登录」入口。 */
+  huaweiAccountAvailable(): boolean {
+    return HarmonyHuaweiSignIn.available();
   }
 
   /**
