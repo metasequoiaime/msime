@@ -65,7 +65,7 @@ final class ShuangpinTouchDeviceChecks {
             editor();
 
             t.stage = "shuangpin touch: portrait geometry matches the keys";
-            geometry(false);
+            geometry(null);
             emit("android-portrait");
 
             t.stage = "shuangpin touch: an off-centre press composes the key it lands on";
@@ -175,19 +175,36 @@ final class ShuangpinTouchDeviceChecks {
             t.stage = "shuangpin touch: short correction clear committed text";
             clear(2);
 
-            t.stage = "shuangpin touch: Microsoft double-pinyin registers its ; key";
+            t.stage = "微软双拼导出第二排没有独立分号的几何";
             // 服务重建后几何代次可以从 1 开始；删除旧导出，按新文件确认这次注册。
             Files.deleteIfExists(exported.toPath());
             scheme("microsoft");
             t.restartIme();
             editor();
-            t.await(t.described("分号，微软双拼 ing").and(AccessibilityNodeInfo::isVisibleToUser));
-            geometry(true);
+            Rect idleShift = boundsOf(MicrosoftShuangpinDeviceSmoke.idleShift(t));
+            geometry(null);
             emit("android-portrait-microsoft");
-            t.stage = "shuangpin touch: the ; key carries its touch-down";
+
+            t.stage = "触摸组字后的 Shift 分号，把 ing 写入组字";
             center("b");
-            Rect semicolon = boundsOf(t.described("分号，微软双拼 ing"));
+            Rect semicolon = boundsOf(MicrosoftShuangpinDeviceSmoke.microsoftIngKey(t));
+            if (!idleShift.equals(semicolon)) {
+                throw new AssertionError("组字分号应占用空闲 Shift 的位置");
+            }
             touch(semicolon.left + semicolon.width() * 0.2f, semicolon.centerY());
+            awaitField("b;");
+            clear(2);
+
+            t.stage = "搜狗双拼仍导出和使用第二排的独立分号";
+            Files.deleteIfExists(exported.toPath());
+            scheme("sogou");
+            t.restartIme();
+            editor();
+            Predicate<AccessibilityNodeInfo> sogouIng = t.describedPrefix("分号，搜狗双拼 ing");
+            geometry(sogouIng);
+            center("b");
+            Rect independent = boundsOf(sogouIng);
+            touch(independent.left + independent.width() * 0.2f, independent.centerY());
             awaitField("b;");
             clear(2);
         } finally {
@@ -229,7 +246,8 @@ final class ShuangpinTouchDeviceChecks {
     /**
      * 等宿主在旧文件被删除后写出有效代次的几何，并核对它就是屏幕上的键：每个字母键的中心减去几何里的中心是同一个偏移（按键区的原点），宽高与无障碍树里的键一致（各差不到 1 像素）。`semicolon` 是不是该有 `;` 键。代次只在同一服务实例内递增，不跨重启比较。
      */
-    private JSONObject geometry(boolean semicolon) throws Exception {
+    private JSONObject geometry(Predicate<AccessibilityNodeInfo> semicolonKey) throws Exception {
+        boolean semicolon = semicolonKey != null;
         JSONObject json = null;
         long deadline = SystemClock.uptimeMillis() + 15000;
         while (SystemClock.uptimeMillis() < deadline) {
@@ -259,7 +277,7 @@ final class ShuangpinTouchDeviceChecks {
                 offsetY = key.exactCenterY() - (float) entry.getDouble(1);
             }
         }
-        if (semicolon) check(boundsOf(t.described("分号，微软双拼 ing")), json.getJSONArray("semicolon"), false, ";",
+        if (semicolon) check(boundsOf(semicolonKey), json.getJSONArray("semicolon"), false, ";",
             new float[] {offsetX, offsetY});
         return json;
     }
@@ -297,21 +315,25 @@ final class ShuangpinTouchDeviceChecks {
         touch(key.exactCenterX(), key.exactCenterY());
     }
 
-    /** 一次真实的点按：按下和抬起在同一点，经系统输入分发到输入法窗口。 */
     private void touch(float x, float y) {
-        long down = SystemClock.uptimeMillis();
-        inject(down, MotionEvent.ACTION_DOWN, x, y);
-        SystemClock.sleep(40);
-        inject(down, MotionEvent.ACTION_UP, x, y);
-        SystemClock.sleep(150);
-        t.dropStaleNodes();
+        touch(t, x, y);
     }
 
-    private void inject(long down, int action, float x, float y) {
+    /** 按下和抬起在同一点，由系统分发到输入法窗口。 */
+    static void touch(DeviceSmoke test, float x, float y) {
+        long down = SystemClock.uptimeMillis();
+        inject(test, down, MotionEvent.ACTION_DOWN, x, y);
+        SystemClock.sleep(40);
+        inject(test, down, MotionEvent.ACTION_UP, x, y);
+        SystemClock.sleep(150);
+        test.dropStaleNodes();
+    }
+
+    private static void inject(DeviceSmoke test, long down, int action, float x, float y) {
         MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
         event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
         try {
-            if (!t.automation.injectInputEvent(event, true)) throw new AssertionError("触摸注入被拒绝");
+            if (!test.automation.injectInputEvent(event, true)) throw new AssertionError("触摸注入被拒绝");
         } finally {
             event.recycle();
         }

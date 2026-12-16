@@ -19,6 +19,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.core.view.ViewCompat;
 import app.msime.android.R;
+import app.msime.android.UiText;
 import app.msime.android.ViewPolicy;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -112,9 +113,10 @@ public final class GroupCard {
             groupTip.setSubject(heading == null ? null : heading.getText());
             row.addView(groupTip, 1, InfoTipView.params(context));
             groupTip.extendTouchTarget(group);
-            groupTip.setHelp(text);
+            groupTip.setHelp(UiText.display(context, text));
         } else {
-            groupTip.setHelp(new android.text.SpannableStringBuilder(groupTip.help()).append("\n\n").append(text));
+            groupTip.setHelp(new android.text.SpannableStringBuilder(groupTip.help()).append("\n\n")
+                .append(UiText.display(context, text)));
         }
         return this;
     }
@@ -174,7 +176,7 @@ public final class GroupCard {
         row.value = trailingValue(row, value, true);
         MsSwitch control = new MsSwitch(context);
         control.setChecked(checked);
-        control.setContentDescription(switchLabel);
+        control.setContentDescription(UiText.display(context, switchLabel));
         // 开关自己接收点按和拖动，触控区不小于 48dp。
         int target = DimensionPolicy.pixels(context, 48);
         control.setMinimumWidth(target);
@@ -244,7 +246,7 @@ public final class GroupCard {
         MsSlider control = new MsSlider(context);
         control.setRange(min, max, step);
         control.setValue(value);
-        control.setContentDescription(title);
+        control.setContentDescription(UiText.display(context, title));
         LinearLayout.LayoutParams sliderParams = new LinearLayout.LayoutParams(
             DimensionPolicy.pixels(context, Ui.SLIDER_WIDTH), DimensionPolicy.pixels(context, Ui.SLIDER_TOUCH_HEIGHT));
         sliderParams.setMarginStart(DimensionPolicy.pixels(context, Ui.ROW_GAP));
@@ -401,7 +403,7 @@ public final class GroupCard {
                 titleLine.addView(tip, InfoTipView.params(view.getContext()));
                 tip.extendTouchTarget(view);
             }
-            tip.setHelp(text);
+            tip.setHelp(UiText.display(view.getContext(), text));
             return this;
         }
 
@@ -413,8 +415,8 @@ public final class GroupCard {
         }
 
         public void setTitle(CharSequence text) {
-            title.setText(text);
-            if (tip != null) tip.setSubject(text);
+            ViewPolicy.setDisplayText(title, text);
+            if (tip != null) tip.setSubject(title.getText());
         }
 
         public void setSubtitle(@Nullable CharSequence text) {

@@ -5,6 +5,8 @@ import { CustomShuangpinPanel } from './CustomShuangpinPanel';
 import { DictionaryCollectionsPanel } from './DictionaryCollectionsPanel';
 import { WebDavSettingsSyncPanel } from './WebDavSettingsSyncPanel';
 import { WebDavCall, WebDavScheduledSync, WebDavSettingsSync } from './WebDavSettingsSync';
+import { WebDavSettingsSyncForeground } from './WebDavSettingsSyncForeground';
+import { systemDateTime } from '@kit.BasicServicesKit';
 import { KeyboardLetterWidthsPanel } from './KeyboardLetterWidthsPanel';
 import { NineKeyFlickPanel } from './NineKeyFlickPanel';
 import { StatisticsAuthentication } from '../keyboard/settings/StatisticsAuthentication';
@@ -764,6 +766,8 @@ struct Settings {
       this.bridge.lockStatistics();
       this.bridge.publishShared();
     };
+    EntryAbility.onForegroundChanged = (active: boolean): void => this.bridge.setWebDavForeground(active);
+    this.bridge.setWebDavForeground(EntryAbility.foreground);
     EntryAbility.onOpenPage = (link: SettingsLinkRequest): void => {
       this.showWebDavSettingsSync = false;
       if (this.showShuangpin) this.closeShuangpin();
@@ -984,6 +988,8 @@ struct Settings {
     EntryAbility.onOpenPage = undefined;
     this.bridge.lockStatistics();
     EntryAbility.onDeactivated = undefined;
+    EntryAbility.onForegroundChanged = undefined;
+    this.bridge.setWebDavForeground(false);
     this.bridge.unwatchSetup();
   }
 
@@ -1161,6 +1167,10 @@ class SettingsBridge {
   // 由页面组件设置：重新打开隐私政策的授权弹窗。
   onPrivacyReview: (() => void) | undefined = undefined;
   private stateDirectory: string = '';
+  private webDavForeground: WebDavSettingsSyncForeground = new WebDavSettingsSyncForeground(
+    (call: WebDavCall): Promise<string> => this.requestWebDavSettingsSync(call),
+    (): boolean => HarmonyPrivacyConsent.networkAllowed(),
+    (): number => systemDateTime.getUptime(systemDateTime.TimeType.STARTUP));
   private sharedSandboxAvailable: boolean = false;
   // 与键盘交换状态的共享沙箱镜像，拿不到共享目录时为 null；`sharedPublishTimer` 合并短时间内的多次改动，只发布一次。
   private sharedMirror: SharedStateMirror | null = null;
@@ -2574,7 +2584,15 @@ class SettingsBridge {
   }
 
   /** 原生页面持有连接和设备操作，网页桥接不注册这个入口。 */
-  async webDavSettingsSync(call: WebDavCall): Promise<string> {
+  webDavSettingsSync(call: WebDavCall): Promise<string> {
+    return this.webDavForeground.request(call);
+  }
+
+  setWebDavForeground(active: boolean): void {
+    this.webDavForeground.setForeground(active);
+  }
+
+  private async requestWebDavSettingsSync(call: WebDavCall): Promise<string> {
     const operation: string = call.action.operation;
     if (WebDavSettingsSync.needsNetwork(operation) && !HarmonyPrivacyConsent.networkAllowed()) {
       return JSON.stringify({ ok: false, error: 'privacy_consent_required' });
@@ -3713,6 +3731,7 @@ class SettingsBridge {
    */
   decidePrivacy(granted: boolean): void {
     HarmonyPrivacyConsent.decide(this.stateDirectory, granted, Date.now());
+    this.webDavForeground.restart();
     HarmonyTelemetry.privacyChanged(this.stateDirectory);
     this.publishShared();
     this.webview?.runJavaScript(

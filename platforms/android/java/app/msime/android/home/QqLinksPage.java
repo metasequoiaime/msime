@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import android.text.InputType;
 import android.widget.LinearLayout;
 import androidx.annotation.Nullable;
@@ -55,21 +56,21 @@ public final class QqLinksPage extends ReloadingDetailPage {
     private void render(LinearLayout column, @Nullable List<?> links, @Nullable String failure) {
         // 这一组没有组标题，怎样拿到绑定码的说明挂在「绑定码」这一行的「?」上。
         GroupCard intro = GroupCard.add(column, null);
-        intro.button("绑定码", null, "输入", this::askCode)
-            .help("在水杉输入法的 QQ 群里 @机器人 发 /bind，把收到的 8 位绑定码填在这里。绑定后发 /stats 能看到你的打字数据（先在「统计」页打开「上传到云端」）；机器人在群里的回复所有人都看得到。\n\n绑定码 10 分钟内有效，只能用一次。");
+        intro.button(UiText.label("绑定码"), null, "输入", this::askCode)
+            .help(UiText.label("在水杉输入法的 QQ 群里 @机器人 发 /bind，把收到的 8 位绑定码填在这里。绑定后发 /stats 能看到你的打字数据（先在「统计」页打开「上传到云端」）；机器人在群里的回复所有人都看得到。\n\n绑定码 10 分钟内有效，只能用一次。"));
         if (failure != null) {
             GroupCard.add(column, null).note(failure);
             return;
         }
         if (links == null || links.isEmpty()) return;
-        GroupCard group = GroupCard.add(column, "已绑定").withDividers(16);
+        GroupCard group = GroupCard.add(column, UiText.label("已绑定")).withDividers(16);
         ZoneId zone = ZoneId.systemDefault();
         for (Object item : links) {
             if (!(item instanceof TypingUploadApi.Link link)) continue;
             String title = "绑定于 " + TypingUploadApi.displayTime(link.createdAt(), zone);
             group.nav(title, null, "解绑", () -> confirmRemove(link, title));
         }
-        group.footer("解绑后，那个群里的 /stats 不再显示你的数据；在群里发 /unbind 效果相同。");
+        group.footer(UiText.label("解绑后，那个群里的 /stats 不再显示你的数据；在群里发 /unbind 效果相同。"));
     }
 
     private void askCode() {

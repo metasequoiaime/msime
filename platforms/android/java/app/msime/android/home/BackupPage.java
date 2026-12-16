@@ -1,5 +1,6 @@
 package app.msime.android.home;
 
+import app.msime.android.UiText;
 import app.msime.android.ScreenCaptureProtection;
 import android.content.Context;
 import android.content.ActivityNotFoundException;
@@ -55,14 +56,14 @@ public final class BackupPage extends DetailPage {
         intro.note(LocalBackup.PRIVACY_NOTICE);
 
         GroupCard backup = GroupCard.add(sectionColumn(column, "备份"), "备份").help(about);
-        directoryRow = backup.button("备份保存位置", "未设置时每次导出都选择文件", "选择文件夹", this::pickDirectory);
-        exportRow = backup.button("导出备份", null, "导出",
-            this::startExport).help("文件名带应用名和版本号，降级时容易找到对应的那份");
+        directoryRow = backup.button(UiText.label("备份保存位置"), UiText.label("未设置时每次导出都选择文件"), "选择文件夹", this::pickDirectory);
+        exportRow = backup.button(UiText.label("导出备份"), null, "导出",
+            this::startExport).help(UiText.label("文件名带应用名和版本号，降级时容易找到对应的那份"));
 
         GroupCard restore = GroupCard.add(sectionColumn(column, "恢复"), "恢复");
-        restoreRow = restore.button("从备份恢复", "设置按备份改写；皮肤、常用语、词和输入记录合并进来，本机已有的不会删除",
+        restoreRow = restore.button(UiText.label("从备份恢复"), UiText.label("设置按备份改写；皮肤、常用语、词和输入记录合并进来，本机已有的不会删除"),
             "选择文件", this::startRestore);
-        restore.help("恢复前会先检查文件是否完整，损坏的文件不会改动本机；设置、皮肤或常用语有一部分写不进去时，这次恢复会整个撤销。备份里没有账号、AI 与翻译服务的凭据、剪贴板历史和诊断日志，不带「上传语音以改进识别」的授权和开发者选项，也没有输入统计和命名词库的分组（词库里的词随个人词库一起恢复）；自定义皮肤只有设计参数，不含照片。恢复的词在键盘空闲时陆续写入词库；输入记录也在键盘空闲时合并，本机已经学到的保留本机，各种次数取两边较多的那个。输入记录不随云同步上传。");
+        restore.help(UiText.label("恢复前会先检查文件是否完整，损坏的文件不会改动本机；设置、皮肤或常用语有一部分写不进去时，这次恢复会整个撤销。备份里没有账号、AI 与翻译服务的凭据、剪贴板历史和诊断日志，不带「上传语音以改进识别」的授权和开发者选项，也没有输入统计和命名词库的分组（词库里的词随个人词库一起恢复）；自定义皮肤只有设计参数，不含照片。恢复的词在键盘空闲时陆续写入词库；输入记录也在键盘空闲时合并，本机已经学到的保留本机，各种次数取两边较多的那个。输入记录不随云同步上传。"));
         refresh();
         refreshDirectory();
     }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 由 platforms/android/scripts/generate_ui_locales.py 生成，原文在 values/strings.xml。 -->
+    <string name="app_name">水杉注音</string>
+    <string name="tryout_body">點下面的輸入框就能調出水杉注音。試試你的皮膚、輸入方案和模糊音；這裏打的字只留在這一頁，不會被讀取或保存。</string>
+    <string name="tryout_switch_ime">當前不是水杉注音？點此切換</string>
+</resources>

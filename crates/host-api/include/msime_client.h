@@ -1381,6 +1381,9 @@ char *msime_client_traditional_to_simplified(const uint8_t *text, size_t length)
  * 附加词表在第一次用到时解析。Free with string_free. */
 char *msime_client_convert_to_traditional(const uint8_t *text, size_t length,
                                           uint32_t variant);
+/* 转换简体界面文案：0 简体、1 台湾、2 香港。非法地区、输入超过 1 MiB、非法
+ * UTF-8 或内嵌 NUL 返回 NULL。调用方使用 msime_client_string_free 释放结果。 */
+char *msime_client_convert_ui_chinese(const uint8_t *text, size_t length, uint32_t variant);
 /* Display-only font aliases. Input: JSON array, at most 33 names / 32 KiB.
  * Returns the standard response with an array value. Free with string_free.
  * Resolution failure retains the corresponding original family name. */

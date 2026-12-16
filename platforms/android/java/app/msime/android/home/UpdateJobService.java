@@ -166,7 +166,8 @@ public final class UpdateJobService extends JobService {
                 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             return;
         }
-        manager.createNotificationChannel(new NotificationChannel(NOTIFICATION_CHANNEL, "应用更新",
+        manager.createNotificationChannel(new NotificationChannel(NOTIFICATION_CHANNEL,
+            app.msime.android.UiText.translate(context, "应用更新"),
             NotificationManager.IMPORTANCE_DEFAULT));
         Intent target = context.getPackageManager().canRequestPackageInstalls()
             ? installIntent(context, apk) : unknownSourcesIntent(context);
@@ -174,8 +175,9 @@ public final class UpdateJobService extends JobService {
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification notification = new Notification.Builder(context, NOTIFICATION_CHANNEL)
             .setSmallIcon(R.drawable.ic_ms_download)
-            .setContentTitle(context.getString(R.string.app_name) + " " + version + " 已下载")
-            .setContentText("点按安装新版本")
+            .setContentTitle(context.getString(R.string.app_name) + " " + version
+                + app.msime.android.UiText.translate(context, " 已下载"))
+            .setContentText(app.msime.android.UiText.translate(context, "点按安装新版本"))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build();
