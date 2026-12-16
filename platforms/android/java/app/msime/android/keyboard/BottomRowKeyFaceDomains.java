@@ -21,11 +21,11 @@ public final class BottomRowKeyFaceDomains {
         return new KeyFaceDomain(texts);
     }
 
-    /** 底行的句号键：中文「。」、英文「.」；手写底行右上角是长按输入的叹号。「。」怎么放由字形表定（{@link KeyGlyphs}），位置的参照由模板的 {@link BaselineAnchor#EM} 给，不进内容域。 */
+    /** 底行的句号键：中文「。」、英文「.」；手写底行右上角是叹号，中文 26 键是长按选项的省略号。「。」的位置由 {@link KeyGlyphs} 与模板的 {@link BaselineAnchor#EM} 定。 */
     public static KeyFaceDomain period() {
         Map<KeyFaceSlot, List<String>> texts = new EnumMap<>(KeyFaceSlot.class);
         texts.put(KeyFaceSlot.MAIN, List.of("。", "."));
-        texts.put(KeyFaceSlot.TOP_RIGHT, List.of("！", "!"));
+        texts.put(KeyFaceSlot.TOP_RIGHT, List.of("！", "!", "⋯"));
         return new KeyFaceDomain(texts);
     }
 

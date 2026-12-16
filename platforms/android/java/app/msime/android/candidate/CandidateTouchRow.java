@@ -40,7 +40,7 @@ final class CandidateTouchRow extends LinearLayout {
             View child = getChildAt(i);
             if (child.getVisibility() != VISIBLE || child.getWidth() <= 0 || child.getHeight() <= 0) continue;
             if (x >= child.getLeft() && x < child.getRight()) {
-                if (candidate(child)) dy = CandidateHitArea.verticalOffset(y, child.getTop(), child.getBottom());
+                if (candidate(child)) dy = CandidateHitArea.edgeOffset(y, child.getTop(), child.getBottom());
                 return;
             }
             if (child.getRight() <= x && (left == null || left.getRight() < child.getRight())) left = child;
@@ -50,7 +50,7 @@ final class CandidateTouchRow extends LinearLayout {
         dx = CandidateHitArea.gapOffset(x, left.getRight(), right.getLeft(), limit);
         if (dx == 0) return;
         View nearest = dx < 0 ? left : right;
-        dy = CandidateHitArea.verticalOffset(y, nearest.getTop(), nearest.getBottom());
+        dy = CandidateHitArea.edgeOffset(y, nearest.getTop(), nearest.getBottom());
     }
 
     private static boolean candidate(View view) {

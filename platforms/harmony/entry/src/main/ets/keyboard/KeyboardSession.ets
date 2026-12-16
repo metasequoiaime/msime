@@ -8,6 +8,7 @@ import { NativeCleanup } from './NativeCleanup';
 import { PauseRerankDiscard } from './PauseRerankDiscard';
 import inputMethodEngine from '@ohos.inputMethodEngine';
 import inputMethod from '@ohos.inputMethod';
+import { systemDateTime } from '@kit.BasicServicesKit';
 import { EditorPatternPolicy, EditorPatterns } from './input/EditorPatternPolicy';
 import fs from '@ohos.file.fs';
 import util from '@ohos.util';
@@ -28,7 +29,8 @@ import {
   KEYBOARD_MAX_CHANGES, KeyboardSyncOutcome, UserWordsMirrorPolicy, UserWordsReply
 } from './UserWordsMirrorPolicy';
 import { TypingStatisticsPolicy } from './TypingStatisticsPolicy';
-import { KeyPressBatch, KeyPressFlush } from './KeyIdPolicy';
+import { KeyIdPolicy, KeyPressBatch, KeyPressFlush } from './KeyIdPolicy';
+import { DoubleSpacePeriod, SpacePeriodReply, SpaceTapChange, SpaceTapContext, SpaceTapEditor } from './input/DoubleSpacePeriod';
 import { typingKeyPressRequest, TypingStatisticsKeysRequest } from './TypingKeyPressRequest';
 import { readTypingStatisticsEnabled, writeKeyPresses, writeTypingStatistics } from './TypingStatisticsWriter';
 import { startKeyVibration } from './KeyVibration';
@@ -996,6 +998,7 @@ interface PreparedPreferences {
   number_row_selection: boolean;
   /** 上屏后联想时候选栏右端的按键样式（`expand_only`、`close_and_expand`、`close_only`）；缺省（不写进文档）是只有展开键。 */
   next_word_prediction_buttons?: string;
+  touch_space_double_tap_period?: boolean;
   navigation: PreparedNavigationPreferences;
   candidate_layout: string;
   candidate_correction_display?: string;
@@ -1094,7 +1097,7 @@ interface PreparedPreferences {
   touch_language_key_side?: string;
   /** 旧九键数字滑动字段，保留以兼容旧文档；宿主不再使用。 */
   touch_nine_key_swipe_digits?: string;
-  /** 九键字母 flick 判定阈值，14–48、步进 2，默认 24。 */
+  /** 九键字母 flick 判定阈值，14–64、步进 2，默认 24。 */
   touch_nine_key_flick_threshold?: number;
   /** 手机工具栏的五个工具和显示方式；等于默认值时 client-core 不写进文档。 */
   harmony_toolbar?: ToolbarToolsDocument;
@@ -1483,6 +1486,8 @@ export class KeyboardSession implements HardwareKeyTarget {
   // 最近一次排入的 flush。收起键盘紧接着失去焦点时，第二次 flush 没有新提交可写，但发布统计文件仍要等第一次写完。
   private typingStatisticsFlushed: Promise<void> = Promise.resolve();
   private editorGeneration: number = 0;
+  private doubleSpacePeriod: DoubleSpacePeriod = new DoubleSpacePeriod();
+  private spaceTapSelectionCollapsed: boolean = true;
   /** 同步编辑器调用重入时，较新的转换持有后续预编辑。 */
   private applyGeneration: number = 0;
   /** 正文可能要等宿主布局才落地；只保留当前请求，回声完成后再写最新预编辑。 */
@@ -2178,6 +2183,19 @@ export class KeyboardSession implements HardwareKeyTarget {
   private themeDarkFor(surfaceTheme: string, appMode: string): boolean {
     return GlobalTheme.surfaceDark(this.fixedAppearance(),
       KeyboardSkin.resolveDark(surfaceTheme, appMode, this.systemDark));
+  }
+
+  /** 系统明暗变化时只重新解析受影响的皮肤，保留当前输入会话和组字。 */
+  updateSystemAppearance(dark: boolean): void {
+    if (this.systemDark === dark) return;
+    this.systemDark = dark;
+    const preferences: PreparedPreferences | undefined = this.preparedPreferences;
+    if (this.handle === 0 || preferences === undefined) return;
+    if (this.appearance.dark === this.themeDarkFor('follow', preferences.theme)
+      && this.appearance.candidateDark === this.themeDarkFor(preferences.candidate_theme, preferences.theme)) return;
+    this.applyAppearance(preferences);
+    this.refreshToolbar();
+    this.onViewPreferencesReloaded?.();
   }
 
   /** 全局主题固定了明暗时为 `light` 或 `dark`：两种明暗的解析结果一致才算，见 `GlobalTheme.fixedAppearance`。 */
@@ -4063,6 +4081,8 @@ export class KeyboardSession implements HardwareKeyTarget {
 
   /** The framework hands over a fresh client on every inputStart. */
   attach(inputClient: inputMethodEngine.InputClient): void {
+    this.doubleSpacePeriod.clear();
+    this.spaceTapSelectionCollapsed = true;
     this.clipboardCaptureVisible = false;
     this.clipboardCapture.stop();
     // 先让视图离开键盘调整：离开时保存，此时会话还对着上一个编辑框。
@@ -4281,6 +4301,7 @@ export class KeyboardSession implements HardwareKeyTarget {
   }
 
   detach(): void {
+    this.doubleSpacePeriod.clear();
     this.clipboardCaptureVisible = false;
     this.clipboardCapture.stop();
     // 宿主随后隐藏面板。先让视图停掉录音，取消发生在旧编辑框还连着的时候，与 Android 在 onFinishInput 里先取消语音再收尾一致。
@@ -4330,6 +4351,7 @@ export class KeyboardSession implements HardwareKeyTarget {
   }
 
   stop(): void {
+    this.doubleSpacePeriod.clear();
     this.preferenceSyncPoller.stop();
     this.cloudClipboardAutoReceive?.stop();
     this.clipboardCaptureVisible = false;
@@ -4524,6 +4546,7 @@ export class KeyboardSession implements HardwareKeyTarget {
       }
       return;
     }
+    this.doubleSpacePeriod.clear();
     this.backspaceFlickUndo = null;
     this.backspaceFlickOneUndo = null;
     this.cancelPhraseCursor();
@@ -4545,6 +4568,8 @@ export class KeyboardSession implements HardwareKeyTarget {
   editorSelectionChanged(collapsed: boolean = true): void {
     // 编辑器先回报 `textChange` 再回报 `selectionChange`（见 `EditEchoLedger`），这里读到的就是紧挨着的那次 `textChange` 是不是键盘自己的回声；下面会把它清掉。
     const ownEcho: boolean = this.phraseCursorOwnEcho;
+    this.spaceTapSelectionCollapsed = collapsed;
+    if (!ownEcho || !collapsed) this.doubleSpacePeriod.clear();
     if (!ownEcho) {
       this.backspaceFlickUndo = null;
       this.backspaceFlickOneUndo = null;
@@ -4580,6 +4605,7 @@ export class KeyboardSession implements HardwareKeyTarget {
 
   /** Insert through the editor while reserving the asynchronous text-change echo it produces. */
   private insertEditorText(text: string): void {
+    this.doubleSpacePeriod.clear();
     if (!this.phraseCursorEditing) this.cancelPhraseCursor();
     const inputClient: inputMethodEngine.InputClient | undefined = this.inputClient;
     if (inputClient === undefined) return;
@@ -4618,6 +4644,7 @@ export class KeyboardSession implements HardwareKeyTarget {
 
   /** 同步改动一次编辑器，并为它的 `textChange` 回声记一笔；调用抛错说明编辑器没有改动，那一笔随即撤回。 */
   private editEditorSync(edit: () => void): void {
+    this.doubleSpacePeriod.clear();
     if (!this.phraseCursorEditing) this.cancelPhraseCursor();
     this.ownEdits.reserve(Date.now());
     this.caretContextEcho.edited(false);
@@ -5378,10 +5405,15 @@ export class KeyboardSession implements HardwareKeyTarget {
    */
   pressSpace(): void {
     if (!this.composes() || this.handle === 0) {
+      this.doubleSpacePeriod.clear();
       this.press(0x20, false);
       return;
     }
-    if (this.commitEnglishBoundary(' ')) {
+    const inputClient: inputMethodEngine.InputClient | undefined = this.inputClient;
+    const doubleSpace: boolean = inputClient !== undefined && this.preparedPreferences?.touch_space_double_tap_period === true &&
+      !this.composing() && this.previewText.length === 0 && this.localMode === 'none' && !this.sessionPrivate;
+    if (!doubleSpace && this.commitEnglishBoundary(' ')) {
+      this.doubleSpacePeriod.clear();
       this.tapFeedback();
       return;
     }
@@ -5390,9 +5422,69 @@ export class KeyboardSession implements HardwareKeyTarget {
     }
     this.clearSmartPunctuationRepeat();
     this.tapFeedback();
+    if (doubleSpace && inputClient !== undefined) {
+      this.dismissPrediction();
+      this.pressDoubleSpace(inputClient);
+      return;
+    }
+    this.doubleSpacePeriod.clear();
     if (this.command(InputCommand.SELECT_HIGHLIGHTED) || this.inputClient === undefined) return;
     this.insertEditorText(' ');
     this.recordTypingStatistics(' ', this.typingSource());
+  }
+
+  private pressDoubleSpace(inputClient: inputMethodEngine.InputClient): void {
+    const generation: number = this.editorGeneration;
+    const editor: SpaceTapEditor = {
+      read: (): SpaceTapContext | null => this.spaceTapContext(inputClient, generation),
+      insert: (text: string): void => {
+        if (this.inputClient !== inputClient || this.editorGeneration !== generation) {
+          throw new Error('space_tap_editor_changed');
+        }
+        this.insertEditorTextSync(text);
+      },
+      insertSpace: (): SpaceTapChange | null => {
+        if (this.inputClient !== inputClient || this.editorGeneration !== generation) return null;
+        let change: SpaceTapChange | null = null;
+        if (this.commitEnglishBoundary(' ', (applied: SpaceTapChange): void => { change = applied; })) {
+          return change;
+        }
+        this.insertEditorTextSync(' ');
+        this.recordTypingStatistics(' ', this.typingSource());
+        return { removed: 0, inserted: ' ' };
+      },
+      deleteSpace: (): void => this.deleteEditorBackwardSync(1),
+      decide: (elapsed: number, preceding: number, english: boolean): string | null => {
+        const reply: SpacePeriodReply =
+          JSON.parse(client.doubleSpacePeriod(elapsed, preceding, english)) as SpacePeriodReply;
+        return reply.ok === true ? reply.value?.replacement ?? null : null;
+      },
+    };
+    try {
+      const output: string | null = this.doubleSpacePeriod.press(
+        editor, systemDateTime.getUptime(systemDateTime.TimeType.STARTUP));
+      if (output !== null && output !== ' ') this.recordTypingStatistics(output, this.typingSource());
+    } catch {
+      this.doubleSpacePeriod.clear();
+      KeyboardLog.error('double-space editor update unavailable');
+    }
+  }
+
+  private spaceTapContext(inputClient: inputMethodEngine.InputClient, generation: number): SpaceTapContext | null {
+    if (!this.spaceTapSelectionCollapsed || this.inputClient !== inputClient ||
+        this.editorGeneration !== generation || !this.editorAttributesKnown) return null;
+    try {
+      const context: number = DoubleSpacePeriod.CONTEXT;
+      return {
+        cursor: inputClient.getTextIndexAtCursorSync(),
+        before: inputClient.getForwardSync(context).slice(-context),
+        after: inputClient.getBackwardSync(context).slice(0, context),
+        editor: generation,
+        english: this.englishMode,
+      };
+    } catch {
+      return null;
+    }
   }
 
   /** `commitThenType` for text the keyboard chose rather than a key's own character: a Zhuyin symbol-layer mark whose ASCII key the Dachen editor would take as a phonetic or tone key. */
@@ -7223,6 +7315,7 @@ export class KeyboardSession implements HardwareKeyTarget {
    * 触屏上的一次按键：记入按键统计（`recordKey`），开着按键音时按键类播放声音包里的样本。视图里每个软键每次按下调一次，按住删除连删也只算一次。2in1 的实体键在 `hardwareKeySound` 里另外出声。
    */
   softKeyPress(id: string | null): void {
+    if (id !== KeyIdPolicy.SPACE) this.doubleSpacePeriod.clear();
     this.recordKey(id);
     if (!KeyboardFormFactor.isDesktop() && this.feedbackCurrent.sound) {
       this.soundPlayer.key(KeySoundPolicy.touchKeyClass(id, this.soundsSilencedByEditor()));
@@ -8540,7 +8633,7 @@ export class KeyboardSession implements HardwareKeyTarget {
   }
 
   /** 边界键必须以编辑器当前词为准，不能拿旧候选删除光标旁边的其他文字。 */
-  private commitEnglishBoundary(boundary: string): boolean {
+  private commitEnglishBoundary(boundary: string, completed?: (change: SpaceTapChange) => void): boolean {
     if (!this.englishCorrectionEnabled() || boundary.length !== 1
         || ' ,.!?:;'.indexOf(boundary) < 0 || this.inputClient === undefined) return false;
     if (boundary !== ' ' && this.punctuationLockedChinese()) return false;
@@ -8567,6 +8660,7 @@ export class KeyboardSession implements HardwareKeyTarget {
       const output: string = (replacement === null ? '' : replacement.insert) + suffix;
       this.insertEditorTextSync(output);
       this.recordTypingStatistics(suffix, this.typingSource());
+      completed?.({ removed: replacement?.deleteCount ?? 0, inserted: output });
     } catch (error) {
       // 编辑器可能已断开；不再次输入同一边界，避免部分写入后重复。
     }
@@ -8968,6 +9062,7 @@ export class KeyboardSession implements HardwareKeyTarget {
 
   /** 键盘收起（系统的 keyboardHide，例如返回手势）：停掉键盘内的语音识别，把攒着的打字统计写盘，停下词库的空闲检查，关掉缓存的释义词库。编辑框可能仍有焦点，所以不等 inputStop。 */
   keyboardHidden(): void {
+    this.doubleSpacePeriod.clear();
     this.clipboardCaptureVisible = false;
     this.clipboardCapture.stop();
     if (this.onPanelHidden !== undefined) {

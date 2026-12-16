@@ -27,7 +27,8 @@ public final class ToolbarOrderPolicy {
         SELECT_ALL("select_all", TextEditPanelModel.Action.SELECT_ALL, AndroidLocalSettings.TOOLBAR_SELECT_ALL),
         CUT("cut", TextEditPanelModel.Action.CUT, AndroidLocalSettings.TOOLBAR_CUT),
         COPY("copy", TextEditPanelModel.Action.COPY, AndroidLocalSettings.TOOLBAR_COPY),
-        PASTE("paste", TextEditPanelModel.Action.PASTE, AndroidLocalSettings.TOOLBAR_PASTE);
+        PASTE("paste", TextEditPanelModel.Action.PASTE, AndroidLocalSettings.TOOLBAR_PASTE),
+        LOCAL_INPUT("local_input", "本地输入", AndroidLocalSettings.TOOLBAR_LOCAL_INPUT);
 
         public final String id;
         public final String label;

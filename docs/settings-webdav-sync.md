@@ -1,6 +1,6 @@
 # 设置与主题的 WebDAV 同步
 
-对应 #10787。当前实现覆盖共享 Rust 文档边界、加密事件、独立设备批准、WebDAV 日志读写、持久化调度和宿主 C/JSON 入口。鸿蒙、iOS 和 macOS 原生设置提供连接配置、设备管理与手动同步。鸿蒙和 iOS 设置应用在前台自动同步。共享后台线程接入 macOS IMK、Linux IBus/Fcitx5 和 Windows 正式 Server；Windows 和 Linux 仍缺原生连接配置页，Android 的自动触发待接入。完整范围见[设计](../.agents/notes/proposed/feature/2026-11-04-webdav-settings-theme-sync.md)，已实现的选择见[核心笔记](../.agents/notes/implemented/feature/2026-11-04-webdav-settings-sync-boundary.md)。
+对应 #10787。当前实现覆盖共享 Rust 文档边界、加密事件、独立设备批准、WebDAV 日志读写、持久化调度和宿主 C/JSON 入口。鸿蒙、iOS、macOS、Windows 和 Android 原生设置提供连接配置、设备管理与手动同步。鸿蒙和 iOS 设置应用在前台自动同步。共享后台线程接入 macOS IMK、Linux IBus/Fcitx5、Windows 正式 Server 和 Android 键盘进程。Linux 仍缺原生连接配置页，Android 的自动触发待接入。完整范围见[设计](../.agents/notes/proposed/feature/2026-11-04-webdav-settings-theme-sync.md)，已实现的选择见[核心笔记](../.agents/notes/implemented/feature/2026-11-04-webdav-settings-sync-boundary.md)。
 
 ## 数据边界
 
@@ -58,7 +58,7 @@ C 入口 `msime_client_settings_sync` 接受最多 64 KiB 的 UTF-8 JSON，返�
 }
 ```
 
-请求可以显式提供尚未保存的连接，也可以省略 `config`，由共享层读取本机 `settings_sync_webdav`；没有配置时返回 `settings_sync_not_configured`。该段与词库、云剪贴板的连接分别保存，应用密码进入本机凭据清单，诊断脱敏、设置导出、导入和 WebDAV 文档都不会迁移它。连接与其他网盘配置一样保存在应用私有偏好中，宿主不把它当作系统钥匙串。恢复默认保留已有连接，明确停止同步时清空三项。目录固定派生为 `preferences_directory/settings-sync`，包含私有状态、独立密钥串、密钥日志缓存和进程间锁；目录不能进入备份或设置导出。
+请求可以显式提供尚未保存的连接，也可以省略 `config`，由共享层读取本机 `settings_sync_webdav`；没有配置时返回 `settings_sync_not_configured`。该段与词库、云剪贴板的连接分别保存，应用密码进入本机凭据清单，诊断脱敏、设置导出、导入和 WebDAV 文档都不会迁移它。连接与其他网盘配置一样保存在应用私有偏好中，宿主不把它当作系统钥匙串。恢复默认保留已有连接，明确停止同步时清空三项。缺省状态目录是 `preferences_directory/settings-sync`，传入可选的绝对路径 `sync_state_root` 时改用该私有根下的 `settings-sync` 子目录。它包含同步状态、独立密钥串、密钥日志缓存和进程间锁，不能进入备份或设置导出。
 
 - `configuration`：离线返回偏好 `revision`、`configured`、`url`、`username`、`password_saved`，不返回应用密码，不建目录或身份。
 - `configure`：必填 `expected_revision`，用请求的 `config` 原子保存连接；不联网、不登记设备。旧修订返回 `conflict`。三项全空表示停止；非空连接必须三项合规。`keep_password: true` 只在草稿密码为空且地址、账号与已存连接逐字一致时沿用旧密码，不能把旧凭据带到另一个地址。响应与 `configuration` 相同。
@@ -73,9 +73,11 @@ C 入口 `msime_client_settings_sync` 接受最多 64 KiB 的 UTF-8 JSON，返�
 
 `scheduled` 比较白名单投影摘要，本机专属字段变化不重置一分钟防抖；连续编辑最多等十分钟。打开页面距上次拉取至少一分钟，定时拉取间隔三十分钟。请求额度按本安装的滚动三十分钟窗口计算：自动最多 40 次，总计最多 60 次；每次传输之前私有落盘预扣，包含密钥串、目录操作和失败重试。额度用完会返回等待时间，改网盘配置、进程重启和时钟回拨不会清空已用额度。错误退避也持久化，手动操作可重试但不能绕过总额度。上传时的新编辑在下一轮继续发送，不被旧快照标为已经同步。
 
-旧 `run` 和设备管理入口保留原行为；新增原生自动同步使用 `scheduled`。`msime_client_settings_sync_start` 接受 `{preferences_directory}`，只解析路径并创建后台线程，不在调用线程读文件或联网。线程每五秒检查偏好修订；修订变化调用 `local_change`，其余轮次按服务返回的间隔调用 `periodic`。未配置和未配对的安装不联网、不建同步身份或状态目录。重复启动同一目录无动作，切换目录必须等旧轮次退出；停止超时保留线程句柄，后续还能继续等待，防止宿主卸载前误报已结束。
+旧 `run` 和设备管理入口保留原行为；新增原生自动同步使用 `scheduled`。`msime_client_settings_sync_start` 接受 `{preferences_directory, sync_state_root?}`，只解析路径并创建后台线程，不在调用线程读文件或联网。线程每五秒检查偏好修订；修订变化调用 `local_change`，其余轮次按服务返回的间隔调用 `periodic`。未配置和未配对的安装不联网、不建同步身份或状态目录。重复启动同一目录无动作，切换目录必须等旧轮次退出；停止超时保留线程句柄，后续还能继续等待，防止宿主卸载前误报已结束。
 
 Windows 的 `SettingsSyncWorker` 只在正式 Server 完成准备、进入消息循环前启动，从已准备的 HostOptions 取偏好目录，不另传凭据。预览实例不启动；正常退出与异常展开都发送停止信号，每次最多等待两秒，未结束的轮次仍由 Rust 持有，不阻塞输入线程或插件卸载。
+
+Windows 10/11 在「账号与同步 → 网盘 → WebDAV 设置同步」保存连接、登记和批准设备。入口可以在水杉账号未登录时使用。保存连接只在本机执行。更换网盘地址或账号需要重新输入应用密码。登记、刷新或批准设备以及立即同步由用户发起，正式 Server 继续负责后台同步。
 
 鸿蒙设置应用进入前台时以 `opened` 调用；连接已配置且本机已登记时每五秒检查偏好修订，发现变化后以 `local_change` 调用，定时拉取使用 Rust 返回的 `next_check_ms`。自动调用须先取得隐私同意，并和面板的手动操作共用 NAPI 请求队列。离开前台或撤回同意时停止排新轮次；已应用的下载会刷新设置页并把普通偏好重新发布到输入法沙箱。「登记此设备」授权本机生成身份，连接和应用密码留在设置应用的私有偏好中。
 
@@ -83,4 +85,6 @@ iOS 在「我的 → 同步 → WebDAV 设置同步」配置连接、登记和�
 
 macOS 在「更多设置 → 设置同步」配置连接、登记和批准设备。设置窗口只处理明确请求的联网动作，手动同步下载设置后会刷新当前窗口。使用水杉输入法时，IMK 的 Rust 线程负责自动同步。
 
-中断后的显式冲突选择、连接探测、其他原生设置页的连接编辑与批准界面、Android 的自动同步接线及主题库迁移仍待完成。
+Android 在「我的 → WebDAV 设置同步」配置连接、登记和批准设备，也可手动同步。设置应用与键盘进程从同一份运行选项取共享偏好目录，设备身份及同步状态写入 `noBackupFilesDir/settings-sync`。键盘进程启动共享后台线程，已打开的键盘按偏好修订重读下载的设置。设置页打开时只读状态，登记由用户明确触发。
+
+中断后的显式冲突选择、连接探测、其他原生设置页的连接编辑与批准界面及主题库迁移仍待完成。

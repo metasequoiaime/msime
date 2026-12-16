@@ -14,7 +14,7 @@ Issue #12068 反馈 Windows 横排候选把纠错星号和原始拼写附在每�
 
 ## 后果与边界
 
-鸿蒙候选栏、二合一候选窗和展开面板也读取该字段，见 [HarmonyOS 纠错标记](2026-10-29-harmony-shuangpin-correction-mark.md)。鸿蒙原生设置入口、macOS、Linux、Android、iOS 和共享网页候选宿主仍由 #12068 跟踪。
+鸿蒙候选栏、二合一候选窗和展开面板也读取该字段，见 [HarmonyOS 纠错标记](2026-10-29-harmony-shuangpin-correction-mark.md)。macOS 在原生「输入」页提供三档选择。普通候选窗、展开网格、布局测量及悬停提示共用过滤后的展示行，按原始候选的快照身份和文本执行选词。展开网格的布局缓存检查标注档位，以便续排时使用当前设置。鸿蒙原生设置入口、Linux、Android、iOS 和共享网页候选宿主仍由 #12068 跟踪。
 
 ## 验证
 

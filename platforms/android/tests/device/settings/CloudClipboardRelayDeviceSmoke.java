@@ -42,7 +42,7 @@ public final class CloudClipboardRelayDeviceSmoke extends Instrumentation {
     private static final String SMOKE_KEY = "app.msime.android.test.cloud-clipboard-relay-smoke.key";
     private static Object sealer;
 
-    /** 带 `-e dictionary-sync true` 时改跑「我的词条」网盘同步的检查（{@link DictionarySyncDeviceChecks}）：测试包的 instrumentation 已满 100 个，借这一项的入口。 */
+    /** 带 `-e dictionary-sync true` 时检查词库和设置的 WebDAV 同步。测试包的 instrumentation 已满 100 个，复用这一项的入口。 */
     private boolean dictionarySync;
 
     @Override public void onCreate(Bundle arguments) {
@@ -57,11 +57,12 @@ public final class CloudClipboardRelayDeviceSmoke extends Instrumentation {
             int code;
             try {
                 DictionarySyncDeviceChecks.run(getTargetContext());
+                SettingsWebDavDeviceChecks.run(getTargetContext());
                 result.putString("stream",
-                    "MSIME_DEVICE_SMOKE_PASSED: dictionary sync over JNI: not configured, invalid requests, local_change offline, unreachable WebDAV in run and probe, private noBackupFilesDir directory and lock; through DictionaryWebDavSync: status, run, probe, keyboard gate and the shared directory\n");
+                    "MSIME_DEVICE_SMOKE_PASSED: 词库与设置 WebDAV 同步的 JNI、未配置和离线行为、不备份目录与私有权限、设置连接修订校验及清除\n");
                 code = Activity.RESULT_OK;
             } catch (Exception | AssertionError | LinkageError error) {
-                result.putString("stream", "MSIME_DEVICE_SMOKE_FAILED: dictionary sync ("
+                result.putString("stream", "MSIME_DEVICE_SMOKE_FAILED: 词库或设置 WebDAV 同步 ("
                     + error.getClass().getSimpleName() + ": " + error.getMessage() + ")\n");
                 code = Activity.RESULT_CANCELED;
             }

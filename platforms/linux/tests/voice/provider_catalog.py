@@ -35,6 +35,7 @@ EXPECTED = {
         "custom",
         "doubao",
         "everyapi",
+        "gemini",
         "groq",
         "minimax",
         "mistral",
@@ -63,6 +64,7 @@ EXPECTED = {
             "doubao": "",
             "everyapi": "volc.seedasr.sauc.duration",
             "mistral": "voxtral-mini-latest",
+            "gemini": "gemini-4-hydrogen",
             "bailian": "qwen3-asr-flash",
             "zhipu": "glm-asr",
             "minimax": "asr-1.0",
@@ -89,6 +91,7 @@ EXPECTED = {
             "siliconflow": "https://api.siliconflow.cn/v1/audio/transcriptions",
             "everyapi": "https://api.everyapi.ai/v1/audio/transcriptions",
             "mistral": "https://api.mistral.ai/v1/audio/transcriptions",
+            "gemini": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
             "bailian": "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions",
             "doubao": "wss://openspeech.bytedance.com/api/v3/sauc/bigmodel_async",
             "zhipu": "https://open.bigmodel.cn/api/paas/v4/audio/transcriptions",
@@ -118,6 +121,7 @@ EXPECTED = {
         "zhipu": "multipart",
         "minimax": "multipart",
         "custom": "multipart",
+        "gemini": "chat_audio_wav",
         "bailian": "chat_audio"
     }
 }

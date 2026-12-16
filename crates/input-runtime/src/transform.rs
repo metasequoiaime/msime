@@ -443,7 +443,7 @@ mod desktop {
         /// 可见前缀的长度：视图、分页、高亮和选择 ID 只认这一段。
         pub(crate) fn visible_len(&self) -> usize {
             let count = self.cached.candidates.len();
-            count - self.plugins.hidden_rows.min(count)
+            count.saturating_sub(self.plugins.hidden_rows + self.hidden_sentence_readings)
         }
 
         /// 本组字内有没有记下的插件操作。
@@ -1053,7 +1053,7 @@ mod desktop {
     }
 }
 
-/// 移动端和网页引擎：没有候选变换，可见前缀就是整个列表。
+/// 移动端和网页引擎没有脚本变换。
 #[cfg(not(any(
     target_os = "macos",
     target_os = "windows",
@@ -1064,7 +1064,10 @@ mod inert {
 
     impl<E: InputEngine> Runtime<E> {
         pub(crate) fn visible_len(&self) -> usize {
-            self.cached.candidates.len()
+            self.cached
+                .candidates
+                .len()
+                .saturating_sub(self.hidden_sentence_readings)
         }
 
         pub(crate) fn has_candidate_ops(&self) -> bool {
