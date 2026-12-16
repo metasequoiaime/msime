@@ -68,6 +68,8 @@ RUST_ONLY: dict[str, set[str]] = {
         "touch_space_double_tap_period",  # iOS 与鸿蒙原生触屏键盘设置。
         # 18 键反向滑动选项只由 Android 原生键盘设置页提供。
         "touch_eighteen_key_swipe_options",
+        # 全拼九键上滑输入数字只在 Android 原生键盘设置中提供。
+        "android_nine_key_flick_up_digit",
         # 词库 WebDAV 同步（#9880）的核心先合入，各平台的设置界面随之后的平台 PR 接入。
         "dictionary_sync_webdav",
         # 五笔自造词落库位置（#11863）：共享 Rust 与 host-api 先行，AGENTS.md 禁止向 React 新增设置；控件在 Windows、iOS 的原生设置页，以及 macOS 输入菜单「更多设置…」打开的原生设置窗口（shared/settings-ui）的「输入」组里，冻结的 AppKit 回退窗口不加，其余宿主随各自原生设置页接入。

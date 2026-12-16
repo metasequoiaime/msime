@@ -1067,6 +1067,30 @@ fn nine_key_flick_threshold_defaults_round_trip_and_validates() {
 }
 
 #[test]
+fn android_nine_key_flick_up_digit_defaults_to_letter_and_round_trips() {
+    let defaults = Preferences::default();
+    let legacy_document = serde_json::to_value(&defaults).unwrap();
+    assert!(legacy_document
+        .get("android_nine_key_flick_up_digit")
+        .is_none());
+    assert!(
+        !serde_json::from_value::<Preferences>(legacy_document)
+            .unwrap()
+            .android_nine_key_flick_up_digit
+    );
+    let configured = Preferences {
+        android_nine_key_flick_up_digit: true,
+        ..defaults
+    };
+    let stored = serde_json::to_value(&configured).unwrap();
+    assert_eq!(stored["android_nine_key_flick_up_digit"], true);
+    assert_eq!(
+        serde_json::from_value::<Preferences>(stored).unwrap(),
+        configured
+    );
+}
+
+#[test]
 fn android_nine_key_flick_settings_are_opt_in_and_round_trip() {
     let defaults = Preferences::default();
     let stored = serde_json::to_value(&defaults).unwrap();

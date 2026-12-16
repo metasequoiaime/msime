@@ -358,7 +358,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
                 checked -> savePreference(PinyinSymbolLayout.PREFERENCE, checked))
                 .help(UiText.label("A、S、D 改为 ~、！、@，H、J 分别输入左右双引号，Z、X 输入括号。底行的逗号、句号及符号键顺序可在「按键布局」调整"));
         }
-        // 九键字母 flick 只在拼音九键可用；阈值三端共用，数字由长按输入。
+        // 九键字母和数字滑动使用同一个阈值。
         boolean quanpinNineKey = KeyboardScheme.QUANPIN_NINE_KEY.offeredBy(edition);
         if (quanpinNineKey) {
             gestures.toggle(UiText.label("九键精确拼写"), null, preferences.optBoolean("touch_nine_key_precise"),
@@ -369,14 +369,18 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
                 checked -> KeyboardSheets.saveLocal(this, AndroidLocalSettings.NINE_KEY_FLICK_LETTERS,
                     checked, this::reload, this::reload))
                 .help(UiText.label("空闲时按所选方向滑动输入字母。关闭后滑动按点按处理，长按仍可选数字或字母"));
+            boolean flickUpDigit = preferences.optBoolean(NineKeyFlickPolicy.UP_DIGIT_PREFERENCE);
+            gestures.toggle(UiText.label("九键上滑输入数字"), null, flickUpDigit,
+                checked -> savePreference(NineKeyFlickPolicy.UP_DIGIT_PREFERENCE, checked))
+                .help(UiText.label("上滑 1–9 键输入键上标注的数字。关闭时，上滑沿用字母手势设置。"));
             // 与键盘同一套读法（NineKeyFlickPolicy.threshold），设置页显示的就是键盘实际用的阈值。
             int threshold = NineKeyFlickPolicy.threshold(preferences.opt(NineKeyFlickPolicy.PREFERENCE));
             gestures.slider(UiText.label("九键 flick 阈值"), null,
                 NineKeyFlickPolicy.MIN_THRESHOLD_DP, NineKeyFlickPolicy.MAX_THRESHOLD_DP,
                 NineKeyFlickPolicy.THRESHOLD_STEP_DP, threshold,
                 value -> value + " dp", value -> savePreference(NineKeyFlickPolicy.PREFERENCE, value))
-                .help(UiText.label("手指移动超过这个距离才按所选方向输入字母；数字请长按输入"))
-                .setEnabled(flickLetters);
+                .help(UiText.label("手指移动超过这个距离才按所选方向输入字母或数字"))
+                .setEnabled(flickLetters || flickUpDigit);
             gestures.toggle(UiText.label("九键滑动拼音"), null,
                 preferences.optBoolean(NineKeyFlickPolicy.PINYIN_PREFERENCE),
                 enabled -> savePreference(NineKeyFlickPolicy.PINYIN_PREFERENCE, enabled))
