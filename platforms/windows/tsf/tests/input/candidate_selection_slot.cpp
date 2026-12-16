@@ -1,5 +1,6 @@
 #include "../../../common/SecondThirdCandidatePolicy.h"
 #include "../../CandidateNumberDispatch.h"
+#include "../../UiLessCandidateSelection.h"
 #include <cstddef>
 #include <optional>
 #include <stdexcept>
@@ -34,6 +35,49 @@ int main() {
   require(candidate_selection_slot(FanyImeProtocol::ShiftSelectSecondCandidate, 0) == 1 &&
               candidate_selection_slot(FanyImeProtocol::ShiftSelectThirdCandidate, 0) == 2,
           "The TIP candidate receiver did not decode the reserved selection requests");
+  // 取键时保留应用正在画的页。Server 晚到一张新页后，原键不得重新解释。
+  using msime::tsf::CaptureUiLessDigit;
+  using msime::tsf::UiLessCandidateSelection;
+  std::uint64_t published_page = 52;
+  unsigned capture_count = 0;
+  const auto server_capture = [&](std::size_t slot) -> std::optional<UiLessCandidateSelection> {
+    ++capture_count;
+    if (slot >= 3) return std::nullopt;
+    return FanyImeUiLessSelection::Request{published_page, static_cast<std::uint32_t>(slot), 14};
+  };
+  const auto queued = CaptureUiLessDigit(true, true, '3', 14, 8, server_capture);
+  published_page = 53;
+  require(queued && queued->current(14, 8) && capture_count == 1,
+          "自绘候选数字键没有在排队前捕获身份");
+  const auto &request = std::get<FanyImeUiLessSelection::Request>(*queued->candidate);
+  const auto packet = FanyImeUiLessSelection::Encode(request);
+  const auto decoded = FanyImeUiLessSelection::Decode(packet);
+  require(decoded && decoded->page == 52 && decoded->row == 2 && decoded->focus == 14,
+          "自绘候选按 3 没有向 Server 递交原始发布页的第三项");
+  require(!queued->current(15, 8) && !queued->current(14, 9),
+          "原始数字键能跨焦点或组字提交");
+  require(!CaptureUiLessDigit(false, true, '3', 14, 8, server_capture) &&
+              !CaptureUiLessDigit(true, false, '3', 14, 8, server_capture) &&
+              !CaptureUiLessDigit(true, true, 0xBA, 14, 8, server_capture) && capture_count == 1,
+          "普通候选、旧协议或二三候选快捷键改变了原有选词路径");
+  const auto missing = CaptureUiLessDigit(true, true, '9', 14, 8, server_capture);
+  require(missing && !missing->current(14, 8),
+          "超出自绘候选页时应保留已消费决定，避免用裸按键选新页");
+  const auto local = CaptureUiLessDigit(true, true, 0x62, 14, 8,
+      [](std::size_t slot) -> std::optional<UiLessCandidateSelection> {
+        msime::tsf::EngineCandidateIdentity candidate;
+        candidate.session = 4;
+        candidate.generation = 7;
+        candidate.index = static_cast<std::uint32_t>(9 + slot);
+        candidate.text = "第二项";
+        candidate.source = 2;
+        return candidate;
+      });
+  require(local && local->current(14, 8), "小键盘数字没有保留自绘本地候选");
+  const auto &local_candidate = std::get<msime::tsf::EngineCandidateIdentity>(*local->candidate);
+  require(local_candidate.session == 4 && local_candidate.generation == 7 &&
+              local_candidate.index == 10 && local_candidate.text == "第二项" && local_candidate.source == 2,
+          "自绘本地候选没有保留引擎给出的原文、来源和跨页下标");
   // 第九个槽位不存在时仍读取回复，并将明确的无动作回执算作成功。
   unsigned reads = 0, edits = 0;
   const auto dispatch = [&](int slot, bool engine_page, bool reply_expected, bool selectable, unsigned reply) {

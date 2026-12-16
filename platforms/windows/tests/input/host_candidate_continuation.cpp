@@ -1,4 +1,4 @@
-// TIP 续接 Server 的部分选词（ContinueHostCandidate）：候选不在本会话的当前页上时（Server 卷轴展开网格里的候选），到本会话这一代的完整候选列表里按文字找唯一的一个，按全局下标选；页上有的照旧按页上的选。只模拟宿主边界，数据是合成的。
+// TIP 续接 Server 的部分选词（ContinueHostCandidate）：候选不在本会话的当前页上时（Server 卷轴展开网格里的候选），到本会话这一代的完整候选列表里按原文和来源找唯一的一个，按全局下标选；页上有的照旧按页上的选。只模拟宿主边界，数据是合成的。
 #include "../../tsf/HostCandidateContinuation.h"
 #include <cstdio>
 #include <cstdlib>
@@ -53,7 +53,7 @@ struct Host {
 int main() {
   const auto before = view("ht", 40, {"https://", "http://"});
   const auto after = view("https://", 42, {});
-  const auto payload = candidate_continuation_request(before, "https://www.", after);
+  const auto payload = candidate_continuation_request(before, {"https://www.", 0}, after);
   Host baseline;
   baseline.current = before;
   baseline.selected = {{"ok", true}, {"value", {{"handled", true}, {"commit", nullptr}, {"view", after}}}};
@@ -69,7 +69,7 @@ int main() {
     // 页上有的候选照旧按页上的选，不去取完整列表。
     auto host = baseline;
     host.all_ok = false;
-    const auto on_page = candidate_continuation_request(before, "http://", after);
+    const auto on_page = candidate_continuation_request(before, {"http://", 0}, after);
     require(msime::tsf::ContinueHostCandidate(host, on_page) && host.page_generation == 40 &&
                 host.page_index == 1 && host.any_index == 999,
             "page candidate keeps page selection");
@@ -80,6 +80,24 @@ int main() {
     host.all["candidates"].back()["id"]["index"] = 4;
     require(!msime::tsf::ContinueHostCandidate(host, payload) && host.any_index == 999,
             "ambiguous full-list candidate rejected");
+  }
+  {
+    auto host = baseline;
+    host.all["candidates"].push_back(host.all["candidates"][3]);
+    host.all["candidates"].back()["id"]["index"] = 4;
+    host.all["candidates"].back()["source"] = 2;
+    require(msime::tsf::ContinueHostCandidate(host, payload) && host.any_index == 3,
+            "same text from another source does not prevent continuation");
+  }
+  {
+    auto host = baseline;
+    host.all["candidates"][3]["source"] = 2;
+    require(!msime::tsf::ContinueHostCandidate(host, payload) && host.any_index == 999,
+            "same text from a wrong source is not selected");
+    auto legacy = nlohmann::json::parse(payload);
+    legacy.erase("source");
+    require(msime::tsf::ContinueHostCandidate(host, legacy.dump()) && host.any_index == 3,
+            "legacy payload uses unique text");
   }
   {
     auto host = baseline;

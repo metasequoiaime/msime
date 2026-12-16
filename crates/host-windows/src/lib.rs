@@ -44,7 +44,7 @@ fn edition_named(base: &str) -> Option<Vec<u16>> {
 }
 
 mod voice_output;
-pub use voice_output::{focus_external, paste_text, paste_voice_text};
+pub use voice_output::{focus_external, paste_foreground_text, paste_text, paste_voice_text};
 
 /// The window that owned the caret before a panel appeared. Panels never take
 /// focus, so a click still has to reach this window rather than the panel.

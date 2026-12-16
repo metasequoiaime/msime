@@ -242,7 +242,13 @@ char *msime_client_select_edge(uint64_t, uint64_t, size_t index, uint8_t) {
 }
 // 卷轴展开取完整列表、按全局下标选择；这里的生命周期顺序不走展开，给空列表和未处理即可。
 char *msime_client_all_candidates(uint64_t) { return answer(nullptr); }
-char *msime_client_select_any_candidate(uint64_t, uint64_t, size_t index) {
+char *msime_client_select_checked(uint64_t session, uint64_t generation, size_t index,
+                                  const uint8_t *text, size_t length, uint8_t source) {
+  REQUIRE(std::string_view(reinterpret_cast<const char *>(text), length) == "啊" && source == fake_source);
+  return msime_client_select(session, generation, index);
+}
+char *msime_client_select_any_candidate_checked(uint64_t, uint64_t, size_t index,
+                                                const uint8_t *, size_t, uint8_t) {
   record("select_any", index);
   return transition(nullptr);
 }
@@ -495,7 +501,7 @@ int main() {
       fake_source = 8;
       fake_partial_left = "x";
       (void)effects.take();
-      const auto whole = focused.select_candidate(lease, fake_session, fake_generation, 0, 0);
+      const auto whole = focused.select_candidate(lease, fake_session, fake_generation, 0, 0, {"啊", fake_source});
       REQUIRE(whole.has_value() && whole->committed_text == std::optional<std::string>("啊"));
       EXPECT_TRACE({"key:" + std::to_string(MSIME_KEY_POINTER), "set_lifecycle:" + std::to_string(lifecycle_flags(false, false)),
                     "select:0", "set_lifecycle:" + std::to_string(lifecycle_flags()),
@@ -510,7 +516,7 @@ int main() {
       REQUIRE(focused.configured_key(lease, key('D', u'd', request), TsfPreeditStyle::Pinyin, {}).has_value());
       REQUIRE(focused.confirm(lease, request++));
       calls.clear();
-      REQUIRE(focused.select_candidate(lease, fake_session, fake_generation, 0, 0).has_value());
+      REQUIRE(focused.select_candidate(lease, fake_session, fake_generation, 0, 0, {"啊", fake_source}).has_value());
       EXPECT_TRACE({"key:" + std::to_string(MSIME_KEY_POINTER), "select:0"});
 
       // 失去焦点：先交还音乐所有权，再让会话失焦。

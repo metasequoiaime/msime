@@ -24,7 +24,8 @@ public:
     std::optional<std::wstring> copy;
     std::wstring confirmation;
   };
-  int create(const std::function<HWND(const wchar_t*, const wchar_t*, DWORD, int, int, int)>& row) {
+  int create(const std::function<HWND(const wchar_t*, const wchar_t*, DWORD, int, int, int)>& row,
+             bool history_first = false) {
     int top = 0;
     const auto add = [&](int id, const wchar_t* type, const wchar_t* title, DWORD style, int height = 28) {
       const auto control = row(type, title, style, id, top, height);
@@ -32,44 +33,54 @@ public:
       top += (std::wstring_view(type) == WC_COMBOBOXW ? 28 : height) + 12;
       return control;
     };
-    add(-1, L"STATIC", L"云剪贴板在设备上加密。服务器可见条目数量、时间、置顶状态和设备名称；新增设备需要核对并批准。", SS_LEFT, 62);
-    add(cloud_clipboard_source, L"STATIC", L"", SS_LEFT, 44);
-    add(-1, L"STATIC", L"自建中继地址（留空并清除令牌后使用水杉账号）", SS_LEFT, 44);
-    add(cloud_clipboard_relay_url, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL);
-    add(-1, L"STATIC", L"中继令牌（留空沿用已保存令牌）", SS_LEFT, 42);
-    add(cloud_clipboard_relay_token, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL | ES_PASSWORD);
-    SendMessageW(get(cloud_clipboard_relay_url), EM_SETLIMITTEXT, 4096, 0);
-    SendMessageW(get(cloud_clipboard_relay_token), EM_SETLIMITTEXT, 4096, 0);
-    add(cloud_clipboard_relay_save, L"BUTTON", L"保存中继配置", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(cloud_clipboard_relay_clear, L"BUTTON", L"清除中继配置…", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    // 不用中继也可以把云剪贴板放在自己的 WebDAV 网盘上；保存它会清掉中继配置，反过来也一样。
-    add(-1, L"STATIC", (L"WebDAV 网盘服务器地址（例如 " + std::wstring(webdav_url_placeholder) + L"）").c_str(), SS_LEFT, 44);
-    add(cloud_clipboard_webdav_url, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL);
-    add(-1, L"STATIC", L"网盘账号（坚果云是登录邮箱）", SS_LEFT);
-    add(cloud_clipboard_webdav_username, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL);
-    add(-1, L"STATIC", L"应用密码（不是登录密码；留空沿用已保存的应用密码）", SS_LEFT, 42);
-    add(cloud_clipboard_webdav_password, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL | ES_PASSWORD);
-    SendMessageW(get(cloud_clipboard_webdav_url), EM_SETLIMITTEXT, 4096, 0);
-    SendMessageW(get(cloud_clipboard_webdav_username), EM_SETLIMITTEXT, 1024, 0);
-    SendMessageW(get(cloud_clipboard_webdav_password), EM_SETLIMITTEXT, 1024, 0);
-    add(-1, L"STATIC", std::wstring(webdav_explanation).c_str(), SS_LEFT, 100);
-    add(cloud_clipboard_webdav_test, L"BUTTON", L"测试连接", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(cloud_clipboard_webdav_save, L"BUTTON", L"测试并保存 WebDAV 配置", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(cloud_clipboard_webdav_clear, L"BUTTON", L"清除 WebDAV 配置…", WS_TABSTOP | BS_PUSHBUTTON, 32);
+    add(-1, L"STATIC", L"云剪贴板在设备上加密。服务器可见条目数量、时间、置顶状态和设备名称；新增设备需要核对并批准。", SS_LEFT, history_first ? 44 : 62);
+    add(cloud_clipboard_source, L"STATIC", L"", SS_LEFT, history_first ? 28 : 44);
+    const auto connection_fields = [&] {
+      add(-1, L"STATIC", L"自建中继地址（留空并清除令牌后使用水杉账号）", SS_LEFT, 44);
+      add(cloud_clipboard_relay_url, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL);
+      add(-1, L"STATIC", L"中继令牌（留空沿用已保存令牌）", SS_LEFT, 42);
+      add(cloud_clipboard_relay_token, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL | ES_PASSWORD);
+      SendMessageW(get(cloud_clipboard_relay_url), EM_SETLIMITTEXT, 4096, 0);
+      SendMessageW(get(cloud_clipboard_relay_token), EM_SETLIMITTEXT, 4096, 0);
+      add(cloud_clipboard_relay_save, L"BUTTON", L"保存中继配置", WS_TABSTOP | BS_PUSHBUTTON, 32);
+      add(cloud_clipboard_relay_clear, L"BUTTON", L"清除中继配置…", WS_TABSTOP | BS_PUSHBUTTON, 32);
+      // 不用中继也可以把云剪贴板放在自己的 WebDAV 网盘上；保存它会清掉中继配置，反过来也一样。
+      add(-1, L"STATIC", (L"WebDAV 网盘服务器地址（例如 " + std::wstring(webdav_url_placeholder) + L"）").c_str(), SS_LEFT, 44);
+      add(cloud_clipboard_webdav_url, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL);
+      add(-1, L"STATIC", L"网盘账号（坚果云是登录邮箱）", SS_LEFT);
+      add(cloud_clipboard_webdav_username, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL);
+      add(-1, L"STATIC", L"应用密码（不是登录密码；留空沿用已保存的应用密码）", SS_LEFT, 42);
+      add(cloud_clipboard_webdav_password, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL | ES_PASSWORD);
+      SendMessageW(get(cloud_clipboard_webdav_url), EM_SETLIMITTEXT, 4096, 0);
+      SendMessageW(get(cloud_clipboard_webdav_username), EM_SETLIMITTEXT, 1024, 0);
+      SendMessageW(get(cloud_clipboard_webdav_password), EM_SETLIMITTEXT, 1024, 0);
+      add(-1, L"STATIC", std::wstring(webdav_explanation).c_str(), SS_LEFT, 100);
+      add(cloud_clipboard_webdav_test, L"BUTTON", L"测试连接", WS_TABSTOP | BS_PUSHBUTTON, 32);
+      add(cloud_clipboard_webdav_save, L"BUTTON", L"测试并保存 WebDAV 配置", WS_TABSTOP | BS_PUSHBUTTON, 32);
+      add(cloud_clipboard_webdav_clear, L"BUTTON", L"清除 WebDAV 配置…", WS_TABSTOP | BS_PUSHBUTTON, 32);
+    };
+    if (!history_first) connection_fields();
     add(cloud_clipboard_refresh, L"BUTTON", L"刷新云剪贴板与设备", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(cloud_clipboard_status, L"STATIC", L"点击刷新读取云端状态。", SS_LEFT, 106);
+    add(cloud_clipboard_status, L"STATIC", L"点击刷新读取云端状态。", SS_LEFT, history_first ? 84 : 106);
     add(cloud_clipboard_enabled, L"BUTTON", L"开启云剪贴板", WS_TABSTOP | BS_AUTOCHECKBOX | BS_NOTIFY);
-    add(-1, L"STATIC", L"未置顶条目的保留期", SS_LEFT);
-    add(cloud_clipboard_retention, WC_COMBOBOXW, L"保留期", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, 180);
-    for (const auto* label : {L"不自动过期", L"1 天", L"7 天", L"30 天"})
-      SendMessageW(get(cloud_clipboard_retention), CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+    const auto retention_field = [&] {
+      add(-1, L"STATIC", L"未置顶条目的保留期", SS_LEFT);
+      add(cloud_clipboard_retention, WC_COMBOBOXW, L"保留期", WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, 180);
+      for (const auto* label : {L"不自动过期", L"1 天", L"7 天", L"30 天"})
+        SendMessageW(get(cloud_clipboard_retention), CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(label));
+    };
+    if (!history_first) retention_field();
     add(cloud_clipboard_search, L"EDIT", L"", WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL);
     SendMessageW(get(cloud_clipboard_search), EM_SETLIMITTEXT, 1024, 0);
     add(cloud_clipboard_find, L"BUTTON", L"搜索已解密内容", WS_TABSTOP | BS_PUSHBUTTON, 32);
-    add(cloud_clipboard_items, L"LISTBOX", L"", WS_TABSTOP | WS_BORDER | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, 200);
+    add(cloud_clipboard_items, L"LISTBOX", L"", WS_TABSTOP | WS_BORDER | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT, history_first ? 144 : 200);
+    const auto copy_button = [&] {
+      add(cloud_clipboard_copy, L"BUTTON", L"复制所选内容", WS_TABSTOP | BS_PUSHBUTTON, 32);
+    };
+    if (history_first) copy_button();
     add(cloud_clipboard_metadata, L"STATIC", L"", SS_LEFT, 52);
     add(cloud_clipboard_detail, L"EDIT", L"", WS_TABSTOP | WS_BORDER | WS_VSCROLL | ES_MULTILINE | ES_READONLY, 150);
-    add(cloud_clipboard_copy, L"BUTTON", L"复制所选内容", WS_TABSTOP | BS_PUSHBUTTON, 32);
+    if (!history_first) copy_button();
     add(cloud_clipboard_pin, L"BUTTON", L"置顶 / 取消置顶", WS_TABSTOP | BS_PUSHBUTTON, 32);
     add(cloud_clipboard_delete, L"BUTTON", L"删除所选内容…", WS_TABSTOP | BS_PUSHBUTTON, 32);
     add(cloud_clipboard_clear, L"BUTTON", L"清空云端内容…", WS_TABSTOP | BS_PUSHBUTTON, 32);
@@ -85,6 +96,10 @@ public:
     add(cloud_clipboard_remove, L"BUTTON", L"移除此设备并更换密钥…", WS_TABSTOP | BS_PUSHBUTTON, 32);
     add(cloud_clipboard_reset, L"BUTTON", L"重置云剪贴板…", WS_TABSTOP | BS_PUSHBUTTON, 32);
     add(cloud_clipboard_notice, L"STATIC", L"", SS_LEFT, 98);
+    if (history_first) {
+      retention_field();
+      connection_fields();
+    }
     return top;
   }
 

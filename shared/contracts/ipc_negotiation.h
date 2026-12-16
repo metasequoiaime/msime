@@ -45,6 +45,8 @@ constexpr std::uint32_t CloudClipboardShortcut = 1u << 15;
 constexpr std::uint32_t ShiftCandidateSelection = 1u << 16;
 constexpr std::uint32_t ShiftSelectSecondCandidate = 0x0Eu;
 constexpr std::uint32_t ShiftSelectThirdCandidate = 0x0Fu;
+// 可选：Server 自绘页的最后一段使用发布页号，TIP 用它确认精确快照。
+constexpr std::uint32_t CheckedUiLessSelection = 1u << 17;
 constexpr std::uint32_t Capabilities = RequestIds | FocusEpochs | FramedVoice;
 constexpr std::uint32_t RequiredCapabilities = RequestIds | FocusEpochs;
 

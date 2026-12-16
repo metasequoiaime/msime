@@ -28,7 +28,7 @@ if ($arm64Entries.Count -ne 1 -or ([regex]::Matches($arm64Entries[0].Groups[1].V
     ([regex]::Matches($script.Replace($arm64Entries[0].Value, ''), 'tsf_dll\\arm64\\')).Count -ne 0) {
     throw 'Arm64X install entries must be compiled only when tsf_dll\arm64 was staged'
 }
-$initialize = Get-Block 'function InitializeSetup: Boolean;' 'WebView2Version := ReadWebView2Version;'
+$initialize = Get-Block 'function InitializeSetup: Boolean;' 'function ResolvePreviousDataDir: String;'
 if (-not [regex]::IsMatch($initialize, '(?s)#ifndef HasArm64Tip.*?if IsArm64 then.*?Result := False;\s*exit;.*?#endif')) {
     throw 'A package without the Arm64X TIP does not refuse Windows on Arm'
 }
@@ -39,15 +39,15 @@ if (-not [regex]::IsMatch($script, '#ifdef FastCompression\s*Compression=lzma2/f
 }
 
 # ---- processes stopped before files are replaced or removed ----
-# 两种构建的安装器与 Server 必须选择相同的设置和面板入口；分别核对编译分支。现代分支另有 MSIME_WINDOWS_PANEL_HOST=native 时的原生面板宿主，它和缺省的 MSIME.exe 都随包安装；Win7 分支只有自己的原生面板。
+# 核对各构建返回的可执行文件名与安装器入口。路由选择由 shell_surfaces.cpp 测试。
 $shell = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../../src/system/ShellSurfaces.h') -Raw -Encoding UTF8
 $branches = [regex]::Match($shell, '(?s)#if defined\(MSIME_WINDOWS7_CLIENT\) && MSIME_WINDOWS7_CLIENT\s*(.*?)#else\s*(.*?)#endif')
 if (-not $branches.Success) { throw 'Missing explicit Win7/modern shell branches' }
-foreach ($variant in @(@(1, 'msime-client-settings-win7.exe', 'msime-client-panels-win7.exe', ''), @(2, 'msime-client-settings.exe', 'MSIME.exe', 'msime-client-panels.exe'))) {
+foreach ($variant in @(@(1, 'msime-client-settings-win7.exe', 'msime-client-panels-win7.exe'), @(2, 'msime-client-settings.exe', 'msime-client-panels.exe'))) {
     $body = $branches.Groups[$variant[0]].Value
-    $names = [regex]::Match($body, 'if \(request\.panel\.empty\(\)\)\s*return\s*\{L"([^"]+)"\};\s*(?:if \(panel_host == PanelHost::Native\)\s*return\s*\{L"([^"]+)"\};\s*)?return\s*\{L"([^"]+)"\};')
-    if (-not $names.Success -or $names.Groups[1].Value -cne $variant[1] -or $names.Groups[3].Value -cne $variant[2] -or
-        $names.Groups[2].Value -cne $variant[3] -or
+    $names = @([regex]::Matches($body, 'return\s*\{L"([^"]+)"\};') | ForEach-Object { $_.Groups[1].Value })
+    $expected = @($variant[1], $variant[2])
+    if (($names -join ',') -cne ($expected -join ',') -or
         -not $script.Contains(('#define MySettingsExeName "' + $variant[1] + '"'))) {
         throw "Installer/Server entry mismatch: $($variant[1])"
     }

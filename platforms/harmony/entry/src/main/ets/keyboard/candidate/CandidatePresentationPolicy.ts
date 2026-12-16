@@ -9,6 +9,12 @@ export interface IdentifiedCandidate {
   id: CandidateIdentity;
 }
 
+/** 画出这一行时从引擎取得的身份、原始词面和来源。 */
+export interface CandidateSelection extends IdentifiedCandidate {
+  readonly text: string;
+  readonly source: number;
+}
+
 /** Small, host-neutral pieces of the Windows candidate presentation contract. */
 export class CandidatePresentationPolicy {
   /** Engine `CandidateSource::CloudPending`，只供宿主内部等待云候选，不能作为候选显示。 */
@@ -44,7 +50,10 @@ export class CandidatePresentationPolicy {
   static identityAt(candidates: IdentifiedCandidate[], visibleIndices: number[], slot: number,
     session: number): CandidateIdentity | null {
     if (!Number.isSafeInteger(slot) || slot < 0 || slot >= visibleIndices.length) return null;
-    const candidate: IdentifiedCandidate | undefined = candidates[visibleIndices[slot]];
+    return CandidatePresentationPolicy.identityFor(candidates[visibleIndices[slot]], session);
+  }
+
+  static identityFor(candidate: IdentifiedCandidate | undefined, session: number): CandidateIdentity | null {
     const id: CandidateIdentity | undefined = candidate?.id;
     if (id === undefined || id === null || id.session !== session
       || !Number.isSafeInteger(id.generation) || id.generation < 0

@@ -8186,10 +8186,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         showsHeader: false, palette: candidatePalette, canvas: candidateCanvasSkin,
         display: { $0 },
         onLongPress: { [weak self] index in self?.showPanelGlossCard(at: index) },
-        onSelect: { [weak self] index in
-          guard let self, let snapshot = candidatePanelSnapshot, snapshot.entries.indices.contains(index) else { return }
-          selectPanelCandidate(generation: snapshot.generation, globalIndex: snapshot.entries[index].index)
-        },
+        onSelect: panelSelection(in: snapshot),
         onClose: { [weak self] in self?.closeKeyboardPicker() },
         style: panelStyle,
         onHandwriting: { [weak self] in
@@ -8226,13 +8223,21 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
   }
 
+  private func panelSelection(in snapshot: CandidatePanelSnapshot) -> (Int) -> Void {
+    { [weak self] index in
+      guard snapshot.entries.indices.contains(index) else { return }
+      self?.selectPanelCandidate(generation: snapshot.generation, entry: snapshot.entries[index])
+    }
+  }
+
   /// 面板里点中一个候选。只选掉前面一段、组字还在时面板留着，换上剩下组字的全部候选，用户接着在面板里往下选（#9193，规则在 `CandidatePanelSelectionPolicy`）；整句上屏、组字清空或引擎拒绝了这次选择就收起，组字还在的话照旧清掉九键筛选。九键面板开着笔画筛选时顺带清掉笔画：它比的是刚被选掉的那个字。
   ///
   /// 先选再决定收不收：先收起面板再清筛选会换一代候选，这次选择就成了过期的。画这次快照时 `candidatePanelFollowsSelection` 让普通网格也按新的一代原地重建，不在换代时先收起。
-  private func selectPanelCandidate(generation: UInt64, globalIndex: UInt64) {
+  private func selectPanelCandidate(generation: UInt64, entry: CandidatePanelSnapshot.Entry) {
     playInputClick()
     let nineKeyPanel = nineKeyPanelColumns != nil
-    let snapshot = session.selectAnyCandidate(generation: generation, globalIndex: globalIndex)
+    let snapshot = session.selectDisplayedCandidate(
+      generation: generation, globalIndex: entry.index, text: entry.text, source: entry.source, allowsOffPage: true)
     candidatePanelFollowsSelection = true
     render(snapshot)
     candidatePanelFollowsSelection = false
@@ -10039,9 +10044,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     if inputScheme.isJapanese && hasComposition {
       let index = japaneseConversionIndex
       japaneseConversionIndex = nil
-      render(index.flatMap { visibleCandidateEngineIndices.indices.contains($0) ?
-        session.selectCandidate(at: UInt(visibleCandidateEngineIndices[$0])) : nil }
-        ?? session.commitReading())
+      if let index {
+        selectDisplayedStripCandidate(at: index)
+      } else {
+        render(session.commitReading())
+      }
       return
     }
     if let index = spaceSelectedCandidateIndex {
@@ -10931,7 +10938,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         panel.reload(candidates: candidatePanelTexts(snapshot), annotations: candidatePanelAnnotations(snapshot),
                      markers: candidatePanelMarkers(snapshot), aiPlaceholders: candidatePanelAIPlaceholders(snapshot),
                      confidentCorrections: candidatePanelConfidentCorrections(snapshot),
-                     corrections: candidatePanelCorrections(snapshot), keepingScrollPosition: true)
+                     corrections: candidatePanelCorrections(snapshot), keepingScrollPosition: true,
+                     onSelect: panelSelection(in: snapshot))
         updateNineKeyPanelColumns()
         refreshGlossCard(panelSnapshot: snapshot)
         return
@@ -10950,7 +10958,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                    markers: candidatePanelMarkers(snapshot), aiPlaceholders: candidatePanelAIPlaceholders(snapshot),
                    confidentCorrections: candidatePanelConfidentCorrections(snapshot),
                    corrections: candidatePanelCorrections(snapshot),
-                   keepingScrollPosition: !followsComposition)
+                   keepingScrollPosition: !followsComposition, onSelect: panelSelection(in: snapshot))
       updateNineKeyPanelColumns()
       return
     }
@@ -11200,12 +11208,16 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       useEnglishSuggestion(at: index)
       return
     }
-    guard visibleCandidateEngineIndices.indices.contains(index) else { return }
-    if visibleCandidateIdentities.indices.contains(index), let identity = visibleCandidateIdentities[index] {
-      render(session.selectCandidate(generation: identity.generation, globalIndex: identity.index))
-    } else {
-      render(session.selectCandidate(at: UInt(visibleCandidateEngineIndices[index])))
-    }
+    selectDisplayedStripCandidate(at: index)
+  }
+
+  private func selectDisplayedStripCandidate(at index: Int) {
+    guard visibleCandidates.indices.contains(index), visibleCandidateSources.indices.contains(index),
+          visibleCandidateIdentities.indices.contains(index), let identity = visibleCandidateIdentities[index],
+          visibleCandidateSources[index] >= 0 else { return }
+    render(session.selectDisplayedCandidate(
+      generation: identity.generation, globalIndex: identity.index,
+      text: visibleCandidates[index], source: visibleCandidateSources[index]))
   }
 
   private func candidateColumnWidth() -> CGFloat {

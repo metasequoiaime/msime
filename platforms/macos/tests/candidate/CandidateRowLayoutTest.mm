@@ -135,9 +135,12 @@
     if (command == MSIME_PREVIOUS_CANDIDATE && self.cursor > 0) --self.cursor;
     return @{@"view":[self viewWithError:error], @"handled":@YES};
 }
-- (NSDictionary *)selectAnyCandidateGeneration:(uint64_t)generation index:(NSUInteger)index error:(NSError **)error {
+- (NSDictionary *)selectDisplayedCandidate:(NSDictionary *)candidate currentPageOnly:(BOOL)currentPageOnly error:(NSError **)error {
     (void)error;
-    assert(generation == 7 && index < self.texts.count);
+    NSUInteger index = [candidate[@"id"][@"index"] unsignedIntegerValue];
+    assert(!currentPageOnly && [candidate[@"id"][@"generation"] isEqual:@7] && index < self.texts.count);
+    NSDictionary *row = [self entries][index];
+    if (![row[@"text"] isEqual:candidate[@"text"]] || ![row[@"source"] isEqual:candidate[@"source"]]) return nil;
     self.selected = index;
     return nil;
 }
@@ -760,6 +763,17 @@ static void TestAdaptiveCandidateLayout(RowLayoutClient *client) {
     [controller selectCandidate:button];
     assert(session.selected == first.count);
     session.selected = NSNotFound;
+    // 同一代的座位仍有效，但按钮保留的文字或来源与运行时此刻的行不符。
+    NSMutableArray *changed = [session.texts mutableCopy];
+    changed[first.count] = @"合成的另一条候选";
+    session.texts = changed;
+    [controller selectCandidate:button];
+    assert(session.selected == NSNotFound);
+    session.texts = texts;
+    session.pendingIndices = [NSIndexSet indexSetWithIndex:first.count];
+    [controller selectCandidate:button];
+    assert(session.selected == NSNotFound);
+    session.pendingIndices = nil;
     NSMutableDictionary *staleID = [button.candidateID mutableCopy];
     staleID[@"generation"] = @6;
     button.candidateID = staleID;
