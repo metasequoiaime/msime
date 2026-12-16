@@ -145,6 +145,7 @@ final class SpaceConfirmTests: XCTestCase {
     XCTAssertTrue(onController.hasComposition)
     let firstChip = try candidateButton(at: 1, in: onController)
     let secondChip = try candidateButton(at: 2, in: onController)
+    let firstWord = try candidateTitle(at: 1, in: onController)
     let initialBackground = firstChip.configuration?.background.backgroundColor
     XCTAssertFalse(firstChip.accessibilityTraits.contains(.selected), "按空格前尚未进入空格选中态")
 
@@ -165,12 +166,12 @@ final class SpaceConfirmTests: XCTestCase {
 
     // 显式点选候选词仍正常上屏并结束组字。
     firstChip.sendActions(for: .primaryActionTriggered)
-    XCTAssertEqual(document.insertions, [expectedWord], "点选候选词仍应正常上屏")
+    XCTAssertEqual(document.insertions, [firstWord], "点选候选词仍应正常上屏")
     XCTAssertFalse(onController.hasComposition)
 
     // 无组字时轻点空格仍插入普通空格。
     try tapSpace(in: onController)
-    XCTAssertEqual(document.insertions, [expectedWord, " "], "无候选时空格照常输入普通空格")
+    XCTAssertEqual(document.insertions, [firstWord, " "], "无候选时空格照常输入普通空格")
 
     // 空格高亮第 2 个候选后，按回车应直接提交当前高亮候选。
     document.reset()
