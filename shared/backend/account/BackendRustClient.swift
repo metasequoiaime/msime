@@ -28,7 +28,7 @@ struct BackendRustClient: @unchecked Sendable {
     case cloudClipboardSource, relayCloudClipboard
     case community, cloudDictionary, aiSkinCancel, aiSkinJob, cloudSync
     case accountSettingsExport, accountSettingsApply, accountIOSSettingsExport, accountIOSSettingsApply
-    case preferencesLoad, preferencesPatch, settingsControls, checkToggleHotkey
+    case preferencesLoad, preferencesPatch, settingsControls, checkToggleHotkey, settingsSync
   }
 
   let table: msime_rust_client
@@ -84,6 +84,7 @@ struct BackendRustClient: @unchecked Sendable {
     case .preferencesPatch: return table.preferences_patch
     case .settingsControls: return table.settings_controls
     case .checkToggleHotkey: return table.check_toggle_hotkey
+    case .settingsSync: return table.settings_sync
     }
   }
 

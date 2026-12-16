@@ -105,52 +105,46 @@ struct BackspaceClearSwipe: Equatable {
   }
 }
 
-/// 清空光标前的文字。`UITextDocumentProxy` 没有按范围删除的接口，只能一个一个 `deleteBackward`。
-///
-/// 一次读长度再连删几百上千次会出事：宿主（微信这类自绘输入框）处理删除是异步的，连发期间
-/// `documentContextBeforeInput` 还停在旧值，循环便按同一个旧长度反复删，把主线程占死几十秒——
-/// 表现为删掉前面一段之后卡住。改成小批推进：每批删 `batch` 个就回读并让出主线程一次，
-/// 连续 `maxStalls` 批都没变短就收手，最坏从二十六万次降到几十次。
+/// 删除键下滑待命：滑过 `armDistance` 才待命，待命后滑回 `cancelDistance` 以内撤防；松手时待命才执行动作。
+struct BackspaceDownSwipe: Equatable {
+  /// 手指离按下点往下这么远才待命（pt）；与上滑清空的待命距离相同，点按删除时手指轻动不会触发。
+  static let armDistance: CGFloat = 40
+  /// 待命后滑回到这个距离以内就撤防，避免回滑时松手仍执行下拉动作。
+  static let cancelDistance: CGFloat = 16
+
+  private(set) var armed = false
+
+  /// 手指往下移动 `downward`（正数）之后的待命状态：滑过 `armDistance` 待命，滑回 `cancelDistance` 以内撤防，中间保持原状。
+  @discardableResult
+  mutating func move(downward: CGFloat) -> Bool {
+    guard downward.isFinite else { return armed }
+    if downward >= Self.armDistance {
+      armed = true
+    } else if downward < Self.cancelDistance {
+      armed = false
+    }
+    return armed
+  }
+}
+
+/// 清空光标前的文字。`UITextDocumentProxy` 没有按范围删除的接口，只能一个一个 `deleteBackward`；每轮先读光标前的一段，再按读到的字数逐个删，读到空或满轮数就停。
 enum BackspaceClear {
   /// 每轮最多读、删的字数，与 Android `BackspaceSwipePolicy.CLEAR_CHUNK` 相同。
   static let chunk = 4096
   /// 最多删几轮（约二十六万字），编辑器不配合时也会停下。
   static let maxRounds = 64
-  /// 一批删多少个就回读、让出主线程一次。比按住连删（75ms 一个）密，但足够让宿主处理完队列。
-  static let batch = 16
-  /// 连续几批都没删短才认定这一处删不动；宿主刷新慢时前几批可能读到旧值，留一点重试余量。
-  static let maxStalls = 3
 
-  /// 反复读光标前的文字并逐字删掉，返回删掉的字数。读、删、让出三个操作由调用方给出，便于回归测试。
+  /// 反复读光标前的文字并逐字删掉，返回删掉的字数。读、删两个操作由调用方给出，便于回归测试。
   @discardableResult
-  static func clearBeforeCursor(read: () -> String?,
-                                deleteOne: () -> Void,
-                                yield: () -> Void = {}) -> Int {
+  static func clearBeforeCursor(read: () -> String?, deleteOne: () -> Void) -> Int {
     var deleted = 0
-    var rounds = 0
-    var stalls = 0
-    while rounds < maxRounds {
+    for _ in 0..<maxRounds {
       guard let context = read(), !context.isEmpty else { break }
-      rounds += 1
-      var remaining = min(context.count, chunk)
-      while remaining > 0 {
-        let before = read()?.count ?? 0
-        guard before > 0 else { return deleted }
-        // 不超过这一步还读得到的字数，免得删进上一段。
-        let step = max(1, min(remaining, batch, before))
-        for _ in 0..<step {
-          deleteOne()
-          deleted += 1
-        }
-        remaining -= step
-        yield()
-        // 一批删完必须真的变短，否则不再按读到的旧长度继续删。
-        if (read()?.count ?? 0) < before {
-          stalls = 0
-          continue
-        }
-        stalls += 1
-        if stalls >= maxStalls { return deleted }
+      let count = min(context.count, chunk)
+      guard count > 0 else { break }
+      for _ in 0..<count {
+        deleteOne()
+        deleted += 1
       }
     }
     return deleted

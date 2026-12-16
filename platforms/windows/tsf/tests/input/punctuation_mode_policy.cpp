@@ -62,10 +62,26 @@ int main(int argc, char **argv) {
     check(!PunctuationOpenForRequest(PunctuationLock::Follow, false), "a request for English punctuation is honoured while following");
     check(PunctuationOpenForRequest(PunctuationLock::AlwaysChinese, false), "the Chinese lock wins over a request");
     check(!PunctuationOpenForRequest(PunctuationLock::AlwaysEnglish, true), "the English lock wins over a request");
+    // 大写锁定时使用英文标点（#11789）：仅在开关与大写锁定同开、空闲、宿主上下文可用且未锁定始终中文标点时生效。
+    check(CapsLockAsciiPunctuationActive(true, true, PunctuationLock::Follow, true, false),
+          "idle Chinese punctuation routes to ASCII when Caps Lock and the switch are both on");
+    check(!CapsLockAsciiPunctuationActive(false, true, PunctuationLock::Follow, true, false),
+          "default-off switch keeps Chinese punctuation while Caps Lock is on");
+    check(!CapsLockAsciiPunctuationActive(true, false, PunctuationLock::Follow, true, false),
+          "Caps Lock off keeps Chinese punctuation even when the switch is on");
+    check(!CapsLockAsciiPunctuationActive(true, true, PunctuationLock::AlwaysChinese, true, false),
+          "AlwaysChinese punctuation lock overrides Caps Lock ASCII punctuation");
+    check(CapsLockAsciiPunctuationActive(true, true, PunctuationLock::AlwaysEnglish, true, false),
+          "AlwaysEnglish lock remains ASCII under Caps Lock");
+    check(!CapsLockAsciiPunctuationActive(true, true, PunctuationLock::Follow, true, true),
+          "active composition keeps Engine punctuation even when Caps Lock is on");
+    check(!CapsLockAsciiPunctuationActive(true, true, PunctuationLock::Follow, false, false),
+          "unavailable host context (English, dedicated English, non-Chinese schemes) disables Caps Lock ASCII override");
 
     const std::string root = argc > 1 ? argv[1] : "platforms/windows/tsf";
     const std::string engine = read(root + "/Composition/CompositionProcessorEngine.cpp");
     const std::string sink = read(root + "/Key/KeyEventSink.cpp");
+    const std::string handler = read(root + "/Key/KeyHandler.cpp");
     const std::string utils = read(root + "/Utils/FanyUtils.cpp");
 
     // 中英文切换（Shift、ToggleIMEMode、组字后补切）都经 SyncPunctuationWithImeMode，它先刷新快照再按模式规则定标点。
@@ -87,6 +103,10 @@ int main(int argc, char **argv) {
     // 快照刷新同时带上起始标点。
     const std::string refresh = between(utils, "void RefreshPunctuationLockFromConfig()", "\n}\n");
     expect(refresh, "Global::SavedChinesePunctuation.store(", true, "the snapshot refresh stores the saved start");
+    // 大写锁定时使用英文标点：_IsKeyEaten、延迟分类与标点处理都经同一条策略函数判定。
+    expect(sink, "Global::CapsLockAsciiPunctuationActive(", true, "KeyEventSink routes idle punctuation through CapsLockAsciiPunctuationActive");
+    expect(sink, "!capsLockAsciiPunctuation)", true, "FUNCTION_PUNCTUATION skips idle Chinese punctuation when Caps Lock ASCII is active");
+    expect(handler, "Global::CapsLockAsciiPunctuationActive(", true, "KeyHandler checks CapsLockAsciiPunctuationActive on prefetch and edit paths");
 
     if (failures == 0)
         std::puts("punctuation mode policy: activation and mode switches start from the saved punctuation");

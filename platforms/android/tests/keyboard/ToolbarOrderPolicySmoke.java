@@ -14,18 +14,24 @@ public final class ToolbarOrderPolicySmoke {
             ToolbarOrderPolicy.Item.EMOJI, ToolbarOrderPolicy.Item.PHRASE, ToolbarOrderPolicy.Item.CLIPBOARD,
             ToolbarOrderPolicy.Item.SCHEME, ToolbarOrderPolicy.Item.FLOATING,
             ToolbarOrderPolicy.Item.UNDO, ToolbarOrderPolicy.Item.REDO, ToolbarOrderPolicy.Item.VOICE,
-            ToolbarOrderPolicy.Item.RANDOM_DIGITS, ToolbarOrderPolicy.Item.DISMISS)),
+            ToolbarOrderPolicy.Item.RANDOM_DIGITS, ToolbarOrderPolicy.Item.DISMISS,
+            ToolbarOrderPolicy.Item.SELECT_ALL, ToolbarOrderPolicy.Item.CUT,
+            ToolbarOrderPolicy.Item.COPY, ToolbarOrderPolicy.Item.PASTE,
+            ToolbarOrderPolicy.Item.LOCAL_INPUT)),
             "missing items append in default order");
         // 新增按钮按引入顺序补在末尾，已有工具保持原顺序和开关归属。
-        check(defaults.get(defaults.size() - 2) == ToolbarOrderPolicy.Item.RANDOM_DIGITS, "新增随机数字补在末尾");
-        check(defaults.get(defaults.size() - 1) == ToolbarOrderPolicy.Item.DISMISS, "收起键盘补在工具栏末尾");
+        check(defaults.get(10) == ToolbarOrderPolicy.Item.RANDOM_DIGITS, "随机数字原位置不变");
+        check(defaults.get(11) == ToolbarOrderPolicy.Item.DISMISS, "收起键盘原位置不变");
+        check(defaults.get(defaults.size() - 1) == ToolbarOrderPolicy.Item.LOCAL_INPUT, "本地输入入口补在工具栏末尾");
         check(!AndroidLocalSettings.defaults().bool(AndroidLocalSettings.TOOLBAR_RANDOM_DIGITS), "随机数字入口默认关闭");
+        check(!AndroidLocalSettings.defaults().bool(AndroidLocalSettings.TOOLBAR_LOCAL_INPUT), "本地输入入口默认关闭");
         check(ToolbarOrderPolicy.Item.VOICE.id.equals("voice") && ToolbarOrderPolicy.Item.VOICE.label.equals("语音")
             && ToolbarOrderPolicy.Item.VOICE.preferenceKey.equals("touch_voice_shortcut"), "voice identity and switch");
         String legacy = "redo,undo,text_edit,floating,scheme,skin,clipboard,phrase,emoji";
         List<ToolbarOrderPolicy.Item> upgraded = ToolbarOrderPolicy.ordered(legacy);
-        check(ToolbarOrderPolicy.format(upgraded).equals(legacy + ",voice,random_digits,dismiss"), "a stored order from before voice keeps its order and gains newer buttons");
-        check(ToolbarOrderPolicy.normalize(legacy).equals(legacy + ",voice,random_digits,dismiss"), "normalizing a pre-voice order appends newer buttons");
+        String additions = ",voice,random_digits,dismiss,select_all,cut,copy,paste,local_input";
+        check(ToolbarOrderPolicy.format(upgraded).equals(legacy + additions), "a stored order from before voice keeps its order and gains newer buttons");
+        check(ToolbarOrderPolicy.normalize(legacy).equals(legacy + additions), "normalizing a pre-voice order appends newer buttons");
         check(ToolbarOrderPolicy.ordered("voice,emoji,voice").get(0) == ToolbarOrderPolicy.Item.VOICE
             && ToolbarOrderPolicy.ordered("voice,emoji,voice").size() == defaults.size(), "voice can lead and is not duplicated");
         check(ToolbarOrderPolicy.ordered(ToolbarOrderPolicy.format(custom)).equals(custom), "stable IDs round trip");
@@ -46,6 +52,20 @@ public final class ToolbarOrderPolicySmoke {
             .equals(ToolbarOrderPolicy.format(defaults)), "registered default matches visible toolbar");
         check(!AndroidLocalSettings.spec(AndroidLocalSettings.TOOLBAR_ORDER).synced, "order stays local");
         check(AndroidLocalSettings.spec(AndroidLocalSettings.TOOLBAR_ORDER).accept(42) == null, "wrong type rejected");
+        String prefix = "paste,cut,copy,select_all";
+        check(ToolbarOrderPolicy.normalize(prefix + ",cut").startsWith(prefix + ",emoji,"), "编辑动作可排序并去重");
+        for (String id : prefix.split(",")) {
+            ToolbarOrderPolicy.Item item = ToolbarPinnedPolicy.item(id);
+            check(item.id.equals(id) && item.editAction != null && TextEditPanelModel.contextMenuAction(item.editAction) != 0,
+                id + " 可以常驻并映射到编辑器菜单");
+            check(item.preferenceKey.equals("platform.android.toolbar_" + id)
+                && !AndroidLocalSettings.defaults().bool(item.preferenceKey)
+                && !AndroidLocalSettings.spec(item.preferenceKey).synced, id + " 是默认关闭的独立本地开关");
+            check(!item.editEnabled(false, false) && item.editEnabled(true, false)
+                && item.editEnabled(true, true) == (id.equals("paste") || id.equals("select_all")), id + " 输入框限制");
+            check(KeyboardShortcutIconPolicy.forLabel(item.label) == KeyboardShortcutIconPolicy.Icon.EDIT_ACTION,
+                id + " 使用面板同名键面");
+        }
         System.out.println("ToolbarOrderPolicySmoke ok");
     }
 

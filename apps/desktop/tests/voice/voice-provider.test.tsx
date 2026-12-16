@@ -46,6 +46,7 @@ const REACHABLE = [
   "everyapi",
   "mistral",
   "bailian",
+  "gemini",
   "zhipu",
   "minimax",
   "custom",

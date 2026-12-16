@@ -16,6 +16,7 @@ export interface VoiceAsrTokens {
   everyapi?: string;
   mistral?: string;
   bailian?: string;
+  gemini?: string;
 }
 
 export interface VoiceInputConfiguration {
@@ -152,6 +153,7 @@ export class VoiceInputConfigurationPolicy {
       everyapi: "EveryAPI",
       mistral: "Mistral",
       bailian: "阿里云百炼",
+      gemini: "Google Gemini",
     };
     const provider: string | undefined = cloudProviders[config.asr_provider];
     if (provider !== undefined) {

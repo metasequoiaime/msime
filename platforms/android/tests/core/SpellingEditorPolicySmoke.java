@@ -35,6 +35,9 @@ public final class SpellingEditorPolicySmoke {
             "九键与 26 键一样不预留读音行");
         check(!SpellingEditorPolicy.keyboardReadingRow(KeyboardLayout.STANDARD_TOUCH_LAYOUT),
             "26 键和英文键盘不预留读音行");
+        // 英文键盘：单词写在输入框里，打字时不留读音行；准备中、仅直接输入这类常驻标签照常显示。
+        check(!SpellingEditorPolicy.reserveEnglishHeader(""), "英文键盘打字时不留读音行");
+        check(SpellingEditorPolicy.reserveEnglishHeader("准备中"), "英文键盘的准备状态不能被隐藏");
         check(SpellingEditorPolicy.reserveHeader(false, InputSchemeTraits.JAPANESE,
             false, true, "", "", false), "日语候选行保持原布局");
     }

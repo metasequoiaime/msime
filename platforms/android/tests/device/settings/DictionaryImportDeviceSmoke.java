@@ -20,15 +20,24 @@ public final class DictionaryImportDeviceSmoke extends Instrumentation {
     private Class<?> nativeClient;
     private String stage = "prepare synthetic import";
     private boolean measureCapacity;
+    /** `-e entry_edit true` 改跑词库页修改、删除词条的检查（{@link DictionaryEntryEditDeviceCheck}），借这一项 instrumentation。 */
+    private boolean entryEdit;
 
     @Override public void onCreate(Bundle arguments) {
         super.onCreate(arguments);
         measureCapacity = arguments != null && "true".equals(arguments.getString("measure_capacity"));
+        entryEdit = arguments != null && "true".equals(arguments.getString("entry_edit"));
         start();
     }
 
     @Override public void onStart() {
         Bundle result = new Bundle();
+        if (entryEdit) {
+            String line = new DictionaryEntryEditDeviceCheck().run(getTargetContext());
+            result.putString("result", line);
+            finish(line.startsWith("MSIME_DICTIONARY_ENTRY_EDIT_PASSED") ? Activity.RESULT_OK : Activity.RESULT_CANCELED, result);
+            return;
+        }
         File root = null;
         long session = 0;
         try {

@@ -1382,6 +1382,7 @@ function Save-Window($element, [string]$file) {
     }
 }
 . (Join-Path $PSScriptRoot 'settings_quick_phrase.ps1')
+. (Join-Path $PSScriptRoot 'settings_webdav_ui.ps1')
 try {
     New-Item -ItemType Directory -Force $state | Out-Null
     $env:MSIME_CLIENT_STATE_DIR = $state
@@ -1457,6 +1458,9 @@ try {
                 if ($page -eq 'account' -and $introName -ne '管理账号与跨设备设置同步。') { throw "Account page intro does not follow macOS: '$introName'" }
                 # 再等一轮呈现，避免 UIA 树已经更新而屏幕仍是上一页的画面。
                 Start-Sleep -Milliseconds 500
+                if ($page -eq 'account' -and $theme -eq 'light' -and $width -eq 1000) {
+                    Assert-SettingsWebDav $window
+                }
                 if ($page -eq 'clip') {
                     # 照 macOS 分「设置」「历史记录」两个标签，打开时是「设置」：这里有开关和云剪贴板，没有历史条目。
                     Select-PageTab $window 'clip-tab-clipboard' '历史记录上限'
@@ -1602,15 +1606,21 @@ try {
                     Select-PageTab $window 'clip-tab-clipboard' '历史记录上限'
                 }
                 if ($page -eq 'typing') {
-                    # 其余五个标签逐个截图；「二三候选」照 macOS 不在设置里，偏好本身不动。拼音纠错不叫「自动纠错」，是「高级选项」里按方案出现的全拼纠错 / 双拼纠错组，见 Assert-PinyinAutocorrect。
+                    # 其余五个标签逐个截图。二三候选在 Windows 的「选词与翻页」中提供，拼音纠错不叫「自动纠错」，是「高级选项」里按方案出现的全拼纠错 / 双拼纠错组，见 Assert-PinyinAutocorrect。
                     foreach ($pair in @(@('mode', '默认中英文'), @('selection', '以词定字'), @('candidates', '云候选来源'), @('output', '中文输出'), @('advanced', '启用模糊音'))) {
                         Select-PageTab $window "input-tab-$($pair[0])" $pair[1]
                         $content = Find-ById $window 'settings-content'
-                        foreach ($name in @('二三候选', '自动纠错')) {
+                        if ($pair[0] -eq 'selection' -and -not (Find-ByName $content '二三候选')) {
+                            throw 'Input selection tab is missing 二三候选'
+                        }
+                        foreach ($name in @('自动纠错')) {
                             if (Find-ByName $content $name) { throw "Input page still shows $name" }
                         }
                         if ($pair[0] -eq 'selection' -and -not (Find-ByName $content 'Esc 保留已选词')) {
                             throw 'Input selection tab is missing Esc 保留已选词'
+                        }
+                        if ($pair[0] -eq 'selection' -and -not (Find-ByName $content '左右 Shift 选词')) {
+                            throw 'Input selection tab is missing the Shift candidate control'
                         }
                         if ($pair[0] -eq 'candidates' -and -not (Find-ByName $content '回车学英文词')) {
                             throw 'Input candidates tab is missing 回车学英文词'
@@ -1940,6 +1950,25 @@ try {
         Save-Window $window "$theme-typing-super-jianpin-slash.png"
         $input.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('')
         Select-PageTab $window 'input-tab-scheme' '中文方案'
+        # 「大写锁定时使用英文标点」（#11789）收在「标点与翻译」页「标点设置」的「更多选项」里，默认关闭；搜索命中时切页展开并留图。
+        $input.SetFocus()
+        $input.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('大写锁定时使用英文标点')
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+        $capsName = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, '大写锁定时使用英文标点')
+        $capsToggleable = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::IsTogglePatternAvailableProperty, $true)
+        $capsCondition = New-Object System.Windows.Automation.AndCondition($capsName, $capsToggleable)
+        $deadline = [DateTime]::UtcNow.AddSeconds(10)
+        do {
+            Start-Sleep -Milliseconds 200
+            $tab = Find-ById $window 'expression-tab-punctuation'
+            $content = Find-ById $window 'settings-content'
+            $toggle = if ($content) { $content.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $capsCondition) } else { $null }
+        } while ((-not $tab -or $tab.Current.ItemStatus -ne '已选择' -or -not $toggle) -and [DateTime]::UtcNow -lt $deadline)
+        if (-not $tab -or $tab.Current.ItemStatus -ne '已选择' -or -not $toggle -or -not $toggle.Current.IsEnabled) { throw 'Punctuation fold is missing enabled 大写锁定时使用英文标点 switch' }
+        if ($toggle.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -ne [System.Windows.Automation.ToggleState]::Off) { throw '大写锁定时使用英文标点 must default to off' }
+        Start-Sleep -Milliseconds 350
+        Save-Window $window "$theme-expression-caps-lock-punctuation.png"
+        $input.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('')
         # 搜索落到折叠区里的行时要展开那个折叠区：「候选悬停色」收在「主题」页默认收起的「自定义配色」里，收起时它不在 UIA 树里。
         Open-Page $window 'themes'
         $deadline = [DateTime]::UtcNow.AddSeconds(10)

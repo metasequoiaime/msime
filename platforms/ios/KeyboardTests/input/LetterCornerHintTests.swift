@@ -361,6 +361,17 @@ final class LetterCornerHintTests: XCTestCase {
     XCTAssertEqual(LetterSwipeAction.newline.shortTitle(), "换行")
     XCTAssertEqual(LetterSwipeAction.localInput.title(), "本地输入")
     XCTAssertEqual(LetterSwipeAction.localInput.shortTitle(), "本地")
+    // 新增的工具栏快捷动作：设置页写全名，扇形格子和徽标用短名。
+    XCTAssertEqual(LetterSwipeAction.functionPanel.title(), "功能面板")
+    XCTAssertEqual(LetterSwipeAction.functionPanel.shortTitle(), "功能")
+    XCTAssertEqual(LetterSwipeAction.appSettings.title(), "App 设置")
+    XCTAssertEqual(LetterSwipeAction.appSettings.shortTitle(), "App")
+    XCTAssertEqual(LetterSwipeAction.skin.title(), "切换皮肤")
+    XCTAssertEqual(LetterSwipeAction.skin.shortTitle(), "皮肤")
+    XCTAssertEqual(LetterSwipeAction.schemePicker.title(), "选择输入方案")
+    XCTAssertEqual(LetterSwipeAction.schemePicker.shortTitle(), "方案")
+    XCTAssertEqual(LetterSwipeAction.dismissKeyboard.title(), "收起键盘")
+    XCTAssertEqual(LetterSwipeAction.dismissKeyboard.shortTitle(), "收起")
   }
 
   /// 控制器把每键的上滑、下滑配置交给按键；总开关关掉后两个方向都不接。
@@ -584,19 +595,27 @@ final class LetterCornerHintTests: XCTestCase {
     XCTAssertNil(BottomKeySwipePreference.stored(key: .punctuation, direction: .down))
   }
 
-  /// 空格键挂上调好的上下滑：上滑默认是「上屏候选译文」，下滑不接；底行不跟字母键的「滑动输入符号」总开关。
+  /// 空格键在出厂默认下挂上调好的上下滑：上滑默认是「上屏候选译文」，下滑不接；底行不跟字母键的「滑动输入符号」总开关。
   func testSpaceKeyCarriesTheTranslationSwipe() throws {
     let defaults = KeyboardLayoutPreference.defaults
     let storedTable = defaults.data(forKey: BottomKeySwipePreference.key)
     let storedSymbols = defaults.object(forKey: KeyboardLayoutPreference.swipeSymbolsKey)
+    let storedFanEnabled = SpaceArcFanPreference.defaults.object(forKey: SpaceArcFanPreference.enabledKey)
     addTeardownBlock {
       if let storedTable { defaults.set(storedTable, forKey: BottomKeySwipePreference.key) }
       else { defaults.removeObject(forKey: BottomKeySwipePreference.key) }
       if let storedSymbols { defaults.set(storedSymbols, forKey: KeyboardLayoutPreference.swipeSymbolsKey) }
       else { defaults.removeObject(forKey: KeyboardLayoutPreference.swipeSymbolsKey) }
+      if let storedFanEnabled {
+        SpaceArcFanPreference.defaults.set(storedFanEnabled, forKey: SpaceArcFanPreference.enabledKey)
+      } else {
+        SpaceArcFanPreference.defaults.removeObject(forKey: SpaceArcFanPreference.enabledKey)
+      }
     }
     BottomKeySwipePreference.reset()
     KeyboardLayoutPreference.swipeSymbols = false
+    SpaceArcFanPreference.defaults.removeObject(forKey: SpaceArcFanPreference.enabledKey)
+    XCTAssertFalse(SpaceArcFanPreference.isEnabled, "扇形菜单出厂关闭，不抢占老用户的空格上滑")
 
     let controller = makeController(.quanpin)
     controller.viewWillAppear(false)
@@ -609,6 +628,54 @@ final class LetterCornerHintTests: XCTestCase {
     controller.viewWillAppear(false)
     let reset = try XCTUnwrap(try button("spaceKey", in: controller) as? KeyboardKeyButton)
     XCTAssertNil(reset.swipeActions?(.up), "存了「无」之后上滑不接")
+  }
+
+  /// 手动开启扇形菜单后，空格上滑让给扇形菜单（按键本身不再接上滑），下滑仍按 `BottomKeySwipePreference` 走；
+  /// 关掉扇形菜单后上滑回到这张表的配置。
+  func testSpaceKeyHandsUpSwipeToArcFanWhenEnabled() throws {
+    let defaults = KeyboardLayoutPreference.defaults
+    let storedTable = defaults.data(forKey: BottomKeySwipePreference.key)
+    let storedSymbols = defaults.object(forKey: KeyboardLayoutPreference.swipeSymbolsKey)
+    let storedFanEnabled = SpaceArcFanPreference.defaults.object(forKey: SpaceArcFanPreference.enabledKey)
+    addTeardownBlock {
+      if let storedTable { defaults.set(storedTable, forKey: BottomKeySwipePreference.key) }
+      else { defaults.removeObject(forKey: BottomKeySwipePreference.key) }
+      if let storedSymbols { defaults.set(storedSymbols, forKey: KeyboardLayoutPreference.swipeSymbolsKey) }
+      else { defaults.removeObject(forKey: KeyboardLayoutPreference.swipeSymbolsKey) }
+      if let storedFanEnabled {
+        SpaceArcFanPreference.defaults.set(storedFanEnabled, forKey: SpaceArcFanPreference.enabledKey)
+      } else {
+        SpaceArcFanPreference.defaults.removeObject(forKey: SpaceArcFanPreference.enabledKey)
+      }
+    }
+    BottomKeySwipePreference.reset()
+    KeyboardLayoutPreference.swipeSymbols = false
+    SpaceArcFanPreference.isEnabled = true
+
+    let controller = makeController(.quanpin)
+    controller.viewWillAppear(false)
+    let space = try XCTUnwrap(try button("spaceKey", in: controller) as? KeyboardKeyButton)
+    XCTAssertNil(space.swipeActions?(.up), "开启扇形菜单后上滑由菜单接管，按键不接")
+    XCTAssertNil(space.swipeActions?(.down), "下滑默认不接")
+    XCTAssertNotNil(space.onSwipeAction)
+    // 偏好层的默认值仍是译文，只是开启菜单时把上滑让给菜单。
+    XCTAssertEqual(BottomKeySwipePreference.binding(key: .space, direction: .up).action, .commitTranslation)
+    XCTAssertTrue(space.gestureRecognizers?.contains { $0.name == "spaceArcFanPan" } ?? false,
+                  "空格上挂着扇形菜单的 pan")
+
+    // 下滑配成粘贴后照常生效，上滑仍然不接。
+    BottomKeySwipePreference.set(LetterSwipeBinding(action: .paste), key: .space, direction: .down)
+    controller.viewWillAppear(false)
+    let configured = try XCTUnwrap(try button("spaceKey", in: controller) as? KeyboardKeyButton)
+    XCTAssertEqual(configured.swipeActions?(.down), .paste)
+    XCTAssertNil(configured.swipeActions?(.up), "下滑有配置也不影响上滑让给菜单")
+
+    // 关掉扇形菜单：上滑回到「底行按键滑动」的配置；下滑仍留着粘贴。
+    SpaceArcFanPreference.isEnabled = false
+    controller.viewWillAppear(false)
+    let disabled = try XCTUnwrap(try button("spaceKey", in: controller) as? KeyboardKeyButton)
+    XCTAssertEqual(disabled.swipeActions?(.up), .commitTranslation, "关掉菜单后上滑回到出厂配置")
+    XCTAssertEqual(disabled.swipeActions?(.down), .paste)
   }
 
   /// 键面底部那行提示：9pt 的 `KeyboardBottomHintLabel`，与 10pt 的右上角标分开。
@@ -778,14 +845,25 @@ final class LetterCornerHintTests: XCTestCase {
     XCTAssertTrue(controller.gestureRecognizerShouldBegin(pan))
     // 真实 pan 被 shouldBegin 接受后系统会转成 .began；假手势不会自己转，这里手动给到起手状态。
     pan.phase = .began
+    pan.translation = CGPoint(x: 0, y: 20)
     controller.handleBackspaceSwipe(pan)
-    XCTAssertTrue(controller.backspaceDownSwipeArmed)
+    XCTAssertFalse(controller.backspaceDownSwipe?.armed ?? true, "轻滑不到待命距离不执行撤销")
+    pan.phase = .changed
+    pan.translation = CGPoint(x: 0, y: 60)
+    controller.handleBackspaceSwipe(pan)
+    XCTAssertTrue(controller.backspaceDownSwipe?.armed ?? false, "下滑超过待命距离后才待命")
+    pan.translation = CGPoint(x: 0, y: 8)
+    controller.handleBackspaceSwipe(pan)
+    XCTAssertFalse(controller.backspaceDownSwipe?.armed ?? true, "回滑到取消距离内撤防")
+    pan.translation = CGPoint(x: 0, y: 60)
+    controller.handleBackspaceSwipe(pan)
+    XCTAssertTrue(controller.backspaceDownSwipe?.armed ?? false, "再次下滑重新待命")
     XCTAssertNil(controller.backspaceSwipe, "下滑不占用横滑删除的状态")
     XCTAssertNil(controller.backspaceClear, "下滑不占用上滑清空的状态")
     // 取消手势不该动正文，也不会留下待命状态；撤销执行由宿主撤销栈的用例覆盖。
     pan.phase = .cancelled
     controller.handleBackspaceSwipe(pan)
-    XCTAssertFalse(controller.backspaceDownSwipeArmed)
+    XCTAssertNil(controller.backspaceDownSwipe)
 
     BottomKeySwipePreference.set(LetterSwipeBinding(action: .none), key: .backspace, direction: .down)
     controller.viewWillAppear(false)
@@ -798,10 +876,11 @@ final class LetterCornerHintTests: XCTestCase {
 private final class BackspaceDirectionalPan: UIPanGestureRecognizer {
   var phase: UIGestureRecognizer.State = .possible
   var direction = CGPoint.zero
+  var translation = CGPoint.zero
   override var state: UIGestureRecognizer.State {
     get { phase }
     set { phase = newValue }
   }
   override func velocity(in view: UIView?) -> CGPoint { direction }
-  override func translation(in view: UIView?) -> CGPoint { .zero }
+  override func translation(in view: UIView?) -> CGPoint { translation }
 }

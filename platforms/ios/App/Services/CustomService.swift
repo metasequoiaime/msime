@@ -34,12 +34,12 @@ enum AIProviderPreset: String, CaseIterable, Codable, Sendable {
 // 文件识别复用共享 multipart 编码，百炼使用带 input_audio 的 Chat Completions JSON；目录元数据由共享 Rust 提供。
 // `local` 与 `system` 在设备上识别，不带接口、模型或密钥；枚举原始值保持既有 UserDefaults 格式。
 enum VoiceProviderPreset: String, CaseIterable, Codable, Sendable {
-  case local, system, everyAPI, doubao, openAI, siliconFlow, groq, mistral, bailian, custom
+  case local, system, everyAPI, doubao, openAI, siliconFlow, groq, mistral, bailian, gemini, custom
 
   /// Recognized on the phone: no endpoint, model or key, and audio never leaves the device (for `system`, whenever the device can recognize the language by itself).
   var isOnDevice: Bool { self == .local || self == .system }
-  /// 请求格式是 chat_audio（录音作为 Base64 数据 URL 放进 Chat Completions），其余整句服务是 multipart。
-  var usesChatAudio: Bool { self == .bailian }
+  /// 录音放在 Chat Completions 消息里，其余整句服务用 multipart。
+  var usesChatAudio: Bool { self == .bailian || self == .gemini }
 
   var title: String {
     switch self {
@@ -52,6 +52,7 @@ enum VoiceProviderPreset: String, CaseIterable, Codable, Sendable {
     case .groq: "Groq · Whisper"
     case .mistral: "Mistral · Voxtral"
     case .bailian: "阿里云百炼 · 千问"
+    case .gemini: "Google Gemini"
     case .custom: "自定义"
     }
   }
@@ -433,7 +434,7 @@ enum CustomServiceClient {
     if kind == .voice {
       guard let wav else { throw ServiceFailure(message: "请先录音。") }
       if configuration.voiceProvider.usesChatAudio {
-        request.httpBody = try AppServicesBridge.chatAudioBody(wav, model: configuration.model)
+        request.httpBody = try AppServicesBridge.chatAudioBody(wav, model: configuration.model, rawWav: configuration.voiceProvider == .gemini)
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
       } else {
         let multipart = try AppServicesBridge.transcriptionBody(wav, model: configuration.model, language: language)

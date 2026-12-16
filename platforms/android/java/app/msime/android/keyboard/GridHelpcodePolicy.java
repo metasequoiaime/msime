@@ -52,9 +52,30 @@ public final class GridHelpcodePolicy {
         return available ? CORNER_HINT : "";
     }
 
-    /** 分词键的读屏描述（不含「按键 」前缀）：能用网格辅助码时说明上滑。 */
+    /** 十八键输入至少两码后，分词键的单击是否进入网格辅助码；十四键、空闲、不足两码（不计分词符）或已进入辅助码时保留原来的分词／符号动作。 */
+    public static boolean tapBeginsHelpcode(boolean eighteenKey, boolean available, String editingText, String display) {
+        return eighteenKey && available && codeCount(editingText) >= 2
+            && (display == null || display.isEmpty());
+    }
+
+    private static int codeCount(String editingText) {
+        if (editingText == null) return 0;
+        int count = 0;
+        for (int index = 0; index < editingText.length(); index++) {
+            if (editingText.charAt(index) != '\'') count++;
+        }
+        return count;
+    }
+
+    /** 分词键的读屏描述（不含「按键 」前缀）：能用网格辅助码时按十四／十八键分别说明上滑或点按／上滑。 */
+    public static String separatorDescription(String base, boolean available, boolean eighteenKey) {
+        if (!available) return base;
+        return base + (eighteenKey ? "；输入两码后点按或上滑输入辅助码" : "；上滑输入辅助码");
+    }
+
+    /** 十四键分词键的读屏描述，保持既有签名。 */
     public static String separatorDescription(String base, boolean available) {
-        return available ? base + "；上滑输入辅助码" : base;
+        return separatorDescription(base, available, false);
     }
 
     /** 放下分隔符后拼音选择区里的是辅助码的整串解释，读屏不说成拼音。 */

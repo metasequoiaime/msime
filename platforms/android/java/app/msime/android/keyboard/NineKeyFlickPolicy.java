@@ -4,7 +4,7 @@ package app.msime.android;
 public final class NineKeyFlickPolicy {
     public static final int DEFAULT_THRESHOLD_DP = 24;
     public static final int MIN_THRESHOLD_DP = 14;
-    public static final int MAX_THRESHOLD_DP = 48;
+    public static final int MAX_THRESHOLD_DP = 64;
     public static final int THRESHOLD_STEP_DP = 2;
     public static final String PREFERENCE = "touch_nine_key_flick_threshold";
 
@@ -12,7 +12,7 @@ public final class NineKeyFlickPolicy {
 
     private NineKeyFlickPolicy() {}
 
-    /** 合法的阈值：14–48 dp、步进 2，与 client-core 的 `TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE` 相同。 */
+    /** 合法的阈值：14–64 dp、步进 2，与 client-core 的 `TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE` 相同。 */
     public static boolean valid(int value) {
         return value >= MIN_THRESHOLD_DP && value <= MAX_THRESHOLD_DP
             && (value - MIN_THRESHOLD_DP) % THRESHOLD_STEP_DP == 0;
@@ -26,6 +26,11 @@ public final class NineKeyFlickPolicy {
             if (value == threshold && valid(threshold)) return threshold;
         }
         return DEFAULT_THRESHOLD_DP;
+    }
+
+    /** 组字中沿用点按，关闭字母滑动时空闲字母键也退回点按；标点键的空闲动作不变。 */
+    public static boolean asTap(boolean composing, boolean enabled, String letters) {
+        return composing || (!enabled && letters != null && !letters.isEmpty());
     }
 
     /** 返回方向对应的字母序号；下滑和字母不足的方向没有动作。 */

@@ -1,31 +1,24 @@
-/**
- * The two cloud panels' utility strings.
- *
- * They are separate windows rather than settings pages, which is why the clipboard panel carries its
- * own fixed palette (it sits beside the emoji panel and has to match the host's panel chrome) while
- * the dictionary panel uses the app's theme variables. Keeping the two sets apart here makes that
- * difference visible instead of leaving it to be rediscovered from hex codes further down a file.
- */
-
 import { compactFieldLabel } from "../core/form-style";
 import { compactMutedNote } from "../core/text-style";
 import { searchRow as sharedSearchRow } from "../core/search-style";
 
-// ---- cloud clipboard: its own dark chrome, like the emoji panel beside it ----
+// 云剪贴板沿用原来的深色样式，浅色控件取文档的主题色。
 
-const clipText = "text-[#f5f5f7]";
-const clipMuted = "text-[#aeb0b7]";
-const clipField = "rounded-[7px] border border-[#45454f] bg-[#2b2b33]";
+const clipText = "text-[#f5f5f7] light-theme:text-body";
+const clipMuted = "text-[#aeb0b7] light-theme:text-muted";
+const clipDanger = "text-[#e7b4bb] light-theme:text-danger";
+const clipFieldBackground = "bg-[#2b2b33] light-theme:bg-control";
+const clipField = `rounded-[7px] border border-[#45454f] light-theme:border-control-border ${clipFieldBackground}`;
+const clipButtonBackground = "bg-[#3a3945] light-theme:bg-[var(--button-secondary-bg)]";
 
-export const clipboardPanel = `min-h-screen bg-[#202027] ${clipText}`;
-export const clipboardHeader = `border-b-[#45454f] bg-[#202027] ${clipText} [&>button]:text-[#aeb0b7]`;
+export const clipboardPanel = `min-h-screen bg-[#202027] light-theme:bg-chrome ${clipText}`;
 export const clipboardBody = "flex min-h-[calc(100vh-38px)] flex-col gap-3 px-6 pt-5 pb-4";
 export const clipboardNote = `m-0 text-xs ${clipMuted}`;
 export const clipboardToggle = `flex items-center justify-between px-3 py-2.5 ${clipField}`;
 export const clipboardSearchRow = sharedSearchRow;
 export const clipboardInput = `min-w-0 flex-1 p-[9px] font-[inherit] ${clipField} ${clipText}`;
-/** A quiet button in this panel; the primary one below overrides the colours. */
-export const clipboardButton = `rounded-md border-0 bg-[#3a3945] px-3 py-2 ${clipText}`;
+/** 次要按钮使用当前主题的低强调色。 */
+export const clipboardButton = `rounded-md border-0 px-3 py-2 ${clipButtonBackground} ${clipText}`;
 export const clipboardAddRow = "flex items-end gap-2";
 export const clipboardTextArea = `${clipboardInput} resize-y`;
 export const clipboardSubmit =
@@ -37,29 +30,28 @@ export const clipboardSubmit =
  */
 export const clipboardCount = (overLimit: boolean) =>
   `shrink-0 grow-0 basis-auto self-center text-xs tabular-nums ${
-    overLimit ? "font-semibold text-[#e7b4bb]" : clipMuted
+    overLimit ? `font-semibold ${clipDanger}` : clipMuted
   }`;
-/** The delete-everything confirmation. It had no styling at all -- three bare elements in a row. */
-export const clipboardConfirm = `flex flex-wrap items-center gap-2 rounded-[7px] border border-[#e7b4bb] bg-[#2b2b33] p-3 text-xs ${clipText}`;
+/** 清空历史记录的确认行。 */
+export const clipboardConfirm = `flex flex-wrap items-center gap-2 rounded-[7px] border border-[#e7b4bb] p-3 text-xs light-theme:border-danger ${clipFieldBackground} ${clipText}`;
 export const clipboardList = "min-h-0 flex-1 overflow-y-auto";
-/** A row, with its first child being the text itself: a full-width, wrapping, quiet button. */
+/** 历史条目的第一个按钮占满一行，正文可换行。 */
 export const clipboardItem =
-  "flex items-start gap-2 border-b border-white/[0.09] py-2.5 [&>button:first-child]:flex-1 [&>button:first-child]:border-0 [&>button:first-child]:bg-transparent [&>button:first-child]:p-0 [&>button:first-child]:text-left [&>button:first-child]:whitespace-pre-wrap [&>button:first-child]:wrap-anywhere [&>button:first-child]:text-[#f5f5f7]";
-export const clipboardDelete =
-  "shrink-0 grow-0 basis-auto rounded-md border-0 bg-[#3a3945] px-2 py-1 text-[#e7b4bb]";
+  "flex items-start gap-2 border-b border-white/[0.09] py-2.5 light-theme:border-edge [&>button:first-child]:flex-1 [&>button:first-child]:border-0 [&>button:first-child]:bg-transparent [&>button:first-child]:p-0 [&>button:first-child]:text-left [&>button:first-child]:whitespace-pre-wrap [&>button:first-child]:wrap-anywhere [&>button:first-child]:text-inherit";
+export const clipboardDelete = `shrink-0 grow-0 basis-auto rounded-md border-0 px-2 py-1 ${clipButtonBackground} ${clipDanger}`;
 /** 条目文字下方的「已置顶 · 设备名」，小一号、弱化，作为按钮名称的一部分被读出。 */
-export const clipboardItemMeta = "mt-1 block text-[11px] leading-snug text-[#aeb0b7]";
+export const clipboardItemMeta = `mt-1 block text-[11px] leading-snug ${clipMuted}`;
 /** 端到端加密的设备区块：本机待允许的说明、等待允许的设备和设备列表，与开关同一种底框。 */
 export const clipboardSection = `flex flex-col gap-2 p-3 text-xs ${clipField} ${clipText}`;
 /** 等待允许的设备是需要用户处理的提示，用绿色描边与普通区块区分开。 */
-export const clipboardAttention = `flex flex-col gap-2 rounded-[7px] border border-[#5fbf84] bg-[#2b2b33] p-3 text-xs ${clipText}`;
+export const clipboardAttention = `flex flex-col gap-2 rounded-[7px] border border-[#5fbf84] p-3 text-xs ${clipFieldBackground} ${clipText}`;
 export const clipboardSectionTitle = "m-0 text-[13px] font-semibold";
 /** 核对码：等宽、加大，两台设备上要逐位对照。 */
-export const clipboardCode =
-  "m-0 font-mono text-lg tracking-[0.08em] tabular-nums text-[#f5f5f7] select-all";
+export const clipboardCode = `m-0 font-mono text-lg tracking-[0.08em] tabular-nums select-all ${clipText}`;
 export const clipboardDevice =
-  "flex flex-wrap items-center gap-2 border-t border-white/[0.09] pt-2 first-of-type:border-t-0 first-of-type:pt-0";
-export const clipboardDeviceInfo = "flex min-w-0 flex-1 flex-col gap-0.5 [&>small]:text-[#aeb0b7]";
+  "flex flex-wrap items-center gap-2 border-t border-white/[0.09] pt-2 light-theme:border-edge first-of-type:border-t-0 first-of-type:pt-0";
+export const clipboardDeviceInfo =
+  "flex min-w-0 flex-1 flex-col gap-0.5 [&>small]:text-[#aeb0b7] light-theme:[&>small]:text-muted";
 export const clipboardActions = "flex flex-wrap gap-2";
 
 // ---- cloud dictionary: the app's own palette, because it reads as a settings surface ----

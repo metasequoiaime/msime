@@ -41,6 +41,7 @@ bool physical[256] = {};
 int posted = 0;
 ULONG_PTR extra_info = 0;
 UINT LOWORD(WPARAM value) { return value & 0xffff; }
+LPARAM MAKELPARAM(UINT low, UINT high) { return low | (high << 16); }
 short GetAsyncKeyState(UINT key) { return physical[key] ? static_cast<short>(0x8000) : 0; }
 ULONG_PTR GetMessageExtraInfo() { return extra_info; }
 bool IsSelfGeneratedSendInputExtraInfo(ULONG_PTR info) { return info == 5; }
@@ -52,7 +53,7 @@ constexpr GUID MetasequoiaIMEGuidImeModePreserveKey = 1,
   MetasequoiaIMEGuidImeModePreserveKey03 = 3;
 }
 namespace FanyUtils {
-struct Hotkeys { bool shift = true, ctrl = true; } hotkeys;
+struct Hotkeys { bool shift = true, ctrl = true, shift_select_candidates = false; } hotkeys;
 Hotkeys ReadConfiguredSwitchLanguageHotkeys() { return hotkeys; }
 }
 struct CMetasequoiaIME {
@@ -60,6 +61,7 @@ struct CMetasequoiaIME {
   HHOOK _bareShiftHook = reinterpret_cast<HHOOK>(1);
   BYTE _bareShiftDownMask = 0;
   bool _bareShiftArmed = false, _shiftHotkeyArmed = false, _ctrlHotkeyArmed = false;
+  bool _bareShiftOverlapped = false;
   std::uint32_t _staleModifierMaskAfterFocusLoss = 0;
   UINT _bareShiftSequence = 0, _bareShiftFocusGeneration = 0, _deferredKeyFocusGeneration = 1;
   ULONGLONG _bareShiftExpireTick = 0;
@@ -92,16 +94,17 @@ void reset(CMetasequoiaIME &ime) {
   extra_info = 0;
   FanyUtils::hotkeys = {};
 }
-void press(CMetasequoiaIME &ime) {
+void press(CMetasequoiaIME &ime, UINT shift = VK_SHIFT) {
   physical[VK_SHIFT] = true;
-  if (ime._bareShiftHook) hook(VK_SHIFT, false);
-  ime._TrackModifierHotkeyArming(VK_SHIFT, edge(false), false);
+  const bool right = shift == VK_RSHIFT;
+  if (ime._bareShiftHook) hook(shift, false, right);
+  ime._TrackModifierHotkeyArming(shift, edge(false, right), false);
 }
-bool release(CMetasequoiaIME &ime) {
+bool release(CMetasequoiaIME &ime, UINT shift = VK_SHIFT) {
   physical[VK_SHIFT] = false;
-  if (ime._bareShiftHook) hook(VK_SHIFT, true);
+  if (ime._bareShiftHook) hook(shift, true, shift == VK_RSHIFT);
   GUID action = 0;
-  return ime._MatchModifierReleaseHotkey(VK_SHIFT, &action);
+  return ime._MatchModifierReleaseHotkey(shift, &action);
 }
 int main() {
   CMetasequoiaIME ime;
@@ -109,6 +112,17 @@ int main() {
   reset(ime); press(ime);
   require(release(ime) && posted == 1, "a bare Shift must keep both TSF and hook routes available");
   require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, &action), "a duplicate TSF release must not toggle twice");
+
+  for (UINT shift : {VK_LSHIFT, VK_RSHIFT}) {
+    // 模拟媒体控制键的按下状态早已残留，Shift 的两条路径都没有收到其按下事件。
+    reset(ime); physical[0xB3] = true; press(ime, shift);
+    require(release(ime, shift) && posted == 1,
+            "a held VK_MEDIA_PLAY_PAUSE must not block either Shift route");
+
+    reset(ime); physical[0xB3] = true; physical['T'] = true; press(ime, shift);
+    require(!release(ime, shift) && posted == 0,
+            "a held letter still blocks both routes when the media key is stuck");
+  }
 
   for (UINT key : {UINT('T'), UINT('9'), UINT('0')}) {
     reset(ime); press(ime);
@@ -177,6 +191,9 @@ int main() {
   require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, &action), "a long hold must not toggle");
   reset(ime); press(ime); FanyUtils::hotkeys.shift = false;
   require(!release(ime), "the Shift preference must still be respected");
+  reset(ime); press(ime); FanyUtils::hotkeys.shift = false;
+  FanyUtils::hotkeys.shift_select_candidates = true;
+  require(release(ime), "selection is independent of the language-toggle switch");
   reset(ime); press(ime);
   require(!ime._MatchModifierReleaseHotkey(VK_SHIFT, nullptr), "a null output must be rejected");
 
@@ -185,7 +202,7 @@ int main() {
   physical[VK_CONTROL] = false;
   require(ime._MatchModifierReleaseHotkey(VK_CONTROL, &action) && action == 3,
           "the existing Ctrl toggle must keep working");
-  std::cout << "Shift chords: cancellation, duplicate notifications, physical release and TSF-only taps passed\n";
+  std::cout << "Shift chords: cancellation, duplicate notifications, physical release, held media key and TSF-only taps passed\n";
 }
 '''
 

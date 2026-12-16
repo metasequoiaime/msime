@@ -96,6 +96,14 @@ pub const ASR_PROVIDERS: &[VoiceProviderPreset] = &[
         documentation: "https://help.aliyun.com/zh/model-studio/qwen-speech-recognition",
     },
     VoiceProviderPreset {
+        id: "gemini",
+        title: "Google Gemini",
+        endpoint: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        model: "gemini-4-hydrogen",
+        models: &["gemini-4-hydrogen"],
+        documentation: "https://ai.google.dev/gemini-api/docs/openai",
+    },
+    VoiceProviderPreset {
         id: "zhipu",
         title: "智谱 · GLM",
         endpoint: "https://open.bigmodel.cn/api/paas/v4/audio/transcriptions",

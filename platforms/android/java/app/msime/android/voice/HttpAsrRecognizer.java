@@ -39,7 +39,8 @@ public final class HttpAsrRecognizer {
      * <p>{@code BUSY} 和 {@code ENDED} 只由豆包流式给出：{@code BUSY} 是服务端自己的故障或过载（豆包错误码 550xxxxx、关闭帧 1011–1014），改配置没有用；{@code ENDED} 是服务端在最终结果之前没有报错就正常关闭了会话，多半是它那一侧的会话时长或空闲限制（#9886）。
      */
     public enum Failure {
-        PERMISSION, UNAVAILABLE, CANCELLED, NETWORK, TIMEOUT, SERVICE_TIMEOUT, LIMIT, SERVICE, BUSY, ENDED, EMPTY
+        PERMISSION, UNAVAILABLE, CANCELLED, NETWORK, UPLOAD_INTERRUPTED,
+        TIMEOUT, SERVICE_TIMEOUT, LIMIT, SERVICE, BUSY, ENDED, EMPTY
     }
 
     /** Thrown rather than returning null so a caller cannot mistake a failure for silence. */
@@ -104,8 +105,10 @@ public final class HttpAsrRecognizer {
         byte[] wav = WavAudio.wrap(pcm, pcm.length, WavAudio.SAMPLE_RATE);
         if (wav == null) throw new Refused(Failure.EMPTY);
         String boundary = HttpAsrPolicy.boundary(requestId);
-        boolean chat = HttpAsrPolicy.CHAT_AUDIO.equals(requestFormat);
-        byte[] body = chat
+        boolean chat = HttpAsrPolicy.chat(requestFormat);
+        byte[] body = HttpAsrPolicy.CHAT_AUDIO_WAV.equals(requestFormat)
+            ? HttpAsrPolicy.chatAudioWavBody(model, wav)
+            : chat
             ? HttpAsrPolicy.chatAudioBody(model, wav)
             : HttpAsrPolicy.multipartBody(boundary, model, language, wav);
         if (body.length > HttpAsrPolicy.MAX_AUDIO_BYTES) throw new Refused(Failure.EMPTY);
@@ -161,6 +164,7 @@ public final class HttpAsrRecognizer {
     private String upload(String endpoint, String token, String contentType, byte[] body,
                           boolean chat) throws Refused {
         HttpURLConnection opened = null;
+        boolean writingAudio = false;
         try {
             opened = (HttpURLConnection) new URL(endpoint).openConnection();
             connection = opened;
@@ -177,8 +181,10 @@ public final class HttpAsrRecognizer {
             opened.setRequestProperty("Content-Type", contentType);
             opened.setRequestProperty("Accept", "application/json");
             try (OutputStream out = opened.getOutputStream()) {
+                writingAudio = true;
                 out.write(body);
             }
+            writingAudio = false;
             if (cancelled.get()) throw new Refused(Failure.CANCELLED);
             int status = opened.getResponseCode();
             if (!HttpConnectionPolicy.isSuccessful(status)) {
@@ -194,9 +200,11 @@ public final class HttpAsrRecognizer {
             if (text.isEmpty()) throw new Refused(Failure.EMPTY);
             return text;
         } catch (SocketTimeoutException error) {
-            throw new Refused(Failure.TIMEOUT);
+            throw new Refused(cancelled.get() ? Failure.CANCELLED : Failure.TIMEOUT);
         } catch (IOException error) {
-            throw new Refused(Failure.NETWORK);
+            if (cancelled.get()) throw new Refused(Failure.CANCELLED);
+            // 服务可能在收完音频前就拒绝请求。写入失败时，Android 可能拿不到状态码。
+            throw new Refused(writingAudio ? Failure.UPLOAD_INTERRUPTED : Failure.NETWORK);
         } finally {
             if (connection == opened) connection = null;
             if (opened != null) opened.disconnect();

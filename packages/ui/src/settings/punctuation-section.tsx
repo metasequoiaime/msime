@@ -1,3 +1,4 @@
+import { useSettingsText } from "./settings-language";
 import {
   punctuationControlState,
   enumerationCommaPatch,
@@ -43,10 +44,14 @@ export function CharacterWidthRow({
   preferences,
   onChange,
 }: Pick<PunctuationSectionProps, "preferences" | "onChange">) {
+  const text = useSettingsText();
   return (
     <SwitchRow
-      title="全角输入"
-      description="将英文字符和空格提交为全角形式，会话开始时生效；工具栏、键盘的更多工具或快捷键可临时切换"
+      title={text("全角输入", "Full-width input")}
+      description={text(
+        "将英文字符和空格提交为全角形式，会话开始时生效；工具栏、键盘的更多工具或快捷键可临时切换",
+        "Insert English characters and spaces in full-width form. Applies when a session starts. Temporarily switch from the toolbar, keyboard tools or shortcut.",
+      )}
       checked={punctuationControlState(preferences).character_width === "fullwidth"}
       onChange={(checked) => onChange({ character_width: checked ? "fullwidth" : "halfwidth" })}
     />
@@ -60,6 +65,7 @@ export function PunctuationSection({
   showCapsLockPunctuation = false,
   onChange,
 }: PunctuationSectionProps) {
+  const text = useSettingsText();
   const state = punctuationControlState(preferences);
   const smartEnabled = state.smart_punctuation;
   return (
@@ -69,8 +75,8 @@ export function PunctuationSection({
       {showCharacterWidth && <CharacterWidthRow preferences={preferences} onChange={onChange} />}
       <PunctuationSwitchRow
         preference={pairedPunctuation[0]}
-        title={pairedPunctuation[1]}
-        description={pairedPunctuation[2]}
+        title={text(...pairedPunctuation[1])}
+        description={text(...pairedPunctuation[2])}
         preferences={preferences}
         onChange={onChange}
       />
@@ -80,8 +86,8 @@ export function PunctuationSection({
           <PunctuationSwitchRow
             key={key}
             preference={key}
-            title={label}
-            description={description}
+            title={text(...label)}
+            description={text(...description)}
             disabled={
               !state[
                 key === "enumeration_comma_backslash"
@@ -98,8 +104,8 @@ export function PunctuationSection({
           <PunctuationSwitchRow
             key={key}
             preference={key}
-            title={label}
-            description={description}
+            title={text(...label)}
+            description={text(...description)}
             disabled={!smartEnabled}
             preferences={preferences}
             onChange={onChange}
@@ -108,8 +114,8 @@ export function PunctuationSection({
         {showCapsLockPunctuation && (
           <PunctuationSwitchRow
             preference={capsLockPunctuation[0]}
-            title={capsLockPunctuation[1]}
-            description={capsLockPunctuation[2]}
+            title={text(...capsLockPunctuation[1])}
+            description={text(...capsLockPunctuation[2])}
             preferences={preferences}
             onChange={onChange}
           />
@@ -124,16 +130,20 @@ function PunctuationModeRow({
   preferences,
   onChange,
 }: Pick<PunctuationSectionProps, "preferences" | "onChange">) {
+  const text = useSettingsText();
   return (
     <SelectRow
-      title="标点"
-      description="中文模式下使用的标点。选中文标点或英文标点时，可用快捷键或工具栏临时切换，切到英文模式时用英文标点；选「始终」时不能临时切换"
+      title={text("标点", "Punctuation")}
+      description={text(
+        "中文模式下使用的标点。选中文标点或英文标点时，可用快捷键或工具栏临时切换，切到英文模式时用英文标点；选「始终」时不能临时切换",
+        "Choose punctuation in Chinese mode. Use the shortcut or toolbar to switch temporarily. English mode uses English punctuation. An Always option locks punctuation in both modes.",
+      )}
       value={punctuationMode(preferences)}
       onChange={(event) => onChange(punctuationModePatch(event.target.value as PunctuationMode))}
     >
       {punctuationModeOptions.map(({ value, label }) => (
         <option key={value} value={value}>
-          {label}
+          {text(...label)}
         </option>
       ))}
     </SelectRow>
@@ -145,6 +155,7 @@ function SmartPunctuationRow({
   preferences,
   onChange,
 }: Pick<PunctuationSectionProps, "preferences" | "onChange">) {
+  const text = useSettingsText();
   const state = punctuationControlState(preferences);
   const inert =
     state.smart_punctuation &&
@@ -152,11 +163,14 @@ function SmartPunctuationRow({
     !state.smart_punctuation_direct_letter;
   return (
     <SwitchRow
-      title={smartPunctuation[1]}
-      description={smartPunctuation[2]}
+      title={text(...smartPunctuation[1])}
+      description={text(...smartPunctuation[2])}
       detail={
         inert
-          ? "数字后直出和字母后直出都已关闭，这一条暂不生效，打开下面其中一项，或关掉再打开智能标点"
+          ? text(
+              "数字后直出和字母后直出都已关闭，这一条暂不生效，打开下面其中一项，或关掉再打开智能标点",
+              "Smart punctuation is inactive while both English punctuation options below are off. Enable either option or toggle Smart punctuation off and on.",
+            )
           : undefined
       }
       checked={state.smart_punctuation}
@@ -199,10 +213,14 @@ function PunctuationLockRow({
   preferences,
   onChange,
 }: Pick<PunctuationSectionProps, "preferences" | "onChange">) {
+  const text = useSettingsText();
   return (
     <SelectRow
-      title="固定标点"
-      description="切换中英文时的标点形态，三者互斥"
+      title={text("固定标点", "Lock punctuation")}
+      description={text(
+        "切换中英文时的标点形态，三者互斥",
+        "Choose whether punctuation follows Chinese and English input modes.",
+      )}
       value={punctuationControlState(preferences).punctuation_lock}
       onChange={(event) =>
         onChange({
@@ -214,7 +232,7 @@ function PunctuationLockRow({
     >
       {punctuationLockOptions.map(({ value, label }) => (
         <option key={value} value={value}>
-          {label}
+          {text(...label)}
         </option>
       ))}
     </SelectRow>
@@ -226,16 +244,20 @@ export function QuoteStyleRow({
   preferences,
   onChange,
 }: Pick<PunctuationSectionProps, "preferences" | "onChange">) {
+  const text = useSettingsText();
   return (
     <SelectRow
-      title="引号样式"
-      description="中文标点下 ' 键和 Shift+' 键输出的引号。直角引号：' 出「」，Shift+' 出『』"
+      title={text("引号样式", "Quotation marks")}
+      description={text(
+        "中文标点下 ' 键和 Shift+' 键输出的引号。直角引号：' 出「」，Shift+' 出『』",
+        "Choose the quotation marks typed with ' and Shift+' in Chinese punctuation mode. With corner quotes, ' types 「」 and Shift+' types 『』.",
+      )}
       value={punctuationControlState(preferences).quote_style}
       onChange={(event) => onChange({ quote_style: event.target.value as QuoteStyle })}
     >
       {quoteStyleOptions.map(({ value, label }) => (
         <option key={value} value={value}>
-          {label}
+          {text(...label)}
         </option>
       ))}
     </SelectRow>
@@ -247,16 +269,20 @@ export function BracketStyleRow({
   preferences,
   onChange,
 }: Pick<PunctuationSectionProps, "preferences" | "onChange">) {
+  const text = useSettingsText();
   return (
     <SelectRow
-      title="方头括号样式"
-      description="中文标点下 [ ] 键输出的括号"
+      title={text("方头括号样式", "Square bracket style")}
+      description={text(
+        "中文标点下 [ ] 键输出的括号",
+        "Choose the brackets typed with [ and ] in Chinese punctuation mode.",
+      )}
       value={punctuationControlState(preferences).bracket_style}
       onChange={(event) => onChange({ bracket_style: event.target.value as BracketStyle })}
     >
       {bracketStyleOptions.map(({ value, label }) => (
         <option key={value} value={value}>
-          {label}
+          {text(...label)}
         </option>
       ))}
     </SelectRow>
@@ -268,18 +294,19 @@ export function PhonePunctuationSection({
   preferences,
   onChange,
 }: Pick<PunctuationSectionProps, "preferences" | "onChange">) {
+  const text = useSettingsText();
   const state = punctuationControlState(preferences);
   const smartEnabled = state.smart_punctuation;
   return (
     <>
       <SwitchRow
-        title="使用英文标点"
+        title={text("使用英文标点", "Use English punctuation")}
         checked={!preferences.chinese_punctuation}
         onChange={(checked) => onChange({ chinese_punctuation: !checked })}
       />
       <PunctuationSwitchRow
         preference="paired_punctuation"
-        title="自动补全成对标点"
+        title={text("自动补全成对标点", "Complete paired punctuation")}
         preferences={preferences}
         onChange={onChange}
       />
@@ -290,8 +317,8 @@ export function PhonePunctuationSection({
           <PunctuationSwitchRow
             key={key}
             preference={key}
-            title={label}
-            description={description}
+            title={text(...label)}
+            description={text(...description)}
             disabled={
               !state[
                 key === "enumeration_comma_backslash"
@@ -308,8 +335,8 @@ export function PhonePunctuationSection({
           <PunctuationSwitchRow
             key={key}
             preference={key}
-            title={label}
-            description={description}
+            title={text(...label)}
+            description={text(...description)}
             disabled={!smartEnabled}
             preferences={preferences}
             onChange={onChange}

@@ -74,6 +74,7 @@ $staticRuntime = '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:De
 $previousPrefix = $env:CMAKE_PREFIX_PATH
 # The ARM64 host DLL that the native half of the Arm64X TIP imports (edition_windows.py arm64_host_dll): it sits beside the x64 host in the same version directory.
 $arm64HostDll = [IO.Path]::GetFileNameWithoutExtension($hostDll) + '_arm64.dll'
+. (Join-Path $PSScriptRoot 'vulkan/Runtime-Files.ps1')
 Push-Location $RepoRoot
 try {
     $rust = $RustOutputs
@@ -89,7 +90,18 @@ try {
         $release = Join-Path $rust $arch
         $output = Join-Path $buildRoot $arch
         $bin = Join-Path $output 'bin'
-        $hostLibrary = Join-Path $release 'msime_host_api.dll.lib'
+        $serverHostRelease = $release
+        $vulkanRelease = Join-Path $release 'vulkan'
+        if ($arch -eq 'x64' -and $Edition -eq 'full' -and
+            (Test-Path -LiteralPath (Join-Path $vulkanRelease 'complete') -PathType Leaf)) {
+            foreach ($file in $translationVulkanHostFiles + $translationVulkanFiles) {
+                if (-not (Test-Path -LiteralPath (Join-Path $vulkanRelease $file) -PathType Leaf)) {
+                    throw "本地翻译 Vulkan 构建产物缺少 $file"
+                }
+            }
+            $serverHostRelease = $vulkanRelease
+        }
+        $hostLibrary = Join-Path $serverHostRelease 'msime_host_api.dll.lib'
         $tipHostLibrary = Join-Path $release 'msime_host_api_tip.dll.lib'
         New-Item -ItemType Directory -Force -Path $output | Out-Null
         if ($Edition -ne 'full') {
@@ -128,13 +140,21 @@ try {
         } else { @('msime-tsf') }
         Invoke-ClientBuild cmake (@('--build', $output, '--config', 'RelWithDebInfo', '--parallel', "$Parallel", '--target') + $targets)
         # 宿主 DLL 的 PDB 保留 DLL 内嵌的文件名；Collect-Symbols.ps1 把它打进符号包。
-        Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api.dll'), (Join-Path $bin $hostDll))
-        Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api.pdb'), (Join-Path $bin 'msime_host_api.pdb'))
+        Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $serverHostRelease 'msime_host_api.dll'), (Join-Path $bin $hostDll))
+        Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $serverHostRelease 'msime_host_api.pdb'), (Join-Path $bin 'msime_host_api.pdb'))
         Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api_tip.dll'), (Join-Path $bin $tipHostDll))
         Invoke-ClientBuild cmake @('-E', 'copy_if_different', (Join-Path $release 'msime_host_api_tip.pdb'), (Join-Path $bin ([IO.Path]::ChangeExtension($tipHostDll, '.pdb'))))
         if ($arch -eq 'x64') {
             $x64HostLibrary = $hostLibrary
             $x64TsfHostLibrary = $tipHostLibrary
+            foreach ($file in $translationVulkanFiles) {
+                $destination = Join-Path $bin $file
+                if ($serverHostRelease -eq $vulkanRelease) {
+                    Copy-Item -LiteralPath (Join-Path $vulkanRelease $file) -Destination $destination -Force
+                } elseif (Test-Path -LiteralPath $destination -PathType Leaf) {
+                    Remove-Item -LiteralPath $destination -Force
+                }
+            }
             # The Rust outputs: the MCP server and the shared Tauri panel shell, each with its PDB under the name the package wants.
             Invoke-ClientBuild cmake (@('-E', 'copy_if_different') +
                 @('msime-mcp.exe', 'msime-mcp.pdb', 'MSIME.exe', 'MSIME.pdb' | ForEach-Object { Join-Path $release $_ }) + @($bin))
