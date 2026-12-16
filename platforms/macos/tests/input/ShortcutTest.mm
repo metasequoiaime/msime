@@ -10,6 +10,7 @@
 #import <ServiceManagement/ServiceManagement.h>
 #import "../settings/TestPreferenceSuite.h"
 #import "../settings/PreferenceViewLookup.h"
+#import "CandidateCorrectionDisplayTest.h"
 
 // 既有候选文字回归使用出厂徽标；包装只属于本测试，不让其他引入控制器的测试产生未使用函数。
 static NSString *CandidateDisplay(NSDictionary *candidate, BOOL traditional) {
@@ -10901,7 +10902,7 @@ show_selected_bar = true
             assert(NSMinY(caret) - 4 - (NSHeight(panel.frame) - 48) >= NSMinY(MSIMECandidateScreen(caret).visibleFrame));
             assert(fabs(NSMaxY(panel.frame) - 48 - (NSMinY(caret) - 4)) <= 0.5 && NSMaxY(panel.frame) > NSMaxY(caret));
             assert(first.showSelectedBar == [theme isEqual:NSAppearanceNameDarkAqua]);
-            const auto tokens = [external resolvedSkinForDark:[theme isEqual:NSAppearanceNameDarkAqua]].tokens;
+            const auto tokens = [external candidateWindowSkinForDark:dark].tokens;
             assert([chrome.fillColor isEqual:SkinColor(tokens.surface)]);
             assert([first.titleColor isEqual:SkinColor(tokens.selectedText)]);
             NSBitmapImageRep *bitmap = [chrome bitmapImageRepForCachingDisplayInRect:chrome.bounds];
@@ -16501,6 +16502,10 @@ int main(int argc, char **argv) {
             TestAdaptiveCandidatePaginationKeepsCurrentPage();
             return 0;
         }
+        if (argc == 2 && std::string(argv[1]) == "--correction-display") {
+            TestCandidateCorrectionDisplay();
+            return 0;
+        }
         if (argc == 2 && std::string(argv[1]) == "--session-recovery") {
             TestSessionUnavailableIsReported();
             TestIdleSessionRecovery();
@@ -17762,7 +17767,7 @@ int main(int argc, char **argv) {
                 [controller appearanceChanged:nil];
                 assert(NSEqualSizes(layoutPanel.frame.size, unscaled));
             }
-            assert([((MSIMECandidateChromeView *)layoutPanel.contentView).fillColor isEqual:SkinColor(plain.surface)]);
+            assert([((MSIMECandidateChromeView *)layoutPanel.contentView).fillColor isEqual:SkinColor([appearance candidateWindowSkinForDark:[match isEqual:NSAppearanceNameDarkAqua]].tokens.surface)]);
         }
         // Palette and native drawing coverage: every global theme, two layouts and both appearances.
         NSDictionary *preservedView = [[controller valueForKey:@"view"] copy];
@@ -17780,7 +17785,7 @@ int main(int argc, char **argv) {
                     const BOOL dark = [theme isEqual:NSAppearanceNameDarkAqua];
                     auto tokens = [appearance resolvedSkinForDark:dark].tokens;
                     if (chrome.liquidGlassActive) msime::mac::ApplyNativeGlassCandidateContrast(tokens, dark);
-                    assert([chrome.fillColor isEqual:SkinColor(tokens.surface)]);
+                    assert([chrome.fillColor isEqual:SkinColor([appearance candidateWindowSkinForDark:dark].tokens.surface)]);
                     assert([chrome.strokeColor isEqual:SkinColor(tokens.border)]);
                     assert(chrome.cornerRadius == tokens.radius && chrome.lineWidth == tokens.borderWidth);
                     assert(!chrome.isOpaque && !layoutPanel.isOpaque);
@@ -17819,7 +17824,7 @@ int main(int argc, char **argv) {
                     assert([SkinColor(picked.text) isEqual:override] && [unselected.titleColor isEqual:override]);
                     assert([unselected.translationColor isEqual:SkinColor(picked.number)]);
                     assert([selected.titleColor isEqual:SkinColor(picked.selectedText)]);
-                    assert([chrome.fillColor isEqual:SkinColor(tokens.surface)]);
+                    assert([chrome.fillColor isEqual:SkinColor([appearance candidateWindowSkinForDark:dark].tokens.surface)]);
                     for (NSView *child in chrome.candidateContentView.subviews)
                         if ([child.identifier isEqual:@"candidate-preedit"]) {
                             assert([((NSTextField *)child).textColor isEqual:SkinColor(picked.accent)]);

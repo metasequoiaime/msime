@@ -40,8 +40,8 @@ public enum TypingSource {
             case WUBI -> WUBI;
             case JAPANESE, JAPANESE_NINE_KEY -> JAPANESE;
             case KOREAN -> KOREAN;
-            // 粤语双拼与粤拼是同一个 Engine 方案，统计记到粤拼，与 iOS 相同。
-            case CANTONESE, CANTONESE_SHUANGPIN -> CANTONESE;
+            // 粤拼九键和粤语双拼的上屏字数与 26 键粤拼一起统计。
+            case CANTONESE, CANTONESE_NINE_KEY, CANTONESE_SHUANGPIN -> CANTONESE;
             case ZHUYIN, ZHUYIN_NINE_KEY -> ZHUYIN;
             case VIETNAMESE -> VIETNAMESE;
             case TIBETAN -> TIBETAN;

@@ -430,9 +430,19 @@ fn session_preferences_differ(requested: &Preferences, applied: &Preferences) ->
     requested != *applied
 }
 
+/// Android 的本机交互偏好。其他宿主即使导入这份文档也保留连续联想。
+fn prediction_once(platform: HostPlatform, preferences: &Preferences) -> bool {
+    platform == HostPlatform::Android && preferences.next_word_prediction_once
+}
+
 /// 上屏后联想只在接好了显示和按键的宿主上交给 Engine（`HostPlatform::shows_next_word_prediction`）：别的宿主收到联想会把它当成组字，数字、空格或回车可能把用户没选的词上屏。偏好随同步到达这些宿主时一律按关。
 fn next_word_prediction_applies(preferences: &Preferences) -> bool {
     ffi::host::compiled_platform().shows_next_word_prediction() && preferences.next_word_prediction
+}
+
+/// 只有 Android 提供空格选联想词开关，其他宿主即使读到同一文档也保持原行为。
+fn prediction_space_selects(platform: HostPlatform, preferences: &Preferences) -> bool {
+    platform != HostPlatform::Android || preferences.next_word_prediction_space_selects
 }
 
 /// 粤拼候选的输出转换：用户在粤拼下选了简体（`cantonese_simplified_output`）时交给 Engine 繁转简，转换和去重都在 Engine 里做完，视图的 `script_conversion` 对粤拼仍为 false，宿主不再转换。
@@ -1020,6 +1030,10 @@ impl HostSession {
         // 先构建并校验，失败时原会话仍然可用。
         let mut engine = Session::new(&options).map_err(|e| e.to_string())?;
         engine.set_prediction_allowed(!self.statistics_private);
+        engine.set_prediction_once(prediction_once(
+            ffi::host::compiled_platform(),
+            &preferences,
+        ));
         // 云候选席位不是 EngineOptions；新引擎默认关闭，每次重建都要恢复当前偏好。
         engine.set_cloud_candidates_enabled(preferences.cloud_candidates);
         engine.set_english_online_candidates_enabled(preferences.english_online_candidates);
@@ -1054,7 +1068,7 @@ impl HostSession {
             || preferences.nine_key_shuangpin_custom_profile
                 != self.applied.nine_key_shuangpin_custom_profile;
         let scheme = SchemeType::from_u8(options.scheme);
-        // 全拼、注音支持九键，双拼还支持派生的 14 键，五笔支持 14 键；具体组合由 `Runtime::set_key_grid` 校验。
+        // 全拼、注音和粤拼支持九键，双拼还支持派生的 14 键，五笔支持 14 键；具体组合由 `Runtime::set_key_grid` 校验。
         let grid_scheme = scheme.is_some_and(|value| {
             value.nine_key() || matches!(value, SchemeType::Shuangpin | SchemeType::Wubi)
         });
@@ -1483,6 +1497,11 @@ impl HostSession {
             requested_preferences.traditional_chinese_output,
             requested_preferences.traditional_chinese_variant,
         );
+        // 显示联想期间会话重建会推迟，次数开关要在选择下一条之前就生效。
+        self.runtime.set_prediction_once(prediction_once(
+            ffi::host::compiled_platform(),
+            &requested_preferences,
+        ));
         self.set_ai_provider_cache(&requested_preferences);
         self.runtime
             .set_english_online_candidates_enabled(requested_preferences.english_online_candidates)
@@ -1504,6 +1523,11 @@ impl HostSession {
         // 左右键的候选回退（`navigation.left_right`）同样是宿主状态：改完立刻生效，左右键不必等 Engine 重建。
         self.runtime
             .set_left_right_navigation(requested_preferences.navigation.left_right);
+        self.runtime
+            .set_prediction_space_selects(prediction_space_selects(
+                ffi::host::compiled_platform(),
+                &requested_preferences,
+            ));
         self.runtime
             .set_vertical_candidates(host_vertical_candidates(
                 requested_preferences.candidate_layout,
@@ -4597,6 +4621,17 @@ fn layout_key_grid_for(
         }
         (TouchKeyboardLayout::NineKeyShuangpin, Some(SchemeType::Quanpin)) => {
             Some(nine_key_shuangpin_grid(preferences).0)
+        }
+        (TouchKeyboardLayout::NineKey, Some(SchemeType::Cantonese))
+            if platform == HostPlatform::Android =>
+        {
+            let schemes = &preferences.touch_keyboard_schemes;
+            let enabled = schemes.selected == Some(TouchKeyboardScheme::CantoneseNineKey)
+                || (schemes.selected.is_none()
+                    && schemes
+                        .enabled
+                        .contains(&TouchKeyboardScheme::CantoneseNineKey));
+            enabled.then_some(KeyGrid::NineKey)
         }
         (TouchKeyboardLayout::NineKey, Some(SchemeType::Zhuyin)) => {
             let schemes = &preferences.touch_keyboard_schemes;

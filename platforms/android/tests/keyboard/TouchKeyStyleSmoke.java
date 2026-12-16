@@ -305,8 +305,9 @@ public final class TouchKeyStyleSmoke {
         TouchKeyStyle.Groups stroke = TouchKeyStyle.Groups.offeredBy(AppEdition.of("stroke", "stroke", "stroke", false));
         check(stroke.equals(new TouchKeyStyle.Groups(false, false, true)) && stroke.any() && !stroke.numberRow(),
             "a stroke-only edition lists the entry but not the number row switch");
-        check(TouchKeyStyle.Groups.offeredBy(AppEdition.of("cantonese", "cantonese", "cantonese", false))
-            .equals(new TouchKeyStyle.Groups(true, false, false)), "cantonese offers only the 26 key group");
+        TouchKeyStyle.Groups cantonese = TouchKeyStyle.Groups.offeredBy(AppEdition.of("cantonese", "cantonese", "cantonese", false));
+        check(cantonese.equals(new TouchKeyStyle.Groups(true, false, true)) && cantonese.any() && cantonese.numberRow(),
+            "cantonese offers the 26 and nine-key groups");
         for (String language : new String[] {"japanese", "vietnamese", "tibetan", "korean", "zhuyin"}) {
             TouchKeyStyle.Groups none = TouchKeyStyle.Groups.offeredBy(AppEdition.of(language, language, language, false));
             check(none.equals(new TouchKeyStyle.Groups(false, false, false)) && !none.any() && !none.numberRow(),
@@ -394,7 +395,7 @@ public final class TouchKeyStyleSmoke {
         check(NineKeyFlickPolicy.threshold(null) == NineKeyFlickPolicy.DEFAULT_THRESHOLD_DP
             && NineKeyFlickPolicy.threshold(24) == 24 && NineKeyFlickPolicy.threshold(40) == 40,
             "the keyboard reads the shared threshold and treats a missing key as 24");
-        check(NineKeyFlickPolicy.threshold(25) == 24 && NineKeyFlickPolicy.threshold(50) == 24
+        check(NineKeyFlickPolicy.threshold(25) == 24 && NineKeyFlickPolicy.threshold(65) == 24
             && NineKeyFlickPolicy.threshold(30.5) == 24 && NineKeyFlickPolicy.threshold("30") == 24,
             "an invalid shared threshold falls back to 24");
         check(!AndroidLocalSettings.spec(AndroidLocalSettings.LONG_SPACE_LAYOUT).synced

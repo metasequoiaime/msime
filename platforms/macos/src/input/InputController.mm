@@ -25,6 +25,7 @@
 #import "../dictionary/DictionaryCollectionsWindow.h"
 #import "../core/ClientDictionaryRuntime.h"
 #import "../settings/AppearancePreferences.h"
+#import "../candidate/CandidateCorrectionDisplay.h"
 #import "InputMenu.h"
 #import "../core/NativeSettingsLauncher.h"
 #import "../settings/PreferencesWindowController.h"
@@ -699,6 +700,7 @@ struct MSIMEExpandedGridGeometry {
     CGFloat rowVisibleWidth = 0;
     CGFloat maxWidth = 0;
     NSUInteger columns = 0;
+    NSString *correctionDisplay = @"full";
     std::shared_ptr<std::vector<MSIMECandidatePageGeometry>> layouts;
     std::vector<CGFloat> rowOffsets;
     CGFloat rowsWidth = 0;
@@ -716,7 +718,7 @@ struct MSIMEExpandedGridGeometry {
         return entries == other.entries && [font isEqual:other.font] && [glossFont isEqual:other.glossFont] &&
             skin == other.skin && dark == other.dark && adaptive == other.adaptive && scale == other.scale &&
             inset == other.inset && toggleColumn == other.toggleColumn && rowVisibleWidth == other.rowVisibleWidth &&
-            maxWidth == other.maxWidth && columns == other.columns;
+            maxWidth == other.maxWidth && columns == other.columns && [correctionDisplay isEqualToString:other.correctionDisplay];
     }
 };
 
@@ -9754,11 +9756,14 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     }
     CGFloat numberWidth = 0;
     NSUInteger index = 0;
+    NSString *correctionDisplay = _appearance.candidateCorrectionDisplay;
     for (NSDictionary *candidate in candidates) {
+        NSDictionary *displayCandidate = MSIMECandidateForCorrectionDisplay(candidate, _view, correctionDisplay,
+                                                                           MSIMEStrictBoolean(candidate[@"corrected"]));
         NSString *hint = MSIMEWubiCodeHint(candidate, _view, _wubiCodeHintEnabled);
         const BOOL convertRow = traditional && !MSIMEKeepWubiForm(_view, candidate);
-        NSString *text = CandidateTextRun(candidate, convertRow, traditionalVariant, _aiBadgeString, _fixedBadgeString);
-        NSString *annotation = CandidateAnnotationRun(candidate, traditional, traditionalVariant, hint);
+        NSString *text = CandidateTextRun(displayCandidate, convertRow, traditionalVariant, _aiBadgeString, _fixedBadgeString);
+        NSString *annotation = CandidateAnnotationRun(displayCandidate, traditional, traditionalVariant, hint);
         NSString *reading = @"";
         if (hanjaReadings) {
             reading = annotation;
@@ -9772,7 +9777,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         NSString *gloss = MSIMECandidateGlossRun(reading, translation);
         // The tooltip and the accessibility label keep the reading apart from the Hanja rather than running the two together.
         NSString *display = hanjaReadings ? (reading.length ? [NSString stringWithFormat:@"%@ %@", text, reading] : text)
-                                          : CandidateDisplayWithWubiHint(candidate, convertRow, traditionalVariant, hint, _aiBadgeString, _fixedBadgeString);
+                                          : CandidateDisplayWithWubiHint(displayCandidate, convertRow, traditionalVariant, hint, _aiBadgeString, _fixedBadgeString);
         [texts addObject:text];
         [annotations addObject:annotation];
         [displays addObject:display];
@@ -10544,6 +10549,7 @@ static const char *MSIMEMotionPresetName(msime::mac::SkinAnimationPreset preset)
     grid.rowVisibleWidth = rowVisible.size.width;
     grid.maxWidth = adaptive ? _appearance.candidateMaxWidth : 0;
     grid.columns = adaptive ? _appearance.candidateColumns : columns;
+    grid.correctionDisplay = _appearance.candidateCorrectionDisplay ?: @"full";
     if (_expandedGridMovesCursor && _expandedGridGeometry && _expandedGridGeometry->sameInputs(grid)) {
         grid = *_expandedGridGeometry;
     } else {

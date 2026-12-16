@@ -115,14 +115,21 @@ public final class DictionaryCollectionsStore {
 
     /** 读取命名词库的一页词条；只读，不触发词库同步。 */
     public static Result<CollectionWordPage> collectionWords(Context context, String id, int page) {
+        return collectionWords(context, id, "", page);
+    }
+
+    /** 在同一命名词库中先搜索再分页。 */
+    public static Result<CollectionWordPage> collectionWords(Context context, String id, String query, int page) {
         if (id == null || id.isEmpty() || page < 0) return Result.failed(failureMessage("collections_not_found"));
         String options = hostOptions(context);
         if (options.isEmpty()) return Result.failed(failureMessage("unavailable"));
         final String response;
         try {
+            JSONObject request = action("list_words").put("id", id).put("page", page);
+            if (query != null && !query.isEmpty()) request.put("query", query);
             response = NativeClient.dictionaryCollections(new JSONObject()
                 .put("options", new JSONObject(options))
-                .put("action", action("list_words").put("id", id).put("page", page)).toString());
+                .put("action", request).toString());
         } catch (JSONException | RuntimeException | LinkageError error) {
             return Result.failed(failureMessage(""));
         }

@@ -61,6 +61,9 @@ private func msimeClientBalancePairedPunctuationAfterAutoCloseRaw(_ session: UIn
 private func msimeClientSmartPunctuationArmRaw(_ session: UInt64, _ request: UnsafePointer<MSIMEByte>?, _ length: UInt) -> UnsafeMutablePointer<CChar>?
 @_silgen_name("msime_client_smart_punctuation_decide")
 private func msimeClientSmartPunctuationDecideRaw(_ session: UInt64, _ request: UnsafePointer<MSIMEByte>?, _ length: UInt) -> UnsafeMutablePointer<CChar>?
+@_silgen_name("msime_client_double_space_period")
+private func msimeClientDoubleSpacePeriod(_ elapsedMilliseconds: UInt64, _ preceding: UInt32,
+                                         _ english: Bool) -> UnsafeMutablePointer<CChar>?
 @_silgen_name("msime_client_nine_key_shuangpin_layout")
 private func msimeClientNineKeyShuangpinLayout(_ request: UnsafePointer<MSIMEByte>?, _ length: UInt) -> UnsafeMutablePointer<CChar>?
 @_silgen_name("msime_client_shuangpin_custom_layout")
@@ -1275,6 +1278,11 @@ final class MetasequoiaInputSessionBridge: @unchecked Sendable {
                                   "repeat": repeatSnapshot ?? NSNull(),
                                   "space": spaceSnapshot ?? NSNull()]
     return (try? Self.callUpdate(msimeClientSmartPunctuationDecide, handle, request)) ?? [:]
+  }
+
+  static func doubleSpacePeriod(elapsedMilliseconds: UInt64, preceding: Unicode.Scalar, english: Bool) -> String? {
+    let result = try? decode(msimeClientDoubleSpacePeriod(elapsedMilliseconds, preceding.value, english))
+    return (result as? [String: Any])?["replacement"] as? String
   }
 
   func handleBackspace() -> MetasequoiaInputSnapshot { command(0) }

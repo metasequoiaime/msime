@@ -45,6 +45,7 @@
 #include "../src/candidates/CandidateScriptAnnotation.h"
 #include "../src/candidates/CandidateRowText.h"
 #include "../src/candidates/CandidateSources.h"
+#include "../src/core/ShiftCandidateTap.h"
 #include "../src/candidates/CandidatePalette.h"
 #include "../src/candidates/EmptyCandidatePreedit.h"
 #include "../src/candidates/CandidateColors.h"
@@ -629,6 +630,7 @@ public:
     shift_in_combination_ = shift_in_combination_ || shift_down_;
     ctrl_in_combination_ = ctrl_in_combination_ || ctrl_down_;
     shift_down_ = false;
+    shift_candidate_tap_ = {};
     ctrl_down_ = false;
     pure_shift_candidate_ = false;
     pure_ctrl_candidate_ = false;
@@ -924,6 +926,7 @@ public:
   }
   // 指针点选和翻页同样先开启新的一轮（msime_client.h 的顺序契约）：MSIME_KEY_POINTER 不出声、不画。
   void pointerTurn() {
+    shift_candidate_tap_.interrupt();
     if (!session_) return;
     syncFieldTraits();
     msime_client_key(session_, MSIME_KEY_POINTER);
@@ -2019,6 +2022,7 @@ public:
         preferences_.value("smart_punctuation_space_convert", false);
     const auto keybindings = preferences_.value("keybindings", Json::object());
     mode_shift_enabled_ = keybindings.value("switch_language_shift", true);
+    shift_tap_select_candidates_ = keybindings.value("shift_tap_select_candidates", false);
     mode_ctrl_enabled_ = keybindings.value("switch_language_ctrl", false);
     mode_ctrl_space_enabled_ = keybindings.value("switch_language_ctrl_space", true);
     mode_ctrl_alt_space_enabled_ =
@@ -2230,6 +2234,7 @@ public:
                 "smart_punctuation_space_convert", smart_punctuation_space_convert_);
             const auto reloaded = preferences_.value("keybindings", Json::object());
             mode_shift_enabled_ = reloaded.value("switch_language_shift", mode_shift_enabled_);
+            shift_tap_select_candidates_ = reloaded.value("shift_tap_select_candidates", false);
             mode_ctrl_enabled_ = reloaded.value("switch_language_ctrl", mode_ctrl_enabled_);
             mode_ctrl_space_enabled_ = reloaded.value("switch_language_ctrl_space", true);
             mode_ctrl_alt_space_enabled_ = reloaded.value(
@@ -4333,11 +4338,17 @@ public:
   // 变成了 Caps_Lock，于是按 sym == Shift_L 比较永远不中，四个模式快捷键在这种布局下
   // 全是死的。键码是布局无关的：X11 键码 50/62 是左右 Shift，37/105 是左右 Ctrl
   // （evdev 键码加 8），两个条件取或。
-  static bool isShiftKey(const fcitx::KeyEvent &event) {
-    const auto sym = event.key().sym();
+  static std::optional<msime::linux_host::ShiftSide> shiftSide(const fcitx::KeyEvent &event) {
+    using msime::linux_host::ShiftSide;
     const auto code = event.key().code();
-    return sym == FcitxKey_Shift_L || sym == FcitxKey_Shift_R || code == 50 || code == 62;
+    if (code == 50) return ShiftSide::Left;
+    if (code == 62) return ShiftSide::Right;
+    const auto sym = event.key().sym();
+    if (sym == FcitxKey_Shift_L) return ShiftSide::Left;
+    if (sym == FcitxKey_Shift_R) return ShiftSide::Right;
+    return std::nullopt;
   }
+  void selectShiftCandidate(const fcitx::CandidateList *page, size_t slot);
   static bool isCtrlKey(const fcitx::KeyEvent &event) {
     const auto sym = event.key().sym();
     const auto code = event.key().code();
@@ -4736,6 +4747,8 @@ public:
   bool ime_mode_chosen_ = false;
   bool mode_restore_pending_ = false;
   bool pure_shift_candidate_ = false;
+  msime::linux_host::ShiftCandidateTap shift_candidate_tap_;
+  bool shift_tap_select_candidates_ = false;
   bool pure_ctrl_candidate_ = false;
   bool shift_down_ = false;
   bool shift_in_combination_ = false;
@@ -9699,10 +9712,32 @@ std::optional<bool> FcitxState::caretShiftHeld() const {
   return std::nullopt;
 }
 
+void FcitxState::selectShiftCandidate(const fcitx::CandidateList *page, size_t slot) {
+#ifdef MSIME_FCITX5_NATIVE_CANVAS
+  if (!expanded_.empty()) {
+    const auto columns = expandedColumns();
+    if (slot < columns && expanded_generation_ ==
+            msime::linux_host::strict_json_value(view_, "generation", uint64_t{}))
+      selectExpanded((expanded_cursor_ / columns) * columns + slot, false);
+    return;
+  }
+#endif
+  if (!page || slot >= static_cast<size_t>(page->size())) return;
+  const auto *candidate = dynamic_cast<const FcitxCandidate *>(&page->candidate(static_cast<int>(slot)));
+  if (!candidate) return;
+  select(candidate->session(), candidate->generation(), candidate->index());
+}
+
 bool FcitxState::key(fcitx::KeyEvent &event) {
   const auto &key = event.key();
   const auto sym = key.sym();
   const auto states = key.states();
+  const auto shift_side = shiftSide(event);
+  const auto raw_states = event.rawKey().states();
+  const auto shift_slot = shift_candidate_tap_.observe(shift_side, event.isRelease());
+  const bool shift_chord = raw_states.testAny(fcitx::KeyStates{fcitx::KeyState::Ctrl, fcitx::KeyState::Alt,
+      fcitx::KeyState::Super, fcitx::KeyState::Hyper, fcitx::KeyState::Meta, fcitx::KeyState::Mod5});
+  if (shift_side && shift_chord) shift_candidate_tap_.interrupt();
   if (!event.isRelease() &&
       (sym == FcitxKey_BackSpace || sym == FcitxKey_Delete || sym == FcitxKey_Left ||
        sym == FcitxKey_Right || sym == FcitxKey_Up || sym == FcitxKey_Down ||
@@ -9715,7 +9750,7 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
   if (observeCapsLockTap(event)) return false;
   // 规范化后的符号可能已丢掉 Shift 位，光标转发必须按原始事件判断。
   caret_shift_ = event.rawKey().states().test(fcitx::KeyState::Shift);
-  if (!caret_shift_ && !isShiftKey(event)) {
+  if (!caret_shift_ && !shift_side) {
     // 下一按键可能与松开事件同批到达；先回移，再处理输入，避免文字落在闭标点外。
     caret_forward_event_.reset();
     caret_forward_deadline_ = 0;
@@ -9808,7 +9843,7 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
   // A bare modifier switches on its release, which is the half this host never
   // saw: everything below returns before looking at releases.
   {
-    const bool shiftRelease = isShiftKey(event);
+    const bool shiftRelease = shift_side.has_value();
     const bool ctrlRelease = !shiftRelease && isCtrlKey(event);
     if ((shiftRelease || ctrlRelease) && event.isRelease()) {
       // 有的前端只送来松开。同一套 xkb 选项下实测：Shift 的按下事件根本不会到达引擎，
@@ -9821,7 +9856,14 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
       const bool candidate = armed || (!shift_down_ && !ctrl_down_ && !combined);
       if (shiftRelease) shift_in_combination_ = false;
       else ctrl_in_combination_ = false;
-      const bool enabled = shiftRelease ? mode_shift_enabled_ : mode_ctrl_enabled_;
+      const auto page = ic_.inputPanel().candidateList();
+      const bool select_candidates = shiftRelease && shift_tap_select_candidates_ && input_enabled_ &&
+          ((page && page->size() > 0)
+#ifdef MSIME_FCITX5_NATIVE_CANVAS
+           || !expanded_.empty()
+#endif
+          );
+      const bool enabled = shiftRelease ? mode_shift_enabled_ || select_candidates : mode_ctrl_enabled_;
       if (shiftRelease) {
         shift_down_ = false;
         pure_shift_candidate_ = false;
@@ -9829,6 +9871,9 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
         ctrl_down_ = false;
         pure_ctrl_candidate_ = false;
       }
+      const bool complete_shift_tap = shift_slot && !shift_chord;
+      if (shiftRelease && shift_tap_select_candidates_ && armed && !complete_shift_tap)
+        return false;
       // Held too long is a modifier being used, not a gesture; the other
       // modifiers being down says the same thing.
       // 按住时长这条判据来自按下事件；没有按下事件时它无从谈起，改由上面的「松开前
@@ -9846,7 +9891,11 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
           // chords: the toggle redraws the input panel, and the status area
           // re-reads its own checked state when Fcitx5 next draws it.
           // Windows toggles on the bare modifier release but still lets the application see it, so a program tracking Shift or Ctrl state does not keep it latched.
-          if (ensure()) toggleInputMode();
+          if (select_candidates) {
+            if (armed && complete_shift_tap) selectShiftCandidate(page.get(), *shift_slot);
+          } else if (ensure()) {
+            toggleInputMode();
+          }
         } catch (...) {
           close();
           clearPanel();
@@ -9861,7 +9910,7 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
   // 宿主上一次都没生效过，而设置页按能力位把它们全都显示着。切到英文之后同样要能切回
   // 来，所以也不能排在「英文透传时不处理」后面；IBus 宿主一直是这么做的。
   {
-    const bool shiftKey = isShiftKey(event);
+    const bool shiftKey = shift_side.has_value();
     const bool ctrlKey = !shiftKey && isCtrlKey(event);
     if ((shiftKey || ctrlKey) && !event.isRelease()) {
       const bool otherModifiers = states.testAny(fcitx::KeyStates{
@@ -9872,7 +9921,7 @@ bool FcitxState::key(fcitx::KeyEvent &event) {
       if (!wasDown) {
         modifier_toggle_deadline_ =
             std::chrono::steady_clock::now() + std::chrono::milliseconds(500);
-        pure_shift_candidate_ = shiftKey && mode_shift_enabled_ && !otherModifiers &&
+        pure_shift_candidate_ = shiftKey && (mode_shift_enabled_ || shift_tap_select_candidates_) && !otherModifiers &&
                                 !states.test(fcitx::KeyState::Ctrl);
         pure_ctrl_candidate_ = ctrlKey && mode_ctrl_enabled_ && !otherModifiers &&
                                !states.test(fcitx::KeyState::Shift);

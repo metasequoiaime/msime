@@ -210,6 +210,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var spaceVoiceEnabled = true
   /// 「空格确认」（`SpaceConfirmPreference.isEnabled`）的开关，每次键盘出现时读一次。
   private var spaceConfirmEnabled = true
+  private var doubleSpacePeriod = DoubleSpacePeriodGesture()
   /// 「滑动输入符号」（`KeyboardLayoutPreference.swipeSymbols`）的开关，每次键盘出现时读一次，再交给每个字母键。
   private var swipeSymbolsEnabled = true
   private var swipeSymbolsDirection: KeyboardLayoutPreference.SwipeDirection = .up
@@ -484,7 +485,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var japaneseConversionIndex: Int?
   /// 「空格确认」关闭时，按空格在候选条上高亮选中的候选下标；组字变化或确认后清零。
   private var spaceSelectedCandidateIndex: Int?
-  private(set) var isChineseMode = true
+  private(set) var isChineseMode = true {
+    didSet { if oldValue != isChineseMode { doubleSpacePeriod.reset() } }
+  }
   /// 经功能菜单「手写」进入手写前的方案和中英状态，再点一次这个图块回到它们（#9703）；经其他途径换方案时清掉，那时离开手写按 `InputSchemePreference.handwritingReturn` 取第一个不是手写的方案。
   private var schemeBeforeHandwriting: ChineseInputScheme?
   private var englishBeforeHandwriting = false
@@ -500,6 +503,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var inputContext = KeyboardInputContext()
   private(set) var inputScheme: ChineseInputScheme = .editionFallback {
     didSet {
+      if oldValue != inputScheme { doubleSpacePeriod.reset() }
       if (letterGrid(for: oldValue) == nil) != (letterGrid(for: inputScheme) == nil) {
         applyReadingRowPlacement()
       }
@@ -1515,6 +1519,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     closeKeyboardService()
     // 自己改动的回声：那次改动之后的组字仍是当前的组字。
     if ownEditEcho.isEcho(at: ProcessInfo.processInfo.systemUptime) { return }
+    doubleSpacePeriod.reset()
     // 会话在键盘出现前或收起后没有组字可结束；此时不能问已销毁的句柄，否则宿主的焦点回调会把「尚未准备完成」画出来。
     guard !session.dictionarySessionSuspended else { return }
     session.flushPendingCharacters()
@@ -1586,6 +1591,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   override func viewWillDisappear(_ animated: Bool) {
     super.viewWillDisappear(animated)
+    doubleSpacePeriod.reset()
     // 删除记录只在本次键盘显示期间有效：收起时不带着被删文本跨输入框/跨唤起存活。
     lastUndoDeletion = nil
     temporaryUndoVisible = false
@@ -2078,6 +2084,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     glideTrail.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     root.addSubview(glideTrail)
     glideGesture.isArmed = { [weak self] in self?.glideTypingArmed ?? false }
+    glideGesture.schemeIdentifier = { [weak self] in
+      guard let self else { return "" }
+      let profile = usesShuangpin ? ShuangpinCustomLayout.profile(in: session.sharedPreferences) : ""
+      return "\(inputScheme.rawValue):\(profile)"
+    }
     glideGesture.letterIndex = { [weak self, weak root] view in
       guard let self, let root else { return nil }
       var node: UIView? = view
@@ -2087,9 +2098,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       }
       return nil
     }
-    glideGesture.keyFrames = { [weak self, weak root] in
-      guard let self, let root else { return [] }
-      return glideLetterKeys.map { KeyAreaStackView.layoutFrame(of: $0, in: root) }
+    glideGesture.keyFrames = { [weak self] in
+      guard let self, let layout = currentKeyLayout else { return [] }
+      guard showsSemicolonKey else { return layout.letters }
+      guard let semicolon = layout.semicolon else { return [] }
+      return layout.letters + [semicolon]
     }
     glideGesture.onBegan = { [weak self, weak root] in
       guard let self, let root else { return }
@@ -2110,11 +2123,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     root.addGestureRecognizer(glideGesture)
   }
 
-  /// 此刻按下的字母键能否开始滑行：开关打开；显示的是全拼 26 键的字母层，不是符号层、九键、手写、笔画、注音或韩文键帽；中文模式而不是英文；没有本地输入模式；Shift 也没有把下一个字母变成辅助码。
+  /// 全拼、普通话双拼和粤语双拼的 26 键字母层支持滑行。英文、本地模式、符号层、回复面板和输入辅助码时交给各自的按键手势。
   private var glideTypingArmed: Bool {
-    glideTypingEnabled && isChineseMode && inputScheme == .quanpin && !isInLocalMode && !showsSymbols
-      && !replyKeyboardShown && !entersHelpcode && glideLetterKeys.count == GlideTyping.letters.count
-      && letterRowViews.allSatisfy { !$0.isHidden }
+    let supported = inputScheme == .quanpin || usesShuangpin || inputScheme == .cantoneseShuangpin
+    return glideTypingEnabled && isChineseMode && supported && (!showsSemicolonKey || microsoftFinalKey?.isHidden == false)
+      && !usesLetterGrid && !isInLocalMode && !showsSymbols && !replyKeyboardShown && !entersHelpcode
+      && glideLetterKeys.count == GlideTyping.letters.count && letterRowViews.allSatisfy { !$0.isHidden }
   }
 
   /// 滑行结束：键区重新接受新的手指，轨迹抬手时淡出，被打断时直接清空。
@@ -2213,8 +2227,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// 抬手：把这一笔交给 Engine，回应像轻点字母键那样渲染。Engine 不处理（方案或模式不对、解不出音节）时丢掉这一笔，一个键也不输入。
   private func typeGlide(_ samples: [GlideTyping.Sample], frames: [CGRect]) {
+    let scheme = inputScheme
     synchronizeInputSchemePreference()
-    guard glideTypingArmed, let request = GlideTyping.request(frames: frames, samples: samples, bilingual: bilingualGlideEnabled) else { return }
+    guard inputScheme == scheme, glideTypingArmed,
+          frames.count == (showsSemicolonKey ? GlideTyping.keyCountWithSemicolon : GlideTyping.letters.count),
+          let request = GlideTyping.request(frames: frames, samples: samples,
+                                           bilingual: scheme == .quanpin && bilingualGlideEnabled) else { return }
     let snapshot = session.glide(request)
     guard snapshot.isHandled else { return }
     render(snapshot)
@@ -5916,6 +5934,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// `touchDown` 是这一键按下时手指在键区里的位置（`KeyboardKeyButton.touchDownLocation`），只有 26 键的字母键和 `;` 的真实触摸才有；它只用于 26 键双拼的纠错计价（`TouchPointPolicy.sendsTouch`），其余情况照常输入这个字符。
   func handleCharacter(_ character: String, touchDown: CGPoint? = nil) {
+    doubleSpacePeriod.reset()
     playInputClick()
     if isChineseMode {
       synchronizeInputSchemePreference()
@@ -9606,6 +9625,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     var steps = 0
     switch state {
     case .began:
+      doubleSpacePeriod.reset()
       cursorMovement.begin(at: position, document: document)
       // While spelling, the drag edits the spelling: the caret walks through the pinyin as ← / → do in the Windows composition, and typing or backspace then acts there. A Japanese reading keeps ending the composition, because its conversion owns the space key.
       // A Korean syllable, a Zhuyin conversion and a Vietnamese word have no caret inside them either, so the drag finishes them and moves the document caret.
@@ -9666,6 +9686,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     session.flushPendingCharacters()
     flushDeferredInputSnapshot()
     if !handwriting.isHidden && handwriting.hasInk {
+      doubleSpacePeriod.reset()
       if spaceConfirmEnabled {
         _ = handwriting.commitFirst()
       } else {
@@ -9692,13 +9713,33 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       return
     }
     clearSmartPunctuationArming()
-    if !isChineseMode {
-      if commitEnglishBoundary(" ") {
-        finishTemporaryEnglish()
+    let doubleTapEnabled = session.sharedPreferences?["touch_space_double_tap_period"] as? Bool == true
+      && !hasComposition && !isInLocalMode && !isCredentialField
+      && (!isChineseMode || inputScheme.writesChinese)
+    let now = UInt64(ProcessInfo.processInfo.systemUptime * 1000)
+    if doubleTapEnabled {
+      if enginePrediction {
+        if candidatePanel != nil { closeKeyboardPicker() }
+        render(session.cancel())
+      }
+      if let replacement = doubleSpacePeriod.replacement(in: textDocumentProxy, at: now, english: !isChineseMode) {
+        replacePrecedingCharacter(with: replacement)
+        if !isChineseMode { refreshEnglishSuggestions() }
         return
       }
-      insertDirectText(" ")
-      refreshEnglishSuggestions()
+    } else {
+      doubleSpacePeriod.reset()
+    }
+    let previousSpaceContext = doubleTapEnabled
+      ? DoubleSpacePeriodGesture.contextBeforeInsertingSpace(in: textDocumentProxy) : nil
+    if !isChineseMode {
+      if !commitEnglishBoundary(" ") {
+        insertDirectText(" ")
+        refreshEnglishSuggestions()
+      }
+      if let previousSpaceContext {
+        doubleSpacePeriod.arm(in: textDocumentProxy, previousContext: previousSpaceContext, at: now)
+      }
       finishTemporaryEnglish()
       return
     }
@@ -9725,6 +9766,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     render(snapshot)
     if !snapshot.isHandled {
       insertDirectText(" ")
+      if let previousSpaceContext {
+        doubleSpacePeriod.arm(in: textDocumentProxy, previousContext: previousSpaceContext, at: now)
+      }
     }
   }
 
@@ -9799,6 +9843,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// 键盘每次经 `textDocumentProxy` 改动文档之后都记一笔，`textWillChange` 据此认出自己的回声。
   func noteOwnEdit() {
+    doubleSpacePeriod.reset()
     ownEditEcho.recordOwnEdit(at: ProcessInfo.processInfo.systemUptime)
     scheduleEmailSuffixRefresh()
   }
@@ -9853,6 +9898,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
 
   /// The runtime converts what it commits and the keyboard converts what it inserts itself, so both are told together.
   private func setFullWidthInput(_ enabled: Bool) {
+    if enabled != fullWidthInput { doubleSpacePeriod.reset() }
     fullWidthInput = enabled
     session.setCharacterWidth(fullwidth: enabled)
   }
@@ -10306,7 +10352,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       }
       defer {
         CandidateStripSizing.apply(to: chip, word: page[offset], viewport: candidateScrollView,
-                                   enabled: bilingualGlideEnabled && glideTypingArmed, hasAlternatives: page.count > 1,
+                                   enabled: bilingualGlideEnabled && inputScheme == .quanpin && glideTypingArmed, hasAlternatives: page.count > 1,
                                    spacing: candidateStack.spacing)
       }
       if !visibleEmailSuffixes.isEmpty {
@@ -12171,7 +12217,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
           let input = textDocumentProxy as? UITextInput,
           input.supportsAdaptiveImageGlyph == true,
           let range = input.selectedTextRange,
-          let insert = input.insert else { return false }
+          let insert = input.insert(_:replacementRange:) else { return false }
     let glyph = NSAdaptiveImageGlyph(imageContent: png)
     insert(glyph, range)
     return true

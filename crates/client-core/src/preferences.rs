@@ -163,7 +163,7 @@ impl CandidateTranslationScope {
     }
 }
 
-/// Windows 候选窗如何显示引擎纠错候选的星号与原始拼写注释。默认保留现有的完整标注，其他宿主暂时保留该偏好，待各自候选窗接线。
+/// 候选窗如何显示引擎纠错候选的星号与原始拼写注释。默认保留完整标注。
 #[cfg_attr(feature = "preferences-schema", derive(schemars::JsonSchema))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -627,7 +627,7 @@ pub enum TouchNineKeySwipeDigits {
 }
 
 /// 手机触屏拼音九键字母 flick 的判定距离，三端共用同一范围和默认值。
-pub const TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE: std::ops::RangeInclusive<u16> = 14..=48;
+pub const TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE: std::ops::RangeInclusive<u16> = 14..=64;
 pub const TOUCH_NINE_KEY_FLICK_THRESHOLD_STEP: u16 = 2;
 pub const TOUCH_NINE_KEY_FLICK_THRESHOLD_DEFAULT: u16 = 24;
 
@@ -1237,11 +1237,13 @@ pub enum TouchKeyboardScheme {
     Jiajia,
     Ziguang,
     Guobiao,
+    /// Android 粤拼九键，与 26 键共用粤拼词库。
+    CantoneseNineKey,
 }
 
 impl TouchKeyboardScheme {
     /// Every touch scheme in picker order. Schemes are appended, never reordered.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::Quanpin,
         Self::NineKey,
         Self::Xiaohe,
@@ -1268,6 +1270,7 @@ impl TouchKeyboardScheme {
         Self::Jiajia,
         Self::Ziguang,
         Self::Guobiao,
+        Self::CantoneseNineKey,
     ];
 
     /// 新装时键盘显示的方案：只有中文方案（拼音、双拼、五笔和手写）。日文（9 键和 26 键）、韩文、粤拼、注音（大千和 9 键）、越南文、藏文和笔画都由用户自己在「添加语言」里打开：日文词典和语言词库在 Android 上按需下载，默认不启用它们，新装用户就不会看到一个还没有词典的键盘。全拼 14 键也不默认启用：它是全拼的另一种键面，由用户在全拼的布局选择或「添加语言」里打开。
@@ -1981,10 +1984,18 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub next_word_prediction: bool,
+    /// Android 选中联想词后结束这一轮，下一次普通选词再联想。缺省仍连续续词。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub next_word_prediction_once: bool,
     /// 上屏后联想时候选栏右端的按键，见 [`NextWordPredictionButtons`]；默认即现有的只有展开键，不写进文档。
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "NextWordPredictionButtons::is_default")]
     pub next_word_prediction_buttons: NextWordPredictionButtons,
+    /// Android 上屏后按空格是否选中联想词。旧文档继续选中，只有关闭时写入。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default = "enabled_by_default", skip_serializing_if = "is_true")]
+    pub next_word_prediction_space_selects: bool,
     #[serde(default)]
     pub custom_translation: CustomTranslationPreferences,
     /// 嵌入式模型离线翻译；显式开启后独立使用本地目标语言。
@@ -2196,6 +2207,10 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default = "enabled_by_default", skip_serializing_if = "is_true")]
     pub touch_spelling_editor: bool,
+    /// Android 把可编辑拼写条放在停靠键盘左上方。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub touch_spelling_editor_above_keyboard: bool,
     /// 全拼 26 键组字时第三排左端默认保留 ⇧，点一下再输字母即臂辅助码；关闭后改画「分词」（送 `'` 断音节）。九键、14 键和 18 键有自己的分词键，不受它影响。桌面宿主原样保留、不使用。
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default = "enabled_by_default", skip_serializing_if = "is_true")]
@@ -2239,6 +2254,10 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
     pub touch_number_row: bool,
+    /// Android 拼音 26 键的另一套字母标点布局，缺省仍用原表，底行另按原有选择。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub touch_pinyin_alternate_hints: bool,
     /// 手机触屏 26 键字母层底行把 符 排到 123 左边（符 | 123 |（🌐）| …），原来是 123 |（🌐）| 符 | …；只作用于底行里有 符 的样式（标准、逗号句号在空格两侧），长空格和表情键样式没有 符、不受影响，英文和其他语言的 26 键底行同样以 123 | 符 打头，一并互换。从这块键面借来的数字九宫格跟着把返回键排在 符 后面。默认关且不写进文档。桌面宿主原样保留、不使用。
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
@@ -2259,7 +2278,7 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "TouchNineKeySwipeDigits::is_default")]
     pub touch_nine_key_swipe_digits: TouchNineKeySwipeDigits,
-    /// 手机触屏拼音九键字母层上/左/右 flick 的判定距离（dp / pt / vp 按各端物理单位解释），三端同步。14–48、步进 2，默认 24；桌面宿主原样保留、不使用。
+    /// 手机触屏拼音九键字母层上/左/右 flick 的判定距离（dp / pt / vp 按各端物理单位解释），三端同步。14–64、步进 2，默认 24；桌面宿主原样保留、不使用。
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(
         default = "default_touch_nine_key_flick_threshold",
@@ -2270,9 +2289,21 @@ pub struct Preferences {
     #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
     #[serde(default, skip_serializing_if = "is_false")]
     pub touch_nine_key_precise: bool,
+    /// 触屏键盘在句末连续轻点两次空格时输入句号，默认关闭。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub touch_space_double_tap_period: bool,
+    /// Android 18 键沿符号的反方向滑动时弹出字母和符号选项；缺省保留原行为。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default = "enabled_by_default", skip_serializing_if = "is_true")]
+    pub touch_eighteen_key_swipe_options: bool,
     /// 仅 Android 使用，其他宿主原样保留。
     #[serde(default)]
     pub android_text_trackpad: TextTrackpadPreferences,
+    /// Android 英文 26 键角标。小写字母键缺省沿用原符号，空串表示滑动不输出。
+    #[cfg_attr(feature = "preferences-schema", schemars(!skip_serializing_if))]
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub touch_english_swipe_symbols: BTreeMap<String, String>,
     /// 中文触屏键盘的快捷符号，单个字素、去重，最多十二项；宿主只负责显示与提交。
     #[serde(default = "default_touch_quick_symbols")]
     pub touch_quick_punctuation_symbols: Vec<String>,
@@ -5086,7 +5117,9 @@ impl Default for Preferences {
             vim_mode_apps: Vec::new(),
             ai_assistant: AiAssistantPreferences::default(),
             sentence_association: SentenceAssociationPreferences::default(),
+            next_word_prediction_once: false,
             next_word_prediction: false,
+            next_word_prediction_space_selects: true,
             next_word_prediction_buttons: NextWordPredictionButtons::default(),
             custom_translation: CustomTranslationPreferences::default(),
             local_translation: crate::local_translation::LocalTranslationPreferences::default(),
@@ -5156,6 +5189,7 @@ impl Default for Preferences {
             touch_japanese_toggle_input: true,
             touch_spelling_position: TouchSpellingPosition::default(),
             touch_spelling_editor: true,
+            touch_spelling_editor_above_keyboard: false,
             touch_quanpin_shift: true,
             touch_twenty_six_key_style: TouchTwentySixKeyStyle::default(),
             touch_fourteen_key_style: TouchFourteenKeyStyle::default(),
@@ -5164,6 +5198,7 @@ impl Default for Preferences {
             touch_nine_key_sidebar_symbols: Vec::new(),
             touch_nine_key_digit_sidebar_symbols: Vec::new(),
             touch_number_row: false,
+            touch_pinyin_alternate_hints: false,
             touch_twenty_six_symbol_first: false,
             touch_number_pad_space: TouchNumberPadSpace::default(),
             touch_one_handed_side_panel: TouchOneHandedSidePanel::default(),
@@ -5171,6 +5206,9 @@ impl Default for Preferences {
             touch_nine_key_swipe_digits: TouchNineKeySwipeDigits::default(),
             touch_nine_key_flick_threshold: TOUCH_NINE_KEY_FLICK_THRESHOLD_DEFAULT,
             touch_nine_key_precise: false,
+            touch_space_double_tap_period: false,
+            touch_eighteen_key_swipe_options: true,
+            touch_english_swipe_symbols: BTreeMap::new(),
             touch_quick_punctuation_symbols: default_touch_quick_symbols(),
             touch_return_to_letters_symbols: default_return_to_letters_symbols(),
             touch_toolbar: TouchToolbarPreferences::default(),
@@ -5752,7 +5790,7 @@ fn default_shuangpin_helpcode() -> HelpcodePreferences {
 }
 
 /// Persisted recognition provider identifiers. Hosts expose only the providers they implement: `system` is the platform speech adapter, not a cloud profile, and `local` is an installed on-device sherpa-onnx model directory named by `asr_model_path`, which needs a host built with the recognizer behind it.
-pub const ASR_PROVIDERS: [&str; 12] = [
+pub const ASR_PROVIDERS: [&str; 13] = [
     "doubao",
     "siliconflow",
     "openai",
@@ -5760,6 +5798,7 @@ pub const ASR_PROVIDERS: [&str; 12] = [
     "everyapi",
     "mistral",
     "bailian",
+    "gemini",
     "zhipu",
     "minimax",
     "custom",
@@ -6217,6 +6256,18 @@ impl Preferences {
         {
             return Err(PreferencesError::InvalidNineKeyFlickThreshold);
         }
+        if !self.touch_english_swipe_symbols.iter().all(|(key, value)| {
+            // ⮕ 是字母 O 长按菜单里的切换拼音动作，不能作为文本选项。
+            key.len() == 1
+                && key.as_bytes()[0].is_ascii_lowercase()
+                && (value.is_empty()
+                    || (value.chars().count() == 1
+                        && !value
+                            .chars()
+                            .any(|c| c.is_control() || c.is_whitespace() || c == '⮕')))
+        }) {
+            return Err(PreferencesError::InvalidEnglishSwipeSymbols);
+        }
         if self.touch_quick_punctuation_symbols
             != normalize_touch_quick_symbols(&self.touch_quick_punctuation_symbols)
         {
@@ -6454,10 +6505,12 @@ pub enum PreferencesError {
     InvalidTouchKeyboardSpacing,
     #[error("分离键盘启用宽度须为 480–1000、步进 20，中间空隙须为 10–40%、步进 5")]
     InvalidTouchKeyboardSplit,
-    #[error("九键 flick 阈值须为 14–48、步进 2")]
+    #[error("九键 flick 阈值须为 14–64、步进 2")]
     InvalidNineKeyFlickThreshold,
     #[error("触控板水平步长须为 4–48 dp，垂直步长须为 8–96 dp")]
     InvalidTextTrackpad,
+    #[error("英文滑动符号的键须为小写英文字母，值可留空或填写一个非空白、非控制且非 ⮕ 的字符")]
+    InvalidEnglishSwipeSymbols,
     #[error("快捷符号必须是去重的单字素列表，最多十二项且不含空白或控制字符")]
     InvalidTouchQuickSymbols,
     #[error("返回主键盘的符号必须是去重的单字素列表，最多十二项且不含空白或控制字符")]
@@ -7062,7 +7115,7 @@ impl PreferencesStore {
     ///
     /// `nine_key_swipe_digits` 是本机旧设置 `platform.android.nine_key_swipe` 严格解析后的值，没有旧值或旧值不认识时传 [`TouchNineKeySwipeDigits::Off`]：上滑或下滑只在共享字段缺键或明写 `off` 时写入，别的设备选的方向和较新版本的写法都原样留着。
     ///
-    /// `nine_key_flick_threshold` 是本机旧设置「九键滑动距离」`platform.android.nine_key_swipe_distance` 的值，本机没有这个键时传 `None`：只在共享字段 `touch_nine_key_flick_threshold` 盘上缺键、旧值在 14–48 且步进合规、又不是默认 24 时写入；盘上已有的值（别的设备设的，或较新版本的写法）都不覆盖。
+    /// `nine_key_flick_threshold` 是本机旧设置「九键滑动距离」`platform.android.nine_key_swipe_distance` 的值，本机没有这个键时传 `None`：只在共享字段 `touch_nine_key_flick_threshold` 盘上缺键、旧值在旧版允许的 14–48 且步进合规、又不是默认 24 时写入；盘上已有的值（别的设备设的，或较新版本的写法）都不覆盖。
     #[allow(clippy::too_many_arguments)]
     pub fn migrate_android_key_layout(
         &self,
@@ -7127,7 +7180,9 @@ impl PreferencesStore {
             preferences.touch_nine_key_swipe_digits = nine_key_swipe_digits;
         }
         if let Some(threshold) = nine_key_flick_threshold.filter(|value| {
-            TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE.contains(value)
+            // 这里读取的是 Android 旧本机设置，旧版本上限仍是 48。
+            // 新共享字段虽然已经扩大到 64，不能把新范围倒灌到旧值迁移。
+            (14..=48).contains(value)
                 && (value - TOUCH_NINE_KEY_FLICK_THRESHOLD_RANGE.start())
                     .is_multiple_of(TOUCH_NINE_KEY_FLICK_THRESHOLD_STEP)
                 && *value != TOUCH_NINE_KEY_FLICK_THRESHOLD_DEFAULT

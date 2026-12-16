@@ -163,6 +163,7 @@ public final class MSIMEInputService extends InputMethodService {
     ImeStickers imeStickers;
     /** 「我的词条」经 WebDAV 网盘同步在键盘进程里的触发（改词后记录、按 Rust 给的间隔定时），见 {@link ImeDictionarySync}。 */
     private ImeDictionarySync imeDictionarySync;
+    private ImeSettingsWebDavSync imeSettingsWebDavSync;
     long session;
     InputConnection connection;
     private EditorBridge bridge = new EditorBridge();
@@ -349,6 +350,12 @@ public final class MSIMEInputService extends InputMethodService {
     /** 拼音显示在候选栏还是输入框（`touch_spelling_position`）；共享偏好缺失或非法时沿用输入框。 */
     String spellingPosition = CandidatePreeditStylePolicy.EDITOR;
     boolean spellingEditorEnabled = true;
+    boolean spellingEditorAboveKeyboard;
+
+    private String effectiveSpellingPosition() {
+        return spellingEditorEnabled && spellingEditorAboveKeyboard
+            ? CandidatePreeditStylePolicy.CANDIDATE_BAR : spellingPosition;
+    }
     /** 共享偏好 `candidate_cloud_badge` 与 `candidate_ai_badge_style`，候选的来源标记按它们画（{@link CandidateSourceMark}）。 */
     boolean candidateCloudBadge = true;
     String candidateAiBadgeStyle = CandidateSourceMark.ROBOT;
@@ -373,12 +380,14 @@ public final class MSIMEInputService extends InputMethodService {
     TouchKeyStyle.Styles touchKeyStyles = TouchKeyStyle.Styles.DEFAULT;
     /** 14/18 键三排字母键的宽度分法（#11051），来自共享偏好 `touch_fourteen_key_letter_widths`，缺省等宽。 */
     FourteenKeyLetterWidths.Mode fourteenKeyLetterWidths = FourteenKeyLetterWidths.Mode.EQUAL;
+    boolean alternatePinyinHints;
     /** 26 键底行 符 排在 123 左边，来自共享偏好 `touch_twenty_six_symbol_first`，缺省为关。 */
     boolean twentySixSymbolFirst;
     /** 九宫格数字键盘里空格的位置，来自共享偏好 `touch_number_pad_space`，缺省是 Android 原来的右列。 */
     TouchKeyStyle.NumberPadSpace numberPadSpace = TouchKeyStyle.NumberPadSpace.PLATFORM_DEFAULT;
     /** 九键左侧符号栏字母键面那张表，来自共享偏好 `touch_nine_key_sidebar_symbols`；空表表示用出厂表（{@link NineKeySidebarPolicy}）。 */
     java.util.List<String> nineKeySidebarSymbols = java.util.List.of();
+    java.util.Map<String, String> englishSwipeSymbols = java.util.Map.of();
     /** 九宫格数字键盘左列那张表，来自共享偏好 `touch_nine_key_digit_sidebar_symbols`；空表表示用出厂表。 */
     java.util.List<String> nineKeyDigitSidebarSymbols = java.util.List.of();
     /** 拼音九键组字时 1 键的动作，来自 Android 本机设置，缺省保留「分词」。 */
@@ -2224,6 +2233,8 @@ public final class MSIMEInputService extends InputMethodService {
         clearClipboardImages();
         imeDictionarySync = new ImeDictionarySync(this, main);
         imeDictionarySync.start();
+        imeSettingsWebDavSync = new ImeSettingsWebDavSync(this, main);
+        imeSettingsWebDavSync.start();
         // 键盘进程被系统回收后，下一次弹出键盘先要走这里（#9916）。这时还没进输入框，隐私判断没有依据，耗时先留着，进了允许记录的输入框再写（onStartInput）。
         imeDebugOverlay.holdServiceCreate(SystemClock.uptimeMillis() - createStartedAt);
     }
@@ -2560,6 +2571,7 @@ public final class MSIMEInputService extends InputMethodService {
         // 还欠着的快照处理（刚离开输入框还在等空闲的，或被后面的输入框取消、一直没做成的）在关掉工作线程前排进去，与原来失焦即排队时一样不丢这一轮。
         if (dictionarySnapshotBacklog.owed()) scheduleDictionarySnapshotProcessing(true);
         if (imeDictionarySync != null) imeDictionarySync.stop();
+        if (imeSettingsWebDavSync != null) imeSettingsWebDavSync.stop();
         preferencesWorker.shutdown();
         // Queued before the shutdown, so the worker still writes it.
         flushKeyPresses();
@@ -3189,8 +3201,10 @@ public final class MSIMEInputService extends InputMethodService {
         // 用户关掉「顶部数字行」时连同自动数字行一起收起（#10878）。
         automaticNumberRow.manualChanged(numberRowEnabled, nextNumberRow);
         numberRowEnabled = nextNumberRow;
+        alternatePinyinHints = preferences.optBoolean(PinyinSymbolLayout.PREFERENCE, false);
         twentySixSymbolFirst = symbolFirstFrom(preferences);
         numberPadSpace = numberPadSpaceFrom(preferences);
+        englishSwipeSymbols = EnglishSwipeSymbols.read(preferences);
         nineKeySidebarSymbols = sidebarSymbolsFrom(preferences, NineKeySidebarPolicy.LETTER_PREFERENCE);
         nineKeyDigitSidebarSymbols = sidebarSymbolsFrom(preferences, NineKeySidebarPolicy.DIGIT_PREFERENCE);
         oneHandedSidePanel = oneHandedSidePanelFrom(preferences);
@@ -3807,7 +3821,9 @@ public final class MSIMEInputService extends InputMethodService {
             + touchKeyboardHeightAdjustment + ":"
             + touchVoiceShortcutEnabled + ":" + voiceInputEnabled + ":" + voiceLanguage + ":"
             + shuangpinKeyHintsEnabled + ":" + quanpinShiftEnabled + ":" + splitKeyboardPortrait + ":" + japaneseToggleInputEnabled
-            + ":" + spellingEditorEnabled + ":" + oneHandedSidePanel.wire + ":" + fourteenKeyLetterWidths.wire()
+            + ":" + spellingEditorEnabled + ":" + spellingEditorAboveKeyboard
+            + ":" + oneHandedSidePanel.wire + ":" + fourteenKeyLetterWidths.wire()
+            + ":" + alternatePinyinHints
             + ":" + touchKeyStyles + ":" + numberRowEnabled + ":" + twentySixSymbolFirst + ":" + numberPadSpace.resolved() + ":" + languageKeyLeft
             + ":" + NineKeySidebarPolicy.format(nineKeySidebarSymbols) + ":" + NineKeySidebarPolicy.format(nineKeyDigitSidebarSymbols);
     }
@@ -3829,6 +3845,7 @@ public final class MSIMEInputService extends InputMethodService {
         AndroidLocalSettings.Snapshot previousLocalSettings = localSettings;
         String previousAppearance = candidateAppearanceKey();
         String previousGeometry = touchGeometryKey();
+        java.util.Map<String, String> previousEnglishSwipeSymbols = englishSwipeSymbols;
         AiPolishConfiguration previousAi = aiPolishConfiguration;
         boolean previousClipboard = clipboardHistoryEnabled;
         boolean previousTraditional = traditionalChineseOutput;
@@ -3868,6 +3885,7 @@ public final class MSIMEInputService extends InputMethodService {
                 || !previousLocalSettings.equals(localSettings)
                 || !previousAppearance.equals(candidateAppearanceKey())
                 || !previousGeometry.equals(touchGeometryKey())
+                || !previousEnglishSwipeSymbols.equals(englishSwipeSymbols)
                 || (previousAi == null ? aiPolishConfiguration != null
                     : !previousAi.equals(aiPolishConfiguration))
                 || previousClipboard != clipboardHistoryEnabled
@@ -4065,6 +4083,7 @@ public final class MSIMEInputService extends InputMethodService {
         candidatePageNumberShown = CandidatePageLabelPolicy.shown(preferences.opt(CandidatePageLabelPolicy.PREFERENCE));
         spellingPosition = nextSpellingPosition;
         spellingEditorEnabled = preferences.optBoolean("touch_spelling_editor", true);
+        spellingEditorAboveKeyboard = preferences.optBoolean("touch_spelling_editor_above_keyboard", false);
         touchKeySpacingTenths = nextKeySpacing;
         touchRowSpacingTenths = nextRowSpacing;
         touchKeyboardHeightAdjustment = nextHeightAdjustment;
@@ -4083,11 +4102,13 @@ public final class MSIMEInputService extends InputMethodService {
         // 用户关掉「顶部数字行」时连同自动数字行一起收起（#10878）。
         automaticNumberRow.manualChanged(numberRowEnabled, nextNumberRow);
         numberRowEnabled = nextNumberRow;
+        alternatePinyinHints = preferences.optBoolean(PinyinSymbolLayout.PREFERENCE, false);
         // 「符」与「123」互换和数字键盘空格位置同样进了 touchGeometryKey：底行签名带着它们，数字层右列由 render 里的 numberPadSpaceStale 重建。
         twentySixSymbolFirst = nextSymbolFirst;
         numberPadSpace = nextNumberPadSpace;
         // 两张左侧符号表也进了 touchGeometryKey：变了就 render()，render 里的 sidebarStale 按新表重建键行，不打断正在组的字。
         nineKeySidebarSymbols = nextSidebarSymbols;
+        englishSwipeSymbols = EnglishSwipeSymbols.read(preferences);
         nineKeyDigitSidebarSymbols = nextDigitSidebarSymbols;
         // 侧边面板同样进了 touchGeometryKey，变了就 render()，渲染里的 ImeFrame.applyOneHanded 按它摆上或摘下面板。
         oneHandedSidePanel = nextOneHandedSidePanel;
@@ -4289,7 +4310,7 @@ public final class MSIMEInputService extends InputMethodService {
             && CandidatePreeditStylePolicy.writesSpelling(nextViewScheme)
             && "none".equals(InputViewValuePolicy.textOr(next, "local_mode", "none"));
         boolean spelling = spellingScheme && !CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(
-            spellingPosition);
+            effectiveSpellingPosition());
         String typed = spellingScheme
             ? spelling
                 ? drawn
@@ -4310,7 +4331,6 @@ public final class MSIMEInputService extends InputMethodService {
                 next, "nine_key", false) || letterKeyGrid || shuangpinGrid,
                 ZhuyinInputPolicy.active(nextViewScheme, nextDedicatedEnglish))) {
             composing = drawn && spellingScheme && spelling && !letterKeyGrid
-                && !CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(spellingPosition)
                 ? PhrasePreeditPolicy.composing(phrasePrefix, CandidatePreeditStylePolicy.inlineSpelling(true,
                     InputViewValuePolicy.textOr(next, "nine_key_reading", ""), preedit, editingText))
                 : "";
@@ -6406,13 +6426,12 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 26 键字母右上角的提示键面跟中文标点走（#7069）：设置页改「中文标点」、切换中英文、会话起来后 view 到达，这几种情形都不重建字母层，j k l v b 的键面在这里就地换成中文或 ASCII。工具面板和 Ctrl + . 走 toggleChinesePunctuation()，那里本来就重建键行，建键时已按当时状态取键面。键面相同时 setCornerHint 直接返回。「显示字母键角标」（本地设置变了就 render()，走到这里）关掉时清空键面，开回来时画回（#10587）。 */
     private void updateLetterCornerHints() {
-        boolean chinese = sendsChinesePunctuation();
         boolean shown = localSettings.bool(AndroidLocalSettings.LETTER_CORNER_HINTS);
         for (int index = 0; index < shuangpinKeyButtons.size(); index++) {
             String input = shuangpinKeyInputs.get(index);
             if (";".equals(input)) continue;
             shuangpinKeyButtons.get(index).setCornerHint(shown
-                ? LetterHintTable.face(input, dedicatedEnglish, japaneseKeyfaces(), chinese, punctuationMarks()) : null);
+                ? imeLetterRows.letterHintFace(input) : null);
         }
         // 角标换完之后再对一遍键组：关掉角标时组里的键已经不画角标，内容域才能把它们去掉。
         imeKeyFaces.refresh();
@@ -7378,7 +7397,7 @@ public final class MSIMEInputService extends InputMethodService {
         "candidate_theme", "candidate_font_family", "candidate_english_font", "candidate_fallback_fonts",
         "candidate_font_size", "candidate_preedit_font_size",
         "candidate_scale_percent", "candidate_english_gloss", "candidate_pronunciation",
-        "touch_spelling_position", "touch_spelling_editor",
+        "touch_spelling_position", "touch_spelling_editor", "touch_spelling_editor_above_keyboard",
         CandidateSourceMark.CLOUD_PREFERENCE, CandidateSourceMark.AI_STYLE_PREFERENCE,
         "touch_key_spacing_tenths", "touch_row_spacing_tenths", "touch_keyboard_height_adjustment",
         "touch_voice_shortcut", ShuangpinKeyHintPolicy.PREFERENCE_KEY, QuanpinSeparatorPolicy.PREFERENCE_KEY,
@@ -9872,6 +9891,7 @@ public final class MSIMEInputService extends InputMethodService {
                 || selectedScheme == KeyboardScheme.JAPANESE_NINE_KEY) ? 3
                 : selectedScheme == KeyboardScheme.KOREAN ? KoreanInputPolicy.KOREAN_SCHEME
                 : selectedScheme == KeyboardScheme.CANTONESE
+                    || selectedScheme == KeyboardScheme.CANTONESE_NINE_KEY
                     || selectedScheme == KeyboardScheme.CANTONESE_SHUANGPIN ? InputSchemeTraits.CANTONESE
                 : selectedScheme == KeyboardScheme.ZHUYIN
                     || selectedScheme == KeyboardScheme.ZHUYIN_NINE_KEY ? InputSchemeTraits.ZHUYIN
@@ -11352,6 +11372,7 @@ public final class MSIMEInputService extends InputMethodService {
             if (stableDockedWindow() || keyboardAdjustActive) keyboardRoot.invalidate();
             // 面板变高变窄（换布局、调高度、旋转）后按存着的千分比重新摆，保证仍在窗口里；跟随光标的候选栏换了内容、变了高度后同样按光标重新摆。
             if (overlayDrawn()) positionKeyboardSurface();
+            imeCompositionEditor.aboveKeyboard.onPanelLayout();
         });
         keyboardRoot.addOnLayoutChangeListener((changed, left, top, right, bottom,
                 oldLeft, oldTop, oldRight, oldBottom) -> {
@@ -12423,6 +12444,12 @@ public final class MSIMEInputService extends InputMethodService {
             keyboardSurface.getLocationInWindow(floatingLocation);
             outInsets.contentTopInsets = floatingLocation[1];
             outInsets.visibleTopInsets = floatingLocation[1];
+            if (imeCompositionEditor.aboveKeyboard.visible()) {
+                View decor = keyboardSurface.getRootView();
+                outInsets.touchableInsets = InputMethodService.Insets.TOUCHABLE_INSETS_REGION;
+                outInsets.touchableRegion.set(0, floatingLocation[1], decor.getWidth(), decor.getHeight());
+                imeCompositionEditor.aboveKeyboard.includeTouchableRegion(outInsets.touchableRegion);
+            }
             return;
         }
         // 浮动时 inputArea 铺满窗口，系统默认的算法会把整个窗口算成键盘、把应用压没，所以这里总要覆盖；面板还没布局时可触摸区域为空。
@@ -12462,6 +12489,7 @@ public final class MSIMEInputService extends InputMethodService {
         }
         outInsets.touchableRegion.set(floatingLocation[0], floatingLocation[1],
             floatingLocation[0] + keyboardSurface.getWidth(), floatingLocation[1] + keyboardSurface.getHeight());
+        imeCompositionEditor.aboveKeyboard.includeTouchableRegion(outInsets.touchableRegion);
     }
 
     /** 可移动的水平 / 竖直像素范围：系统栏之间的区域减去面板大小。 */
@@ -12942,6 +12970,11 @@ public final class MSIMEInputService extends InputMethodService {
             && !hasHandwritingResults);
         // 整行空闲：另要求没有英文当前词，收起「最近复制」、自动填充建议和读音标题按它决定。
         boolean idle = candidateIdle && !hasEnglishWord;
+        boolean spellingAboveKeyboard = false;
+        boolean aboveKeyboardMode = spellingEditorEnabled && spellingEditorAboveKeyboard && !overlayDrawn()
+            && !EditorPolicy.password(editorInputType) && !hardwareKeysCollapsed()
+            && !keyboardAdjustActive && !anyToolbarPanelOpen()
+            && !InputDiagnosticPolicy.visible(diagnosticMessage);
         if (preedit != null) {
             // 读音的字号由 ImeStyler.applySkin 在 render 末尾统一设置，这里不再另设一份。
             String editingText = view == null ? "" : InputViewValuePolicy.editingText(view);
@@ -12984,7 +13017,7 @@ public final class MSIMEInputService extends InputMethodService {
             boolean spellingInEditor = view != null && connection != null && !editorCompositionSuppressed
                 && !composingText(view, editingText, true).isEmpty();
             localModeTitle = CandidatePreeditStylePolicy.composedText(CandidatePreeditStylePolicy.style(
-                spellingPosition, viewScheme, spellingInEditor),
+                effectiveSpellingPosition(), viewScheme, spellingInEditor),
                 localModeTitle, localModeName);
             boolean idleTitle = idle && editingText.isEmpty();
             // 新设计去掉了空闲时的品牌药丸：空闲时读音行整行隐藏，品牌标在工具栏最左。
@@ -13005,18 +13038,20 @@ public final class MSIMEInputService extends InputMethodService {
                 caretSpelling = editingText;
                 caretMark = CompositionCaretPolicy.markIndex(editingText, editingText, caretKeypad, caret, caretKeyGrid);
             }
-            imeCompositionEditor.render(caretSpelling, editingText, caretKeypad, caret, caretKeyGrid);
+            spellingAboveKeyboard = imeCompositionEditor.render(caretSpelling, editingText, caretKeypad, caret,
+                caretKeyGrid, caretEditable && aboveKeyboardMode);
+            if (spellingAboveKeyboard && candidatePage != null) candidatePage.setText("");
             String displayText = idleTitle
                 ? (dedicatedEnglish ? "英文输入" : productName)
-                : PhrasePreeditPolicy.title(phrasePrefix, caretMark >= 0
-                    ? CompositionCaretPolicy.withMark(caretSpelling, caretMark) : localModeTitle,
+                : PhrasePreeditPolicy.title(phrasePrefix, spellingAboveKeyboard ? ""
+                    : caretMark >= 0 ? CompositionCaretPolicy.withMark(caretSpelling, caretMark) : localModeTitle,
                     !"none".equals(localModeKey));
             // 光标符画成强调色的粗竖条（#6110），文本里仍是那个字符，点读音行的下标换算不变。
-            int caretInTitle = idleTitle ? -1
+            int caretInTitle = idleTitle || spellingAboveKeyboard ? -1
                 : CompositionCaretPolicy.markInTitle(phrasePrefix, caretMark, !"none".equals(localModeKey));
             // 没有可见读音时不提供空白编辑入口，避免连续按键误触；读音可见时仍可点读音打开编辑条。
             boolean spellingEditorEntry = SpellingEditorPolicy.entryVisible(
-                spellingEditorEnabled, caretEditable, displayText);
+                spellingEditorEnabled, caretEditable && !spellingAboveKeyboard, displayText);
             preedit.setText(CompositionCaretSpan.mark(displayText, caretInTitle, pixels(2), pixels(2),
                 imeStyler.caretColor()));
             preedit.setContentDescription(spellingEditorEntry ? "编辑拼写"
@@ -13064,17 +13099,23 @@ public final class MSIMEInputService extends InputMethodService {
         if (candidateHeader != null) {
             boolean modeLabel = !message.isEmpty();
             // 英文键盘的单词写在输入框里，读音行只留给常驻的模式标签（SpellingEditorPolicy.reserveEnglishHeader）。
+            // 键盘外拼写条开启且当前键面可编辑时，空闲态不再为键盘内读音行预留高度，避免起打与上屏时整副键盘上下跳动。
+            boolean aboveKeyboardSuppressesRow = aboveKeyboardMode
+                && !(toolbarScheme() == InputSchemeTraits.WUBI && drawsKeyGrid(displayedTouchLayout(view)));
             spellingHeaderReserved = dedicatedEnglish ? SpellingEditorPolicy.reserveEnglishHeader(message)
                 : SpellingEditorPolicy.reserveHeader(spellingEditorEnabled, toolbarScheme(),
-                    CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(spellingPosition)
-                        || SpellingEditorPolicy.keyboardReadingRow(displayedTouchLayout(view)), idle,
+                    !aboveKeyboardSuppressesRow && (CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(effectiveSpellingPosition())
+                        || SpellingEditorPolicy.keyboardReadingRow(displayedTouchLayout(view))), idle,
                     preedit == null ? "" : preedit.getText(),
                     status == null || idle && !modeLabel ? "" : status.getText(),
                     ViewPolicy.isVisible(exitLocalModeButton) || ViewPolicy.isVisible(hanjaButton));
             // 中文键面只在中文时记进 touchLayoutHint，英文时它就是进入英文键盘的那副键盘。
+            boolean aboveKeyboardSuppressesEnglishEntry = aboveKeyboardMode
+                && !(toolbarScheme() == InputSchemeTraits.WUBI && drawsKeyGrid(touchLayoutHint()));
             englishEntryReadingRow = dedicatedEnglish && SpellingEditorPolicy.reserveHeader(spellingEditorEnabled,
-                toolbarScheme(), CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(spellingPosition)
-                    || SpellingEditorPolicy.keyboardReadingRow(touchLayoutHint()), true, "", "", false);
+                toolbarScheme(), !aboveKeyboardSuppressesEnglishEntry
+                    && (CandidatePreeditStylePolicy.keepsSpellingOnKeyboard(spellingPosition)
+                        || SpellingEditorPolicy.keyboardReadingRow(touchLayoutHint())), true, "", "", false);
             // 空闲时这一行只给常驻的模式标签（直接输入、准备中）：简繁切换、设置保存、同步重试、Shift 这类一闪而过的提示若也占这一行，每次出现和消失都把整副键盘顶上去又落回来。临时提示只在失败时以 Toast 说出来。
             ViewPolicy.setVisible(candidateHeader, !hasDiagnostic && spellingHeaderReserved && (!idle || modeLabel));
             if (idle && !modeLabel) announceIdleNotice(preferencesNotice);
