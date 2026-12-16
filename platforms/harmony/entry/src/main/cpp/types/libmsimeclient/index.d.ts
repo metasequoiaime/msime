@@ -143,6 +143,8 @@ export const relayCloudClipboard: (request: string) => Promise<string>;
 export const cloudClipboardWebDavProbe: (request: string) => Promise<string>;
 /** `msime_client_dictionary_sync` 在工作线程上：`{options, directory, device_name?, action}`，「我的词条」经 WebDAV 网盘同步的一个动作。只有设置应用调用，键盘扩展不调。 */
 export const dictionarySync: (request: string) => Promise<string>;
+/** `msime_client_settings_sync` 的原生设置应用入口，连接读写、设备管理及手动同步在工作线程上执行。 */
+export const settingsWebDavSync: (request: string) => Promise<string>;
 /** `msime_client_account_harmony_settings_export` 在工作线程上：`{preferences_directory, feedback, schema, cloud?}`，不联网、不读会话。 */
 export const harmonySettingsExport: (request: string) => Promise<string>;
 /** `msime_client_account_harmony_settings_apply` 在工作线程上：`{preferences_directory, cloud, schema, feedback}`，按读到的修订号比较并交换写回偏好。 */
@@ -311,10 +313,12 @@ export const touchCharacter: (
 /** `msime_client_grid_key`：14 键的一键，送这一组的首字母（ASCII 码）；答复同 `character`。不在 14 键下、26 键正在组字、专用英文或本地模式时 `handled` 为假，会话不变。 */
 export const gridKey: (handle: number, letter: number) => string;
 /**
- * `msime_client_glide`: one glide stroke (滑行输入) across the letter keys, `request` being `{"keys":[[x,y] x 26],"key_width":w,"key_height":h,"points":[[x,y,ms], 2..1024]}` (at most 65536 bytes, unknown keys refused). Answers like `character`; `handled` false means the stroke was not typed (not quanpin, a local mode, dedicated English, nine-key digits composing, or nothing decoded) and its keys must not be typed either.
+ * `msime_client_glide` 接收一笔滑行：`keys` 是 26 个字母中心，`key_width` 和 `key_height` 是键宽高，`points` 是 2 至 1024 个 `[x,y,ms]`。粤语双拼额外传入 `semicolon: [x,y]`。请求限 65536 字节。回复与 `character` 一致，`handled` 为假时丢弃整笔，宿主不再补发经过的按键。
  */
 export const glide: (handle: number, request: string) => string;
 export const punctuationWithContext: (handle: number, ascii: number, preceding: number) => string;
+/** 确认双击间隔及原空格前的字符后，返回替换文本或 null。 */
+export const doubleSpacePeriod: (elapsed: number, preceding: number, english: boolean) => string;
 export const balancePairedPunctuationAfterAutoClose: (handle: number, opening: number) => string;
 export const command: (handle: number, command: number) => string;
 /**

@@ -2296,10 +2296,16 @@ fn phrase_tables_hold_bounded_rows_and_merge_in_priority_order() {
     assert_eq!(merged.capacity(), 4);
     assert_eq!(merged[0].text, "电话");
     assert_eq!(merged[3].text, "地址");
-    let saturated = phrase_table::enabled_phrases(root.path(), None, &vec!["full".into(); 5]);
+    let limit = msime_client_core::preferences::PluginPreferences::MAX_PHRASE_TABLES;
+    let mut full = vec!["full".into(); limit];
+    full.push("home".into());
+    let saturated = phrase_table::enabled_phrases(root.path(), None, &full);
     assert_eq!(saturated.len(), phrase_table::MAX_ENABLED_PHRASES);
     assert_eq!(saturated.capacity(), phrase_table::MAX_ENABLED_PHRASES);
-    assert_eq!(saturated.last().unwrap().text, "191");
+    assert_eq!(
+        saturated.last().unwrap().text,
+        (phrase_table::MAX_PHRASES - 1).to_string()
+    );
     assert_eq!(
         phrase_table::enabled_phrases(root.path(), None, &["missing".into(), "over".into()])
             .capacity(),

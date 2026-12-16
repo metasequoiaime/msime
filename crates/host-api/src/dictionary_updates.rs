@@ -97,6 +97,22 @@ pub(crate) fn request(
     serde_json::to_value(status).map_err(|_| "dictionary_update_invalid".into())
 }
 
+/// Android 持有 bootstrap.lock 刷新配置。确认配置所记代次就绪后即可离线回收；即使本次没有换代，也可重试上次因占用而跳过的目录。
+#[cfg(any(target_os = "android", test))]
+pub(crate) fn reclaim_after_android_refresh(document: &Value, baseline: &ResourceSet) {
+    let Some((_, dictionaries, state)) = crate::prepared_layout(document) else {
+        return;
+    };
+    if dictionaries
+        .symlink_metadata()
+        .is_ok_and(|metadata| metadata.is_dir())
+        && generation_ready(dictionaries)
+    {
+        let configured = dictionaries.file_name().and_then(|name| name.to_str());
+        remove_unused_working_generations(state, baseline, configured);
+    }
+}
+
 /// 回收再也用不上的工作词库代次（#10735）。宿主为每个词库版本在 `<state>/user/dictionaries/<代次>` 准备一份工作词库（主词库、英文词库和 n-gram 表的副本，回放过用户日志，一份几十到上百 MB），代次就是那一版资源集合的 `generation()`：随包词库是本安装包的词库锁，在线更新的是下载版本的桌面代次。以前这里只建不删，每装一个新版本、每升级一次换了词库锁，就多留一份。
 ///
 /// 留下：本安装包词库锁的代次，宿主配置记着的那一代（`configured`，即发来请求的 HostOptions 的 `dictionaries`），和下载版本还留着的那些（[`updates::retained_generations`]：当前、可回退的上一个、输入法最近载入的、有会话占用而没删的）。宿主配置那一代不能只靠锁保护：Linux 上自己下载的词库在升级换锁后刷新报 `dictionary_outdated`，宿主按设计继续用 `runtime-options.json` 记着的旧锁代次，而 Fcitx5 每次失焦都销毁会话、建会话时不重新准备代次，没有焦点的那一刻谁也不持锁，删了它之后每次建会话都失败，重启宿主也准备不回来。Linux 和 Android 的设置应用每次请求都现读 `runtime-options.json`，这里拿到的就是输入法此刻在用的那份。其余 64 位十六进制名字的目录逐个先取这一个目录上的独占词库访问锁：每个会话都以共享方式持着它所用代次的这把锁（`DictionaryAccess::try_session`），设置里改词这类维护也持着它，取不到就说明还有人在用，跳过，下次再试。升级后还没重启的旧版输入法进程用的就是上一个词库锁的代次，它的会话活着时也因此不会被删。取到锁之后再问一次哪些版本还留着，避开在这期间刚发布的新版本，然后回收：Unix 上改名成 `<代次>.<随机串>.removing` 认领再删（[`claim_then_remove`]），删到一半留下的目录由引擎准备代次时清理暂存目录的那一步收尾（`.removing` 后缀与它约定一致）；Windows 上持锁时锁文件句柄开着、目录改不了名，改成持锁就地清空、放锁后再删空目录（[`empty_then_remove`]）。两种做法失败时都保留现场留到下次持锁再试，不能释放租约后对还有数据的目录无锁重试。
@@ -851,6 +867,53 @@ mod tests {
         // 宿主配置换到别的代次之后，这一代才按无人再用回收。
         remove_unused_working_generations(&state, &upgraded, None);
         assert!(!outdated.exists());
+    }
+
+    #[test]
+    fn android_refresh_reclaims_only_after_the_configured_generation_is_ready() {
+        let root = tempfile::tempdir().unwrap();
+        let resources = root.path().join("resources");
+        let state = root.path().join("state");
+        let mut baseline = crate::tests::synthetic_desktop_lock(&resources);
+        hash_files(&resources, &mut baseline, "dict-v2.0.10");
+        let user = state.join("user");
+        let obsolete = user.join("dictionaries").join("a".repeat(64));
+        let configured = user
+            .join("dictionaries")
+            .join(baseline.generation().unwrap());
+        let ready = msime_engine::assets::GENERATION_READY;
+        std::fs::create_dir_all(&obsolete).unwrap();
+        std::fs::write(obsolete.join(ready), b"ready\n").unwrap();
+        let document = json!({
+            "resources": resources,
+            "preferences_directory": state,
+            "user_data": user,
+            "dictionaries": configured,
+        });
+
+        reclaim_after_android_refresh(&document, &baseline);
+        assert!(obsolete.join(ready).is_file());
+
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&obsolete, &configured).unwrap();
+            reclaim_after_android_refresh(&document, &baseline);
+            assert!(obsolete.join(ready).is_file());
+            std::fs::remove_file(&configured).unwrap();
+        }
+
+        std::fs::create_dir_all(&configured).unwrap();
+        std::fs::write(configured.join(ready), b"ready\n").unwrap();
+        let session = crate::DictionaryAccess::try_session(&user, &obsolete)
+            .unwrap()
+            .unwrap();
+        reclaim_after_android_refresh(&document, &baseline);
+        assert!(obsolete.join(ready).is_file());
+
+        drop(session);
+        reclaim_after_android_refresh(&document, &baseline);
+        assert!(!obsolete.exists());
+        assert!(configured.join(ready).is_file());
     }
 
     /// 检查任务用的镜像来自设置里保存的 `voice_input.asr_model_mirror`：读实时偏好文件，不用准备宿主时那份副本；实时文件读不了时才用副本。

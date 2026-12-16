@@ -342,6 +342,8 @@ pub struct OrderRow<'a> {
 pub struct StaticEvidence {
     pub log_prob_milli_nats: i64,
     pub characters: usize,
+    /// 这条路径中最长词边的字数，缺少词边时为零。
+    pub longest_word_characters: usize,
 }
 
 impl StaticEvidence {
@@ -945,7 +947,7 @@ pub fn runner_up_order_with<'a, R: OrderRowSource<'a> + ?Sized>(
 
 /// [`runner_up_order_with`]，`pool` 是这张表解码时引擎拿到的整句池（`Session::set_sentence_pool`，runtime 按挂着的逐键打分器给，键位网格上是 0）。
 ///
-/// 池超过默认条数时，全拼引擎把另一种切分的整句读法挪进主切分整句的座位，好让模型比较它们（`quanpin::series::defer_pooled_sentences`）；那种切分的音节数不同时（wenjian 的 wen'jian 和 wen'ji'an），读法字数也不同，只按第一条读法的字数认读法就一条也认不出来，模型比完以后它们原地留在词库词前面（#10998）。所以这时字数不同、同样读满整串的词网格行也算读法：排在最前的那一条坐到它后面最后一个读满整串的词库词之后，其余挪到表尾；第一条读法后面留的 `keep - 1` 条仍只从同字数的读法里取。没有池时引擎本来就把另一种切分的读法排在主切分的整串词之后，那里的第一条常常就是用户要的句子（chulia 的「处理啊」在第 6 位），这时照旧只按字数认，结果逐字节不变。取舍和评测见 `.agents/notes/implemented/bug-fix/2026-11-06-pooled-readings-of-other-segmentations.md`。
+/// 池超过默认条数时，全拼引擎把另一种切分的整句读法挪进模型比较的座位（#10998）。字数不同且读满整串的词网格行中，最前的一条放在整串词库词之后，其余移到表尾。没有池时，只有另一种切分的读法已在首个词库前缀之前占掉超过三格，才同样处理（#12456）。短输入如 `chulia` 的「处理啊」仍保留引擎给的座位。取舍和评测见 `.agents/notes/implemented/bug-fix/2026-11-06-pooled-readings-of-other-segmentations.md`。
 pub fn runner_up_order_pooled<'a, R: OrderRowSource<'a> + ?Sized>(
     scheme: u8,
     rows: &R,
@@ -1044,29 +1046,47 @@ pub fn runner_up_order_pinned<'a, R: OrderRowSource<'a> + ?Sized>(
         let row = rows.get(index);
         Some(index) != pinned && reading(index, &row) && row.text.chars().count() == width
     };
-    // 整句池让引擎挪过座位时（见 [`runner_up_order_pooled`]），字数不同、同样读满整串的词网格行是另一种切分的读法。只有全拼和五笔的拼音回退走全拼引擎的整句池。
-    let pooled = pool > crate::lattice::decode::SENTENCE_PATHS
-        && matches!(
-            scheme_type(scheme),
-            Some(SchemeType::Quanpin | SchemeType::Wubi)
-        );
-    let other_reading = |index: usize| {
+    // 只有全拼和五笔的拼音回退把不同音节数的切分合入同一张表。
+    let quanpin = matches!(
+        scheme_type(scheme),
+        Some(SchemeType::Quanpin | SchemeType::Wubi)
+    );
+    let different_width = |index: usize| {
         let row = rows.get(index);
         let characters = row.text.chars().count();
-        pooled
-            && Some(index) != pinned
+        Some(index) != pinned
             && row.answers_key
             && lattice(index, &row)
             && characters >= SENTENCE_SYLLABLES
             && characters != width
     };
-    // 另一种切分里排在最前的读法留一条，坐到它后面最后一个读满整串的词库词之后，也就是没有整句池时引擎给它的位置；其余的和多出来的读法一起挪到表尾。
+    let prefix = |index: usize| {
+        let row = rows.get(index);
+        !row.answers_key && !row.corrected && DICTIONARY_SOURCES.contains(&row.source)
+    };
+    let crowded_prefix = if quanpin && width >= LONG_SENTENCE_CHARACTERS {
+        (0..count).find(|&index| prefix(index)).filter(|&end| {
+            (0..end)
+                .filter(|&index| different_width(index))
+                .nth(SENTENCE_READINGS)
+                .is_some()
+        })
+    } else {
+        None
+    };
+    let group_other_readings =
+        quanpin && (pool > crate::lattice::decode::SENTENCE_PATHS || crowded_prefix.is_some());
+    let other_reading = |index: usize| group_other_readings && different_width(index);
+    // 另一种切分留一条，优先排在后面最后一个整串词之后；只有前缀词被挤下去时，才用首个前缀词作后备位置。
     let first_other = (0..count).find(|&index| other_reading(index));
     let anchor = first_other.and_then(|first| {
-        (first + 1..count).rev().find(|&index| {
-            let row = rows.get(index);
-            row.answers_key && !row.corrected && DICTIONARY_SOURCES.contains(&row.source)
-        })
+        (first + 1..count)
+            .rev()
+            .find(|&index| {
+                let row = rows.get(index);
+                row.answers_key && !row.corrected && DICTIONARY_SOURCES.contains(&row.source)
+            })
+            .or(crowded_prefix)
     });
     // 按新顺序逐个交出旧座位。先走一遍只判断是不是恒等排列：常见的整句候选已经连续时直接返回，不为最终排列分配缓冲。
     let walk = |emit: &mut dyn FnMut(usize)| {
@@ -1208,6 +1228,7 @@ mod tests {
                 Some(StaticEvidence {
                     log_prob_milli_nats: -1000 - 100 * index as i64,
                     characters: 1,
+                    longest_word_characters: 0,
                 })
             })
             .collect();
@@ -1423,10 +1444,12 @@ mod tests {
             Some(StaticEvidence {
                 log_prob_milli_nats: -1000,
                 characters: 1,
+                longest_word_characters: 0,
             }),
             Some(StaticEvidence {
                 log_prob_milli_nats: -2000,
                 characters: 1,
+                longest_word_characters: 0,
             }),
         ];
         let scored = ScoredOrderRows::new(&rows, &scores);
@@ -1560,6 +1583,34 @@ mod tests {
             runner_up_order_pooled(shuangpin, &rows, &[], 32),
             runner_up_order(shuangpin, &rows)
         );
+    }
+
+    #[test]
+    fn crowded_alternate_segmentations_leave_room_for_dictionary_prefixes_without_a_pool() {
+        let prefix = |text| OrderRow {
+            answers_key: false,
+            ..row(text, 0)
+        };
+        let rows = [
+            row("摆好妙计", LATTICE_SOURCE),
+            row("百号妙计", LATTICE_SOURCE),
+            row("百毫秒级", LATTICE_SOURCE),
+            row("白毫米澳籍", LATTICE_SOURCE),
+            row("百毫米澳籍", LATTICE_SOURCE),
+            row("摆哈哦妙计", LATTICE_SOURCE),
+            row("摆好米啊哦及", LATTICE_SOURCE),
+            prefix("摆好"),
+            prefix("百号"),
+        ];
+        for pool in [0, SENTENCE_POOL] {
+            assert_eq!(
+                runner_up_order_pooled(0, &rows, &[], pool),
+                Some(vec![0, 1, 2, 7, 3, 8, 4, 5, 6])
+            );
+        }
+        let small = [rows[0], rows[1], rows[2], rows[3], rows[7], rows[8]];
+        assert_eq!(runner_up_order(0, &small), None);
+        assert_eq!(runner_up_order(0, &rows[7..]), None);
     }
 
     /// wuliji：首条读法三个字，后面留的两条只从同一种切分的读法里取。另一种切分排在最前的读法后面没有读满整串的词库词时留在原位，其余挪到表尾。
@@ -1889,6 +1940,7 @@ mod tests {
         let evidence = [Some(StaticEvidence {
             log_prob_milli_nats: -5000,
             characters: 5,
+            longest_word_characters: 0,
         }); 3];
         let rows = ParallelOrderRows::new(&texts, &sources, &answers, &corrected)
             .with_static_evidence(&evidence);

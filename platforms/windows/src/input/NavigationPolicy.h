@@ -19,6 +19,7 @@ struct NavigationBindings {
   bool mouse_wheel = false;
   // 组字时 ';' 和 '\'' 选第二、第三个候选（偏好 `second_third_candidate`）。和翻页键一样是候选列表上的键，所以随这份快照一起交给按键路由；规则见 SecondThirdCandidatePolicy.h。
   bool second_third_candidate = false;
+  bool tab_moves_candidate = false;
 };
 struct NavigationAction {
   std::optional<uint32_t> command;
@@ -50,12 +51,21 @@ preference_navigation(const nlohmann::json &preferences) {
                 value.at("page_up_down").get<bool>(),
                 value.at("arrows").get<bool>(),
                 value.value("mouse_wheel", false)};
+    bindings.tab_moves_candidate = value.value("tab_moves_candidate", false);
   }
-  // Tab 和 PageUp/PageDown 两组翻页键固定开启，不读存着的值：候选窗显示或组字时 TIP 总把这几个键交给 Server，关掉的绑定在 navigation_action 里只回答 Ignored，键被吃掉，并不会还给应用。设置页也不再给这两组的开关（HostCapabilities.tab_page_paging_switches）。开发者预览的 key_bindings（PreviewConfig.h）是显式指定的快照，不经过这里。
+  // Windows 始终接收 Tab 和 PageUp/PageDown。Tab 的新选项只改变候选列表中的动作，不改变组字时是否接收按键。开发者预览使用显式快照（PreviewConfig.h）。
   bindings.tab = true;
   bindings.page_up_down = true;
   bindings.second_third_candidate = preference_second_third_candidate(preferences);
   return bindings;
+}
+inline bool tab_moves_candidate(const FanyImeNamedpipeData &packet,
+                                const NavigationBindings &bindings) {
+  return bindings.tab_moves_candidate &&
+         packet.event_type == FanyImePipeEventType::KeyEvent &&
+         packet.keycode == 0x09 &&
+         (packet.modifiers_down & PipeMetadata::CandidateActive) != 0 &&
+         (PipeMetadata::key_modifiers(packet.modifiers_down) & ~1u) == 0;
 }
 inline std::optional<NavigationAction>
 navigation_action(const FanyImeNamedpipeData &packet,
@@ -79,13 +89,15 @@ navigation_action(const FanyImeNamedpipeData &packet,
       (bindings.brackets && (key == 0xDB || key == 0xDD)) ||
       (bindings.page_up_down && (key == 0x21 || key == 0x22)))
     previous = key == 0xBD || key == 0xBC || key == 0xDB || key == 0x21;
-  else if (bindings.tab && key == 0x09)
+  else if (tab_moves_candidate(packet, bindings) ||
+           (bindings.arrows && (key == 0x26 || key == 0x28))) {
+    previous = key == 0x09 ? (modifiers & 1u) != 0 : key == 0x26;
+    return NavigationAction{previous ? MSIME_PREVIOUS_CANDIDATE
+                                     : MSIME_NEXT_CANDIDATE,
+                            previous ? NavigationReply::PreviousCandidate
+                                     : NavigationReply::NextCandidate};
+  } else if (bindings.tab && key == 0x09)
     previous = (modifiers & 1u) != 0;
-  else if (bindings.arrows && (key == 0x26 || key == 0x28))
-    return NavigationAction{key == 0x26 ? MSIME_PREVIOUS_CANDIDATE
-                                        : MSIME_NEXT_CANDIDATE,
-                            key == 0x26 ? NavigationReply::PreviousCandidate
-                                        : NavigationReply::NextCandidate};
   else {
     switch (key) {
     case 0xBD:

@@ -57,7 +57,7 @@ public class KeyHintButton extends KeyboardPressButton {
         };
     }
 
-    @Override protected int faceColor(KeyFaceSlot slot) {
+    @Override public int faceColor(KeyFaceSlot slot) {
         return switch (slot) {
             case TOP_RIGHT -> cornerHintColor;
             case BOTTOM -> hintColor;

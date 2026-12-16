@@ -12,7 +12,8 @@ use super::composition::{
 use super::input::InputSession;
 use crate::assets;
 use crate::diagnostics;
-use crate::ime::queries::counts_toward_quick_phrase_slot;
+use crate::ime::queries::{counts_toward_quick_phrase_slot, spells_whole_syllables};
+use crate::lattice::offensive::is_offensive_english;
 use crate::lattice::personal::PersonalTransition;
 use crate::local::jianpin::jianpin_ranking_context;
 use crate::pinyin::autocorrect::autocorrect_suppression_key;
@@ -29,7 +30,8 @@ use crate::user_dictionary::journal::is_user_deleted;
 use crate::user_dictionary::picks::{clear_pick_transition, record_pick_transition};
 use crate::user_dictionary::ranking::{
     adjust_candidate_ranking, adjust_english_candidate_ranking, learn_quick_phrase_bypass,
-    learn_quick_phrase_selection, promote_default_above_prefix_group, RankingRequest,
+    learn_quick_phrase_selection, learn_short_mixed_english_ranking,
+    promote_default_above_prefix_group, RankingRequest,
 };
 use crate::user_dictionary::typo_profile::{
     is_storable_autocorrect_suppression, is_storable_shuangpin_suppression, ShuangpinTypoOutcome,
@@ -187,12 +189,26 @@ impl InputSession {
     fn learn_ranked_candidate(&mut self, index: usize) -> Option<String> {
         let selected_source = self.ranking_list().get(index)?.source;
         let temporary_english = self.local_mode == LocalInputMode::TemporaryEnglish;
-        if (self.dedicated_english || temporary_english)
-            && selected_source == CandidateSource::EnglishDictionary
+        if selected_source == CandidateSource::EnglishDictionary
             && self.frequency.mode != FrequencyAdjustmentMode::Disabled
             && index != 0
         {
-            return self.adjust_candidate_frequency(index, self.frequency, false);
+            if self.dedicated_english || temporary_english {
+                return self.adjust_english_frequency(index, self.frequency, false, false);
+            }
+            let selected = &self.ranking_list()[index];
+            let code = &self.engine.request().raw_input;
+            if self.local_mode == LocalInputMode::None
+                && !self.prefix_active
+                && !self.has_active_helpcode()
+                && (2..=4).contains(&code.len())
+                && code.len() < self.english_options.minimum_prefix
+                && code.as_str() == selected.pinyin.as_str()
+                && !is_offensive_english(&selected.word)
+                && !spells_whole_syllables(code, self.scheme(), self.shuangpin_profile())
+            {
+                return self.adjust_english_frequency(index, self.frequency, false, true);
+            }
         }
         // Generated/Fallback and injected online sentences are not dictionary rows, so frequency adjustment has nowhere to persist them. Store the selected sentence as a user phrase instead. This applies even at index zero and is independent of the frequency-adjustment mode.
         if selected_source.is_sentence_learning() {
@@ -242,31 +258,7 @@ impl InputSession {
         let selected = ordered.get(index)?;
         let user_db = self.journal_path();
         if selected.source == CandidateSource::EnglishDictionary {
-            let context = if self.dedicated_english {
-                self.dedicated_english_preedit.clone()
-            } else if self.local_mode == LocalInputMode::TemporaryEnglish {
-                self.local_preedit.get(1..).unwrap_or_default().to_owned()
-            } else {
-                self.engine.request().raw_input.clone()
-            };
-            let context_key = english_context_key(&context);
-            let english_db = self.paths.dictionary(assets::ENGLISH_DICTIONARY);
-            let adjusted = adjust_english_candidate_ranking(&RankingRequest {
-                main_db: &english_db,
-                user_db,
-                context_key: &context_key,
-                ordered,
-                entry_key: &selected.pinyin,
-                value: &selected.word,
-                mode: options.mode,
-                linear_step: options.linear_step,
-                trigger_count: options.trigger_count,
-                force_top,
-                kind: PersonalDictionaryKind::English,
-            });
-            return adjusted
-                .err()
-                .map(|_| diagnostics::ENGLISH_FREQUENCY_NOT_PERSISTED.to_owned());
+            return self.adjust_english_frequency(index, options, force_top, false);
         }
 
         let super_jianpin = self.local_mode == LocalInputMode::SuperJianpin;
@@ -333,6 +325,47 @@ impl InputSession {
             }
             Err(_) => Some(diagnostics::FREQUENCY_NOT_PERSISTED.to_owned()),
         }
+    }
+
+    fn adjust_english_frequency(
+        &self,
+        index: usize,
+        options: FrequencyAdjustmentOptions,
+        force_top: bool,
+        mixed_short_word: bool,
+    ) -> Option<String> {
+        let ordered = self.ranking_list();
+        let selected = ordered.get(index)?;
+        let context = if self.dedicated_english {
+            self.dedicated_english_preedit.as_str()
+        } else if self.local_mode == LocalInputMode::TemporaryEnglish {
+            self.local_preedit.get(1..).unwrap_or_default()
+        } else {
+            self.engine.request().raw_input.as_str()
+        };
+        let context_key = english_context_key(context);
+        let english_db = self.paths.dictionary(assets::ENGLISH_DICTIONARY);
+        let request = RankingRequest {
+            main_db: &english_db,
+            user_db: self.journal_path(),
+            context_key: &context_key,
+            ordered,
+            entry_key: &selected.pinyin,
+            value: &selected.word,
+            mode: options.mode,
+            linear_step: options.linear_step,
+            trigger_count: options.trigger_count,
+            force_top,
+            kind: PersonalDictionaryKind::English,
+        };
+        let adjusted = if mixed_short_word {
+            learn_short_mixed_english_ranking(&request)
+        } else {
+            adjust_english_candidate_ranking(&request)
+        };
+        adjusted
+            .err()
+            .map(|_| diagnostics::ENGLISH_FREQUENCY_NOT_PERSISTED.to_owned())
     }
 
     /// #11955：默认上屏也记一次使用，抬到它在更短编码里的位置。选中词已经在自己完整编码的首位，座位算术没有目标可挪；这次处理的是末段只按了首字母的那一组（`ci'ku` → `ci'k`）。只认拼音与双拼的普通组字：单音节（首字母表）、五笔、粤语、临时英文和个人上下文模式都不参与。
@@ -832,16 +865,30 @@ impl InputSession {
         learned_sentence_word: bool,
         composition_left: bool,
     ) -> Option<String> {
-        // Wubi never reaches here with a context: personal_context_applies() admits only quanpin and shuangpin.
         let Some(selected) = selected else {
             self.close_open_wubi_run();
             self.chain.reset();
             return None;
         };
-        if !self.personal_context_applies() || learned_sentence_word {
+        // 五笔与混输的全拼词条共享相邻词序，整句模型仍由原来的门控决定。
+        let native_wubi = Self::is_wubi_native_candidate(selected);
+        let learns_wubi_sequence = self.non_pinyin_prediction_learning
+            && self.is_wubi()
+            && selected.source.is_dictionary()
+            && is_all_han(&selected.word)
+            && self.personal_prediction_applies()
+            && (native_wubi
+                || (self.engine.wubi_input_options().mixed_pinyin
+                    && selected.scheme == SchemeType::Quanpin
+                    && !selected.canonical_pinyin.is_empty()));
+        if !(self.personal_context_applies() || learns_wubi_sequence) || learned_sentence_word {
             self.close_open_wubi_run();
             self.chain.reset();
             return None;
+        }
+        if learns_wubi_sequence && !native_wubi {
+            // 拼音选词让五笔造词段收尾，但上屏的词还能和上一词相接。
+            self.close_open_wubi_run();
         }
         let dictionary = selected.source.is_dictionary();
         // 借用现有词文本：词库行直接借用词面，整句只收集各段的借用。
@@ -858,6 +905,31 @@ impl InputSession {
             self.chain.reset();
             return None;
         };
+        self.record_personal_words(words, dictionary, composition_left)
+    }
+
+    /// 记录粤拼选词或注音确认转换时真正上屏的纯汉字。
+    pub(super) fn record_prediction_word(
+        &mut self,
+        word: &str,
+        composition_left: bool,
+    ) -> Option<String> {
+        if !self.non_pinyin_prediction_learning
+            || !self.personal_prediction_applies()
+            || !is_all_han(word)
+        {
+            self.chain.reset();
+            return None;
+        }
+        self.record_personal_words(&[word], true, composition_left)
+    }
+
+    fn record_personal_words(
+        &mut self,
+        words: &[&str],
+        dictionary: bool,
+        composition_left: bool,
+    ) -> Option<String> {
         let now = self.steady_now();
         let continues = self.chain.same_composition && self.chain.previous.is_some();
         let mut transitions = Vec::with_capacity(words.len());
@@ -883,13 +955,17 @@ impl InputSession {
             .map(|_| diagnostics::PERSONAL_CONTEXT_NOT_PERSISTED.to_owned())
     }
 
-    /// learning, personal context, engine view, quanpin or shuangpin.
-    pub(super) fn personal_context_applies(&self) -> bool {
+    /// 上屏后联想读取个人相邻词时的开关和状态。五笔不参与整句模型重排，但仍可使用这份个人记录。
+    pub(super) fn personal_prediction_applies(&self) -> bool {
         self.learning_enabled
             && self.personal_context_enabled
             && self.local_mode == LocalInputMode::None
             && !self.dedicated_english
-            && self.scheme().reranks_with_sentence_model()
+    }
+
+    /// 学习、个人上下文、引擎视图和全拼或双拼均适用时，才参与整句模型上下文。
+    pub(super) fn personal_context_applies(&self) -> bool {
+        self.personal_prediction_applies() && self.scheme().reranks_with_sentence_model()
     }
 }
 
@@ -1665,6 +1741,45 @@ mod tests {
             quiet.journal_count("SELECT count(*) FROM pinyin_autocorrect_suppressions"),
             0
         );
+    }
+
+    #[test]
+    fn refusing_a_boundary_correction_keeps_the_literal_whole_word() {
+        let fixture = Fixture::new(&[("gong'gan", "公干", 300), ("gong'an", "公安", 200)], &[]);
+        let types = autocorrect_type::TRANSPOSITION | autocorrect_type::NEIGHBOR;
+        let mut session = fixture.session(|options| options.autocorrect_types = types);
+        type_text(&mut session, "gongan");
+        assert!(session
+            .snapshot()
+            .candidates
+            .iter()
+            .any(|row| { row.word == "公干" && row.corrected_from.as_str() == "gongan" }));
+        assert!(words(&session).iter().any(|word| word == "公安"));
+
+        let raw = session.command(crate::types::Command::CommitRaw);
+        assert_eq!(raw.commit.as_deref(), Some("gongan"));
+        assert_eq!(
+            fixture.journal_count(
+                "SELECT commits FROM pinyin_autocorrect_suppressions WHERE input='gongan'"
+            ),
+            1
+        );
+
+        type_text(&mut session, "gongan");
+        let snapshot = session.snapshot();
+        assert!(snapshot.candidates.iter().all(|row| row.word != "公干"));
+        let literal = snapshot
+            .candidates
+            .iter()
+            .find(|row| row.word == "公安")
+            .expect("拒绝改字后仍能选择字面整词");
+        assert_eq!(literal.canonical_pinyin, "gong'an");
+        assert!(literal.corrected_from.is_empty());
+        assert_eq!(
+            select_word(&mut session, "公安").commit.as_deref(),
+            Some("公安")
+        );
+        assert!(session.snapshot().editing_text.is_empty());
     }
 
     /// 904bd0976 / 8d046e269: mixed Wubi asks quanpin for the same letters, and that request honours the refusal too, so a correction the user turned down by committing raw does not come back through the Wubi pinyin fallback.

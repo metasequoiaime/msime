@@ -11,20 +11,29 @@ import tempfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 HARNESS = r'''
+#include "platforms/windows/src/candidate/CandidateCorrectionDisplay.h"
 #include "platforms/windows/src/system/FocusGate.h"
 #include <functional>
 #include <future>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace msime::windows;
+struct PresentedCandidate {
+  bool corrected = false;
+  std::string annotation;
+  std::string correction_annotation;
+};
 struct CandidatePresentation {
   FocusLease lease;
   uint64_t generation = 1;
   bool visible = true;
   bool composition_ended = false;
   std::string preedit = "mo'xing";
+  std::vector<PresentedCandidate> candidates;
+  explicit CandidatePresentation(FocusLease value) : lease(value) {}
 };
 struct DpiScope {};
 struct Painting { explicit Painting(int) {} bool dc = true; };
@@ -33,6 +42,7 @@ struct CandidateWindow {
   std::function<bool(const FocusLease &)> lease_current_;
   std::optional<CandidatePresentation> shown_, exit_value_, observed_;
   bool finishing_animation_ = false;
+  CandidateCorrectionDisplay correction_display_ = CandidateCorrectionDisplay::Full;
   int window_ = 1, hides = 0, immediate_hides = 0;
   void hide() { ++hides; }
   void hide_immediately() {
@@ -101,6 +111,59 @@ int main() {
   require(window.observed_ && window.observed_->generation == 2 &&
               window.observed_->preedit == "xin'mo'xing",
           "a fresh snapshot must replace the retained frame");
+
+  // 定位与绘制必须经 read_presentation 拿到同一份纠错标注过滤结果，且不能误删非纠错辅助码。
+  live->candidates = {
+      {true, "siton", "siton"},
+      {true, "wqvb", ""},
+      {false, "hao", ""},
+  };
+  const auto check_mode = [&](CandidateCorrectionDisplay mode, bool expect_corrected,
+                              const std::string &expect_first_annotation) {
+    window.correction_display_ = mode;
+    for (int pass = 0; pass != 2; ++pass) {
+      window.observed_.reset();
+      if (pass == 0)
+        window.reposition();
+      else
+        window.paint();
+      require(window.observed_ && window.observed_->candidates.size() == 3,
+              "correction display must preserve all candidate rows");
+      const auto &items = window.observed_->candidates;
+      require(items[0].corrected == expect_corrected &&
+                  items[0].annotation == expect_first_annotation,
+              "reposition and paint must apply identical correction filtering");
+      require(items[1].corrected == expect_corrected && items[1].annotation == "wqvb",
+              "non-correction annotations must remain intact");
+      require(!items[2].corrected && items[2].annotation == "hao",
+              "uncorrected candidates must remain untouched");
+    }
+  };
+  check_mode(CandidateCorrectionDisplay::Full, true, "siton");
+  check_mode(CandidateCorrectionDisplay::Marker, true, "");
+  check_mode(CandidateCorrectionDisplay::Hidden, false, "");
+  // 争用时沿用 shown_，定位和绘制也必须看到过滤后的结果。
+  window.shown_ = live;
+  window.correction_display_ = CandidateCorrectionDisplay::Marker;
+  std::promise<void> held2, release2;
+  auto ready2 = held2.get_future();
+  auto resume2 = release2.get_future();
+  auto holder2 = std::async(std::launch::async, [&] {
+    gate.with_active(lease, [&] { held2.set_value(); resume2.wait(); });
+  });
+  ready2.wait();
+  window.observed_.reset();
+  window.paint();
+  release2.set_value();
+  holder2.get();
+  require(window.observed_ && window.observed_->candidates.size() == 3 &&
+              window.observed_->candidates[0].corrected &&
+              window.observed_->candidates[0].annotation.empty() &&
+              window.observed_->candidates[1].annotation == "wqvb",
+          "contention fallback must keep correction display filtering consistent");
+  window.correction_display_ = CandidateCorrectionDisplay::Full;
+  live->candidates.clear();
+
   live->visible = false;
   window.paint();
   require(window.immediate_hides == 1, "an explicit hidden snapshot must not revive old candidates");

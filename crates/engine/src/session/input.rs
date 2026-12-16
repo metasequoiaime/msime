@@ -93,6 +93,8 @@ pub(super) struct InputSession {
     /// 回车上屏英文拼写时是否学进英文词库（`SessionOptions::learn_english_on_enter`）。
     pub learn_english_on_enter: bool,
     pub personal_context_enabled: bool,
+    /// 非拼音方案的词序记录跟随已开启的联想和宿主隐私状态。
+    pub(super) non_pinyin_prediction_learning: bool,
     pub punctuation: PunctuationPolicy,
     pub frequency: FrequencyAdjustmentOptions,
     pub local_mode_options: LocalModeOptions,
@@ -229,6 +231,7 @@ impl InputSession {
             learning_enabled: true,
             learn_english_on_enter: options.learn_english_on_enter,
             personal_context_enabled: true,
+            non_pinyin_prediction_learning: options.next_word_prediction,
             punctuation: PunctuationPolicy::default(),
             frequency: FrequencyAdjustmentOptions::default(),
             local_mode_options: LocalModeOptions::default(),
@@ -462,6 +465,8 @@ impl InputSession {
 
         let scheme = self.scheme();
         let lowercase_letter = value.is_ascii_lowercase();
+        let cantonese_grid_digit =
+            (b'2'..=b'9').contains(&value) && self.engine.cantonese_nine_key();
         // 双拼辅助码的间接触发键（`event_listener_keys.cpp` 的对应物）：`;` 先让给 `ing` 韵母，
         // 再看它当前归句中还是末尾；反引号同理。返回写进输入串的标记字符。
         let helpcode_marker = self.shuangpin_helpcode_marker(value);
@@ -482,6 +487,7 @@ impl InputSession {
             && (self.has_composition() || starts_pinyin_with_shift)
             && matches!(scheme, SchemeType::Quanpin | SchemeType::Shuangpin);
         if !lowercase_letter
+            && !cantonese_grid_digit
             && !composing_pinyin_uppercase
             && value != b'\''
             && !microsoft_final
@@ -501,12 +507,7 @@ impl InputSession {
             return KeyResult::unhandled();
         }
         // A long pause before a new composition usually means the user moved to another field or application, which a host that never calls reset_context() does not report.
-        if !self.has_composition()
-            && self.chain.previous.is_some()
-            && self.chain.paused(self.steady_now())
-        {
-            self.chain.reset();
-        }
+        self.reset_paused_commit_context();
 
         let key = if value == b'\'' {
             SchemeKey::Apostrophe
@@ -522,7 +523,7 @@ impl InputSession {
         } else if value.is_ascii_alphabetic() {
             SchemeKey::Letter(value)
         } else {
-            // Only a key the scheme claims gets past the filter above; none of the current schemes claims one here.
+            // 粤拼九键的数字作为组码进入当前方案。
             SchemeKey::Symbol(value)
         };
         // 必须在 `handle_key` 之前交出：它会同步刷新候选。只有双拼方案收，大写字母（辅助码）和标记不带触点。
@@ -553,12 +554,7 @@ impl InputSession {
         {
             return KeyResult::unhandled();
         }
-        if !self.has_composition()
-            && self.chain.previous.is_some()
-            && self.chain.paused(self.steady_now())
-        {
-            self.chain.reset();
-        }
+        self.reset_paused_commit_context();
         if !self.engine.handle_wubi_grid_key(representative) {
             return KeyResult::unhandled();
         }
@@ -566,6 +562,21 @@ impl InputSession {
         self.update_mixed_candidates();
         self.invalidate_online_requests();
         KeyResult::handled()
+    }
+
+    fn reset_paused_commit_context(&mut self) {
+        if self.has_composition()
+            || self.chain.previous.is_none()
+            || !self.chain.paused(self.steady_now())
+        {
+            return;
+        }
+        if self.is_wubi() {
+            // 相邻词上下文的停顿窗较短，五笔造词仍由自己的累积窗收尾。
+            self.chain.reset_words();
+        } else {
+            self.chain.reset();
+        }
     }
 
     /// 当前组字是五笔 14 键打的组码。
@@ -931,6 +942,13 @@ impl InputSession {
         self.engine.set_zhuyin_nine_key(enabled);
     }
 
+    pub(super) fn set_cantonese_nine_key(&mut self, enabled: bool) {
+        if self.is_cantonese() && self.engine.cantonese_nine_key() != enabled {
+            self.reset_composition();
+        }
+        self.engine.set_cantonese_nine_key(enabled);
+    }
+
     /// 注音九键钉读音：钉住时 handled，没有可钉的目标或下标越界时 unhandled，读词库失败时 handled 并附诊断。只在注音自己的规则生效时起作用。
     pub fn choose_zhuyin_spelling(&mut self, index: usize) -> KeyResult {
         if !self.zhuyin_rules_apply() {
@@ -974,7 +992,7 @@ impl InputSession {
             Command::ConvertHanja => ZhuyinKey::OpenList,
             Command::Cancel => ZhuyinKey::Escape,
             Command::Backspace => ZhuyinKey::Backspace,
-            // `CommitRawWithoutLearning` 到不了组字（`Session::command` 已经换掉），与 `CommitRaw` 同列只为穷尽。
+            // 注音的原样上屏命令保留不学习的标记，确认转换时用它断开词序。
             Command::CommitRaw | Command::CommitRawWithoutLearning => ZhuyinKey::Enter,
             Command::CommitCandidate if self.engine.zhuyin_list_open() => {
                 return Some(self.select_candidate(0));
@@ -1005,8 +1023,13 @@ impl InputSession {
         if key != ZhuyinKey::Enter || committed.is_empty() {
             return Some(KeyResult::handled());
         }
-        self.chain.reset();
-        Some(KeyResult::committed(committed))
+        let diagnostic = if command == Command::CommitRawWithoutLearning {
+            self.chain.reset();
+            None
+        } else {
+            self.record_prediction_word(&committed, false)
+        };
+        Some(KeyResult::committed(committed).with_diagnostic(diagnostic))
     }
 
     /// input_session.cpp:294-406.

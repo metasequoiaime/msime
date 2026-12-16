@@ -1534,6 +1534,8 @@ group("an empty Doubao address or resource ID takes the defaults the settings pa
 
 group("keeps desktop-only chrome off touch devices", () => {
   check(KeyboardFormFactorPolicy.isDesktop("2in1"), "a 2-in-1 gets the desktop candidate window");
+  check(KeyboardFormFactorPolicy.isDesktop("pc"), "KaihongOS PC 设备也走桌面候选窗");
+  check(KeyboardFormFactorPolicy.isDesktop("PC"), "deviceType 大小写不敏感");
   check(!KeyboardFormFactorPolicy.isDesktop("phone"), "a phone keeps the touch keyboard");
   check(!KeyboardFormFactorPolicy.isDesktop("tablet"), "a tablet keeps the touch keyboard");
   check(!KeyboardFormFactorPolicy.isDesktop("default"), "an unknown form factor fails closed");
@@ -2164,6 +2166,30 @@ group("a report says which release it came from, or says nothing", () => {
   check(OsVersionPolicy.release("OpenHarmony-release") === null, "nor a version with no digit");
   check(OsVersionPolicy.release("x".repeat(65)) === null, "an implausibly long value is refused");
   check(OsVersionPolicy.release("6.0\u00001") === null, "and so is one with a control character");
+});
+group("设置和反馈优先使用软件更新页的版本号", () => {
+  const base = "HarmonyOS-7.0.0.109";
+  for (const display of ["SYN-AL00 7.0.0.115(SP11C00E115R1P1)", "7.0.0.115 SP11", "7.0.0.115"]) {
+    check(OsVersionPolicy.settingsVersion(display, base) === "7.0.0.115", "只显示产品版本数字");
+  }
+  for (const display of [
+    undefined,
+    "   ",
+    "SYN-AL00",
+    "SYN-AL00 7.0.0.115 x",
+    "SYN-AL00 7.0.0.115\u0000(SP11)",
+    "SYN-AL00 7.0.0.115(" + "x".repeat(64) + ")",
+  ]) {
+    check(
+      OsVersionPolicy.settingsVersion(display, base) === "7.0.0.109",
+      "异常产品版本回退到系统构建版本",
+    );
+  }
+  check(
+    OsVersionPolicy.settingsVersion("7.0.0.115", undefined) === "7.0.0.115",
+    "产品版本可独立使用",
+  );
+  check(OsVersionPolicy.settingsVersion(undefined, undefined) === null, "无可用字段时省略版本");
 });
 group("spacing clamps to its range and falls back on a negative", () => {
   check(
@@ -9434,11 +9460,13 @@ function glideCentre(keys: (GlideKeyRect | null)[], letter: string): GlidePoint 
   return { x: key.left + key.width / 2, y: key.top + key.height / 2, t: 0 };
 }
 
-group("glide typing is armed only on the quanpin letters of the 26-key face", () => {
+group("26 键滑行在全拼和两种双拼中使用所选方案", () => {
   const armed: GlideArming = {
     enabled: true,
     lettersLayer: true,
     engineScheme: GlideTypingPolicy.QUANPIN_SCHEME,
+    shuangpin: false,
+    cantoneseShuangpin: false,
     english: false,
     localMode: "none",
     composes: true,
@@ -9449,7 +9477,16 @@ group("glide typing is armed only on the quanpin letters of the 26-key face", ()
     !GlideTypingPolicy.armed({ ...armed, lettersLayer: false }),
     "not over nine-key, handwriting, stroke, Korean or Zhuyin keys, the symbol layer or a surface",
   );
-  check(!GlideTypingPolicy.armed({ ...armed, engineScheme: 1 }), "not in any scheme but quanpin");
+  const mandarin: GlideArming = { ...armed, engineScheme: 1, shuangpin: true };
+  check(GlideTypingPolicy.armed(mandarin), "普通话双拼使用原滑行开关");
+  check(!GlideTypingPolicy.armed({ ...mandarin, lettersLayer: false }), "双拼字母网格不接管滑行");
+  check(!GlideTypingPolicy.armed({ ...mandarin, engineScheme: 0 }), "切换到双拼前不按全拼解码");
+  const cantonese: GlideArming = { ...armed, engineScheme: 5, cantoneseShuangpin: true };
+  check(GlideTypingPolicy.armed(cantonese), "粤语双拼使用原滑行开关");
+  check(!GlideTypingPolicy.armed({ ...cantonese, cantoneseShuangpin: false }), "普通粤拼没有滑行");
+  check(!GlideTypingPolicy.armed({ ...cantonese, engineScheme: 0 }), "粤语词库未就绪且会话仍是全拼");
+  check(!GlideTypingPolicy.armed({ ...cantonese, lettersLayer: false }), "粤语双拼只在字母面滑行");
+  check(!GlideTypingPolicy.armed({ ...cantonese, enabled: false }), "粤语双拼也遵守总开关");
   check(!GlideTypingPolicy.armed({ ...armed, english: true }), "not in dedicated English");
   check(
     !GlideTypingPolicy.armed({ ...armed, localMode: "v" }),
@@ -9515,6 +9552,28 @@ group("a touch becomes a glide over another letter, far enough sideways", () => 
     "a touch that did not go down on a letter never glides",
   );
   check(!GlideTypingPolicy.starts(nIndex, -1, n.x, n.x + 60, width), "nor does one over no letter");
+});
+
+group("粤语双拼滑行可以滑入分号，起笔仍须在字母键上", () => {
+  const keys = glideKeyboard();
+  const semicolon: GlideKeyRect = { left: 333, top: 148, width: 30, height: 40 };
+  const m = glideCentre(keys, "m");
+  const end: GlidePoint = { x: 348, y: 168, t: 90 };
+  check(GlideTypingPolicy.keyAt(keys, end.x, end.y, 2, 4) === -1, "全拼不命中分号");
+  const final = GlideTypingPolicy.keyAt(keys, end.x, end.y, 2, 4, semicolon);
+  check(final === 26, "粤语双拼命中分号");
+  check(GlideTypingPolicy.starts(GlideTypingPolicy.letterIndex("m"), final, m.x, end.x, 30),
+    "m 可以滑到分号");
+  check(!GlideTypingPolicy.starts(final, GlideTypingPolicy.letterIndex("m"), end.x, m.x, 30),
+    "分号不能作为起笔键");
+  const body = GlideTypingPolicy.request(keys, [m, end], semicolon);
+  const request = JSON.parse(body as string) as { keys: number[][]; semicolon: number[]; points: number[][] };
+  check(request.keys.length === 26, "分号不占字母槽");
+  check(request.semicolon.join(",") === "338,68", "分号中心沿用字母几何的坐标原点");
+  check(request.points[1].slice(0, 2).join(",") === request.semicolon.join(","),
+    "分号处采到的轨迹点与韵母中心对齐");
+  check(GlideTypingPolicy.request(keys, [m, end], { ...semicolon, width: 0 }) === null,
+    "分号几何无效时不发请求");
 });
 
 group("the bottom row's wider keys do not set the glide key size", () => {

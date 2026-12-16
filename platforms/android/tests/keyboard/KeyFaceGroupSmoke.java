@@ -176,7 +176,8 @@ public final class KeyFaceGroupSmoke {
         cells.put(KeyFaceSlot.TOP_RIGHT, new KeyFaceSolver.Cell(hintWidth, hintHeight));
         cells.put(KeyFaceSlot.BOTTOM, new KeyFaceSolver.Cell(hintWidth, hintHeight));
         return KeyFaceSolver.solve(KeyFaceSolverSmoke.template(true, true),
-            KeyFaceSolverSmoke.domain(true, true).measure(KeyFaceSolverSmoke.MEASURER, 0), KeyFaceSolverSmoke.ENVIRONMENT, cells);
+            KeyFaceSolverSmoke.domain(true, true).measure(KeyFaceSolverSmoke.MEASURER, 0, BaselineAnchor.CAP), KeyFaceSolverSmoke.ENVIRONMENT,
+            cells);
     }
 
     private static void check(boolean condition, String message) {

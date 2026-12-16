@@ -1,0 +1,656 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Metasequoia IME"
+    },
+    {
+      "name": "keyboard_ability_desc",
+      "value": "Metasequoia IME keyboard"
+    },
+    {
+      "name": "keyboard_ability_label",
+      "value": "Metasequoia IME"
+    },
+    {
+      "name": "internet_permission_reason",
+      "value": "Accounts and cloud clipboard connect to Metasequoia services."
+    },
+    {
+      "name": "clipboard_permission_reason",
+      "value": "Read the clipboard to keep clipboard history."
+    },
+    {
+      "name": "vibrate_permission_reason",
+      "value": "Vibrate when keys are pressed."
+    },
+    {
+      "name": "microphone_permission_reason",
+      "value": "Use the microphone for voice input."
+    },
+    {
+      "name": "entry_ability_desc",
+      "value": "Settings for Metasequoia IME"
+    },
+    {
+      "name": "entry_ability_label",
+      "value": "Metasequoia IME"
+    },
+    {
+      "name": "settings_keyboard_layout",
+      "value": "Keyboard Layout"
+    },
+    {
+      "name": "settings_shuangpin_layout",
+      "value": "Double Pinyin"
+    },
+    {
+      "name": "settings_custom_shuangpin",
+      "value": "Custom Double Pinyin"
+    },
+    {
+      "name": "settings_nine_key_swipes",
+      "value": "9-Key Swipe"
+    },
+    {
+      "name": "settings_webdav_sync",
+      "value": "Settings Sync"
+    },
+    {
+      "name": "settings_webdav_connection",
+      "value": "WebDAV Connection"
+    },
+    {
+      "name": "settings_webdav_server",
+      "value": "Server URL"
+    },
+    {
+      "name": "settings_webdav_username",
+      "value": "Username"
+    },
+    {
+      "name": "settings_webdav_password",
+      "value": "App Password"
+    },
+    {
+      "name": "settings_webdav_password_saved",
+      "value": "App password saved"
+    },
+    {
+      "name": "settings_webdav_save",
+      "value": "Save Connection"
+    },
+    {
+      "name": "settings_webdav_reload",
+      "value": "Reload"
+    },
+    {
+      "name": "settings_webdav_stop",
+      "value": "Stop Sync"
+    },
+    {
+      "name": "settings_webdav_stop_title",
+      "value": "Stop settings sync?"
+    },
+    {
+      "name": "settings_webdav_stop_message",
+      "value": "This device will disconnect. Settings already synced to WebDAV will be kept."
+    },
+    {
+      "name": "settings_webdav_stopped",
+      "value": "Sync stopped"
+    },
+    {
+      "name": "settings_webdav_connection_saved",
+      "value": "Connection saved"
+    },
+    {
+      "name": "settings_webdav_devices",
+      "value": "Sync Devices"
+    },
+    {
+      "name": "settings_webdav_device",
+      "value": "Device"
+    },
+    {
+      "name": "settings_webdav_verification_code",
+      "value": "This device's verification code %1$s"
+    },
+    {
+      "name": "settings_webdav_enroll",
+      "value": "Register This Device"
+    },
+    {
+      "name": "settings_webdav_refresh_devices",
+      "value": "Refresh Devices"
+    },
+    {
+      "name": "settings_webdav_sync_now",
+      "value": "Sync Now"
+    },
+    {
+      "name": "settings_webdav_waiting_approval",
+      "value": "Waiting for approval"
+    },
+    {
+      "name": "settings_webdav_device_current",
+      "value": "This device · %1$s"
+    },
+    {
+      "name": "settings_webdav_device_approved",
+      "value": "Approved · %1$s"
+    },
+    {
+      "name": "settings_webdav_device_pending",
+      "value": "Pending · %1$s"
+    },
+    {
+      "name": "settings_webdav_approve",
+      "value": "Approve"
+    },
+    {
+      "name": "settings_webdav_reject",
+      "value": "Reject"
+    },
+    {
+      "name": "settings_webdav_approve_title",
+      "value": "Approve this device?"
+    },
+    {
+      "name": "settings_webdav_approve_message",
+      "value": "Check the verification code %1$s shown on the other device."
+    },
+    {
+      "name": "settings_webdav_busy",
+      "value": "Working…"
+    },
+    {
+      "name": "settings_webdav_synced",
+      "value": "Settings synced"
+    },
+    {
+      "name": "settings_webdav_offline",
+      "value": "Sync stayed offline. Try again later."
+    },
+    {
+      "name": "settings_webdav_conflict",
+      "value": "The same setting changed here and on WebDAV. Both versions were kept."
+    },
+    {
+      "name": "settings_webdav_consent_required",
+      "value": "Accept the privacy policy to sync over the network."
+    },
+    {
+      "name": "settings_webdav_error_revision",
+      "value": "Settings changed. Reload before saving."
+    },
+    {
+      "name": "settings_webdav_error_connection",
+      "value": "Check the WebDAV URL, username, and app password."
+    },
+    {
+      "name": "settings_webdav_error_not_configured",
+      "value": "Save the WebDAV connection first."
+    },
+    {
+      "name": "settings_webdav_error_not_enrolled",
+      "value": "Register this device first."
+    },
+    {
+      "name": "settings_webdav_error_not_approved",
+      "value": "Verify and approve this device on a device that is already approved."
+    },
+    {
+      "name": "settings_webdav_error_recovery_conflict",
+      "value": "This device and WebDAV both have pending settings changes. Keep both versions."
+    },
+    {
+      "name": "settings_webdav_error_log_full",
+      "value": "The WebDAV settings sync log is full."
+    },
+    {
+      "name": "settings_webdav_error_generic",
+      "value": "Settings sync failed. Check the connection and try again."
+    },
+    {
+      "name": "settings_dictionary_groups",
+      "value": "Dictionary Groups"
+    },
+    {
+      "name": "settings_back",
+      "value": "Back"
+    },
+    {
+      "name": "settings_ok",
+      "value": "OK"
+    },
+    {
+      "name": "settings_retry",
+      "value": "Retry"
+    },
+    {
+      "name": "settings_refresh",
+      "value": "Refresh"
+    },
+    {
+      "name": "settings_read_failed",
+      "value": "Couldn’t load settings. Try again."
+    },
+    {
+      "name": "settings_save_or_conflict",
+      "value": "Couldn’t save, or settings changed. Try again."
+    },
+    {
+      "name": "settings_double_space_period",
+      "value": "Double-space period"
+    },
+    {
+      "name": "settings_double_space_period_accessibility_help",
+      "value": "About double-space period: While not composing, tap Space twice quickly to insert a period. Chinese mode inserts 。, and English mode inserts a period and a space. Tapping Space dismisses next-word suggestions."
+    },
+    {
+      "name": "settings_double_space_period_help",
+      "value": "While not composing, tap Space twice quickly to insert a period. Chinese mode inserts 。, and English mode inserts a period and a space. Tapping Space dismisses next-word suggestions."
+    },
+    {
+      "name": "settings_letter_widths",
+      "value": "14/18-key letter widths"
+    },
+    {
+      "name": "settings_letter_widths_title",
+      "value": "Letter widths"
+    },
+    {
+      "name": "settings_letter_widths_accessibility_help",
+      "value": "Help for letter widths"
+    },
+    {
+      "name": "settings_letter_widths_help",
+      "value": "In the mixed-width layout, keys with two letters are wider than keys with one. Applies to 14- and 18-key Full Pinyin and Double Pinyin."
+    },
+    {
+      "name": "settings_letter_widths_equal",
+      "value": "Equal"
+    },
+    {
+      "name": "settings_letter_widths_mixed",
+      "value": "Mixed"
+    },
+    {
+      "name": "settings_flick_distance",
+      "value": "Swipe distance"
+    },
+    {
+      "name": "settings_flick_accessibility",
+      "value": "9-key swipe distance"
+    },
+    {
+      "name": "settings_flick_help",
+      "value": "Swipe past this distance to type a letter. Swipe up for the first letter, left for the second, or right for the third. A shorter distance triggers swipes sooner. Press and hold to type a number."
+    },
+    {
+      "name": "settings_flick_distance_invalid",
+      "value": "Swipe distance must be an even number from 14 to 64."
+    },
+    {
+      "name": "settings_shuangpin_help",
+      "value": "Choose a Double Pinyin layout to switch to it and add it to your enabled input schemes. Your other input schemes stay enabled."
+    },
+    {
+      "name": "settings_shuangpin_current_custom",
+      "value": "Current layout: Custom"
+    },
+    {
+      "name": "settings_shuangpin_unavailable",
+      "value": "This edition does not offer Double Pinyin."
+    },
+    {
+      "name": "settings_shuangpin_read_failed",
+      "value": "Couldn’t load Double Pinyin settings. Try again."
+    },
+    {
+      "name": "settings_shuangpin_conflict",
+      "value": "Settings changed elsewhere. Choose a layout again."
+    },
+    {
+      "name": "settings_shuangpin_save_failed",
+      "value": "Couldn’t save. Try again."
+    },
+    {
+      "name": "settings_shuangpin_xiaohe",
+      "value": "Xiaohe Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_ziranma",
+      "value": "Ziranma Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_microsoft",
+      "value": "Microsoft Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_shoudao",
+      "value": "Shoudao Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_sogou",
+      "value": "Sogou Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_jiajia",
+      "value": "Jiajia Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_ziguang",
+      "value": "Ziguang Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_smart_abc",
+      "value": "Smart ABC Double Pinyin"
+    },
+    {
+      "name": "settings_shuangpin_guobiao",
+      "value": "Guobiao Double Pinyin"
+    },
+    {
+      "name": "settings_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "settings_delete",
+      "value": "Delete"
+    },
+    {
+      "name": "settings_import",
+      "value": "Import…"
+    },
+    {
+      "name": "settings_export",
+      "value": "Export…"
+    },
+    {
+      "name": "settings_file_read_failed",
+      "value": "Couldn’t read the file. Choose it again."
+    },
+    {
+      "name": "settings_file_write_failed",
+      "value": "Couldn’t write the file. Try again."
+    },
+    {
+      "name": "settings_file_exported",
+      "value": "Exported"
+    },
+    {
+      "name": "settings_discard_edits",
+      "value": "Discard unsaved changes?"
+    },
+    {
+      "name": "settings_keep_editing",
+      "value": "Keep editing"
+    },
+    {
+      "name": "settings_discard",
+      "value": "Discard"
+    },
+    {
+      "name": "settings_replace_draft_with_template",
+      "value": "Replace this draft with the template?"
+    },
+    {
+      "name": "settings_replace",
+      "value": "Replace"
+    },
+    {
+      "name": "settings_replace_draft_with_import",
+      "value": "Import and replace this draft?"
+    },
+    {
+      "name": "settings_continue",
+      "value": "Continue"
+    },
+    {
+      "name": "settings_remove_custom_shuangpin",
+      "value": "Delete the custom Double Pinyin layout?"
+    },
+    {
+      "name": "settings_remove_custom_shuangpin_body",
+      "value": "Delete the saved custom layout and draft. If you use this layout now, the keyboard switches to Xiaohe. Built-in layouts, the 9-key Double Pinyin layout and your personal dictionary stay available."
+    },
+    {
+      "name": "settings_edit_shuangpin_help",
+      "value": "Import a JSON layout of up to 16 KB or edit a built-in template. Save and use to switch to Double Pinyin. Unsaved changes do not affect the keyboard."
+    },
+    {
+      "name": "settings_unsaved",
+      "value": "Unsaved"
+    },
+    {
+      "name": "settings_using_custom_shuangpin",
+      "value": "Using a custom layout"
+    },
+    {
+      "name": "settings_key_hints",
+      "value": "Key hints"
+    },
+    {
+      "name": "settings_shuangpin_key_hints_help",
+      "value": "Show the corresponding initials and finals at the bottom of the letter keys on the 26-key Double Pinyin keyboard."
+    },
+    {
+      "name": "settings_shuangpin_initials",
+      "value": "Initials"
+    },
+    {
+      "name": "settings_shuangpin_finals",
+      "value": "Finals"
+    },
+    {
+      "name": "settings_shuangpin_zero_initials",
+      "value": "Syllables without initials"
+    },
+    {
+      "name": "settings_shuangpin_key_for",
+      "value": "Key for %1$s"
+    },
+    {
+      "name": "settings_shuangpin_key_preview",
+      "value": "Key preview"
+    },
+    {
+      "name": "settings_shuangpin_save_and_use",
+      "value": "Save and use"
+    },
+    {
+      "name": "settings_dictionary_busy",
+      "value": "Processing…"
+    },
+    {
+      "name": "settings_dictionary_source_conflict",
+      "value": "Create a new group to import this source."
+    },
+    {
+      "name": "settings_dictionary_name_invalid",
+      "value": "The group name must contain 1–32 characters."
+    },
+    {
+      "name": "settings_dictionary_corrupt",
+      "value": "The group data is damaged. The original file is unchanged."
+    },
+    {
+      "name": "settings_dictionary_failed",
+      "value": "The dictionary operation failed. Try again."
+    },
+    {
+      "name": "settings_dictionary_import_counts",
+      "value": "Imported: %1$d · Duplicates skipped: %2$d · Failed: %3$d"
+    },
+    {
+      "name": "settings_dictionary_import_full",
+      "value": "Imported: %1$d · Duplicates skipped: %2$d · Failed: %3$d. The group is full."
+    },
+    {
+      "name": "settings_dictionary_new_group",
+      "value": "New group"
+    },
+    {
+      "name": "settings_file_size_invalid",
+      "value": "The file is empty or exceeds the size limit."
+    },
+    {
+      "name": "settings_file_changed",
+      "value": "The file changed while it was being read. Try again."
+    },
+    {
+      "name": "settings_dictionary_select_first",
+      "value": "Select a dictionary first."
+    },
+    {
+      "name": "settings_dictionary_remove_selected",
+      "value": "Delete selected dictionaries?"
+    },
+    {
+      "name": "settings_dictionary_remove_body",
+      "value": "Delete the groups and their entries. Your other enabled groups and existing personal entries stay available."
+    },
+    {
+      "name": "settings_dictionary_choose",
+      "value": "Select %1$s"
+    },
+    {
+      "name": "settings_dictionary_status_enabled",
+      "value": "Entries: %1$d · Enabled"
+    },
+    {
+      "name": "settings_dictionary_status_disabled",
+      "value": "Entries: %1$d · Disabled"
+    },
+    {
+      "name": "settings_dictionary_pending",
+      "value": " · Pending: %1$d"
+    },
+    {
+      "name": "settings_dictionary_user",
+      "value": "Custom dictionaries"
+    },
+    {
+      "name": "settings_dictionary_imported",
+      "value": "Imported dictionaries"
+    },
+    {
+      "name": "settings_dictionary_community",
+      "value": "Community dictionaries"
+    },
+    {
+      "name": "settings_dictionary_empty",
+      "value": "No dictionary groups yet"
+    },
+    {
+      "name": "settings_dictionary_group_name",
+      "value": "Group name (defaults to file name on import)"
+    },
+    {
+      "name": "settings_dictionary_pinyin",
+      "value": "Pinyin"
+    },
+    {
+      "name": "settings_dictionary_wubi86",
+      "value": "Wubi 86"
+    },
+    {
+      "name": "settings_dictionary_wubi98",
+      "value": "Wubi 98"
+    },
+    {
+      "name": "settings_dictionary_wubixsj",
+      "value": "New Century Wubi"
+    },
+    {
+      "name": "settings_dictionary_english",
+      "value": "English"
+    },
+    {
+      "name": "settings_dictionary_phrases",
+      "value": "Quick phrases"
+    },
+    {
+      "name": "settings_dictionary_cantonese",
+      "value": "Cantonese"
+    },
+    {
+      "name": "settings_dictionary_term_first",
+      "value": "Term first (TSV)"
+    },
+    {
+      "name": "settings_dictionary_code_first",
+      "value": "Code first (TSV)"
+    },
+    {
+      "name": "settings_dictionary_han",
+      "value": "Chinese word list"
+    },
+    {
+      "name": "settings_dictionary_scel",
+      "value": "Sogou .scel dictionary"
+    },
+    {
+      "name": "settings_dictionary_create",
+      "value": "Create"
+    },
+    {
+      "name": "settings_dictionary_rename",
+      "value": "Rename"
+    },
+    {
+      "name": "settings_dictionary_rename_one",
+      "value": "Select one dictionary to rename."
+    },
+    {
+      "name": "settings_dictionary_enable_selected",
+      "value": "Enable selected"
+    },
+    {
+      "name": "settings_dictionary_disable_selected",
+      "value": "Disable selected"
+    },
+    {
+      "name": "settings_dictionary_delete_selected",
+      "value": "Delete selected"
+    },
+    {
+      "name": "settings_shuangpin_template_xiaohe",
+      "value": "Xiaohe template"
+    },
+    {
+      "name": "settings_shuangpin_template_ziranma",
+      "value": "Ziranma template"
+    },
+    {
+      "name": "settings_shuangpin_template_microsoft",
+      "value": "Microsoft template"
+    },
+    {
+      "name": "settings_shuangpin_template_shoudao",
+      "value": "Shoudao template"
+    },
+    {
+      "name": "settings_shuangpin_template_sogou",
+      "value": "Sogou template"
+    },
+    {
+      "name": "settings_shuangpin_template_jiajia",
+      "value": "Jiajia template"
+    },
+    {
+      "name": "settings_shuangpin_template_ziguang",
+      "value": "Ziguang template"
+    },
+    {
+      "name": "settings_shuangpin_template_smart_abc",
+      "value": "Smart ABC template"
+    },
+    {
+      "name": "settings_shuangpin_template_guobiao",
+      "value": "Guobiao template"
+    }
+  ]
+}

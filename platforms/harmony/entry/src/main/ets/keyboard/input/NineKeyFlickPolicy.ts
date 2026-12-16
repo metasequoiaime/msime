@@ -9,7 +9,7 @@ export enum NineKeyFlick {
 export class NineKeyFlickPolicy {
   static readonly DEFAULT_THRESHOLD_VP: number = 24;
   static readonly MIN_THRESHOLD_VP: number = 14;
-  static readonly MAX_THRESHOLD_VP: number = 48;
+  static readonly MAX_THRESHOLD_VP: number = 64;
   static readonly THRESHOLD_STEP_VP: number = 2;
 
   static letter(

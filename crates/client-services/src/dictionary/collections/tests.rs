@@ -1039,9 +1039,11 @@ fn collection_word_pages_clamp_after_removing_the_last_page() {
     fixture.store.add_words(&id, rows.clone()).unwrap();
     fixture.drain();
 
-    let list = |page| DictionaryCollectionsAction::ListWords {
-        id: id.clone(),
-        page,
+    let list = |page| {
+        serde_json::from_value(
+            serde_json::json!({"operation": "list_words", "id": id, "page": page}),
+        )
+        .unwrap()
     };
     let first = fixture
         .store
@@ -1086,6 +1088,63 @@ fn collection_word_pages_clamp_after_removing_the_last_page() {
     assert_eq!(shrunk.page, 0);
     assert_eq!(shrunk.page_count, 1);
     assert_eq!(shrunk.entries, first.entries);
+}
+
+#[test]
+fn collection_search_filters_before_paging_and_accepts_syllable_separators() {
+    let fixture = Fixture::new();
+    let view = fixture
+        .store
+        .create("合成词库", PersonalWordKind::Pinyin)
+        .unwrap();
+    let id = id_of(&view, "合成词库");
+    let rows: Vec<_> = (0..WORDS_PAGE_SIZE + 4)
+        .map(|index| PersonalWord {
+            kind: PersonalWordKind::Pinyin,
+            key: if index % 2 == 0 {
+                "shui'shan"
+            } else {
+                "shuishan"
+            }
+            .into(),
+            value: format!("合成水杉{index}"),
+            weight: 100,
+        })
+        .collect();
+    let mut all_rows = rows.clone();
+    all_rows.insert(
+        5,
+        PersonalWord {
+            kind: PersonalWordKind::Pinyin,
+            key: "bei'jing".into(),
+            value: "合成北京".into(),
+            weight: 100,
+        },
+    );
+    fixture.store.add_words(&id, all_rows).unwrap();
+
+    let list = |query: &str, page| {
+        fixture
+            .store
+            .perform(
+                DictionaryCollectionsAction::ListWords {
+                    id: id.clone(),
+                    page,
+                    query: query.into(),
+                },
+                None,
+            )
+            .unwrap()
+            .word_page
+            .unwrap()
+    };
+    assert_eq!(list("shui'shan", 0).entries, rows[..WORDS_PAGE_SIZE]);
+    let last = list("SHUI shan", 1);
+    assert_eq!(last.page_count, 2);
+    assert_eq!(last.entries, rows[WORDS_PAGE_SIZE..]);
+    assert_eq!(list("shui’sh", 1).entries, last.entries);
+    assert_eq!(list("北京", 1).entries[0].value, "合成北京");
+    assert!(list("xian", 0).entries.is_empty());
 }
 
 #[test]

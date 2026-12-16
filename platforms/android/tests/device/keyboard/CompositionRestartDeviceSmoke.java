@@ -12,10 +12,12 @@ public final class CompositionRestartDeviceSmoke extends DeviceSmoke {
     private boolean magnifierOnly;
     private boolean appCompositionOnly;
     private boolean spellingEditorSwitch;
+    private boolean aboveKeyboardSpelling;
 
     @Override public void onCreate(android.os.Bundle arguments) {
         appCompositionOnly = arguments != null && "true".equals(arguments.getString("app-composition"));
         spellingEditorSwitch = arguments != null && "true".equals(arguments.getString("spelling-editor-switch"));
+        aboveKeyboardSpelling = arguments != null && "true".equals(arguments.getString("above-keyboard-spelling"));
         magnifierOnly = arguments != null && "true".equals(arguments.getString("magnifier"));
         super.onCreate(arguments);
     }
@@ -23,11 +25,13 @@ public final class CompositionRestartDeviceSmoke extends DeviceSmoke {
     private long eventWindowStart;
 
     @Override protected String successDescription() {
+        if (aboveKeyboardSpelling) return "键盘外拼写的触摸、组字与失焦";
         return spellingEditorSwitch ? "spelling editor setting, live panel closure and compact stable input" : appCompositionOnly ? "app-specific keyboard composition and ordinary editor isolation" : magnifierOnly ? "composition magnifier: editor taps, middle edits, offset dragging and long spelling"
             : "composition survives same-editor restarts; magnifier middle edits and offset dragging";
     }
 
     @Override protected void runChecks() throws Exception {
+        if (aboveKeyboardSpelling) { SpellingEditorSwitchChecks.runAboveKeyboard(this); return; }
         if (spellingEditorSwitch) { SpellingEditorSwitchChecks.run(this); return; }
         if (appCompositionOnly) { AppCompositionDeviceChecks.run(this); return; }
         if (magnifierOnly) { CompositionMagnifierChecks.run(this); return; }

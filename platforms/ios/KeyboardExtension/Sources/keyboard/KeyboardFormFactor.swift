@@ -58,12 +58,14 @@ enum KeyboardFormFactor: Equatable {
   ///
   /// 以前 26 键的键帽收到 44pt 后仍按 52pt 键帽留着外框，多出的 32pt 垫在键区上下，顶栏下和底行下各空一截，切到数字九宫格时按键又铺满那一截，一高一低。现在手机竖屏所有键面都是 44pt 键帽，外框按实际按键累加，不再补偿。
   func keyboardHeight(topRow: CGFloat, rowSpacing: CGFloat, landscape: Bool, handwriting: Bool,
-                      numberRow: Bool = false, letterKeys: Bool = false, phoneNumberRow: Bool = false) -> CGFloat {
+                      numberRow: Bool = false, letterKeys: Bool = false, phoneNumberRow: Bool = false,
+                      paddingOverride: NSDirectionalEdgeInsets? = nil) -> CGFloat {
     let rows = keyRows(numberRow: numberRow, handwriting: handwriting, landscape: landscape, phoneNumberRow: phoneNumberRow)
     let keyBlock = KeyboardHeightPercent.keyBlockHeight(
       keyHeight: keyHeight(landscape: landscape, handwriting: handwriting, letterKeys: letterKeys),
       rows: rows, rowSpacing: rowSpacing)
-    return padding.top + topRow + (topRow > 0 ? topRowGap : 0) + keyBlock + padding.bottom
+    let verticalInsets = paddingOverride ?? padding
+    return verticalInsets.top + topRow + (topRow > 0 ? topRowGap : 0) + keyBlock + verticalInsets.bottom
   }
 
   /// Whether the third letter row carries the comma and full-stop keys, as the iPad system keyboard does.
