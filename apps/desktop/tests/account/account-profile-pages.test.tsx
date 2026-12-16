@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { SettingsLanguageContext } from "../../../../packages/ui/src/settings/settings-language";
 import { accountProviderNames } from "../support/account-provider-names";
 import { accountNameResult, presentAccountName } from "../support/account-name";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -71,6 +72,51 @@ function editName(variant: (typeof variants)[number], name: string) {
 }
 
 afterEach(cleanup);
+
+test("英语资料页保留昵称和会话操作的宿主参数", async () => {
+  const updated = {
+    ...profile,
+    user: { ...profile.user, displayName: "合成新昵称", preferredName: "合成新昵称" },
+  };
+  const accountClient = client({
+    namePresentation: async (name) => accountNameResult(name.trim()),
+    rename: vi.fn().mockResolvedValue(updated),
+  });
+  const onProfileUpdated = vi.fn();
+  const onSignedOut = vi.fn();
+  render(
+    <SettingsLanguageContext.Provider value="en">
+      {page("harmony", accountClient, onProfileUpdated, onSignedOut)}
+    </SettingsLanguageContext.Provider>,
+  );
+
+  expect(screen.getByText("Signed in with Email")).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Copy Metasequoia ID, synthetic-profile-user" }),
+  ).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Nickname, 合成昵称" }));
+  const input = screen.getByRole("textbox", { name: "Edit community nickname" });
+  fireEvent.change(input, { target: { value: " 合成新昵称 " } });
+  const save = screen.getByRole("button", { name: "Save" });
+  await waitFor(() => expect(save).toHaveProperty("disabled", false));
+  fireEvent.click(save);
+  await waitFor(() => expect(onProfileUpdated).toHaveBeenCalledWith(updated));
+  expect(accountClient.rename).toHaveBeenCalledExactlyOnceWith("合成新昵称");
+
+  fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+  const deletion = within(screen.getByRole("alertdialog", { name: "Delete account" }));
+  const cancel = deletion.getByRole("button", { name: "Cancel" });
+  expect(document.activeElement).toBe(cancel);
+  fireEvent.click(cancel);
+  expect(accountClient.deleteAccount).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole("button", { name: "Sign out of all devices" }));
+  const logout = within(screen.getByRole("alertdialog", { name: "Sign out of all devices" }));
+  fireEvent.click(logout.getByRole("button", { name: "Confirm sign-out on all devices" }));
+  await waitFor(() => expect(onSignedOut).toHaveBeenCalledWith("Signed out of all devices"));
+  expect(accountClient.logout).toHaveBeenCalledExactlyOnceWith(true);
+});
 
 test.each(variants)("%s 资料页独立保存昵称并通知调用方，返回由调用方处理", async (variant) => {
   const updated = {

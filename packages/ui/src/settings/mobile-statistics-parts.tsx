@@ -4,6 +4,7 @@ import { accentMix } from "./typing-chart";
 import { share, shareTotal } from "./typing-summary";
 import { shareColour, subText } from "./mobile-statistics-style";
 import { MobileStatisticsSectionTitle } from "./mobile-statistics-section-title";
+import { useSettingsText } from "./settings-language";
 
 export function Section({
   title,
@@ -26,6 +27,7 @@ type Tile = { label: string; value: string; unit: string; note: string; highligh
 
 /** 两列 KPI 小卡片：一个标签、一个带单位的大数字和一行说明。缺少的数字显示为 "—"，不带单位。 */
 export function Tiles({ tiles, card }: { tiles: Tile[]; card: string }) {
+  const text = useSettingsText();
   return (
     <div className="grid grid-cols-2 gap-2.5">
       {tiles.map((tile) => {
@@ -35,7 +37,7 @@ export function Tiles({ tiles, card }: { tiles: Tile[]; card: string }) {
             className={`${card} flex min-w-0 flex-col gap-1.5 p-3.5`}
             key={tile.label}
             role="group"
-            aria-label={`${tile.label} ${tile.value}${unit ? ` ${unit}` : ""}，${tile.note}`}
+            aria-label={`${tile.label} ${tile.value}${unit ? ` ${unit}` : ""}${text("，", ", ")}${tile.note}`}
           >
             <span className={`text-[13px] ${subText}`} aria-hidden="true">
               {tile.label}
@@ -59,9 +61,10 @@ export function Tiles({ tiles, card }: { tiles: Tile[]; card: string }) {
 
 /** 热力图下方的 `少 ▢▢▢▢▢ 多`。 */
 export function ShadeLegend({ shades }: { shades: readonly number[] }) {
+  const text = useSettingsText();
   return (
     <span className="flex items-center gap-1" aria-hidden="true">
-      少
+      {text("少", "Less")}
       {shades.map((percentage) => (
         <i
           className="block size-2.5 rounded-[2px]"
@@ -69,7 +72,7 @@ export function ShadeLegend({ shades }: { shades: readonly number[] }) {
           key={percentage}
         />
       ))}
-      多
+      {text("多", "More")}
     </span>
   );
 }
@@ -97,7 +100,7 @@ export function ShareLegendRow({
   );
 }
 
-export function shareSummary(items: readonly BreakdownShare[]): string {
+export function shareSummary(items: readonly BreakdownShare[], separator = "，"): string {
   const total = shareTotal(items);
-  return items.map((item) => `${item.title} ${share(item.count, total)}%`).join("，");
+  return items.map((item) => `${item.title} ${share(item.count, total)}%`).join(separator);
 }

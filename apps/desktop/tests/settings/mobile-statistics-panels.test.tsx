@@ -4,6 +4,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MobileStatisticsOverview } from "../../../../packages/ui/src/settings/mobile-statistics-overview";
 import { MobileStatisticsHabits } from "../../../../packages/ui/src/settings/mobile-statistics-habits";
 import { MobileStatisticsKeys } from "../../../../packages/ui/src/settings/mobile-statistics-keys";
+import {
+  SettingsLanguageContext,
+  type SettingsLanguage,
+} from "../../../../packages/ui/src/settings/settings-language";
 import type {
   HabitsSummary,
   KeysSummary,
@@ -93,4 +97,45 @@ test("独立按键面板自动跟随布局，手选后跨摘要更新保留选�
   expect(screen.getByRole("button", { name: "26 键" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("group", { name: "每字按键 0 次，近 7 天平均" })).toBeTruthy();
   expect(screen.getByText("其他键")).toBeTruthy();
+});
+
+test("switching the settings language keeps the selected heatmap and recorded key counts", () => {
+  const panel = (language: SettingsLanguage) => (
+    <SettingsLanguageContext.Provider value={language}>
+      <MobileStatisticsKeys
+        keys={{
+          ...keys,
+          per_character_keys: 2.1,
+          previous_per_character_keys: 2.3,
+          longest_run: { day: "2026-12-08", characters: 52 },
+          positions: [0.8, 0.1, 0.05, 0.05],
+        }}
+        habits={{ ...habits, breakdown: { characters: {}, sources: { quanpin: 9, voice: 1 } } }}
+        counts={{ KeyA: 6, Nine2: 3, Space: 2, SoftPunctuation: 1, ShiftLeft: 1 }}
+        card="card"
+      />
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(panel("en"));
+  expect(screen.getByRole("img", { name: "A, 6 presses" })).toBeTruthy();
+  expect(
+    screen.getByRole("group", { name: "Keys per character 2.1, Down 0.2 from last week" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("group", {
+      name: "Longest typing run 52 characters, Dec 8 · without a pause",
+    }),
+  ).toBeTruthy();
+  expect(screen.getByRole("img", { name: "Input methods: 26-key 90%, Voice 10%" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "9-key" }));
+  expect(screen.getByRole("img", { name: "9-key 2, 3 presses" })).toBeTruthy();
+  expect(
+    screen.getAllByRole("img", { name: "Side punctuation (all four keys), 1 press" }),
+  ).toHaveLength(4);
+  expect(screen.getByRole("listitem", { name: "Left Shift, 1 press" })).toBeTruthy();
+
+  rerender(panel("zh-CN"));
+  expect(screen.getByRole("button", { name: "9 键" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("img", { name: "九宫格 2，3 次" })).toBeTruthy();
+  expect(screen.getByRole("group", { name: "翻页后 5%" })).toBeTruthy();
 });

@@ -19,6 +19,8 @@ import { useToast } from "../core/toast";
 import { useTemporaryFlag } from "../core/use-temporary-flag";
 import { privacyUrl } from "../settings/app-resources";
 import type { SettingsPageId } from "../settings/settings-page-registry";
+import { useLatestRef } from "../core/use-latest-ref";
+import { useSettingsText } from "../settings/settings-language";
 import * as account from "./account-style";
 import { AccountAvatar } from "./account-avatar";
 import { accountMessage, isAccountCancellation } from "./account-errors";
@@ -120,6 +122,7 @@ export function AccountPage({
   onOpenDesktopDownload?: () => void;
   onReplayOnboarding?: () => void;
 } & HarmonyMeProps) {
+  const text = useSettingsText();
   const resolvedAppIcon = appIcon ?? client?.appIcon;
   if (!client) {
     // 鸿蒙手机拒绝隐私授权后没有账号客户端，授权弹窗和键盘都让用户去「我的 › 隐私」重新同意，所以这一行在这里也要有；其他宿主的隐私入口不在这个分支里。
@@ -136,12 +139,12 @@ export function AccountPage({
           />
         )}
         {onOpenPrivacy && (
-          <AccountMeGroup title="通用">
+          <AccountMeGroup title={text("通用", "General")}>
             <NavRow
               variant="me"
               icon={<FluentIcon name="shield_lock" size={18} />}
-              title="隐私"
-              value="本地优先"
+              title={text("隐私", "Privacy")}
+              value={text("本地优先", "Local first")}
               onClick={onOpenPrivacy}
             />
           </AccountMeGroup>
@@ -238,6 +241,8 @@ function AccountDetailsPage({
   onOpenDesktopDownload?: () => void;
   onReplayOnboarding?: () => void;
 }) {
+  const text = useSettingsText();
+  const currentText = useLatestRef(text);
   const mobile =
     mobileOverride ?? (platform === "android" || platform === "ios" || platform === "harmony");
   // 鸿蒙手机画重新设计的「我的」；它的 2-in-1 保留桌面页，其他触屏宿主保留各自原来的页面。
@@ -288,12 +293,23 @@ function AccountDetailsPage({
     onSignedOut: (all) => {
       clearSession();
       setConfirmation(null);
-      setNotice(all ? "已退出所有设备。" : "已退出登录。");
+      setNotice(
+        all
+          ? currentText.current("已退出所有设备。", "Signed out of all devices.")
+          : currentText.current("已退出登录。", "Signed out."),
+      );
     },
     onDeleted: (voiceSamplesKept) => {
       clearSession();
       setConfirmation(null);
-      setNotice(voiceSamplesKept ? ACCOUNT_DELETED_VOICE_SAMPLES_KEPT : "账号已注销。");
+      setNotice(
+        voiceSamplesKept
+          ? currentText.current(
+              ACCOUNT_DELETED_VOICE_SAMPLES_KEPT,
+              "Your account was deleted. Anonymous voice samples for this device could not be removed.",
+            )
+          : currentText.current("账号已注销。", "Account deleted."),
+      );
     },
   });
   const applyProviders = (value: AccountProviders) => {
@@ -309,7 +325,7 @@ function AccountDetailsPage({
     onClearedExpired: () => {
       clearSession();
       setSessionUnreadable(false);
-      setNotice("已清除失效登录状态。");
+      setNotice(currentText.current("已清除失效登录状态。", "Cleared the expired sign-in."));
     },
   });
   const refreshProviders = () => {
@@ -354,7 +370,7 @@ function AccountDetailsPage({
     perform,
     onRenamed: (updated) => {
       applyProfile(updated);
-      setNotice("昵称已更新。");
+      setNotice(currentText.current("昵称已更新。", "Nickname updated."));
     },
   });
 
@@ -380,7 +396,8 @@ function AccountDetailsPage({
       if (!mounted.current || generation !== clientGeneration.current) return;
       const [status, available] = results;
       if (available.status === "fulfilled") applyProviders(available.value);
-      else if (!isAccountCancellation(available.reason)) setError(accountMessage(available.reason));
+      else if (!isAccountCancellation(available.reason))
+        setError(accountMessage(available.reason, currentText.current));
       if (status.status === "fulfilled") {
         setSessionUnreadable(false);
         const nextUser = status.value.user ?? null;
@@ -396,18 +413,18 @@ function AccountDetailsPage({
               generation === clientGeneration.current &&
               !isAccountCancellation(profileError)
             )
-              setError(accountMessage(profileError));
+              setError(accountMessage(profileError, currentText.current));
           }
         }
       } else {
         if (!isAccountCancellation(status.reason)) {
-          setError(accountMessage(status.reason));
+          setError(accountMessage(status.reason, currentText.current));
           setSessionUnreadable(true);
         }
       }
       if (mounted.current && generation === clientGeneration.current) setLoading(false);
     });
-  }, [client, clientGeneration, mounted]);
+  }, [client, clientGeneration, currentText, mounted]);
 
   const chooseChannel = (value: AccountChannel) => {
     cancelGoogle();
@@ -431,7 +448,7 @@ function AccountDetailsPage({
       setCode("");
       await loadProfile(result.generation);
       if (!mounted.current || result.generation !== clientGeneration.current) return;
-      setNotice("登录成功。");
+      setNotice(currentText.current("登录成功。", "Signed in."));
       onLoginComplete?.();
     });
   };
@@ -455,7 +472,7 @@ function AccountDetailsPage({
       }
       if (!updated || !mounted.current || generation !== clientGeneration.current) return;
       applyAvatar(updated);
-      setNotice("头像已更新。");
+      setNotice(currentText.current("头像已更新。", "Profile photo updated."));
     });
 
   const removeAvatar = () =>
@@ -465,7 +482,7 @@ function AccountDetailsPage({
       const updated = await client.removeAvatar();
       if (!mounted.current || generation !== clientGeneration.current) return;
       applyAvatar(updated);
-      setNotice("已移除头像。");
+      setNotice(currentText.current("已移除头像。", "Profile photo removed."));
     });
 
   const copyAccountId = () => {
@@ -474,6 +491,7 @@ function AccountDetailsPage({
       isMounted: () => mounted.current,
       onCopied: showCopiedAccountId,
       setError,
+      text: (chinese, english) => currentText.current(chinese, english),
     });
   };
 
@@ -485,7 +503,9 @@ function AccountDetailsPage({
   if (loading)
     return (
       <div className={account.page}>
-        <StatusMessage role="status">正在读取账号状态…</StatusMessage>
+        <StatusMessage role="status">
+          {text("正在读取账号状态…", "Loading account status…")}
+        </StatusMessage>
       </div>
     );
 
@@ -551,7 +571,7 @@ function AccountDetailsPage({
       setUser(result.user);
       await loadProfile(generation);
       if (!mounted.current || generation !== clientGeneration.current) return;
-      setNotice("登录成功。");
+      setNotice(currentText.current("登录成功。", "Signed in."));
       onLoginComplete?.();
     });
   };
@@ -568,7 +588,7 @@ function AccountDetailsPage({
       setUser(result.user);
       await loadProfile(generation);
       if (!mounted.current || generation !== clientGeneration.current) return;
-      setNotice("登录成功。");
+      setNotice(currentText.current("登录成功。", "Signed in."));
       onLoginComplete?.();
     });
   };
@@ -581,7 +601,7 @@ function AccountDetailsPage({
       setUser(result.user);
       await loadProfile(result.generation);
       if (!mounted.current || result.generation !== clientGeneration.current) return;
-      setNotice("登录成功。");
+      setNotice(currentText.current("登录成功。", "Signed in."));
       onLoginComplete?.();
     });
   };
@@ -598,7 +618,7 @@ function AccountDetailsPage({
       setUser(nextUser);
       setName(nextUser.displayName);
       setLoginOpen(false);
-      showToast("已登录");
+      showToast(text("已登录", "Signed in"));
       void perform(() => loadProfile(generation));
       onLoginComplete?.();
     };
@@ -614,7 +634,11 @@ function AccountDetailsPage({
           type="button"
           className={account.meCard}
           disabled={busy}
-          aria-label={user ? "编辑个人资料" : "未登录，点按登录"}
+          aria-label={
+            user
+              ? text("编辑个人资料", "Edit profile")
+              : text("未登录，点按登录", "Signed out. Sign in")
+          }
           onClick={() => (user ? openSubpage("profile") : setLoginOpen(true))}
         >
           {user ? (
@@ -625,28 +649,39 @@ function AccountDetailsPage({
             </span>
           )}
           <span className={account.meCardText}>
-            <span className={account.meCardName}>{user ? user.preferredName : "未登录"}</span>
+            <span className={account.meCardName}>
+              {user ? user.preferredName : text("未登录", "Signed out")}
+            </span>
             <span className={account.meCardSubtitle}>
-              {user ? (user.email ?? "水杉账号已登录") : "登录后同步词库、皮肤和设置"}
+              {user
+                ? (user.email ?? text("水杉账号已登录", "Signed in to Metasequoia"))
+                : text("登录后同步词库、皮肤和设置", "Sync dictionaries, skins & settings")}
             </span>
           </span>
           <FluentIcon name="chevron_right" size={20} className={account.meCardChevron} />
         </button>
         {appIcon && <AppIconSettingsCard client={appIcon} />}
         {client.qqLinks && (
-          <AccountMeGroup title="同步">
+          <AccountMeGroup title={text("同步", "Sync")}>
             <NavRow
               variant="me"
               icon={icon("link")}
-              title="绑定 QQ 群助手"
-              description={user ? "在群里发 /stats 查看打字数据" : "登录后可用"}
+              title={text("绑定 QQ 群助手", "Link QQ group assistant")}
+              description={
+                user
+                  ? text(
+                      "在群里发 /stats 查看打字数据",
+                      "Send /stats in the group to see typing statistics",
+                    )
+                  : text("登录后可用", "Available after signing in")
+              }
               disabled={busy || !user}
               onClick={() => openSubpage("qq-links")}
             />
           </AccountMeGroup>
         )}
         {(appTheme || onOpenPage || onOpenUrl || statisticsAuthentication) && (
-          <AccountMeGroup title="通用">
+          <AccountMeGroup title={text("通用", "General")}>
             {statisticsAuthentication && (
               <StatisticsAuthenticationRow client={statisticsAuthentication} />
             )}
@@ -655,8 +690,8 @@ function AccountDetailsPage({
               <NavRow
                 variant="me"
                 icon={icon("shield_lock")}
-                title="隐私"
-                value="本地优先"
+                title={text("隐私", "Privacy")}
+                value={text("本地优先", "Local first")}
                 disabled={busy}
                 // 打开应用里的「隐私」页（数据怎么处理、使用统计开关），完整的隐私政策网页在那一页的最后一行；没有设置页可开的宿主才直接打开网页。
                 onClick={() => (onOpenPage ? onOpenPage("privacy") : onOpenUrl?.(privacyUrl))}
@@ -670,7 +705,7 @@ function AccountDetailsPage({
               <NavRow
                 variant="me"
                 icon={icon("person_feedback")}
-                title="帮助与反馈"
+                title={text("帮助与反馈", "Help & feedback")}
                 disabled={busy}
                 onClick={onOpenFeedback}
               />
@@ -679,7 +714,7 @@ function AccountDetailsPage({
               <NavRow
                 variant="me"
                 icon={icon("info")}
-                title="关于"
+                title={text("关于", "About")}
                 value={appVersion}
                 disabled={busy}
                 onClick={onOpenAbout}
@@ -689,7 +724,7 @@ function AccountDetailsPage({
               <NavRow
                 variant="me"
                 icon={icon("keyboard")}
-                title="新手引导"
+                title={text("新手引导", "Getting started")}
                 disabled={busy}
                 onClick={onReplayOnboarding}
               />
@@ -706,7 +741,7 @@ function AccountDetailsPage({
               setUser(null);
               setProfile(null);
               setName("");
-              showToast("已清除失效登录状态");
+              showToast(text("已清除失效登录状态", "Cleared the expired sign-in"));
             }}
             onClose={closeLogin}
             onOpenUrl={onOpenUrl}
@@ -715,6 +750,20 @@ function AccountDetailsPage({
       </div>
     );
   }
+
+  const accountIntro =
+    platform === "harmony"
+      ? client.settingsSync
+        ? text(
+            "登录后在设备之间同步设置和词库",
+            "Sign in to sync settings and dictionaries across devices.",
+          )
+        : text("登录后在设备之间同步词库", "Sign in to sync dictionaries across devices.")
+      : mobile
+        ? "登录，分享你的键盘设计"
+        : client.settingsSync
+          ? "登录后在设备之间同步设置和词库，还可以发布你的候选窗口皮肤"
+          : "登录后在设备之间同步词库，还可以发布你的候选窗口皮肤";
 
   return (
     <div className={account.page}>
@@ -727,9 +776,9 @@ function AccountDetailsPage({
             }}
             className="secondary"
             disabled={busy && !(googleWaiting && client.googleCancel)}
-            label="取消"
+            label={text("取消", "Cancel")}
           />
-          <h2 className={account.heading}>登录水杉</h2>
+          <h2 className={account.heading}>{text("登录水杉", "Sign in to Metasequoia")}</h2>
         </div>
       )}
       <AccountStatusMessages
@@ -742,7 +791,7 @@ function AccountDetailsPage({
           type="button"
           className={`${account.section} ${account.hero} ${account.profileCard}`}
           disabled={busy}
-          aria-label="编辑个人资料"
+          aria-label={text("编辑个人资料", "Edit profile")}
           onClick={() => {
             if (mobile && typeof window !== "undefined") {
               openSubpage("profile");
@@ -755,7 +804,9 @@ function AccountDetailsPage({
           <AccountAvatar user={user} load={client.avatar} size="medium" />
           <div>
             <h2 className={account.heading}>{user.preferredName}</h2>
-            <p className={account.note}>{user.email ?? "水杉账号已登录"}</p>
+            <p className={account.note}>
+              {user.email ?? text("水杉账号已登录", "Signed in to Metasequoia")}
+            </p>
           </div>
           <span className={account.profileChevron} aria-hidden="true">
             ›
@@ -770,20 +821,18 @@ function AccountDetailsPage({
             <div>
               <h2 className={account.heading}>
                 {channel === "email"
-                  ? "邮箱登录"
+                  ? text("邮箱登录", "Email sign-in")
                   : channel === "phone"
-                    ? "手机号登录"
-                    : "欢迎来到水杉"}
+                    ? text("手机号登录", "Phone sign-in")
+                    : text("欢迎来到水杉", "Welcome to Metasequoia")}
               </h2>
               <p className={account.note}>
                 {channel
-                  ? "我们会发送一个 6 位验证码完成登录"
-                  : mobile
-                    ? "登录，分享你的键盘设计"
-                    : // 宿主接了设置同步（`settingsSync`）才许诺同步设置；三个桌面宿主都接了。
-                      client.settingsSync
-                      ? "登录后在设备之间同步设置和词库，还可以发布你的候选窗口皮肤"
-                      : "登录后在设备之间同步词库，还可以发布你的候选窗口皮肤"}
+                  ? text(
+                      "我们会发送一个 6 位验证码完成登录",
+                      "We’ll send a 6-digit code to sign you in.",
+                    )
+                  : accountIntro}
               </p>
             </div>
           </div>
@@ -803,7 +852,7 @@ function AccountDetailsPage({
                     action={signInWithApple}
                     className={account.provider}
                     disabled={busy}
-                    label="使用 Apple 登录"
+                    label={text("使用 Apple 登录", "Continue with Apple")}
                   />
                 )}
                 {googleAvailable && (
@@ -811,37 +860,50 @@ function AccountDetailsPage({
                     action={signInWithGoogle}
                     className={account.provider}
                     disabled={busy}
-                    label={googleWaiting ? "正在等待浏览器完成 Google 登录…" : "使用 Google 登录"}
+                    label={
+                      googleWaiting
+                        ? text(
+                            "正在等待浏览器完成 Google 登录…",
+                            "Waiting for Google sign-in in your browser…",
+                          )
+                        : text("使用 Google 登录", "Continue with Google")
+                    }
                   />
                 )}
                 {googleWaiting && client.googleCancel && (
                   <ActionButton
                     action={cancelGoogle}
                     className={account.link}
-                    label="取消 Google 登录"
+                    label={text("取消 Google 登录", "Cancel Google sign-in")}
                   />
                 )}
                 {providers.email && (
                   <ActionButton
                     action={() => chooseChannel("email")}
                     className={account.provider}
-                    label="邮箱登录"
+                    label={text("邮箱登录", "Continue with email")}
                   />
                 )}
                 {providers.phone && (
                   <ActionButton
                     action={() => chooseChannel("phone")}
                     className={account.provider}
-                    label="手机号登录"
+                    label={text("手机号登录", "Continue with phone number")}
                   />
                 )}
                 {enabledProviders === 0 && (
                   <p className={`${account.muted} text-center`}>
                     {providersLoaded
-                      ? "当前没有可用的验证码登录方式，请稍后重试。"
+                      ? text(
+                          "当前没有可用的验证码登录方式，请稍后重试。",
+                          "No verification methods are available. Try again later.",
+                        )
                       : busy
-                        ? "正在加载登录方式…"
-                        : "登录方式加载失败，请重试。"}
+                        ? text("正在加载登录方式…", "Loading sign-in methods…")
+                        : text(
+                            "登录方式加载失败，请重试。",
+                            "Could not load sign-in methods. Try again.",
+                          )}
                   </p>
                 )}
               </div>
@@ -853,7 +915,7 @@ function AccountDetailsPage({
                       action={refreshProviders}
                       className={account.link}
                       disabled={busy}
-                      label="刷新登录方式"
+                      label={text("刷新登录方式", "Refresh sign-in methods")}
                     />
                   )}
                   {sessionUnreadable && (
@@ -861,7 +923,7 @@ function AccountDetailsPage({
                       action={clearExpired}
                       className={account.link}
                       disabled={busy}
-                      label="清除失效登录状态"
+                      label={text("清除失效登录状态", "Clear expired sign-in")}
                     />
                   )}
                 </div>
@@ -881,7 +943,7 @@ function AccountDetailsPage({
                   action={() => setChannel(null)}
                   className={account.link}
                   disabled={busy}
-                  label="取消"
+                  label={text("取消", "Cancel")}
                 />
               </div>
             </div>
@@ -907,15 +969,15 @@ function AccountDetailsPage({
             className={account.modal}
             role="dialog"
             aria-modal="true"
-            aria-label="编辑个人资料"
+            aria-label={text("编辑个人资料", "Edit profile")}
           >
             <div className={account.modalHeading}>
-              <h2 className={account.heading}>编辑资料</h2>
+              <h2 className={account.heading}>{text("编辑资料", "Edit profile")}</h2>
               <ActionButton
                 action={() => setEditingProfile(false)}
                 className="secondary"
                 disabled={busy}
-                label="关闭"
+                label={text("关闭", "Close")}
               />
             </div>
             <div className={account.profilePreview}>
@@ -924,8 +986,8 @@ function AccountDetailsPage({
                   type="button"
                   className={account.avatarButton}
                   disabled={busy}
-                  aria-label="更换头像"
-                  title="更换头像"
+                  aria-label={text("更换头像", "Change profile photo")}
+                  title={text("更换头像", "Change profile photo")}
                   onClick={chooseAvatar}
                 >
                   <AccountAvatar user={user} load={client.avatar} size="small" />
@@ -933,18 +995,23 @@ function AccountDetailsPage({
               ) : (
                 <AccountAvatar user={user} load={client.avatar} size="small" />
               )}
-              <strong>{normalizedName || "你的昵称"}</strong>
+              <strong>{normalizedName || text("你的昵称", "Your nickname")}</strong>
               {user.avatarUploaded && client.removeAvatar && (
                 <ActionButton
                   action={removeAvatar}
                   className={account.link}
                   disabled={busy}
-                  label="移除头像"
+                  label={text("移除头像", "Remove profile photo")}
                 />
               )}
             </div>
             {client.chooseAvatar && (
-              <p className={account.muted}>点头像可更换，支持 1 MiB 以内的 PNG 或 JPEG。</p>
+              <p className={account.muted}>
+                {text(
+                  "点头像可更换，支持 1 MiB 以内的 PNG 或 JPEG。",
+                  "Select your profile photo to change it. Choose a PNG or JPEG up to 1 MiB.",
+                )}
+              </p>
             )}
             <AccountNicknameEditor
               {...editorState}
@@ -970,13 +1037,13 @@ function AccountDetailsPage({
                 }}
                 className={account.primary}
                 disabled={busy || !validName || normalizedName === user.displayName}
-                label="保存修改"
+                label={text("保存修改", "Save changes")}
               />
               <ActionButton
                 action={() => setEditingProfile(false)}
                 className="secondary"
                 disabled={busy}
-                label="取消"
+                label={text("取消", "Cancel")}
               />
             </div>
           </section>
@@ -988,29 +1055,43 @@ function AccountDetailsPage({
       {user && !mobile && client.qqLinks && <QqLinkCard client={client.qqLinks} userId={user.id} />}
       {/* 桌面的云词库入口只在「词库」页：那里不登录也看得到，这里不再放第二个。macOS 不在设置里打开云剪贴板（要输入法提供输入会话），这一组在 macOS 上因此整组不出现。 */}
       {user && !mobile && onOpenCloudClipboard && (
-        <GroupList title="云端">
-          <AccountMeRow title="云剪贴板" disabled={busy} onClick={onOpenCloudClipboard} />
+        <GroupList title={text("云端", "Cloud")}>
+          <AccountMeRow
+            title={text("云剪贴板", "Cloud Clipboard")}
+            disabled={busy}
+            onClick={onOpenCloudClipboard}
+          />
         </GroupList>
       )}
       {!mobile && (onOpenLocalDesigns || (user && (openPublishedSkins || onOpenCommunity))) && (
-        <GroupList title="我的内容">
+        <GroupList title={text("我的内容", "My content")}>
           {onOpenLocalDesigns && (
-            <Row title="我的设计" description="保存在本机的键盘皮肤，不会因登录账号而上传。">
+            <Row
+              title={text("我的设计", "My designs")}
+              description={text(
+                "保存在本机的键盘皮肤，不会因登录账号而上传。",
+                "Keyboard skins stay on this device when you sign in.",
+              )}
+            >
               <ActionButton
                 action={onOpenLocalDesigns}
                 className={account.rowButton}
                 disabled={busy}
-                label="打开设计器"
+                label={text("打开设计器", "Open editor")}
               />
             </Row>
           )}
           {user && openPublishedSkins && (
-            <AccountMeRow title="我发布的皮肤" disabled={busy} onClick={openPublishedSkins} />
+            <AccountMeRow
+              title={text("我发布的皮肤", "Published skins")}
+              disabled={busy}
+              onClick={openPublishedSkins}
+            />
           )}
           {user && onOpenCommunity && (
             <>
               <AccountMeRow
-                title="我发布的词库"
+                title={text("我发布的词库", "Published dictionaries")}
                 disabled={busy}
                 onClick={() => onOpenCommunity("published-dictionary")}
               />
@@ -1022,7 +1103,7 @@ function AccountDetailsPage({
                 />
               )}
               <AccountMeRow
-                title="收藏的词库"
+                title={text("收藏的词库", "Saved dictionaries")}
                 disabled={busy}
                 onClick={() => onOpenCommunity("saved-dictionary")}
               />
@@ -1038,32 +1119,47 @@ function AccountDetailsPage({
         </GroupList>
       )}
       {user && !mobile && (
-        <GroupList title="账号">
+        <GroupList title={text("账号", "Account")}>
           <Row
-            title="这台设备"
-            description="退出后，设置同步、云词库、云剪贴板和发布作品都需要重新登录才能使用。"
+            title={text("这台设备", "This device")}
+            description={text(
+              "退出后，设置同步、云词库、云剪贴板和发布作品都需要重新登录才能使用。",
+              "Sign in again to sync settings, access cloud dictionaries and the cloud clipboard, or publish your work.",
+            )}
           >
             <ActionButton
               action={() => signOut(false)}
               className={account.rowButton}
               disabled={busy}
-              label="退出登录"
+              label={text("退出登录", "Sign out")}
             />
           </Row>
-          <Row title="所有设备" description="所有已登录的设备都需要重新登录。">
+          <Row
+            title={text("所有设备", "All devices")}
+            description={text(
+              "所有已登录的设备都需要重新登录。",
+              "You will need to sign in again on all devices.",
+            )}
+          >
             <ActionButton
               action={() => setConfirmation("logout-all")}
               className={account.rowButton}
               disabled={busy}
-              label="退出所有设备"
+              label={text("退出所有设备", "Sign out of all devices")}
             />
           </Row>
-          <Row title="注销账号" description="删除账号及已发布的作品、评分等云端数据，无法撤销。">
+          <Row
+            title={text("注销账号", "Delete account")}
+            description={text(
+              "删除账号及已发布的作品、评分等云端数据，无法撤销。",
+              "Permanently deletes your account, published work, ratings, and other cloud data.",
+            )}
+          >
             <ActionButton
               action={() => setConfirmation("delete")}
               className={account.rowDanger}
               disabled={busy}
-              label="注销账号"
+              label={text("注销账号", "Delete account")}
             />
           </Row>
           {confirmation && (
@@ -1115,17 +1211,25 @@ function AccountDetailsPage({
             </GroupList>
           )}
           {(onOpenLocalDesigns || (user && (openPublishedSkins || onOpenCommunity))) && (
-            <GroupList title="我的内容">
+            <GroupList title={text("我的内容", "My content")}>
               {onOpenLocalDesigns && (
-                <AccountMeRow title="我的设计" disabled={busy} onClick={onOpenLocalDesigns} />
+                <AccountMeRow
+                  title={text("我的设计", "My designs")}
+                  disabled={busy}
+                  onClick={onOpenLocalDesigns}
+                />
               )}
               {user && openPublishedSkins && (
-                <AccountMeRow title="我发布的皮肤" disabled={busy} onClick={openPublishedSkins} />
+                <AccountMeRow
+                  title={text("我发布的皮肤", "Published skins")}
+                  disabled={busy}
+                  onClick={openPublishedSkins}
+                />
               )}
               {user && onOpenCommunity && (
                 <>
                   <AccountMeRow
-                    title="我发布的词库"
+                    title={text("我发布的词库", "Published dictionaries")}
                     disabled={busy}
                     onClick={() => onOpenCommunity("published-dictionary")}
                   />
@@ -1137,7 +1241,7 @@ function AccountDetailsPage({
                     />
                   )}
                   <AccountMeRow
-                    title="收藏的词库"
+                    title={text("收藏的词库", "Saved dictionaries")}
                     disabled={busy}
                     onClick={() => onOpenCommunity("saved-dictionary")}
                   />

@@ -1,3 +1,4 @@
+import { useSettingsText } from "../settings/settings-language";
 import { ActionButton } from "../core/action-button";
 import { ProfileGroup } from "./account-identity-details";
 import * as account from "./account-style";
@@ -18,37 +19,38 @@ type Props =
     };
 
 const logoutActions = [
-  { action: "logout", label: "退出登录" },
-  { action: "logout-all", label: "退出所有设备" },
+  { action: "logout", label: "退出登录", english: "Sign out" },
+  { action: "logout-all", label: "退出所有设备", english: "Sign out of all devices" },
 ] as const;
 
 /** Account session choices shared by the mobile and Harmony profile pages. */
 export function AccountProfileActions(props: Props) {
+  const text = useSettingsText();
   if (props.variant === "mobile")
     return (
       <section className={`${account.section} ${account.stack}`}>
-        <h2 className={account.heading}>账号操作</h2>
+        <h2 className={account.heading}>{text("账号操作", "Account actions")}</h2>
         <div className={account.actionRow}>
-          {logoutActions.map(({ action, label }) => (
+          {logoutActions.map(({ action, label, english }) => (
             <ActionButton
               key={action}
               action={() => props.onSelect(action)}
               className="secondary"
               disabled={props.busy}
-              label={label}
+              label={text(label, english)}
             />
           ))}
           <ActionButton
             action={() => props.onSelect("relogin")}
             className="secondary"
             disabled={props.busy}
-            label="重新登录"
+            label={text("重新登录", "Sign in again")}
           />
           <ActionButton
             action={() => props.onSelect("delete")}
             className="danger-text"
             disabled={props.busy}
-            label="注销账号"
+            label={text("注销账号", "Delete account")}
           />
         </div>
       </section>
@@ -57,7 +59,7 @@ export function AccountProfileActions(props: Props) {
   return (
     <>
       <ProfileGroup>
-        {logoutActions.map(({ action, label }) => (
+        {logoutActions.map(({ action, label, english }) => (
           <button
             key={action}
             type="button"
@@ -65,7 +67,7 @@ export function AccountProfileActions(props: Props) {
             disabled={props.busy}
             onClick={() => props.onSelect(action)}
           >
-            {label}
+            {text(label, english)}
           </button>
         ))}
       </ProfileGroup>
@@ -76,7 +78,7 @@ export function AccountProfileActions(props: Props) {
           disabled={props.busy}
           onClick={() => props.onSelect("delete")}
         >
-          注销账号
+          {text("注销账号", "Delete account")}
         </button>
       </ProfileGroup>
     </>

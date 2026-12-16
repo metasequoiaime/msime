@@ -1,5 +1,6 @@
 import * as settings from "./settings-style";
 import { ActionButton } from "./action-button";
+import { useSettingsText } from "./settings-language";
 
 import type { DictionaryFailure } from "../dictionary/dictionary-contracts";
 
@@ -23,10 +24,16 @@ export function DictionaryFailuresNotice({
   onRetry,
   onDismiss,
 }: DictionaryFailuresNoticeProps) {
+  const text = useSettingsText();
   if (failures.length === 0) return null;
   return (
     <div className={settings.failures} role="alert">
-      <p>有 {failures.length} 项词库请求同步失败，可以重试或移除失败记录。</p>
+      <p>
+        {text(
+          `有 ${failures.length} 项词库请求同步失败，可以重试或移除失败记录。`,
+          `Failed dictionary sync requests: ${failures.length}. Retry or dismiss them below.`,
+        )}
+      </p>
       <ul>
         {failures.map((failure) => (
           <li key={failure.request_id}>
@@ -38,12 +45,12 @@ export function DictionaryFailuresNotice({
               <ActionButton
                 action={() => onRetry(failure.request_id)}
                 disabled={busy || !canRetry}
-                label="重试"
+                label={text("重试", "Retry")}
               />{" "}
               <ActionButton
                 action={() => onDismiss(failure.request_id)}
                 disabled={busy || !canDismiss}
-                label="移除记录"
+                label={text("移除记录", "Dismiss")}
               />
             </span>
           </li>

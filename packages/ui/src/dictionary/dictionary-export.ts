@@ -6,6 +6,9 @@ import {
 } from "./dictionary-file";
 import { utf8ByteLength } from "../core/text";
 import type { DictionaryClient } from "./dictionary-contracts";
+import type { SettingsText } from "../settings/settings-language";
+
+const chineseText: SettingsText = (chinese) => chinese;
 
 /** Keep the complete export within the size a settings bridge can hold at once. */
 export const MAX_DICTIONARY_EXPORT_BYTES = 32 * 1024 * 1024;
@@ -46,8 +49,8 @@ const personalDictionaryExportKinds: readonly [LocalDictionaryKind, string][] = 
   ["cantonese", "粤语"],
 ];
 
-export function personalDictionaryExportName(): string {
-  return "水杉用户词库.txt";
+export function personalDictionaryExportName(text: SettingsText = chineseText): string {
+  return text("水杉用户词库.txt", "metasequoia-personal-dictionaries.txt");
 }
 
 export function personalDictionaryExportPayload(entries: DictionaryEntry[]): {
@@ -105,7 +108,10 @@ export async function loadAllPersonalDictionaryEntries(dictionary: {
   return entries;
 }
 
-export function dictionaryExportName(kind: LocalDictionaryKind): string {
+export function dictionaryExportName(
+  kind: LocalDictionaryKind,
+  text: SettingsText = chineseText,
+): string {
   const names: Record<LocalDictionaryKind, string> = {
     pinyin: "水杉IME-拼音用户词库.txt",
     wubi: "水杉IME-五笔用户词库.txt",
@@ -115,11 +121,22 @@ export function dictionaryExportName(kind: LocalDictionaryKind): string {
     quick_phrase: "水杉IME-快捷短语用户词库.txt",
     cantonese: "水杉IME-粤语用户词库.txt",
   };
-  return names[kind];
+  const englishName = englishDictionaryKindLabels[kind].toLowerCase().replaceAll(" ", "-");
+  return text(names[kind], `metasequoia-${englishName}-personal-dictionary.txt`);
 }
 
-export function dictionaryKindLabel(kind: string): string {
-  return (
+const englishDictionaryKindLabels: Record<LocalDictionaryKind, string> = {
+  pinyin: "Pinyin",
+  wubi: "Wubi 86",
+  wubi98: "Wubi 98",
+  wubixsj: "New Century Wubi",
+  english: "English",
+  quick_phrase: "Quick phrases",
+  cantonese: "Cantonese",
+};
+
+export function dictionaryKindLabel(kind: string, text: SettingsText = chineseText): string {
+  return text(
     {
       pinyin: "拼音",
       wubi: "86 五笔",
@@ -128,7 +145,8 @@ export function dictionaryKindLabel(kind: string): string {
       english: "英文",
       quick_phrase: "快捷短语",
       cantonese: "粤语",
-    }[kind] ?? "词库"
+    }[kind] ?? "词库",
+    englishDictionaryKindLabels[kind as LocalDictionaryKind] ?? "the dictionary",
   );
 }
 

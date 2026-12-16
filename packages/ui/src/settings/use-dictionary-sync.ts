@@ -105,7 +105,7 @@ export interface DictionarySyncModel {
   /** 正在取设备列表。 */
   devicesLoading: boolean;
   /** 最近一次用户操作的结果说明。 */
-  notice: string;
+  notice: "" | "synced" | "restarted";
   syncNow(): Promise<void>;
   /** 对被挡下的大批删除的选择：同步删除，或者从网盘恢复。 */
   resolveDeletions(choice: "confirm" | "restore"): Promise<void>;
@@ -160,7 +160,7 @@ export function useDictionarySync({
   const [syncing, setSyncing] = useState(false);
   const [devices, setDevices] = useState<CloudClipboardDeviceStatusShape | null>(null);
   const [devicesLoading, setDevicesLoading] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<DictionarySyncModel["notice"]>("");
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // 每换一次宿主或网盘配置加一：旧配置的请求回来时不再改动界面，也不再排下一次定时。
   const generation = useRef(0);
@@ -318,7 +318,7 @@ export function useDictionarySync({
         userAction(async (owner) => {
           const result = await run(owner, "manual");
           if (result && !result.error && owner === generation.current) {
-            setNotice(result.status.approved ? "已同步。" : "");
+            setNotice(result.status.approved ? "synced" : "");
           }
         }),
       resolveDeletions: (choice) =>
@@ -378,7 +378,7 @@ export function useDictionarySync({
           if (owner !== generation.current) return;
           if (next) setStatus(next);
           setError(null);
-          setNotice("已以本机的词条重新开始，其他设备获准后会把它们的词合并进来。");
+          setNotice("restarted");
         }),
       trustRemote: async (confirm) => {
         const owner = generation.current;

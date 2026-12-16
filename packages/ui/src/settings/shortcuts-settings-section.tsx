@@ -13,6 +13,7 @@ import type { NavigationPreferences, WordCharacterPreferences } from "./word-cha
 import { SettingsPageFieldset } from "./settings-page-fieldset";
 import { defaultKeybindings, defaultNumberRowSelection } from "./keybinding-defaults";
 import { useToast } from "../core/toast";
+import { useSettingsText } from "./settings-language";
 
 export interface ShortcutsSettingsSectionProps {
   disabled: boolean;
@@ -50,11 +51,6 @@ export interface ShortcutsSettingsSectionProps {
   candidateMaintenanceShortcuts?: boolean;
 }
 
-const shortcutTabs = [
-  { id: "settings", title: "按键设置" },
-  { id: "reference", title: "按键速查" },
-] as const;
-
 /** 桌面在顶部标签中分开按键设置与直接展开的速查；手机保留原有顺序和折叠，鸿蒙手机页末仍可恢复整页默认值。 */
 export function ShortcutsSettingsSection({
   disabled,
@@ -83,17 +79,30 @@ export function ShortcutsSettingsSection({
   onRestorePaging,
   candidateMaintenanceShortcuts = false,
 }: ShortcutsSettingsSectionProps) {
+  const text = useSettingsText();
   const showToast = useToast();
   const harmonyPhone = harmony && mobile;
-  const { tabList, panel } = useSettingsTabs(shortcutTabs, "按键设置分类", !mobile);
+  const referenceTitle = text("按键速查", "Shortcut reference");
+  const { tabList, panel } = useSettingsTabs(
+    [
+      { id: "settings", title: text("按键设置", "Shortcut settings") },
+      { id: "reference", title: referenceTitle },
+    ] as const,
+    text("按键设置分类", "Shortcut sections"),
+    !mobile,
+  );
   const restoreDefaults = () => {
     onKeybindingsChange(defaultKeybindings);
     onNumberRowSelectionChange(defaultNumberRowSelection);
     onRestorePaging?.();
-    showToast("已恢复默认快捷键");
+    showToast(text("已恢复默认快捷键", "Default shortcuts restored"));
   };
   return (
-    <SettingsPageFieldset disabled={disabled} hidden={hidden} ariaLabel="快捷键">
+    <SettingsPageFieldset
+      disabled={disabled}
+      hidden={hidden}
+      ariaLabel={text("快捷键", "Shortcuts")}
+    >
       {tabList}
       {panel(
         "settings",
@@ -139,7 +148,7 @@ export function ShortcutsSettingsSection({
       {!mobile &&
         panel(
           "reference",
-          <GroupList title="按键速查">
+          <GroupList title={referenceTitle}>
             <CandidateShortcutReference
               navigation={navigation}
               wordCharacter={wordCharacter}

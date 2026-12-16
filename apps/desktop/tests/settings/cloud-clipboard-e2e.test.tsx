@@ -5,6 +5,8 @@ import {
   CLOUD_CLIPBOARD_PENDING,
   ClipboardHistorySection,
   CloudClipboardPanel,
+  SettingsLanguageContext,
+  type SettingsLanguage,
   type CloudClipboardAction,
 } from "@msime/ui";
 
@@ -255,4 +257,111 @@ test("clipboard history turns a pending refusal into the approval note", async (
   fireEvent.click(send);
   expect(await screen.findByText(CLOUD_CLIPBOARD_PENDING)).toBeDefined();
   expect(send.hasAttribute("disabled")).toBe(true);
+});
+
+test("云剪贴板英语面板保留草稿、设备核对码和上传请求", async () => {
+  const fixtureText = "Synthetic clipboard entry";
+  const draftText = "Synthetic text to upload";
+  let waiting = true;
+  let uploads = 0;
+  const entry = { id: "c".repeat(64), text: fixtureText, pinned: true, device: "Example laptop" };
+  const request = host({
+    list: () => ({ ...page("ready", { pending_devices: waiting ? 1 : 0 }), items: [entry] }),
+    devices: () => deviceStatus(device(OTHER_ID, "Example phone", false, false, OTHER_CODE)),
+    approve: () => {
+      waiting = false;
+      return deviceStatus(device(OTHER_ID, "Example phone", true, false, OTHER_CODE));
+    },
+    add: () => {
+      uploads += 1;
+      if (uploads === 1) throw { code: "relay_unauthorized" };
+      return {};
+    },
+  });
+  const copyText = vi.fn().mockResolvedValue(undefined);
+  const close = vi.fn();
+  const client = { close, copyText, request };
+  const view = (language: SettingsLanguage) => (
+    <SettingsLanguageContext.Provider value={language}>
+      <CloudClipboardPanel client={client} />
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(view("en"));
+  expect(await screen.findByRole("main", { name: "Cloud Clipboard" })).toBeTruthy();
+  const waitingDevices = within(
+    await screen.findByRole("region", { name: "Devices awaiting approval" }),
+  );
+  expect(
+    (await waitingDevices.findByLabelText("Verification code for Example phone")).textContent,
+  ).toBe(OTHER_CODE);
+  fireEvent.click(waitingDevices.getByRole("button", { name: "Allow Example phone" }));
+  await screen.findByText("Allowed Example phone to use Cloud Clipboard.");
+  expect(request).toHaveBeenCalledWith({ operation: "approve", device_id: OTHER_ID });
+  expect(
+    screen.getByRole("button", { name: fixtureText, description: "Pinned · Example laptop" }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Copy this entry" }));
+  await screen.findByText("Copied to your clipboard.");
+  expect(copyText).toHaveBeenCalledWith(fixtureText);
+  const input = screen.getByRole("textbox", { name: "Text to upload" });
+  fireEvent.change(input, { target: { value: draftText } });
+  fireEvent.click(screen.getByRole("button", { name: "Upload text" }));
+  await screen.findByText(
+    "The relay or WebDAV server rejected the credentials. Check them in Clipboard settings.",
+  );
+  const calls = request.mock.calls.length;
+  rerender(view("zh-CN"));
+  expect(screen.getByText(/自建中继拒绝了令牌/)).toBeTruthy();
+  expect(screen.getByRole("textbox", { name: "待上传文本" })).toBe(input);
+  expect(input).toHaveProperty("value", draftText);
+  expect(request).toHaveBeenCalledTimes(calls);
+  rerender(view("en"));
+  fireEvent.click(screen.getByRole("button", { name: "Upload text" }));
+  await screen.findByText("Text uploaded.");
+  expect(input).toHaveProperty("value", "");
+  expect(request.mock.calls.filter(([action]) => action.operation === "add")).toEqual([
+    [{ operation: "add", text: draftText }],
+    [{ operation: "add", text: draftText }],
+  ]);
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  expect(close).toHaveBeenCalledTimes(1);
+});
+
+test("切换语言保留云剪贴板重置确认和本设备核对码", async () => {
+  let current = page("pending");
+  const request = host({
+    list: () => current,
+    reset: () => {
+      current = page("ready");
+      return {};
+    },
+  });
+  const client = { close: vi.fn(), request };
+  const view = (language: SettingsLanguage) => (
+    <SettingsLanguageContext.Provider value={language}>
+      <CloudClipboardPanel client={client} />
+    </SettingsLanguageContext.Provider>
+  );
+  const { rerender } = render(view("en"));
+  const pending = within(await screen.findByRole("region", { name: "Device approval pending" }));
+  const code = pending.getByLabelText("Verification code for this device");
+  expect(code.textContent).toBe(OWN_CODE);
+  fireEvent.click(pending.getByRole("button", { name: "Reset Cloud Clipboard" }));
+  const dialog = screen.getByRole("alertdialog", { name: "Reset Cloud Clipboard" });
+  expect(dialog.textContent).toContain("clears all cloud clipboard entries");
+  rerender(view("zh-CN"));
+  expect(screen.getByRole("alertdialog", { name: "重置云剪贴板" })).toBe(dialog);
+  expect(screen.getByLabelText("本设备核对码")).toBe(code);
+  expect(request).toHaveBeenCalledExactlyOnceWith({ operation: "list", search: "" });
+  rerender(view("en"));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+  expect(request).toHaveBeenCalledTimes(1);
+  fireEvent.click(pending.getByRole("button", { name: "Reset Cloud Clipboard" }));
+  fireEvent.click(
+    within(screen.getByRole("alertdialog", { name: "Reset Cloud Clipboard" })).getByRole("button", {
+      name: /^Reset$/,
+    }),
+  );
+  await screen.findByText("Cloud Clipboard reset. Approve your other devices again.");
+  expect(request).toHaveBeenCalledWith({ operation: "reset" });
 });

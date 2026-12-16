@@ -1,8 +1,8 @@
 import { candidateSkinSelection } from "../../skin/candidate-skin-selection";
-import { BuiltinThemeCard } from "../../skin/builtin-theme-card";
+import { BuiltinThemeCard, builtinThemeCardTitle } from "../../skin/builtin-theme-card";
 import type { DesktopSkinTab } from "../desktop-skin-tabs";
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
-import { themeModeOptions } from "../theme-mode-options";
+import { useContext, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { themeModeOptionsFor } from "../theme-mode-options";
 import { recordSkinSafely } from "../typing-statistics-model";
 import { SettingsGroupBlock } from "../settings-group-block";
 import {
@@ -26,6 +26,7 @@ import { CandidateColorsSection } from "../candidate-colors-section";
 import { CandidateThemeRow, ThemeSettingsSection } from "../theme-settings-section";
 import { ScreenKeyboardSkinsSection } from "../screen-keyboard-skins-section";
 import { useSettingsForm } from "../settings-form-context";
+import { SettingsLanguageContext, useSettingsText } from "../settings-language";
 import { CandidatePanelLimitSection } from "../candidate-panel-limit-section";
 import { SkinPlatformNotice } from "../skin-platform-notice";
 import { ThemeCarousel } from "../theme-carousel";
@@ -57,6 +58,8 @@ export function SkinSettingsPage({
     panel: (tab: DesktopSkinTab, children: ReactNode) => ReactNode;
   };
 }) {
+  const text = useSettingsText();
+  const language = useContext(SettingsLanguageContext);
   const {
     client,
     linuxPlatform,
@@ -125,13 +128,16 @@ export function SkinSettingsPage({
     customTheme: draft.custom_theme,
     packages,
     previewTheme: candidatePreviewTheme,
+    language,
   });
   // 皮肤卡片上的「删除」：只画按钮和确认框，能不能删（选着的不能删）由宿主经 client-services 回答。
   const deletion = useSkinDeletion(client.deleteSkin, packages, (id) => skinsInUse.includes(id));
   // 鸿蒙手机画设计里的缩略图网格；其他宿主保留轮播。
   const phoneGrid = harmonyPlatform && mobilePlatform;
   // 触屏外壳把这页的标题叫作「皮肤」，所以页面也这样称呼自己。
-  const pageName = mobilePlatform ? mobilePageTitle("skin", "主题") : "主题";
+  const pageName = mobilePlatform
+    ? text(mobilePageTitle("skin", "主题"), "Skins")
+    : text("主题", "Themes");
   // 从网格的 AI 图块打开的「AI 皮肤抽卡」是 WebView 返回栈上单独的一个视图，所以系统返回手势能关掉它。
   // 不提供 AI 生成类功能的宿主（HarmonyOS，`showAiGeneration`）不给 AI 皮肤：网格上没有 AI 图块，编辑器里也没有 AI 生成入口。
   const aiSkins = showAiGeneration ? client.aiSkins : undefined;
@@ -208,19 +214,25 @@ export function SkinSettingsPage({
     onOpenAi: aiSkins && customSkinLibrary ? openAi : undefined,
   };
   const colourMode = (
-    <GroupList title="明暗">
+    <GroupList title={text("明暗", "Appearance")}>
       {/* 主题作用于哪些表面、明暗预览不改设置：整页的说明，收进这一组的「?」。只有桌面标签页画这一组，手机网格没有分浅色/深色的预览，用不着它。 */}
       <SkinPlatformNotice mobile={mobilePlatform} linux={linuxPlatform} />
       <SegmentedRow
-        title="颜色模式"
+        title={text("颜色模式", "Color mode")}
         // 各界面一律跟随颜色模式的宿主上它不再是可被各界面覆盖的默认值，而是除候选窗口以外所有界面的明暗。
         description={
           surfaceThemesFollow
-            ? "设置窗口和各界面的明暗模式；候选窗口可在下面单独设置"
-            : "设置窗口和各界面的默认明暗模式"
+            ? text(
+                "设置窗口和各界面的明暗模式；候选窗口可在下面单独设置",
+                "Set light or dark appearance across the app. The candidate window can use its own mode.",
+              )
+            : text(
+                "设置窗口和各界面的默认明暗模式",
+                "Set the default light or dark appearance across the app.",
+              )
         }
-        aria-label="颜色模式"
-        options={themeModeOptions}
+        aria-label={text("颜色模式", "Color mode")}
+        options={themeModeOptionsFor(language)}
         value={themeMode}
         onChange={(theme) => onPreferencesChange({ theme })}
       />
@@ -236,7 +248,9 @@ export function SkinSettingsPage({
     </GroupList>
   );
   const moreSkins = (
-    <GroupList title={mobilePlatform ? "更多皮肤" : "本地皮肤"}>
+    <GroupList
+      title={mobilePlatform ? text("更多皮肤", "More skins") : text("本地皮肤", "Local Skins")}
+    >
       {/* 外部皮肤是候选窗口的皮肤文件夹（skin.toml 加图片），要在电脑上整理好再导入；手机上没有人会备好这样的文件夹，皮肤从下面的社区获取，所以手机不显示这一行。HarmonyOS 2in1 是桌面形态，照旧显示。 */}
       {!mobilePlatform && (
         <ExternalSkinDirectoryRow
@@ -258,7 +272,7 @@ export function SkinSettingsPage({
     </GroupList>
   );
   const customThemeGroup = (
-    <GroupList title="自定义主题">
+    <GroupList title={text("自定义主题", "Custom theme")}>
       {mobileKeyboardFeedback?.candidatePaletteFollowsDesktop !== undefined && (
         <SwitchRow
           title="候选栏使用主题配色"
@@ -277,7 +291,7 @@ export function SkinSettingsPage({
       {/* 候选颜色取色器作用于候选窗的配色。手机的触屏候选栏画的是键盘皮肤的颜色：Android 不读解析出的候选配色，HarmonyOS 手机的候选栏也取键盘调色板（只有 2in1 的候选窗用候选配色，见 KeyboardView.ets `candidateColors`），只有 iOS 在打开上面的「候选栏使用主题配色」后才读它们。所以手机上只在那个开关打开时显示取色器，其余时候它们改了也看不到效果；桌面和 HarmonyOS 2in1 照旧显示。选颜色会让主题变成自定义，叠在当时屏幕上的主题之上（见 `onCandidateColorChange`）。 */}
       {/* 取色器收在「自定义配色」折叠区里：内置主题和皮肤包已经定好配色，多数人不需要逐个调。悬停色也在里面，系统底色上不会自动推出悬停色，深色自定义表面只能靠它看清悬停。 */}
       {(!mobilePlatform || mobileKeyboardFeedback?.candidatePaletteFollowsDesktop === true) && (
-        <MoreOptions title="自定义配色">
+        <MoreOptions title={text("自定义配色", "Custom colors")}>
           <CandidateColorsSection
             preferences={customColors}
             previewTheme={candidatePreviewTheme}
@@ -411,7 +425,10 @@ export function SkinSettingsPage({
                 {/* 皮肤库里还没有设计时说明去哪里获取，与 Android 皮肤页「我的」的空状态一致。 */}
                 {savedDesigns.length === 0 && (
                   <SettingsExternalMeta>
-                    还没有保存的皮肤。可到社区获取喜欢的皮肤。
+                    {text(
+                      "还没有保存的皮肤。可到社区获取喜欢的皮肤。",
+                      "No saved skins yet. Browse Community to find skins to save.",
+                    )}
                   </SettingsExternalMeta>
                 )}
               </>,
@@ -425,7 +442,7 @@ export function SkinSettingsPage({
               {colourMode}
               <ThemeCarousel
                 labels={[
-                  ...themeCatalog.map((entry) => entry.title),
+                  ...themeCatalog.map((entry) => builtinThemeCardTitle(entry, language)),
                   ...packages.map((skin) => skin.name),
                 ]}
                 selectedIndex={
@@ -443,7 +460,12 @@ export function SkinSettingsPage({
               {slotSummary && <SettingsExternalMeta>{slotSummary}</SettingsExternalMeta>}
               {published && (
                 <SettingsExternalMeta role="status">
-                  {published === "private" ? "已保存到你的皮肤库，仅自己可见。" : "已发布到社区。"}
+                  {published === "private"
+                    ? text(
+                        "已保存到你的皮肤库，仅自己可见。",
+                        "Saved privately to your skin library.",
+                      )
+                    : text("已发布到社区。", "Published to the community.")}
                 </SettingsExternalMeta>
               )}
               {deletion.notice}

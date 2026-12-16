@@ -1,3 +1,4 @@
+import { useSettingsText } from "../settings/settings-language";
 import type { CloudCandidate, CloudDictionaryKind, CloudFixedPosition } from "./panel-client";
 import { CloudDictionaryItem } from "./cloud-dictionary-item";
 import { candidateMutationCode } from "./cloud-response";
@@ -26,17 +27,24 @@ export function CloudCandidateResults({
   onSetFixed,
   onRemove,
 }: CloudCandidateResultsProps) {
+  const text = useSettingsText();
   return (
     <>
-      <div className={cloud.dictionaryList} aria-label="云端候选结果">
+      <div
+        className={cloud.dictionaryList}
+        aria-label={text("云端候选结果", "Cloud candidate results")}
+      >
         <p>
-          查询编码：{queryText} · 云端版本 {revision}
+          {text(
+            `查询编码：${queryText} · 云端版本 ${revision}`,
+            `Code ${queryText} · Cloud revision ${revision}`,
+          )}
         </p>
         {candidates.length ? (
           candidates.map((candidate, index) => (
             <CloudDictionaryItem
               key={`${candidateMutationCode(candidate)}:${candidate.word}`}
-              ariaLabel={`调频候选 ${candidate.word}`}
+              ariaLabel={text(`调频候选 ${candidate.word}`, `Reorder ${candidate.word}`)}
               busy={busy}
               disabled={kind === "quick"}
               onClick={() => void onRank(candidate)}
@@ -49,7 +57,7 @@ export function CloudCandidateResults({
                       onClick={() => void onRank(candidate)}
                       disabled={busy}
                     >
-                      调频
+                      {text("调频", "Reorder")}
                     </button>
                     <button
                       type="button"
@@ -57,7 +65,7 @@ export function CloudCandidateResults({
                       onClick={() => void onSetFixed(candidate, position)}
                       disabled={busy}
                     >
-                      固定
+                      {text("固定", "Pin")}
                     </button>
                     <button
                       type="button"
@@ -67,7 +75,7 @@ export function CloudCandidateResults({
                         busy || (kind !== "english" && Array.from(candidate.word).length <= 1)
                       }
                     >
-                      删除
+                      {text("删除", "Delete")}
                     </button>
                   </>
                 )
@@ -77,17 +85,25 @@ export function CloudCandidateResults({
                 {index + 1}. <span className="wrap-anywhere">{candidate.word}</span>
               </strong>
               <small>
-                {candidate.code} · 权重 {candidate.weight}
+                {text(
+                  `${candidate.code} · 权重 ${candidate.weight}`,
+                  `${candidate.code} · Weight ${candidate.weight}`,
+                )}
               </small>
             </CloudDictionaryItem>
           ))
         ) : (
-          <p className={cloud.dictionaryEmpty}>没有匹配的候选</p>
+          <p className={cloud.dictionaryEmpty}>
+            {text("没有匹配的候选", "No matching candidates")}
+          </p>
         )}
       </div>
       {candidates.length > 0 && (
         <p className={cloud.dictionaryMobileHint}>
-          点按候选可调频；窄屏下的固定和删除操作会分组显示。
+          {text(
+            "点按候选可调频；窄屏下的固定和删除操作会分组显示。",
+            "Tap a candidate to reorder it. Pin and delete actions are grouped on narrow screens.",
+          )}
         </p>
       )}
     </>
@@ -101,15 +117,19 @@ export interface CloudFixedPositionsProps {
 }
 
 export function CloudFixedPositions({ items, busy, onUnfix }: CloudFixedPositionsProps) {
+  const text = useSettingsText();
   if (!items.length) return null;
   return (
-    <div className={cloud.dictionaryList} aria-label="固定位置">
-      <p>此查询的固定位置</p>
+    <div className={cloud.dictionaryList} aria-label={text("固定位置", "Pinned positions")}>
+      <p>{text("此查询的固定位置", "Pinned positions for this search")}</p>
       {items.map((item) => (
         <article className={cloud.dictionaryItem} key={`${item.context}:${item.code}:${item.word}`}>
           <div className={`${cloud.dictionaryItemMain} ${cloud.dictionaryItemStatic}`}>
             <strong>
-              第 {item.position} 位 · {item.word}
+              {text(
+                `第 ${item.position} 位 · ${item.word}`,
+                `Position ${item.position} · ${item.word}`,
+              )}
             </strong>
             <small>{item.code}</small>
           </div>
@@ -120,7 +140,7 @@ export function CloudFixedPositions({ items, busy, onUnfix }: CloudFixedPosition
               onClick={() => void onUnfix(item)}
               disabled={busy}
             >
-              取消固定
+              {text("取消固定", "Unpin")}
             </button>
           </div>
         </article>

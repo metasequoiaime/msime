@@ -1,4 +1,5 @@
 import type { KeyboardEventHandler } from "react";
+import { useSettingsText } from "../settings/settings-language";
 import { AccountInputField } from "./account-input-field";
 
 export function AccountVerificationCodeField({
@@ -18,10 +19,12 @@ export function AccountVerificationCodeField({
   placeholder?: string;
   onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
 }) {
+  const text = useSettingsText();
+  const label = text("6 位验证码", "6-digit code");
   return (
     <AccountInputField
-      label={visuallyHiddenLabel ? <span className="sr-only">6 位验证码</span> : "6 位验证码"}
-      ariaLabel="6 位验证码"
+      label={visuallyHiddenLabel ? <span className="sr-only">{label}</span> : label}
+      ariaLabel={label}
       className={className}
       inputMode="numeric"
       autoComplete="one-time-code"

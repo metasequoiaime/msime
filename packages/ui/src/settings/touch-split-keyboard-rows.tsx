@@ -1,5 +1,6 @@
 import { SliderRow } from "./slider-row";
 import { SwitchRow } from "./switch-row";
+import { useSettingsText } from "./settings-language";
 
 /** 分离式键盘四项的当前值，对应共享偏好 `touch_keyboard_split`、`touch_keyboard_split_portrait`、`touch_keyboard_split_threshold` 和 `touch_keyboard_split_gap`。 */
 export interface TouchSplitKeyboardSettings {
@@ -37,24 +38,31 @@ export interface TouchSplitKeyboardRowsProps {
 
 /** 屏幕键盘页「布局」组里的分离式键盘四行：主开关、竖屏也分离、启用宽度和中间空隙；主开关关着时后三行不可调，与 Android 相同。 */
 export function TouchSplitKeyboardRows({ value, onChange }: TouchSplitKeyboardRowsProps) {
+  const text = useSettingsText();
   const { threshold, gap } = touchSplitKeyboardLimits;
   return (
     <>
       <SwitchRow
-        title={touchSplitKeyboardText.title}
-        description={touchSplitKeyboardText.description}
+        title={text(touchSplitKeyboardText.title, "Split keyboard")}
+        description={text(
+          touchSplitKeyboardText.description,
+          "By default, split the 26-key and Korean keyboards on wide screens in landscape. Both G and V are also on the right half for thumb typing.",
+        )}
         checked={value.enabled}
         onChange={(enabled) => onChange({ enabled })}
       />
       <SwitchRow
-        title={touchSplitKeyboardText.portraitTitle}
-        description={touchSplitKeyboardText.portraitDescription}
+        title={text(touchSplitKeyboardText.portraitTitle, "Split in portrait")}
+        description={text(
+          touchSplitKeyboardText.portraitDescription,
+          "Split the keyboard on portrait tablet screens or unfolded foldables. The regular keyboard returns on the narrow cover screen.",
+        )}
         disabled={!value.enabled}
         checked={value.portrait}
         onChange={(portrait) => onChange({ portrait })}
       />
       <SliderRow
-        title={touchSplitKeyboardText.thresholdTitle}
+        title={text(touchSplitKeyboardText.thresholdTitle, "Minimum width to split")}
         displayValue={`${value.threshold} dp`}
         valueText={`${value.threshold} dp`}
         min={threshold.min}
@@ -65,7 +73,7 @@ export function TouchSplitKeyboardRows({ value, onChange }: TouchSplitKeyboardRo
         onChange={(next) => onChange({ threshold: next })}
       />
       <SliderRow
-        title={touchSplitKeyboardText.gapTitle}
+        title={text(touchSplitKeyboardText.gapTitle, "Gap between halves")}
         displayValue={`${value.gap}%`}
         valueText={`${value.gap}%`}
         min={gap.min}

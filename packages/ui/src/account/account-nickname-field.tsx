@@ -1,3 +1,4 @@
+import { useSettingsText } from "../settings/settings-language";
 import { AccountInputField } from "./account-input-field";
 
 export interface AccountNicknameFieldProps {
@@ -13,13 +14,15 @@ export function AccountNicknameField({
   value,
   disabled,
   maxLength,
-  ariaLabel = "社区昵称",
+  ariaLabel,
   onChange,
 }: AccountNicknameFieldProps) {
+  const text = useSettingsText();
+  const label = text("社区昵称", "Community nickname");
   return (
     <AccountInputField
-      label="社区昵称"
-      ariaLabel={ariaLabel}
+      label={label}
+      ariaLabel={ariaLabel ?? label}
       maxLength={maxLength}
       value={value}
       disabled={disabled}

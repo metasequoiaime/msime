@@ -1,4 +1,5 @@
 import { GroupList } from "../core/platform-controls";
+import { useSettingsText } from "./settings-language";
 import { ActionButton } from "./action-button";
 import { EndpointSettingRow } from "./endpoint-setting-row";
 import { SecretSettingRow } from "./secret-setting-row";
@@ -26,6 +27,14 @@ export function CloudClipboardRelaySection({
   onChange,
   onWebDavChange,
 }: CloudClipboardRelaySectionProps) {
+  const text = useSettingsText();
+  const syncTitle = text("云剪贴板同步方式", "Cloud Clipboard sync method");
+  const relayUrlTitle = text("中继地址", "Relay URL");
+  const relayTokenTitle = text("中继令牌", "Relay token");
+  const webdavUrlTitle = text("服务器地址", "Server URL");
+  const webdavUsernameTitle = text("账号", "Username");
+  const webdavPasswordTitle = text("应用密码", "App password");
+  const returnToAccount = text("改回水杉账号", "Switch to Metasequoia account");
   const {
     mode,
     url,
@@ -63,18 +72,24 @@ export function CloudClipboardRelaySection({
   } = useCloudClipboardRelay({ relay, webdav, probeWebDav, disabled, onChange, onWebDavChange });
 
   return (
-    <GroupList title="云剪贴板同步方式">
+    <GroupList title={syncTitle}>
       <SegmentedRow
-        title="同步方式"
+        title={text("同步方式", "Sync method")}
         description={
           webdavAvailable
-            ? "自建中继和 WebDAV 都不需要登录水杉账号：内容仍在本机加密，中继或网盘只保存密文，新设备照样要在已有设备上核对后点「允许」。"
-            : "自建中继不需要登录水杉账号：内容仍在本机加密，中继只保存密文，新设备照样要在已有设备上核对后点「允许」。"
+            ? text(
+                "自建中继和 WebDAV 都不需要登录水杉账号：内容仍在本机加密，中继或网盘只保存密文，新设备照样要在已有设备上核对后点「允许」。",
+                "Self-hosted relay and WebDAV work without a Metasequoia account. Clipboard contents are encrypted on your device. Verify and approve each new device from an existing one.",
+              )
+            : text(
+                "自建中继不需要登录水杉账号：内容仍在本机加密，中继只保存密文，新设备照样要在已有设备上核对后点「允许」。",
+                "A self-hosted relay works without a Metasequoia account. Clipboard contents are encrypted on your device. Verify and approve each new device from an existing one.",
+              )
         }
-        aria-label="云剪贴板同步方式"
+        aria-label={syncTitle}
         options={[
-          { value: "account", label: "水杉账号" },
-          { value: "relay", label: "自建中继" },
+          { value: "account", label: text("水杉账号", "Metasequoia account") },
+          { value: "relay", label: text("自建中继", "Self-hosted relay") },
           ...(webdavAvailable ? [{ value: "webdav" as const, label: "WebDAV" }] : []),
         ]}
         value={mode}
@@ -84,9 +99,12 @@ export function CloudClipboardRelaySection({
       {mode === "relay" && (
         <>
           <EndpointSettingRow
-            title="中继地址"
-            inputLabel="中继地址"
-            description="例如 https://relay.example.com/msime。必须是 HTTPS，证书要由公网信任的机构签发（自签证书和私有 CA 连不上）；HTTP 只用于本机测试（127.0.0.1）。"
+            title={relayUrlTitle}
+            inputLabel={relayUrlTitle}
+            description={text(
+              "例如 https://relay.example.com/msime。必须是 HTTPS，证书要由公网信任的机构签发（自签证书和私有 CA 连不上）；HTTP 只用于本机测试（127.0.0.1）。",
+              "Use an HTTPS URL such as https://relay.example.com/msime with a publicly trusted certificate. For local testing, use HTTP on a loopback address such as 127.0.0.1.",
+            )}
             placeholder="https://relay.example.com/msime"
             value={url}
             disabled={disabled}
@@ -96,11 +114,18 @@ export function CloudClipboardRelaySection({
             <SettingsGroupNote role="status">{urlIssue}</SettingsGroupNote>
           )}
           <SecretSettingRow
-            title="中继令牌"
-            label="中继令牌"
-            description="由中继管理员生成，每个令牌对应中继上一份独立的云剪贴板。令牌只存在本机的设置里，不会随设置文件导出或账号同步。"
+            title={relayTokenTitle}
+            label={relayTokenTitle}
+            description={text(
+              "由中继管理员生成，每个令牌对应中继上一份独立的云剪贴板。令牌只存在本机的设置里，不会随设置文件导出或账号同步。",
+              "The relay administrator generates one token per clipboard. The token stays in this device’s settings and is excluded from exports and account sync.",
+            )}
             value={token}
-            placeholder={hasSavedToken ? "留空以保留已保存的令牌" : undefined}
+            placeholder={
+              hasSavedToken
+                ? text("留空以保留已保存的令牌", "Leave blank to keep the saved token")
+                : undefined
+            }
             disabled={disabled}
             onChange={editToken}
           />
@@ -109,13 +134,19 @@ export function CloudClipboardRelaySection({
           )}
           <SettingsManagerBlock>
             <SettingsManagerActions>
-              <ActionButton label="保存中继设置" disabled={!canSave} action={save} />
+              <ActionButton
+                label={text("保存中继设置", "Save relay settings")}
+                disabled={!canSave}
+                action={save}
+              />
             </SettingsManagerActions>
           </SettingsManagerBlock>
           {configured && (
             <SettingsGroupNote role="status">
-              云剪贴板现在经 {savedUrl}{" "}
-              同步。换了地址或令牌后，本机要在中继上重新登记，并在其他设备上重新允许。
+              {text(
+                `云剪贴板现在经 ${savedUrl} 同步。换了地址或令牌后，本机要在中继上重新登记，并在其他设备上重新允许。`,
+                `Cloud Clipboard syncs through ${savedUrl}. If you change the URL or token, register this device again and approve it from another device.`,
+              )}
             </SettingsGroupNote>
           )}
         </>
@@ -123,9 +154,12 @@ export function CloudClipboardRelaySection({
       {mode === "webdav" && webdavAvailable && (
         <>
           <EndpointSettingRow
-            title="服务器地址"
-            inputLabel="服务器地址"
-            description="坚果云填 https://dav.jianguoyun.com/dav/ 即可，水杉会在里面自动建 msime-clipboard 文件夹，不用自己先建；其他网盘填它给的 WebDAV 地址。必须是 HTTPS，证书要由公网信任的机构签发。"
+            title={webdavUrlTitle}
+            inputLabel={webdavUrlTitle}
+            description={text(
+              "坚果云填 https://dav.jianguoyun.com/dav/ 即可，水杉会在里面自动建 msime-clipboard 文件夹，不用自己先建；其他网盘填它给的 WebDAV 地址。必须是 HTTPS，证书要由公网信任的机构签发。",
+              "For Jianguoyun, enter https://dav.jianguoyun.com/dav/. Metasequoia creates the msime-clipboard folder. For other services, enter the WebDAV URL. Use HTTPS with a publicly trusted certificate.",
+            )}
             placeholder="https://dav.jianguoyun.com/dav/"
             value={webdavUrl}
             disabled={disabled}
@@ -135,9 +169,12 @@ export function CloudClipboardRelaySection({
             <SettingsGroupNote role="status">{webdavUrlIssue}</SettingsGroupNote>
           )}
           <EndpointSettingRow
-            title="账号"
-            inputLabel="账号"
-            description="网盘的登录账号，坚果云是登录邮箱。"
+            title={webdavUsernameTitle}
+            inputLabel={webdavUsernameTitle}
+            description={text(
+              "网盘的登录账号，坚果云是登录邮箱。",
+              "Enter your WebDAV username. For Jianguoyun, use the email address you sign in with.",
+            )}
             value={webdavUsername}
             disabled={disabled}
             onChange={editWebDavUsername}
@@ -146,41 +183,63 @@ export function CloudClipboardRelaySection({
             <SettingsGroupNote role="status">{webdavUsernameIssue}</SettingsGroupNote>
           )}
           <SecretSettingRow
-            title="应用密码"
-            label="应用密码"
-            description="在网盘的安全设置里为第三方应用生成的密码，不是登录密码。只存在本机的设置里，不会随设置文件导出或账号同步。"
+            title={webdavPasswordTitle}
+            label={webdavPasswordTitle}
+            description={text(
+              "在网盘的安全设置里为第三方应用生成的密码，不是登录密码。只存在本机的设置里，不会随设置文件导出或账号同步。",
+              "Generate an app password in your cloud drive’s security settings. It stays on this device and is excluded from exports and account sync.",
+            )}
             value={webdavPassword}
-            placeholder={hasSavedWebDavPassword ? "留空以保留已保存的应用密码" : undefined}
+            placeholder={
+              hasSavedWebDavPassword
+                ? text("留空以保留已保存的应用密码", "Leave blank to keep the saved app password")
+                : undefined
+            }
             disabled={disabled}
             onChange={editWebDavPassword}
           />
           {webdavPassword !== "" && webdavPasswordIssue && (
             <SettingsGroupNote role="status">{webdavPasswordIssue}</SettingsGroupNote>
           )}
-          <SettingsGroupNote>{CLOUD_CLIPBOARD_WEBDAV_NOTE}</SettingsGroupNote>
+          <SettingsGroupNote>
+            {text(
+              CLOUD_CLIPBOARD_WEBDAV_NOTE,
+              "Clipboard contents are encrypted before they leave this device. Sync runs when you open Cloud Clipboard or copy an entry. Jianguoyun free accounts share 600 requests per 30 minutes across apps. Use a dedicated account or app password and replace the password after removing a device. Deleted encrypted files may remain in your cloud drive’s trash.",
+            )}
+          </SettingsGroupNote>
           <SettingsManagerBlock>
             <SettingsManagerActions>
-              <ActionButton label="测试连接" disabled={!canProbeWebDav} action={runWebDavProbe} />
               <ActionButton
-                label="保存 WebDAV 设置"
+                label={text("测试连接", "Test connection")}
+                disabled={!canProbeWebDav}
+                action={runWebDavProbe}
+              />
+              <ActionButton
+                label={text("保存 WebDAV 设置", "Save WebDAV settings")}
                 disabled={!canSaveWebDav}
                 action={saveWebDav}
               />
             </SettingsManagerActions>
           </SettingsManagerBlock>
           {webdavProbe.kind === "probing" && (
-            <SettingsGroupNote role="status">正在测试连接……</SettingsGroupNote>
+            <SettingsGroupNote role="status">
+              {text("正在测试连接……", "Testing connection…")}
+            </SettingsGroupNote>
           )}
           {webdavProbe.kind === "passed" && (
-            <SettingsGroupNote role="status">连接正常，可以保存。</SettingsGroupNote>
+            <SettingsGroupNote role="status">
+              {text("连接正常，可以保存。", "Connection successful. You can save these settings.")}
+            </SettingsGroupNote>
           )}
           {webdavProbe.kind === "failed" && (
             <SettingsGroupNote role="status">{webdavProbe.message}</SettingsGroupNote>
           )}
           {webdavConfigured && (
             <SettingsGroupNote role="status">
-              云剪贴板现在经 WebDAV 网盘 {savedWebDavUrl}{" "}
-              同步。换了地址或账号后，本机要重新登记，并在其他设备上重新允许；换应用密码不用。
+              {text(
+                `云剪贴板现在经 WebDAV 网盘 ${savedWebDavUrl} 同步。换了地址或账号后，本机要重新登记，并在其他设备上重新允许；换应用密码不用。`,
+                `Cloud Clipboard syncs through WebDAV at ${savedWebDavUrl}. If you change the URL or username, register and approve this device again. You can change the app password without registering again.`,
+              )}
             </SettingsGroupNote>
           )}
         </>
@@ -188,12 +247,14 @@ export function CloudClipboardRelaySection({
       {mode === "account" && webdavConfigured && (
         <SettingsManagerBlock>
           <SettingsGroupNote>
-            云剪贴板现在经 WebDAV 网盘 {savedWebDavUrl}{" "}
-            同步。改回水杉账号会清除本机保存的地址、账号和应用密码，网盘上的内容不受影响。
+            {text(
+              `云剪贴板现在经 WebDAV 网盘 ${savedWebDavUrl} 同步。改回水杉账号会清除本机保存的地址、账号和应用密码，网盘上的内容不受影响。`,
+              `Cloud Clipboard syncs through WebDAV at ${savedWebDavUrl}. Switching to a Metasequoia account clears the saved URL, username, and app password from this device. Files on your cloud drive are kept.`,
+            )}
           </SettingsGroupNote>
           <SettingsManagerActions>
             <ActionButton
-              label="改回水杉账号"
+              label={returnToAccount}
               disabled={!canSwitchToAccount}
               action={switchToAccount}
             />
@@ -203,12 +264,14 @@ export function CloudClipboardRelaySection({
       {mode === "account" && configured && (
         <SettingsManagerBlock>
           <SettingsGroupNote>
-            云剪贴板现在经自建中继 {savedUrl}{" "}
-            同步。改回水杉账号会清除本机保存的中继地址和令牌，中继上的内容不受影响。
+            {text(
+              `云剪贴板现在经自建中继 ${savedUrl} 同步。改回水杉账号会清除本机保存的中继地址和令牌，中继上的内容不受影响。`,
+              `Cloud Clipboard syncs through the relay at ${savedUrl}. Switching to a Metasequoia account clears the saved relay URL and token from this device. Entries on the relay are kept.`,
+            )}
           </SettingsGroupNote>
           <SettingsManagerActions>
             <ActionButton
-              label="改回水杉账号"
+              label={returnToAccount}
               disabled={!canSwitchToAccount}
               action={switchToAccount}
             />

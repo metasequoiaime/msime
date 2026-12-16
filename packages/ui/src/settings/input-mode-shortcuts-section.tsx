@@ -16,6 +16,7 @@ import { InputModeHudSection } from "./input-mode-hud-section";
 import { GroupList, Row } from "../core/platform-controls";
 import { SwitchRow } from "./switch-row";
 import { SelectRow } from "./select-row";
+import { useSettingsText } from "./settings-language";
 
 export interface InputModeShortcutPreferences extends KeybindingPreferences {
   input_mode_hud?: boolean;
@@ -65,23 +66,34 @@ export function InputModeShortcutsSection({
   harmonyPhone = false,
   intro,
 }: InputModeShortcutsSectionProps) {
+  const text = useSettingsText();
   if (!showModeSwitchShortcuts) return null;
   if (harmonyPhone)
     return <HarmonyPhoneInputModeShortcuts keybindings={keybindings} onChange={onChange} />;
 
   const options = languageSwitchOptions(macos, linux);
-  const characterSetLabel = macos ? "Control+Shift+F 切换繁体输出" : "Ctrl+Shift+F 切换繁体输出";
+  const characterSetChord = macos ? "Control+Shift+F" : "Ctrl+Shift+F";
+  const characterSetLabel = text(
+    `${characterSetChord} 切换繁体输出`,
+    `${characterSetChord} switches between Simplified and Traditional Chinese`,
+  );
 
   return (
-    <GroupList title="输入模式切换">
-      <SettingsRowStack role="group" aria-label="输入模式切换快捷键">
+    <GroupList title={text("输入模式切换", "Switch input modes")}>
+      <SettingsRowStack
+        role="group"
+        aria-label={text("输入模式切换快捷键", "Input mode shortcuts")}
+      >
         {intro}
         <SettingsGroupNote>
-          在当前输入上下文中切换中英文模式；未选用或关闭的快捷键会交给应用处理。
+          {text(
+            "在当前输入上下文中切换中英文模式；未选用或关闭的快捷键会交给应用处理。",
+            "Switch between Chinese and English in the current input field. Unassigned or disabled shortcuts go to the current app.",
+          )}
         </SettingsGroupNote>
         {/* 各页始终挂载，挂载时写回会覆盖尚未读完的偏好及其他窗口的写入。这里只显示优先项，保留默认同时开启的 Shift、Control+Option+Space 和 Linux Ctrl+Space；用户选择时才一次更新全部支持的切换键。 */}
         <SelectRow
-          title="切换中英文"
+          title={text("切换中英文", "Switch between Chinese and English")}
           value={languageSwitchChoice(keybindings, linux)}
           onChange={(event) =>
             onChange(languageSwitchPatch(event.target.value as LanguageSwitchChoice, linux))
@@ -89,7 +101,11 @@ export function InputModeShortcutsSection({
         >
           {options.map(([choice, label]) => (
             <option key={choice} value={choice}>
-              {label}
+              {choice === "none"
+                ? text(label, "None")
+                : choice === "ctrl"
+                  ? text(label, macos ? "Tap Control" : "Tap Ctrl")
+                  : label}
             </option>
           ))}
         </SelectRow>
@@ -152,8 +168,14 @@ export function InputModeShortcutsSection({
         )}
         {showFullwidthChord && (
           <SwitchRow
-            title={`${fullwidthChord} 切换全半角`}
-            description="关掉后这个组合键交给应用处理；工具栏的全半角开关不受影响。"
+            title={text(
+              `${fullwidthChord} 切换全半角`,
+              `${fullwidthChord} switches character width`,
+            )}
+            description={text(
+              "关掉后这个组合键交给应用处理；工具栏的全半角开关不受影响。",
+              "When off, this shortcut goes to the app. The toolbar can still switch character width.",
+            )}
             checked={keybindings.toggle_fullwidth_option_shift_h}
             onChange={(checked) => onChange({ toggle_fullwidth_option_shift_h: checked })}
           />
@@ -175,11 +197,12 @@ function HarmonyPhoneInputModeShortcuts({
   keybindings,
   onChange,
 }: Pick<InputModeShortcutsSectionProps, "keybindings" | "onChange">) {
+  const text = useSettingsText();
   return (
-    <GroupList title="通用">
+    <GroupList title={text("通用", "General")}>
       {/* 与其他宿主一样，只显示第一个已启用的组合键，用户选择之前不写入任何内容；「无」会关闭手机路由的所有组合键。 */}
       <SelectRow
-        title="中/英文切换"
+        title={text("中/英文切换", "Switch between Chinese and English")}
         value={languageSwitchChoice(keybindings, false)}
         onChange={(event) =>
           onChange(languageSwitchPatch(event.target.value as LanguageSwitchChoice, false))
@@ -187,12 +210,12 @@ function HarmonyPhoneInputModeShortcuts({
       >
         {harmonyLanguageSwitchOptions.map(([choice, label]) => (
           <option key={choice} value={choice}>
-            {label}
+            {choice === "none" ? text(label, "None") : label}
           </option>
         ))}
       </SelectRow>
       <SelectRow
-        title="简繁切换"
+        title={text("简繁切换", "Switch between Simplified and Traditional Chinese")}
         value={keybindings.toggle_character_set_ctrl_shift_f ? "ctrl_shift_f" : "none"}
         onChange={(event) =>
           onChange({
@@ -202,7 +225,7 @@ function HarmonyPhoneInputModeShortcuts({
       >
         {harmonyCharacterSetOptions.map(([choice, label]) => (
           <option key={choice} value={choice}>
-            {label}
+            {choice === "none" ? text(label, "None") : label}
           </option>
         ))}
       </SelectRow>

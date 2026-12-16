@@ -6,6 +6,7 @@ import { useMountedRef } from "./use-mounted-ref";
 import { useAsyncGeneration } from "./use-async-generation";
 import { subscribeToWindowResume } from "../core/window-focus";
 import { subscribeToInterval } from "../core/use-interval";
+import { useSettingsText } from "./settings-language";
 
 const overviewPollMs = 5_000;
 const overviewMinIntervalMs = 1_000;
@@ -13,10 +14,11 @@ const overviewStaleMs = 15_000;
 
 /** 管理统计与摘要的读取、写入和刷新；外观标识变化时保留原来的订阅重建时机。 */
 export function useTypingStatisticsState(client: TypingStatisticsClient, look?: string) {
+  const text = useSettingsText();
   const [status, setStatus] = useState<TypingStatisticsStatus>();
   const [today, setToday] = useState(() => recentDays(1)[0]);
   const [busy, setBusy] = useState(true);
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<"update" | "openDirectory">();
   const requestRef = useRef<Promise<TypingStatisticsStatus> | null>(null);
   // 写操作尚未完成时保留占位，不能按读取超时释放，否则其结果与错误都会被丢弃。
   const writeRequestRef = useRef<Promise<TypingStatisticsStatus> | null>(null);
@@ -57,7 +59,7 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
     summaryDayRef.current = "";
     summaryDirtyRef.current = true;
     setBusy(false);
-    setError("");
+    setFailure(undefined);
   }, [client]);
 
   /**
@@ -108,7 +110,7 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
     refreshDay();
     const generation = clientGeneration.current;
     setBusy(true);
-    setError("");
+    setFailure(undefined);
     const request = operation();
     requestRef.current = request;
     writeRequestRef.current = overview ? null : request;
@@ -131,7 +133,7 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
         clientGeneration.current === generation &&
         requestRef.current === request
       )
-        setError("无法读取或保存统计，请稍后重试。原有统计不会被自动重置。");
+        setFailure("update");
     } finally {
       if (requestRef.current === request) {
         requestRef.current = null;
@@ -156,7 +158,7 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
       )
         return;
       lastRequestAtRef.current = now;
-      setError("");
+      setFailure(undefined);
       const request = client.load();
       requestRef.current = request;
       requestStartedAtRef.current = now;
@@ -173,7 +175,7 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
         })
         .catch(() => {
           if (clientGeneration.current === generation && requestRef.current === request)
-            setError("无法读取或保存统计，请稍后重试。原有统计不会被自动重置。");
+            setFailure("update");
         })
         .finally(() => {
           if (requestRef.current === request) {
@@ -194,13 +196,25 @@ export function useTypingStatisticsState(client: TypingStatisticsClient, look?: 
   async function openDataDirectory() {
     const openDirectory = client.openDirectory;
     if (!openDirectory) return;
-    setError("");
+    setFailure(undefined);
     try {
       await openDirectory();
     } catch {
-      setError("无法打开数据目录，可能是文件管理器不可用。");
+      setFailure("openDirectory");
     }
   }
 
+  const error =
+    failure === "update"
+      ? text(
+          "无法读取或保存统计，请稍后重试。原有统计不会被自动重置。",
+          "Could not read or save statistics. Try again later. Existing statistics will not be reset.",
+        )
+      : failure === "openDirectory"
+        ? text(
+            "无法打开数据目录，可能是文件管理器不可用。",
+            "Could not open the data folder. The file manager may be unavailable.",
+          )
+        : "";
   return { status, today, busy, error, summary, summaryFailed, update, openDataDirectory };
 }

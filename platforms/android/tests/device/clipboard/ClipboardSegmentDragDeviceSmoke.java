@@ -24,9 +24,12 @@ public final class ClipboardSegmentDragDeviceSmoke extends DeviceSmoke {
     private boolean previewActionsOnly;
     private boolean firstRecordOnly;
     private boolean selectionOnly;
+    private boolean largeHistoryOnly;
+    private final long[] largeHistoryFirstCardMs = new long[3];
 
     @Override public void onCreate(android.os.Bundle arguments) {
         selectionOnly = arguments != null && "true".equals(arguments.getString("selection-only"));
+        largeHistoryOnly = arguments != null && "true".equals(arguments.getString("large-history"));
         fixedCardsOnly = arguments != null && "true".equals(arguments.getString("fixed-cards-only"));
         previewActionsOnly = arguments != null && "true".equals(arguments.getString("preview-actions-only"));
         firstRecordOnly = arguments != null && "true".equals(arguments.getString("first-record-only"));
@@ -36,6 +39,8 @@ public final class ClipboardSegmentDragDeviceSmoke extends DeviceSmoke {
 
     @Override protected String successDescription() {
         if (selectionOnly) return "five clipboard selections and acknowledgement preserve IME bounds and editor focus";
+        if (largeHistoryOnly) return "220 条历史可滚到最早一条，首张卡片耗时（毫秒）"
+            + java.util.Arrays.toString(largeHistoryFirstCardMs);
         if (firstRecordOnly) return "first clipboard record exposes inline actions after clear and copy in single and double columns";
         if (fixedCardsOnly) return "fixed clipboard cards delegate vertical drags to history without insertion";
         if (previewActionsOnly) return "right-swipe detail exposes insert and edit actions without changing history";
@@ -62,9 +67,12 @@ public final class ClipboardSegmentDragDeviceSmoke extends DeviceSmoke {
                 .put("scheme", "quanpin").put("last_chinese_scheme", "quanpin")
                 .put("touch_keyboard_layout", "twenty_six_key")
                 .put("touch_toolbar", new JSONObject().put("clipboard", true));
+            if (largeHistoryOnly) prefs.getJSONObject("preferences").put("clipboard_history_limit", 500);
             savePreferences(prefs);
-            write(local, new JSONObject().put("version", 1).put("settings", new JSONObject()
-                .put("platform.android.toolbar_hidden", false)).toString());
+            JSONObject localSettings = new JSONObject().put("platform.android.toolbar_hidden", false);
+            if (largeHistoryOnly) localSettings.put("platform.android.clipboard_columns", "two");
+            write(local, new JSONObject().put("version", 1).put("settings", localSettings).toString());
+            if (largeHistoryOnly) { largeHistory(history); return; }
             if (fixedCardsOnly) { fixedCardsScrollList(history); return; }
             if (previewActionsOnly) { detailActions(history); return; }
             if (firstRecordOnly) { firstRecordActions(history, local); return; }
@@ -493,7 +501,7 @@ public final class ClipboardSegmentDragDeviceSmoke extends DeviceSmoke {
         openClipboardEditor(false);
     }
 
-    private void openClipboardEditor(boolean multiline) throws Exception {
+    private long openClipboardEditor(boolean multiline) throws Exception {
         // instrumentation 目标是产品包，不能 force-stop 整个包，否则 API 35 会连当前夹具一起结束；只重启 :ime 子进程即可丢掉旧的偏好与剪贴板缓存。
         // UiAutomation 不解释 shell 循环；直接查询 PID，再用同 UID 的进程 API 结束子进程。
         try (var input = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
@@ -518,8 +526,63 @@ public final class ClipboardSegmentDragDeviceSmoke extends DeviceSmoke {
             tap(clipboardEntry());
             await(clipboardEntry().and(node -> !node.isSelected()));
         }
+        long openAt = SystemClock.uptimeMillis();
         tap(clipboardEntry());
         await(clipboardEntry().and(AccessibilityNodeInfo::isSelected));
+        return openAt;
+    }
+
+    private void largeHistory(File history) throws Exception {
+        JSONArray records = new JSONArray();
+        int count = 220;
+        for (int index = 0; index < count; index++) {
+            records.put(new JSONObject()
+                .put("text", historyText(index))
+                .put("timestampMs", 1700000000000L - index)
+                .put("pinned", false));
+        }
+        write(history, records.toString());
+        if (sharedHistoryCount() != count) throw new AssertionError("合成历史未保留全部记录");
+        stage = "220 条历史的首条进入视口";
+        for (int sample = 0; sample < largeHistoryFirstCardMs.length; sample++) {
+            long opened = openClipboardEditor(false);
+            await(historyCard(0));
+            largeHistoryFirstCardMs[sample] = SystemClock.uptimeMillis() - opened;
+        }
+        shellDiscard("screencap -p /data/local/tmp/msime-clipboard-large-history-first.png");
+
+        stage = "双列剪贴板滚动到第 220 条";
+        AccessibilityNodeInfo first = await(historyCard(0));
+        AccessibilityNodeInfo list = first.getParent();
+        while (list != null && (!list.isScrollable() || !equalsText("android.widget.ScrollView", list.getClassName())))
+            list = list.getParent();
+        if (list == null) throw new AssertionError("未找到本机历史的滚动视图");
+        java.util.function.Predicate<AccessibilityNodeInfo> last = historyCard(count - 1);
+        for (int scrolls = 0; scrolls < 100; scrolls++) {
+            dropStaleNodes();
+            for (android.view.accessibility.AccessibilityWindowInfo window : automation.getWindows()) {
+                if (find(window.getRoot(), last) != null) {
+                    shellDiscard("screencap -p /data/local/tmp/msime-clipboard-large-history-last.png");
+                    tap(last);
+                    await(field("msime-test-plain").and(node -> equalsText(historyText(count - 1), node.getText())));
+                    return;
+                }
+            }
+            list.refresh();
+            list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            SystemClock.sleep(220);
+        }
+        throw new AssertionError("连续滚动未找到最早的一条记录");
+    }
+
+    private static String historyText(int index) {
+        return "合成历史 " + index + (index % 3 == 1 ? "\n第二行合成内容\n第三行合成内容" : "");
+    }
+
+    private java.util.function.Predicate<AccessibilityNodeInfo> historyCard(int index) {
+        String text = historyText(index);
+        return node -> node.isLongClickable() && node.getText() != null
+            && node.getText().toString().startsWith(text + "\n");
     }
 
     private void longPressManagementOnly(File history, String text) throws Exception {
