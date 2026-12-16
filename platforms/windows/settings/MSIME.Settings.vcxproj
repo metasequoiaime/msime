@@ -98,6 +98,7 @@
     <ClCompile Include="LocalTranslationWindow.cpp" />
     <ClCompile Include="DictionaryCollectionsWindow.cpp" />
     <ClCompile Include="CloudQuickPhraseClearWindow.cpp" />
+    <ClCompile Include="SettingsWebDavDialog.cpp" />
     <ClCompile Include="..\..\common\CrashRecorder.cpp" />
     <ClCompile Include="..\..\common\Telemetry.cpp" />
     <ClCompile Include="..\msimeui\src\AnimatedImage.cpp" />

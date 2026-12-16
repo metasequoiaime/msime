@@ -209,7 +209,8 @@ int main() {
         skin.decorationWidthDip = 60.0;
         skin.minWidthDip = 200.0;
         const auto untouched = msime::mac::StyledCandidateSkin(skin, {});
-        assert(SameTokens(untouched.tokens, skin.tokens) && untouched.tokens.candidateRadius == 6 && untouched.tokens.pad == 4);
+        assert(untouched.tokens.surface.a == 1.0f && SameColor(untouched.tokens.border, skin.tokens.border) &&
+               SameColor(untouched.tokens.text, skin.tokens.text) && untouched.tokens.candidateRadius == 6 && untouched.tokens.pad == 4);
         // 原生默认的 4pt 内边距让行与卡片同心（#7974）。
         assert(skin.tokens.radius - msime::mac::CandidateInset(skin.tokens) == skin.tokens.candidateRadius);
         assert(untouched.backgroundOpacity == 0.8 && untouched.decorationTopDip == 40.0 && untouched.minWidthDip == 200.0);
@@ -254,6 +255,10 @@ int main() {
         assert(SameColor(half.tokens.selected, skin.tokens.selected) && SameColor(half.tokens.selectedText, skin.tokens.selectedText));
         assert(SameColor(half.tokens.accent, skin.tokens.accent) && SameColor(half.tokens.hover, skin.tokens.hover));
 
+        // 100% 不应把原生卡片的半透明默认底色暴露给后面的窗口。
+        const auto opaque = msime::mac::StyledCandidateSkin(skin, {});
+        assert(opaque.tokens.surface.a == 1.0f);
+
         // 整体大小在推导内圆角后缩放各项长度，细边框保持不变。
         msime::mac::CandidateWindowStyle large;
         large.scale = 1.5;
@@ -262,7 +267,7 @@ int main() {
         assert(scaled.tokens.radius == 12.0f && scaled.tokens.candidateRadius == 6.0f && scaled.tokens.selectedRadius == 6.0f);
         assert(scaled.tokens.pad == 6.0f && scaled.tokens.borderWidth == skin.tokens.borderWidth);
         assert(scaled.decorationTopDip == 60.0 && scaled.decorationWidthDip == 90.0 && scaled.minWidthDip == 300.0);
-        assert(SameColor(scaled.tokens.surface, skin.tokens.surface) && scaled.backgroundOpacity == 0.8);
+        assert(scaled.tokens.surface.a == 1.0f && SameColor(scaled.tokens.text, skin.tokens.text) && scaled.backgroundOpacity == 0.8);
 
         // 用户内边距（#7316）在缩放之前替换皮肤包的或原生的 4pt，不改任何圆角；超出范围截到共享的 0–16。
         auto padded = skin;

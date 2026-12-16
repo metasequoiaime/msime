@@ -14,11 +14,13 @@ Status: implemented
 
 鸿蒙的 `VoiceProviderCatalog.polishEndpoint` 和 `polishModel` 使用带显式类型的静态 switch，同步返回字符串，未知 id 返回空串。`HarmonyVoicePolisher` 继续先 trim provider，配置中的自定义地址和模型仍优先；`DEFAULT_VOICE_INPUT_CONFIGURATION` 只把原有 SiliconFlow 的地址、模型来源换为生成方法。初始 provider 的平台选择、凭据槽位适配、请求校验、取消和润色正文规则继续由宿主持有。生成类不暴露可变表，不增加 NAPI/JSON 初始化，也不在产品运行时访问文件、网络或偏好。
 
-`VoiceProviderCatalog.httpAsrEndpoint`、`httpAsrModel` 和 `httpAsrRequestFormat` 同样使用静态 switch。导出器遍历 `ASR_PROVIDERS`，通过真实 `voice::provider::asr_request_format` 只保留 `multipart` 与 `chat_audio`；豆包流式、本地、系统和未知服务不进入 HTTP 路径。`HttpAsrConfigurationPolicy` 同步读取这三项，未知 id 的默认值仍为 `null`，每次返回新的默认对象，provider 的大小写与空白继续按原样匹配。自定义地址、模型的 trim 与优先级、凭据槽位、请求预检、语种和请求体继续由原策略负责。构建工具的五个方法共用同一个字符串转义与 switch 渲染函数。
+`VoiceProviderCatalog.httpAsrEndpoint`、`httpAsrModel` 和 `httpAsrRequestFormat` 同样使用静态 switch。导出器遍历 `ASR_PROVIDERS`，通过真实 `voice::provider::asr_request_format` 只保留 `multipart`、`chat_audio` 与 `chat_audio_wav`；豆包流式、本地、系统和未知服务不进入 HTTP 路径。`HttpAsrConfigurationPolicy` 同步读取这三项，未知 id 的默认值仍为 `null`，每次返回新的默认对象，provider 的大小写与空白继续按原样匹配。自定义地址、模型的 trim 与优先级、凭据槽位、请求预检、语种和请求体继续由原策略负责。构建工具的五个方法共用同一个字符串转义与 switch 渲染函数。
 
 Linux 的生成模块 `msime_voice_provider_catalog.py` 同步导出 `ASR_PROVIDERS`、`POLISH_PROVIDERS`、`DEFAULT_ENDPOINTS`、`DEFAULT_MODELS` 与 `REQUEST_FORMATS`。两类服务集合由 Rust 目录的默认模型表取键，保持原有 Python set/dict 形状；HTTP 格式使用同一个真实 `asr_request_format` 筛选结果，豆包仍在识别目录、但不在 HTTP 格式表，本地识别仍由宿主单独追加。消费者直接导入原有五个名称，私有配置、profile 校验、凭据、trim、自定义值优先和请求构造继续由宿主负责。生成模块与润色提示词模块一同安装在各版本的可执行文件目录，不增加 JSON 文件初始化或新的网络访问。
 
 macOS 同步读取同一导出器生成的 `shared/voice/VoiceProviderCatalog.h`。共享表在 `msime::voice` 中以 C++17 `constexpr std::array` 持有识别服务的 id、标题、默认地址和模型，UTF-8 转为 `NSString` 时显式传入字节长度，沿用已有润色目录的静态头模式。宿主只保存历史 id 优先级，缺失服务不补回，新服务按共享目录顺序排在历史项之后，最后追加系统与本地识别；原有小写匹配、空白不 trim、未知值返回空串和云服务判断保持。目录在 `dispatch_once` 中投影为不可变数组，不增加 C ABI 初始化或 JSON 解析。首次润色仍按 macOS 的 DeepSeek 策略；冻结的 AppKit 回退窗口不增加功能。
+
+#12349 在原有识别目录中加入 `gemini`。只有显式选择该服务才填入 Google 的兼容接口和建议模型，既有识别服务、模型覆盖和润色配置不变。导出器把 `chat_audio_wav` 纳入 HTTP 格式，鸿蒙与 Linux 继续由同一目录取得请求方式，见[识别请求格式](../feature/2026-10-09-bailian-asr-request-format.md)。
 
 ## Alternatives considered
 

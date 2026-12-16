@@ -1107,6 +1107,7 @@ static NSArray<NSString *> *PinyinSpellings(NSString *text) {
     NSNumber *_sharedShiftTapShortcut;
     BOOL _sharedShiftTapRequiresEditable;
     BOOL _sharedShiftTapUppercaseEnglish;
+    BOOL _sharedShiftTapSelectCandidates;
     BOOL _sharedSymbolPanelLeftOptionHold;
     NSNumber *_sharedControlTapShortcut;
     NSNumber *_sharedCapsLockTapShortcut;
@@ -1178,6 +1179,7 @@ static NSArray<NSString *> *PinyinSpellings(NSString *text) {
     NSNumber *_sharedShowsCandidateStatus;
     NSNumber *_sharedShowsAppLogo;
     NSNumber *_sharedShowsCandidatePageNumber;
+    NSString *_sharedCandidateCorrectionDisplay;
     NSNumber *_sharedExpandCandidates;
     NSNumber *_sharedShowsCandidateExpandButton;
     NSNumber *_sharedFontSize;
@@ -1975,6 +1977,9 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
     if (_sharedShowsCandidatePageNumber) return _sharedShowsCandidatePageNumber.boolValue;
     return [_defaults objectForKey:CandidatePageNumberKey] == nil ? YES : [_defaults boolForKey:CandidatePageNumberKey];
 }
+- (NSString *)candidateCorrectionDisplay {
+    return _sharedCandidateCorrectionDisplay ?: @"full";
+}
 - (void)setShowsCandidatePageNumber:(BOOL)value {
     _sharedShowsCandidatePageNumber = nil;
     [_defaults setBool:value forKey:CandidatePageNumberKey];
@@ -2323,6 +2328,7 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
     // 新开关没有旧版偏好回退；移除字段也应恢复默认关闭。
     _sharedShiftTapRequiresEditable = NO;
     _sharedShiftTapUppercaseEnglish = NO;
+    _sharedShiftTapSelectCandidates = NO;
     _sharedSymbolPanelLeftOptionHold = NO;
     if ([keys isKindOfClass:NSDictionary.class]) {
         // 中日英循环切换：缺键读作关，和共享偏好的默认值（对齐旧版 Windows 出厂值）一致。
@@ -2332,6 +2338,8 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
         if (LocalModeBoolean(editable)) _sharedShiftTapRequiresEditable = [editable boolValue];
         id uppercase = keys[@"shift_tap_uppercase_english"];
         if (LocalModeBoolean(uppercase)) _sharedShiftTapUppercaseEnglish = [uppercase boolValue];
+        id selectCandidates = keys[@"shift_tap_select_candidates"];
+        if (LocalModeBoolean(selectCandidates)) _sharedShiftTapSelectCandidates = [selectCandidates boolValue];
         id symbolPanelHold = keys[@"symbol_panel_left_option_hold"];
         if (LocalModeBoolean(symbolPanelHold)) _sharedSymbolPanelLeftOptionHold = [symbolPanelHold boolValue];
         id shift = keys[@"switch_language_shift"];
@@ -2818,6 +2826,7 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
 }
 - (BOOL)shiftTapRequiresEditable { return _sharedShiftTapRequiresEditable; }
 - (BOOL)shiftTapUppercaseEnglish { return _sharedShiftTapUppercaseEnglish; }
+- (BOOL)shiftTapSelectCandidates { return _sharedShiftTapSelectCandidates; }
 - (BOOL)symbolPanelLeftOptionHold { return _sharedSymbolPanelLeftOptionHold; }
 - (void)setShiftTapShortcut:(BOOL)value {
     _sharedInputModeShortcut = nil;
@@ -3421,6 +3430,9 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
     if (LocalModeBoolean(candidateStatus)) _sharedShowsCandidateStatus = candidateStatus;
     id pageNumber = preferences[@"show_candidate_page_number"];
     if (LocalModeBoolean(pageNumber)) _sharedShowsCandidatePageNumber = pageNumber;
+    id correctionDisplay = preferences[@"candidate_correction_display"];
+    _sharedCandidateCorrectionDisplay = [correctionDisplay isEqual:@"marker"] ? @"marker" :
+        [correctionDisplay isEqual:@"hidden"] ? @"hidden" : nil;
     id expandCandidates = preferences[@"expand_candidates"];
     if (LocalModeBoolean(expandCandidates)) _sharedExpandCandidates = expandCandidates;
     id expandButton = preferences[@"show_candidate_expand_button"];
