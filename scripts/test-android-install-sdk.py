@@ -169,6 +169,7 @@ chmod +x "$ANDROID_SDK_ROOT/emulator/emulator" "$ANDROID_SDK_ROOT/platform-tools
                 binary("cmdline-tools/latest/bin/avdmanager", "exit 13\n")
                 binary("cmdline-tools/22.0/bin/avdmanager",
                        r'''set -eu
+read -r _ || true
 test "$4" = msime-client-test-api37
 test "$6" = "system-images;android-37.0;default;$PROBE_ABI"
 printf 'target=%s\n' "$PROBE_TARGET" > "$ANDROID_AVD_HOME/$4.ini"
