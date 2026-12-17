@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
-/// 以 `romaji_converter.cpp:11-44` 为底，补上微软和 Google 日文输入法都认、C++ 表里缺的拼法：促音 `xtu`/`ltu`，拗音 `zya`/`zyu`/`zyo`（じゃ行）和 `dya`/`dyu`/`dyo`（ぢゃ行）。缺 `xtu` 时它整段停在待定字母里，用户打不出っ。反查（[`hiragana_to_romaji`]）先取最长拼法、再按字母序，っ 仍是 `xtsu`，じゃ 仍是 `jya`。
+/// 以 `romaji_converter.cpp:11-44` 为底，补上微软和 Google 日文输入法都认、C++ 表里缺的拼法：促音 `xtu`/`ltu`，拗音 `zya`/`zyu`/`zyo`（じゃ行）和 `dya`/`dyu`/`dyo`（ぢゃ行）。缺 `xtu` 时它整段停在待定字母里，用户打不出っ。外来音另补 Google 日文输入法（Mozc 的 `romanji-hiragana.tsv`）和 macOS 日文输入法的罗马字表都有的 `tha`/`thu`/`the`/`tho`（てゃ行）、`dha`/`dhu`/`dhe`/`dho`（でゃ行）、`fya`/`fyu`/`fyo`（ふゃ行）和 `ye`（いぇ），不然プロデューサー（`purodhu-sa-`）、フュージョン（`fyu-jon`）也会停在待定字母里；它们拼出的假名表里原本没有，不给已有假名添别名。反查（[`hiragana_to_romaji`]）先取最长拼法、再按字母序，っ 仍是 `xtsu`，じゃ 仍是 `jya`。
 const ROMAJI_TABLE: &[(&str, &str)] = &[
     ("a", "あ"),
     ("i", "い"),
@@ -140,6 +140,9 @@ const ROMAJI_TABLE: &[(&str, &str)] = &[
     ("fi", "ふぃ"),
     ("fe", "ふぇ"),
     ("fo", "ふぉ"),
+    ("fya", "ふゃ"),
+    ("fyu", "ふゅ"),
+    ("fyo", "ふょ"),
     ("va", "ゔぁ"),
     ("vi", "ゔぃ"),
     ("vu", "ゔ"),
@@ -147,6 +150,7 @@ const ROMAJI_TABLE: &[(&str, &str)] = &[
     ("vo", "ゔぉ"),
     ("wi", "うぃ"),
     ("we", "うぇ"),
+    ("ye", "いぇ"),
     ("she", "しぇ"),
     ("je", "じぇ"),
     ("che", "ちぇ"),
@@ -154,8 +158,16 @@ const ROMAJI_TABLE: &[(&str, &str)] = &[
     ("tsi", "つぃ"),
     ("tse", "つぇ"),
     ("tso", "つぉ"),
+    ("tha", "てゃ"),
     ("thi", "てぃ"),
+    ("thu", "てゅ"),
+    ("the", "てぇ"),
+    ("tho", "てょ"),
+    ("dha", "でゃ"),
     ("dhi", "でぃ"),
+    ("dhu", "でゅ"),
+    ("dhe", "でぇ"),
+    ("dho", "でょ"),
     ("twu", "とぅ"),
     ("dwu", "どぅ"),
     ("kwa", "くぁ"),
@@ -890,6 +902,35 @@ mod tests {
         assert_eq!(hiragana_to_romaji("っ"), "xtsu");
         assert_eq!(hiragana_to_romaji("じゃ"), "jya");
         assert_eq!(hiragana_to_romaji("じょうず"), "jyouzu");
+    }
+
+    /// てゃ行、でゃ行、ふゃ行和いぇ：Google 日文输入法（Mozc）和 macOS 日文输入法的罗马字表都有这些拼法。
+    #[test]
+    fn loanword_spellings() {
+        require_conversion("purodhu-sa-", "ぷろでゅーさー", "", true);
+        require_conversion("fyu-jon", "ふゅーじょん", "", true);
+        require_conversion("yesu", "いぇす", "", true);
+        for (romaji, kana) in [
+            ("tha", "てゃ"),
+            ("thu", "てゅ"),
+            ("the", "てぇ"),
+            ("tho", "てょ"),
+            ("dha", "でゃ"),
+            ("dhu", "でゅ"),
+            ("dhe", "でぇ"),
+            ("dho", "でょ"),
+            ("fya", "ふゃ"),
+            ("fyu", "ふゅ"),
+            ("fyo", "ふょ"),
+            ("ye", "いぇ"),
+        ] {
+            require_conversion(romaji, kana, "", true);
+            assert_eq!(hiragana_to_romaji(kana), romaji);
+        }
+        // ん、っ在いぇ前面，反查后转回去还是原来的读音。
+        for kana in ["こんいぇ", "いっいぇ"] {
+            assert_eq!(convert_romaji(&hiragana_to_romaji(kana)).hiragana, kana);
+        }
     }
 
     #[test]
