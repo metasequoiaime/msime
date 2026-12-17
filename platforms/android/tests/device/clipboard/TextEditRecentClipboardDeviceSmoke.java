@@ -376,7 +376,27 @@ public final class TextEditRecentClipboardDeviceSmoke extends DeviceSmoke {
     private void openOrderSettings() throws Exception {
         shellDiscard("am start -W -f 0x10008000 -n app.msime.android/.home.HomeActivity --es msime_open_page KEYBOARD_OPTIONS");
         dropStaleNodes();
-        AccessibilityNodeInfo entry = awaitAny(node -> equalsText("文本编辑按键顺序", node.getText()));
+        AccessibilityNodeInfo entry = null;
+        long deadline = SystemClock.uptimeMillis() + 15000;
+        do {
+            dropStaleNodes();
+            for (AccessibilityWindowInfo window : automation.getWindows()) {
+                entry = findAny(window.getRoot(), node -> equalsText("文本编辑按键顺序", node.getText()));
+                if (entry != null) break;
+            }
+            if (entry != null) break;
+            AccessibilityNodeInfo scrollable = null;
+            for (AccessibilityWindowInfo window : automation.getWindows()) {
+                scrollable = find(window.getRoot(), node ->
+                    equalsText("app.msime.android", node.getPackageName()) && node.isScrollable());
+                if (scrollable != null) break;
+            }
+            if (scrollable != null)
+                scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
+            SystemClock.sleep(150);
+        } while (SystemClock.uptimeMillis() < deadline);
+        if (entry == null)
+            throw new AssertionError("Text edit order entry was not observed; IME showed " + imeTexts());
         if (!entry.isVisibleToUser()) {
             if (!entry.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId()))
                 throw new AssertionError("Text edit order could not be scrolled into view");
