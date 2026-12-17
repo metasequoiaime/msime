@@ -1,6 +1,60 @@
 use super::QuanpinDictionary;
 use crate::quanpin::fixture::Fixture;
-use crate::types::{fuzzy_rule, FuzzyPinyinOptions};
+use crate::types::{autocorrect_type, fuzzy_rule, FuzzyPinyinOptions};
+use crate::{Session, SessionOptions};
+
+#[test]
+fn transposed_syllable_and_fuzzy_initial_can_match_one_word() {
+    let fixture = Fixture::new();
+    fixture
+        .insert("liu'cheng", "流程", 9000)
+        .insert("niu'cheng", "牛城", 500)
+        .insert("hu'nan", "湖南", 8000)
+        .insert("fu'nan", "呋喃", 500);
+    let mut dictionary = QuanpinDictionary::new(&fixture.paths);
+    for (raw, rule, exact, word, key) in [
+        ("niuchneg", fuzzy_rule::N_L, "牛城", "流程", "liu'cheng"),
+        ("funna", fuzzy_rule::F_H, "呋喃", "湖南", "hu'nan"),
+    ] {
+        let typo = autocorrect_type::TRANSPOSITION;
+        for (types, rules) in [
+            (typo, rule),
+            (typo, rule),
+            (typo, 0),
+            (0, rule),
+            (typo, rule),
+        ] {
+            let rows = dictionary.query(raw, "", types, FuzzyPinyinOptions { rules });
+            let hits: Vec<_> = rows.iter().filter(|row| row.word == word).collect();
+            if types == 0 || rules == 0 {
+                assert!(hits.is_empty(), "{raw}: {hits:?}");
+                continue;
+            }
+            assert_eq!(rows[0].word, exact);
+            assert_eq!(hits.len(), 1, "{raw}");
+            assert!(hits[0].fuzzy);
+            assert_eq!(hits[0].canonical_pinyin, key);
+            assert_eq!(hits[0].corrected_from, raw);
+        }
+        let mut options = SessionOptions::new(fixture.paths.clone());
+        options.learning = false;
+        options.autocorrect_types = typo;
+        options.fuzzy_pinyin.rules = rule;
+        let mut session = Session::new(options).unwrap();
+        for byte in raw.bytes() {
+            session.character(byte, false);
+        }
+        let view = session.snapshot();
+        let seat = view
+            .candidates
+            .iter()
+            .position(|row| row.word == word)
+            .unwrap();
+        assert!(view.candidate_answers_key[seat]);
+        assert_eq!(session.select(seat).commit.as_deref(), Some(word));
+        assert!(session.snapshot().editing_text.is_empty());
+    }
+}
 
 #[test]
 fn fuzzy_phrase_in_a_longer_sentence_survives_cold_queries_and_rule_changes() {
