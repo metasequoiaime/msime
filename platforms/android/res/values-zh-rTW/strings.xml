@@ -48,7 +48,7 @@
     <string name="desktop_copied">連結已複製</string>
     <string name="help_title">使用說明</string>
     <string name="feedback_title">反饋問題與建議</string>
-    <string name="feedback_kind">型別</string>
+    <string name="feedback_kind">類型</string>
     <string name="feedback_detail">描述</string>
     <string name="feedback_detail_hint">發生了什麼？</string>
     <string name="feedback_detail_footer">發生了什麼？如果和打字有關，寫出你輸入的編碼和期望的結果最有用。</string>
