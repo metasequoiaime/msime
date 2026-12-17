@@ -7,7 +7,7 @@
 //! - 百分数：百分之十二 → 12%，百分之三点五 → 3.5%。
 //! - 年份：两到四个数字字后接「年」（二零二四年、九八年），两个数字字后接「后」或「年代」（八零后）。
 //! - 完整日期：某月某日（号）。
-//! - 时刻：小时后接「点」，再接「X分」、「半」或「整」；只有小时时，前面要有早上、下午这类时段词。
+//! - 时刻：小时后接「点」，再接「X分」、「半」或「整」；只有小时时，前面要有星期或时段词。
 //! - 小数：后面跟着单位（元、公斤、万、亿……），或整数部分是零（零点五）。
 //! - 带位的整数：含十、百、千、万、亿并且读得通的数（三百二十、一千四百万、两万五）。只有一个「十」时，要后接量词或前有「第」。
 //! - 三个及以上的数字字连写（电话、编号）：一三八零零 → 13800。
@@ -336,12 +336,33 @@ fn date(text: &Text, start: usize, run_end: usize) -> Option<Match> {
 
 /// 时刻：小时 + 点 + 分钟/半/整，或者时段词后的「X点」。
 fn clock(text: &Text, start: usize, run_end: usize) -> Option<Match> {
-    let hour = cardinal_value(text.slice(start, run_end))?;
-    if text.at(run_end) != Some('点') || hour > 24 {
+    if text.at(run_end) != Some('点') {
         return None;
     }
-    let after_point = run_end + 1;
-    let after_time_of_day = text.ends_with_any(start, TIMES_OF_DAY);
+    // 「周二十点」的「二」属于星期。只在时刻匹配成功时拆开，不能改写「每周二十点五公里」。
+    let weekday = run_end > start + 1
+        && matches!(text.chars[start], '一' | '二' | '三' | '四' | '五' | '六')
+        && text.ends_with_any(start, &["周", "星期", "礼拜"]);
+    let hour_start = start + usize::from(weekday);
+    let hour = cardinal_value(text.slice(hour_start, run_end)).filter(|&hour| hour <= 24)?;
+    let mut found = clock_suffix(
+        text,
+        run_end + 1,
+        hour,
+        weekday || text.ends_with_any(start, TIMES_OF_DAY),
+    )?;
+    if weekday {
+        found.written.insert(0, text.chars[start]);
+    }
+    Some(found)
+}
+
+fn clock_suffix(
+    text: &Text,
+    after_point: usize,
+    hour: u64,
+    after_time_of_day: bool,
+) -> Option<Match> {
     let minute_run = text.numeral_end(after_point);
     if minute_run > after_point {
         // 分钟：数 + 分（不是「分钟」）。点后跟着数却没有「分」时，可能是小数也可能是时刻，交给小数规则或保留。
@@ -629,6 +650,23 @@ mod tests {
         stays("两三年前");
         stays("三四年前的事");
         stays("七八年没见");
+    }
+
+    #[test]
+    fn weekdays_do_not_become_part_of_the_hour() {
+        becomes("周一十点去", "周一10点去");
+        becomes("下周二十点半开会", "下周二10点半开会");
+        becomes("周三十点开会", "周三10点开会");
+        becomes("周四十一点半开会", "周四11点半开会");
+        becomes("周五十二点半吃饭", "周五12点半吃饭");
+        becomes("礼拜六十点整出发", "礼拜六10点整出发");
+        becomes("星期三九点零五分到", "星期三9点05分到");
+        becomes("下周二上午十点半", "下周二上午10点半");
+        becomes("星期五一点半", "星期五1点半");
+        becomes("下周十点半", "下周10点半");
+        becomes("一周二十公里", "一周20公里");
+        becomes("每周二十点五公里", "每周20.5公里");
+        stays("星期二和礼拜六");
     }
 
     #[test]
