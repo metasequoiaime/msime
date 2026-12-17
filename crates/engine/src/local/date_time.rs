@@ -558,14 +558,24 @@ fn week_count_candidates(now: &LocalDateTime) -> Vec<String> {
     vec![format!("已过{elapsed}周/剩{remaining}周")]
 }
 
+/// 生肖跟农历年走，春节前仍是上一年的生肖（2026 年 1 月还是蛇年），与农历行的干支一致；农历换算不了的日期按公历年。
 fn zodiac_candidates(now: &LocalDateTime) -> Vec<String> {
     const ZODIAC: [&str; 12] = [
         "鼠", "牛", "虎", "兔", "龙", "蛇", "马", "羊", "猴", "鸡", "狗", "猪",
     ];
-    vec![format!(
-        "{}年",
-        ZODIAC[(now.year - 4).rem_euclid(12) as usize]
-    )]
+    let year = lunar_year(now).unwrap_or(now.year);
+    vec![format!("{}年", ZODIAC[(year - 4).rem_euclid(12) as usize])]
+}
+
+/// 这一天所在的农历年；超出 lunar-lite 覆盖范围或日期不存在时为 `None`。
+fn lunar_year(now: &LocalDateTime) -> Option<i32> {
+    let lunar = solar_to_lunar(SolarDate {
+        year: now.year,
+        month: u8::try_from(now.month).ok()?,
+        day: u8::try_from(now.day).ok()?,
+    })
+    .ok()?;
+    Some(lunar.year)
 }
 
 /// 农历日期，再加带星期的两种写法；日历换算不了的日期（超出 lunar-lite 覆盖范围或零时钟）没有任何行，和 `rq` 列表丢掉农历行的做法一致。
@@ -1426,6 +1436,31 @@ mod relative_date_tests {
         assert_eq!(
             query_date_time("zhou", &at(2027, 1, 1))[0].word,
             "已过52周/剩1周"
+        );
+    }
+
+    #[test]
+    fn zodiac_changes_at_the_lunar_new_year() {
+        // 2026 年春节是 2 月 17 日：前一天还是乙巳蛇年，当天起是丙午马年。
+        for (date, expected) in [
+            (at(2026, 1, 1), "蛇年"),
+            (at(2026, 2, 16), "蛇年"),
+            (at(2026, 2, 17), "马年"),
+            (at(2026, 12, 31), "马年"),
+            (at(2027, 1, 1), "马年"),
+        ] {
+            for keyword in ["shengxiao", "shu"] {
+                assert_eq!(
+                    query_date_time(keyword, &date)[0].word,
+                    expected,
+                    "{keyword}"
+                );
+            }
+        }
+        // 农历换算不了的日期退回公历年，仍然给出一行。
+        assert_eq!(
+            query_date_time("shengxiao", &at(1800, 6, 1))[0].word,
+            "猴年"
         );
     }
 }
