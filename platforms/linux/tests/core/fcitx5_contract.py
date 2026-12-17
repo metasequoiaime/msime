@@ -940,7 +940,7 @@ assert fcitx_row.index('candidate.at("translation")') < fcitx_row.index(
 ) < fcitx_row.rindex("return display;")
 ibus_row = body(
     ibus_source,
-    "  for (size_t index = 0; index < candidates.size(); ++index) {\n    const auto &candidate = candidates.at(index);\n    auto value = candidate.at(\"text\").get<std::string>();",
+    "  for (size_t index = 0; index < candidates.size(); ++index) {\n    // 只是这一行画出来的样子：纠错标注档位去掉的星号和原始拼写不影响 rendered_candidates，点选仍按候选身份。\n    const auto candidate = msime::linux_host::candidate_for_correction_display(\n        candidates.at(index), view, state(engine).candidate_correction_display);\n    auto value = candidate.at(\"text\").get<std::string>();",
     "    ibus_lookup_table_append_candidate(table, text);",
 )
 ibus_script = ibus_row[

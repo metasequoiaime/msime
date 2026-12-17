@@ -45,6 +45,7 @@
 #include "../src/candidates/CandidatePanelStatus.h"
 #include "../src/candidates/CandidateScriptAnnotation.h"
 #include "../src/candidates/CandidateRowText.h"
+#include "../src/candidates/CandidateCorrectionDisplay.h"
 #include "../src/candidates/CandidateSources.h"
 #include "../src/core/ShiftCandidateTap.h"
 #include "../src/candidates/CandidatePalette.h"
@@ -5033,7 +5034,11 @@ public:
     const bool classicVertical = layout_ == fcitx::CandidateLayoutHint::Vertical;
     words_.reserve(candidates.size());
     labels_.reserve(candidates.size());
-    for (const auto &candidate : candidates) {
+    const auto correctionDisplay = msime::linux_host::candidate_correction_display(state.preferences_);
+    for (const auto &viewCandidate : candidates) {
+      // 纠错标注档位只改这一行画出来的星号和原始拼写；身份、上屏文字和来源不变，点选照旧。
+      const auto candidate =
+          msime::linux_host::candidate_for_correction_display(viewCandidate, state.view_, correctionDisplay);
       if (candidate.value("highlighted", false)) cursor_ = words_.size();
       words_.push_back(std::make_unique<FcitxCandidate>(
           factory, candidate, state.traditionalApplies(), annotations,
