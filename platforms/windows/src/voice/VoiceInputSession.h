@@ -108,7 +108,7 @@ public:
   void cancel();
   // 控制线程调用。识别或润色进行中点浮层的 ✓：只收起浮层，结果照常在后台上屏，对应 macOS 的 dismissProcessing。之后的状态更新不再弹出浮层，失败提示照常显示。
   void dismiss_processing();
-  void retry_doubao();
+  void confirm_retry();
   void lock();
   // Control-thread only; the Server loop calls it on every pass. Ends a recording whose capture stopped delivering (with a message) or whose batch buffer is full (submitting what it holds). The capture callback cannot do either itself.
   void maintain();
@@ -128,7 +128,7 @@ private:
               std::shared_ptr<std::atomic_bool> cancelled,
               std::shared_ptr<VoiceReviewResult> review, HWND start_window);
   void clear_overlay();
-  bool offer_doubao_retry(uint64_t session, const std::string &error);
+  bool offer_retry(uint64_t session, const std::wstring &headline, const std::wstring &detail);
   std::optional<std::string> replay_doubao(const std::vector<float> &samples, const VoiceInputConfig &config,
                                            const FocusLease &lease, uint64_t session,
                                            std::shared_ptr<DoubaoAsrClient> &client);

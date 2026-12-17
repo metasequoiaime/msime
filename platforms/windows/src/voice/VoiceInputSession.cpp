@@ -202,32 +202,21 @@ bool target_in_foreground(const CommitTarget &target) {
       foreground_matches && (!target.lease_current || target.lease_current()));
 }
 
-// 逐个 UTF-16 单元模拟输入，每 16 个单元前确认一次目标仍在前台，前台换了就停下，和 macOS 按块投递时反复检查 current() 一样。返回实际送出的 UTF-16 单元数，停下时不会落在代理对中间；送出了一部分时调用方不能再走别的路线重复上屏，打字统计也只记送出的那一段。
-std::size_t send_text_via_send_input(std::wstring_view text, const CommitTarget &target) {
-  constexpr std::size_t kCheckUnits = 16;
-  std::size_t since_check = kCheckUnits;
-  std::size_t sent = 0;
-  for (const wchar_t ch : text) {
-    // 不在代理对中间停下，低位代理总跟着它的高位代理发出。
-    const bool low_surrogate = ch >= 0xDC00 && ch <= 0xDFFF;
-    if (since_check >= kCheckUnits && !low_surrogate) {
-      if (!target_in_foreground(target))
-        return sent;
-      since_check = 0;
-    }
-    INPUT input[2]{};
-    input[0].type = INPUT_KEYBOARD;
-    input[0].ki.wScan = static_cast<WORD>(ch);
-    input[0].ki.dwFlags = KEYEVENTF_UNICODE;
-    // 这段文字由 Server 记作 voice，带上面板注入标记，tip 就不会再把它当直通字符记一次。
-    input[0].ki.dwExtraInfo = static_cast<ULONG_PTR>(PanelTextSendInputExtraInfo);
-    input[1] = input[0];
-    input[1].ki.dwFlags |= KEYEVENTF_KEYUP;
-    (void)SendInput(2, input, sizeof(INPUT));
-    ++sent;
-    ++since_check;
-  }
-  return sent;
+VoiceDeliveryResult send_text_via_send_input(std::wstring_view text, const CommitTarget &target) {
+  INPUT input[2]{};
+  input[0].type = INPUT_KEYBOARD;
+  input[0].ki.dwFlags = KEYEVENTF_UNICODE;
+  // 这段文字由 Server 记作 voice，带上面板注入标记，tip 就不会再把它当直通字符记一次。
+  input[0].ki.dwExtraInfo = static_cast<ULONG_PTR>(PanelTextSendInputExtraInfo);
+  input[1] = input[0];
+  input[1].ki.dwFlags |= KEYEVENTF_KEYUP;
+  return send_voice_units(
+      text, [&] { return target_in_foreground(target); },
+      [&](wchar_t ch) {
+        input[0].ki.wScan = input[1].ki.wScan = static_cast<WORD>(ch);
+        return SendInput(2, input, sizeof(INPUT));
+      },
+      [&](wchar_t) { (void)SendInput(1, input + 1, sizeof(INPUT)); });
 }
 
 // 把一个 DWORD 值以注册格式放进已打开的剪贴板。
@@ -253,8 +242,8 @@ bool set_clipboard_marker(const VoiceClipboardMarker &marker) {
   return true;
 }
 
-bool copy_text_to_clipboard(std::wstring_view text) {
-  if (!OpenClipboard(nullptr))
+bool copy_text_to_clipboard(std::wstring_view text, HWND owner, DWORD &sequence) {
+  if (!owner || !OpenClipboard(owner))
     return false;
   const auto bytes = (text.size() + 1) * sizeof(wchar_t);
   HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, bytes);
@@ -271,7 +260,11 @@ bool copy_text_to_clipboard(std::wstring_view text) {
   std::memcpy(destination, text.data(), text.size() * sizeof(wchar_t));
   static_cast<wchar_t *>(destination)[text.size()] = L'\0';
   GlobalUnlock(memory);
-  EmptyClipboard();
+  if (!EmptyClipboard()) {
+    GlobalFree(memory);
+    CloseClipboard();
+    return false;
+  }
   // 识别文本不能留在任何剪贴板历史里，包括水杉自己的。标记放不上就整段不走剪贴板，调用方改用 SendInput。
   for (const auto &marker : voice_clipboard_markers)
     if (!set_clipboard_marker(marker)) {
@@ -286,19 +279,22 @@ bool copy_text_to_clipboard(std::wstring_view text) {
     CloseClipboard();
     return false;
   }
-  CloseClipboard();
-  return true;
+  sequence = GetClipboardSequenceNumber();
+  return CloseClipboard() != FALSE;
 }
 
-// 返回送出的 UTF-16 单元数，粘贴出去就是整段。写剪贴板前后各确认一次目标仍在前台；写入后前台换了就不粘贴，文字只留在已标记为不进历史的剪贴板里。
-std::size_t send_text_via_ctrl_v(std::wstring_view text, const CommitTarget &target) {
+VoiceDeliveryResult send_text_via_ctrl_v(std::wstring_view text, const CommitTarget &target, HWND owner) {
   if (!target_in_foreground(target))
-    return 0;
-  if (!copy_text_to_clipboard(text))
+    return {};
+  DWORD sequence = 0;
+  if (!copy_text_to_clipboard(text, owner, sequence))
     return send_text_via_send_input(text, target);
   Sleep(30);
   if (!target_in_foreground(target))
-    return 0;
+    return {};
+  // 写入时持有剪贴板，粘贴前再核对所有者和序列号，不能粘贴等待期间别人复制的内容。
+  if (!voice_clipboard_current(sequence, GetClipboardSequenceNumber(), GetClipboardOwner() == owner))
+    return {VoiceDelivery::Failed, 0};
   INPUT input[4]{};
   input[0].type = INPUT_KEYBOARD;
   input[0].ki.wVk = VK_CONTROL;
@@ -308,8 +304,10 @@ std::size_t send_text_via_ctrl_v(std::wstring_view text, const CommitTarget &tar
   input[2].ki.dwFlags = KEYEVENTF_KEYUP;
   input[3] = input[0];
   input[3].ki.dwFlags = KEYEVENTF_KEYUP;
-  (void)SendInput(4, input, sizeof(INPUT));
-  return text.size();
+  const auto status = send_voice_chord([&](UINT first, UINT count) {
+    return SendInput(count, input + first, sizeof(INPUT));
+  });
+  return {status, status == VoiceDelivery::Complete ? text.size() : 0};
 }
 
 // The epoch gate prevents generation changes during each visible effect. A new session or a later failure takes the overlay over, so the wait ends early and leaves the overlay to it. This sleeps, so it runs on a worker: the overlay's window belongs to the control thread, and a sleeping control thread would paint nothing and then hide it at once.
@@ -1049,7 +1047,8 @@ void VoiceInputSession::finish(std::vector<float> samples, std::size_t captured_
       if (!error.empty() && !review && focus_validator_ && !samples.empty() &&
           samples.size() == captured_frames) {
         cancel_inline();
-        if (!focus_validator_(lease) || !offer_doubao_retry(session, error)) {
+        if (!focus_validator_(lease) ||
+            !offer_retry(session, L"识别失败，点对勾重发录音（可能再次计费）", wide(error))) {
           clear_current_overlay();
           release_doubao();
           return;
@@ -1167,21 +1166,24 @@ void VoiceInputSession::finish(std::vector<float> samples, std::size_t captured_
   // 繁体输出打开、当前方案做简繁转换时，原生语音三条路线上屏的都是转换后的繁体，与 macOS applyVoiceResult（模拟按键和粘贴）及 TSF 路线经 displayTransition 转换一致；打字统计也记转换后的文字。开关在投递这一刻读，录音中途切换按最新状态。面板的审阅录音把原文交给面板，由面板决定怎样上屏。
   if (!review && config_provider_().traditional_output)
     final_text = simplified_to_traditional(final_text, true, config_provider_().traditional_variant);
-  // 实际送出的 UTF-16 单元数；SendInput 中途因前台换了而停下时只是前面一段。
-  std::size_t delivered = 0;
+  VoiceDeliveryResult delivered;
   std::wstring converted;
+  const auto finish_delivery = [&] {
+    if (delivered.status == VoiceDelivery::Complete || delivered.status == VoiceDelivery::Stale)
+      clear_overlay();
+  };
   session_.with_current(session, [&] {
     deliver_voice_result(review, final_text, [&] {
       overlay_.set_compact_status(WaveOverlay::CompactStatus::None);
-      overlay_.set_transcript(wide(final_text));
       converted = wide(final_text);
+      overlay_.set_transcript(converted);
       const auto generation = static_cast<wchar_t>((session % 0xfffeu) + 1u);
       switch (voice_commit_route(config.commit_mode)) {
       case VoiceCommitRoute::SendInput:
         delivered = send_text_via_send_input(converted, target);
         break;
       case VoiceCommitRoute::CtrlV:
-        delivered = send_text_via_ctrl_v(converted, target);
+        delivered = send_text_via_ctrl_v(converted, target, overlay_.handle());
         break;
       case VoiceCommitRoute::Tsf: {
         const auto encoded = voice_composition_bytes(
@@ -1192,7 +1194,7 @@ void VoiceInputSession::finish(std::vector<float> samples, std::size_t captured_
                               converted, generation)
                     : VoiceCompositionResult::Rejected;
         if (result == VoiceCompositionResult::Sent) {
-          delivered = converted.size();
+          delivered = {VoiceDelivery::Complete, converted.size()};
           break;
         }
         if (stream_inline)
@@ -1214,14 +1216,27 @@ void VoiceInputSession::finish(std::vector<float> samples, std::size_t captured_
         break;
       }
       }
-      clear_overlay();
+      finish_delivery();
     });
   });
-  // 三条路线送出的语音文字都记作 voice，与 macOS 投递路线一致。只记实际送出的那一段：SendInput 中途因前台换了而停下时，后面没进编辑器的文字不算。SendInput 注入的按键带着面板注入标记，tip 的直通统计会跳过它们，不会重复计成 unknown；Ctrl+V 本身带 Ctrl，也不进直通统计。
-  if (delivered > 0 && !review && commit_recorder_)
-    commit_recorder_(delivered >= converted.size()
+  // 只重试一次已经识别出的文字。等待确认时不能占住代次锁，确认后重新核对代次和焦点。
+  if (delivered.status == VoiceDelivery::Failed && focus_validator_ && target_in_foreground(target)) {
+    const bool retry = offer_retry(session, L"未上屏，点对勾重试输入", converted);
+    session_.with_current(session, [&] {
+      delivered = retry ? send_text_via_send_input(converted, target) : VoiceDeliveryResult{};
+      finish_delivery();
+    });
+  }
+  if (delivered.status == VoiceDelivery::Partial || delivered.status == VoiceDelivery::Failed) {
+    const char *message = delivered.status == VoiceDelivery::Partial
+                              ? "可能只输入了部分文字，请核对原文"
+                              : "语音文字未能上屏";
+    report_failure({message, final_text}, session);
+  }
+  if (delivered.units > 0 && !review && commit_recorder_)
+    commit_recorder_(delivered.units == converted.size()
                          ? final_text
-                         : utf8(std::wstring_view(converted).substr(0, delivered)),
+                         : utf8(std::wstring_view(converted).substr(0, delivered.units)),
                      voice_statistics_milliseconds(captured_frames, kSampleRate));
   release_doubao();
   {
@@ -1281,12 +1296,13 @@ void VoiceInputSession::release_idle_local_model() {
   });
 }
 
-bool VoiceInputSession::offer_doubao_retry(uint64_t session, const std::string &error) {
+bool VoiceInputSession::offer_retry(uint64_t session, const std::wstring &headline,
+                                   const std::wstring &detail) {
   if (!session_.with_current(session, [&] {
         overlay_.set_compact_status(WaveOverlay::CompactStatus::None);
         overlay_.set_show_transcript(true);
         dismissed_session_.store(0);
-        overlay_.set_failure(L"识别失败，点对勾重发录音（可能再次计费）", wide(error), session);
+        overlay_.set_failure(headline, detail, session);
         retry_prompt_.offer(session, DoubaoRetryPrompt::Clock::now() +
                                         std::chrono::milliseconds(kFailureDisplayMs));
         overlay_.show();
@@ -1295,7 +1311,7 @@ bool VoiceInputSession::offer_doubao_retry(uint64_t session, const std::string &
   return retry_prompt_.wait(session);
 }
 
-void VoiceInputSession::retry_doubao() {
+void VoiceInputSession::confirm_retry() {
   if (lease_ && focus_validator_ && focus_validator_(*lease_))
     retry_prompt_.accept(session_.load());
 }

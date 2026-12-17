@@ -16,10 +16,68 @@ void require(bool value, int line) {
 
 constexpr std::uint32_t kTarget = 4242;
 constexpr std::uint32_t kServer = 7;
+
+void check_injection() {
+  for (unsigned accepted = 0; accepted <= 4; ++accepted) {
+    unsigned calls = 0;
+    auto send = [&](unsigned first, unsigned count) {
+      if (++calls == 1) {
+        REQUIRE(first == 0 && count == 4);
+        return accepted;
+      }
+      // 已按 V 但没松开时要释放 V 和 Ctrl，其他部分发送只释放 Ctrl。
+      REQUIRE(first == (accepted == 2 ? 2u : 3u));
+      REQUIRE(first + count == 4);
+      return 0u;
+    };
+    const auto result = send_voice_chord(send);
+    REQUIRE(calls == (accepted > 0 && accepted < 4 ? 2u : 1u));
+    REQUIRE(result == (accepted == 4 ? VoiceDelivery::Complete
+                                    : accepted == 0 ? VoiceDelivery::Failed : VoiceDelivery::Partial));
+  }
+  for (unsigned stop = 0; stop <= 3; ++stop) {
+    unsigned sent = 0;
+    const auto result = send_voice_units(L"测试文", [] { return true; }, [&](wchar_t) {
+      return sent++ == stop ? 0u : 2u;
+    }, [](wchar_t) { REQUIRE(false); });
+    REQUIRE(sent == (stop == 3 ? 3u : stop + 1));
+    REQUIRE(result.units == stop);
+    REQUIRE(result.status == (stop == 3 ? VoiceDelivery::Complete
+                                       : stop == 0 ? VoiceDelivery::Failed : VoiceDelivery::Partial));
+  }
+  unsigned releases = 0;
+  const auto short_write = send_voice_units(
+      L"测试", [] { return true; }, [](wchar_t) { return 1u; },
+      [&](wchar_t ch) {
+        REQUIRE(ch == L'测');
+        ++releases;
+      });
+  REQUIRE(short_write.status == VoiceDelivery::Partial && short_write.units == 0);
+  REQUIRE(releases == 1);
+  unsigned checks = 0;
+  std::wstring text(15, L'a');
+  text.append(L"\xD83D\xDE00!");
+  std::wstring posted;
+  const auto stale = send_voice_units(text, [&] { return ++checks == 1; }, [&](wchar_t ch) {
+    posted += ch;
+    return 2u;
+  }, [](wchar_t) { REQUIRE(false); });
+  REQUIRE(stale.status == VoiceDelivery::Stale && stale.units == 17);
+  REQUIRE(posted == text.substr(0, 17));
+  const auto broken_pair = send_voice_units(
+      text, [] { return true; }, [](wchar_t ch) { return ch == 0xDE00 ? 0u : 2u; },
+      [](wchar_t) { REQUIRE(false); });
+  REQUIRE(broken_pair.status == VoiceDelivery::Partial && broken_pair.units == 15);
+  REQUIRE(voice_clipboard_current(9, 9, true));
+  REQUIRE(!voice_clipboard_current(0, 0, true));
+  REQUIRE(!voice_clipboard_current(9, 10, true));
+  REQUIRE(!voice_clipboard_current(9, 9, false));
+}
 } // namespace
 
 int main() {
   try {
+    check_injection();
     // commit_mode 的取值，未知值和空值都按 tsf。
     REQUIRE(voice_commit_route("tsf") == VoiceCommitRoute::Tsf);
     REQUIRE(voice_commit_route("sendinput") == VoiceCommitRoute::SendInput);
