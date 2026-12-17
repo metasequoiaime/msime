@@ -20,13 +20,13 @@ Status: implemented
 - **输出条数上限**：完整前缀整句将 `options.emit` 限制在首页常留名额内（长句前缀 `>= 3` 音节且开启 `sentence_alternatives` 时最多 3 条，其余最多 1 条），避免挂着整句池（`sentence_pool = 32`）且表内存在 `answers_key == true` 的整段词条或延后纠错行时把大量前缀读法铺满候选表；两音节前缀已有精确词典命中时也不会插入多余同音整句。
 - **束搜索模型与解码缓存复用**：挂着 `sentence_scorer` 时，若主读法满足 `retains_complete_prefix_sentence`，`beam_model_segments` 对齐到最长完整前缀，使未完成尾音节沿用上一步束搜索模型选出的整句。同时 `lookup_sentence_decode_cache` 在栈上拼接常规长度缓存键、`segments.len() < 3` 合并 `typo_eligible` 标记，且 `include_typos == false` 时允许复用上一步 `typo_eligible = true` 的缓存路径（丢弃 `typo` 字段），逐键输入未完成尾音节时直接命中解码缓存，零额外解码且不增加热路径堆分配。
 
-不修改 `ordering.rs` 的首页整句保留数，不修改 `lattice_accepts_incomplete_segments` 的 `incomplete >= 2` 门槛，不修改任何用户偏好默认值。
+不修改 `ordering.rs` 的首页整句保留数和用户偏好默认值。词典和解码器共用 `lattice_accepts_pinyin_segments`，单个未完成尾音仍不参与整串解码。
 
 ## Related decisions
 
 对活跃笔记检索的相关结果分类如下：
 
-- [全拼不完整音节参与长句词网格](2026-11-10-quanpin-incomplete-lattice-sentence.md)：部分重叠。保留该笔记对 `incomplete >= 2` 整串词网格的准入规则，不放宽到 `incomplete == 1`；本篇补齐单尾音节未完成时的最长完整前缀整句保留。
+- [全拼不完整音节参与长句词网格](2026-11-10-quanpin-incomplete-lattice-sentence.md)：句中单声母有完整的后续音节，能参与整串解码；本篇只处理没有后续音节的未完成尾音。
 - [双拼未完成尾音节保持较长候选优先](2026-10-22-shuangpin-incomplete-tail-candidate-order.md)：模式对齐。双拼在该笔记中为未完成尾音节保留最长完整前缀整句与按键范围；本篇在全拼落地同类语义。
 - [全拼输入末音节未完成时优先保留完整前缀](2026-12-14-quanpin-complete-prefix-before-unfinished-tail.md)：互补。该笔记在切分层避免未完成尾音节拆坏完整前缀；本篇在词典系列查询层保住该完整前缀的整句候选。
 - [合法全拼打到一半时纠错读法不抢首选、不上首页](2026-11-30-quanpin-defer-corrections-of-legal-input.md)：互补。该笔记将延后纠错读法挪至第二页；本篇让首页继续展示最长完整前缀整句，两者配合无冲突。

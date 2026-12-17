@@ -22,8 +22,8 @@ use crate::lattice::decode::{
     PinnedSpan, SentenceNgramTables, SENTENCE_PATHS,
 };
 use crate::lattice::merge::{
-    decode_lattice, decode_lattice_borrowed, merge_decoded, merge_decoded_borrowed,
-    whole_sentence_insert_position, DecodedSentences,
+    decode_lattice, decode_lattice_borrowed, lattice_accepts_pinyin_segments, merge_decoded,
+    merge_decoded_borrowed, whole_sentence_insert_position, DecodedSentences,
 };
 use crate::lattice::neural::{
     shared_sentence_model, NeuralReranker, CONTEXT_CHARACTERS, MAX_RERANK_PATHS,
@@ -40,7 +40,7 @@ use crate::pinyin::segment::{
     cut_pinyin_by_mode, is_complete_pinyin_input, join_segments, split_segments, CutMode,
 };
 use crate::pinyin::syllables::{
-    has_only_complete_pinyin_segments, is_intact, is_prefix, normalize_umlaut_aliases,
+    has_only_complete_pinyin_segments, is_intact, normalize_umlaut_aliases,
     sparse_pinyin_fallback_segments,
 };
 use crate::shared_string::SharedString;
@@ -70,6 +70,7 @@ use super::typo_edges::{collect_typo_edges, EditWindowCache, EDIT_WINDOW_CACHE_C
 #[cfg(test)]
 mod marking_buffer_tests;
 
+mod middle_initial;
 mod page_copy;
 mod path_page;
 
@@ -1514,9 +1515,10 @@ impl QuanpinDictionary {
             Self::append_query_rows(&mut result, rows);
         }
 
-        if segments.len() >= 2 && Self::lattice_accepts_incomplete_segments(segments) {
+        if segments.len() >= 2 && lattice_accepts_pinyin_segments(segments) {
             if include_typos {
                 self.merge_sentences(&mut result, raw, segmentation, segments);
+                self.retain_matching_tail_sentence(&mut result, raw, segmentation, segments);
             } else {
                 self.merge_sentences_with_typos(&mut result, raw, segmentation, segments, false);
             }
@@ -1536,30 +1538,15 @@ impl QuanpinDictionary {
         result
     }
 
-    fn lattice_accepts_incomplete_segments(segments: &[String]) -> bool {
-        if segments.iter().all(|segment| is_intact(segment)) {
-            return !segments.is_empty();
-        }
-        let incomplete = segments
-            .iter()
-            .filter(|segment| !is_intact(segment))
-            .count();
-        let complete = segments.len().saturating_sub(incomplete);
-        segments.len() >= 3
-            && incomplete >= 2
-            && complete > 0
-            && segments.iter().all(|segment| is_prefix(segment))
-    }
-
     /// 末尾是未完成音节、且整串本身不走词网格时，保留其前面最长完整前缀的整句候选（#11795）。
     /// 逐键输入长句时刚按下新音节声母或半个音节会形成单个未完成尾音节，词网格跳过整串；
     /// 保留最长完整前缀的整句可避免候选栏瞬间退回短词并闪烁。
     fn retains_complete_prefix_sentence(segments: &[String]) -> bool {
-        if segments.len() < 3 || Self::lattice_accepts_incomplete_segments(segments) {
+        if segments.len() < 3 || lattice_accepts_pinyin_segments(segments) {
             return false;
         }
         segments.split_last().is_some_and(|(last, leading)| {
-            !is_intact(last) && Self::lattice_accepts_incomplete_segments(leading)
+            !is_intact(last) && lattice_accepts_pinyin_segments(leading)
         })
     }
 

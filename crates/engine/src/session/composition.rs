@@ -11,6 +11,7 @@ use crate::pinyin::active_helpcode::{
 use crate::pinyin::autocorrect::{
     autocorrect_cut_detail, looks_like_syllable_with_jianpin_tail, AutocorrectCutSegment,
 };
+use crate::pinyin::jianpin::has_single_middle_initial;
 use crate::pinyin::segment::is_complete_pinyin_input;
 use crate::pinyin::syllables::{is_intact, is_prefix};
 use crate::shuangpin::query::{
@@ -222,10 +223,11 @@ pub(super) fn build_quanpin_autocorrect_display<'a>(request: &'a QueryRequest) -
     }
     let types = request.quanpin_autocorrect_mask();
     let letters_rewritten = !folded_letters_equal(base, cased);
-    // 完整拼音或仅末音节尚未打完时，沿用已有的字面切分，避免显示用的纠错搜索重划音节。
+    // 句中有单声母的长串也保留候选查询的字面分组，避免显示用的纠错搜索重划音节。
     if !letters_rewritten
         && (types == 0
             || is_complete_pinyin_input(request.raw_input.trim_end_matches('\''))
+            || has_single_middle_initial(base.trim_end_matches('\'').split('\''))
             || base
                 .trim_end_matches('\'')
                 .rsplit_once('\'')

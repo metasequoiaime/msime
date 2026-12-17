@@ -6,6 +6,7 @@ use std::fmt::Write;
 use crate::pinyin::autocorrect::{
     autocorrect_cut_kbest, looks_like_syllable_with_jianpin_tail, AutocorrectCut,
 };
+use crate::pinyin::jianpin::has_single_middle_initial;
 use crate::pinyin::segment::{join_segments, reads_as_full_pinyin_while_typing};
 use crate::pinyin::syllables::{has_only_complete_pinyin_segments, is_intact, is_prefix};
 use crate::types::{autocorrect_type, CandidateSource, WordItem};
@@ -57,7 +58,9 @@ pub fn resolve_series_query(
     if eligible {
         if let Some((cuts, tail)) = correction_cuts(raw, autocorrect_types) {
             // 打对了一半的全拼（`wozaishiyongsougo` 正打到 `gou` 的 `go`）不能被纠错读法抢走主键：那样已经读出来的字会被改读、分组被重新拆开（#11772）。纠错读法仍查，只是排到字面读法后面。
-            if reads_as_full_pinyin_while_typing(raw) {
+            if reads_as_full_pinyin_while_typing(raw)
+                || has_single_middle_initial(segments.iter().map(String::as_str))
+            {
                 defer_cuts(&mut result, cuts, tail);
             } else {
                 result.corrected_input = true;
