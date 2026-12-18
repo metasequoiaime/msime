@@ -4,7 +4,64 @@ use super::*;
 use crate::ordering::{SentenceScorer, SentenceScorerHandle};
 use crate::quanpin::fixture::Fixture;
 use crate::types::SchemeType;
-use crate::{Session, SessionOptions};
+use crate::{Command, Session, SessionOptions};
+
+#[test]
+fn completing_the_tail_keeps_a_sentence_with_one_middle_initial() {
+    let fixture = Fixture::new();
+    fixture
+        .insert("wo'jin'tian", "我今天", 9000)
+        .insert("kai'hui", "开会", 8000)
+        .insert("kai'hu", "开户", 100)
+        .insert("wo'jing", "我竟", 500)
+        .insert("wo'xiang'qu", "我想去", 9000)
+        .insert("bei'jing", "北京", 8000);
+    for types in [0, crate::types::request_autocorrect_mask(true, true)] {
+        for (start, end, reading, expected) in [
+            ("wojintkaih", "ui", "wo'jin't'kai'hui", "我今天开会"),
+            ("woxiangqbeij", "ing", "wo'xiang'q'bei'jing", "我想去北京"),
+        ] {
+            let mut options = SessionOptions::new(fixture.paths.clone());
+            options.learning = false;
+            options.personal_context = false;
+            options.autocorrect_types = types;
+            let mut session = Session::new(options).unwrap();
+            for byte in start.bytes() {
+                session.character(byte, false);
+            }
+            assert_eq!(session.snapshot().candidates[0].word, expected);
+            for byte in end.bytes() {
+                session.character(byte, false);
+                let view = session.display_snapshot();
+                let seat = view
+                    .candidates
+                    .iter()
+                    .position(|row| row.word == expected)
+                    .unwrap();
+                assert!(seat < 7 && view.candidate_answers_key[seat]);
+                if view.editing_text == "wojintkaihu" {
+                    assert_eq!(view.candidates[0].word, "我今天开户");
+                    assert_eq!(
+                        view.candidates[seat].canonical_pinyin,
+                        "wo'jin'tian'kai'hui"
+                    );
+                }
+            }
+            for retype in [false, true] {
+                if retype {
+                    session.command(Command::Backspace);
+                    session.character(end.as_bytes()[end.len() - 1], false);
+                }
+                let view = session.display_snapshot();
+                assert_eq!(view.candidates[0].word, expected, "{start}{end}, {types}");
+                assert_eq!(view.preedit, reading);
+                assert!(view.candidate_answers_key[0]);
+            }
+            assert_eq!(session.select(0).commit.as_deref(), Some(expected));
+            assert!(session.snapshot().editing_text.is_empty());
+        }
+    }
+}
 
 fn long_sentence_fixture() -> Fixture {
     let fixture = Fixture::new();

@@ -11,6 +11,7 @@ use super::decode::{
 };
 use super::neural::{NeuralReranker, MAX_RERANK_PATHS};
 use super::{LatticeLookup, TypoEdgeSource};
+use crate::pinyin::jianpin::has_single_middle_initial;
 #[cfg(test)]
 use crate::pinyin::syllables::has_only_complete_pinyin_segments;
 use crate::pinyin::syllables::{is_intact, is_prefix};
@@ -140,7 +141,7 @@ pub(crate) fn decode_lattice_borrowed<'rows>(
     ))
 }
 
-fn lattice_accepts_pinyin_segments(segments: &[String]) -> bool {
+pub(crate) fn lattice_accepts_pinyin_segments(segments: &[String]) -> bool {
     if segments.iter().all(|segment| is_intact(segment)) {
         return !segments.is_empty();
     }
@@ -148,6 +149,9 @@ fn lattice_accepts_pinyin_segments(segments: &[String]) -> bool {
         .iter()
         .filter(|segment| !is_intact(segment))
         .count();
+    if incomplete == 1 {
+        return has_single_middle_initial(segments.iter().map(String::as_str));
+    }
     let complete = segments.len().saturating_sub(incomplete);
     segments.len() >= 3
         && incomplete >= 2

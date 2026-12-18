@@ -1,6 +1,6 @@
 //! 词典级联查询的简拼谓词（quanpin.md §5.1）。全拼与双拼都接受双字母声母，双拼仍严格区分平翘舌的单字母。
 
-use super::syllables::is_intact;
+use super::syllables::{is_intact, is_prefix};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum QuerySource {
@@ -10,6 +10,23 @@ pub enum QuerySource {
 
 fn is_initial_token(segment: &str) -> bool {
     matches!(segment, "zh" | "ch" | "sh")
+}
+
+/// 句中只有一个声母缩写，后面已打完至少两个音节。只跟一个音节时容易误读
+/// `he'l'lo` 这样的英文或 `wo'zai'si'h'yong` 这样的乱序，仍走原来的查询。
+pub(crate) fn has_single_middle_initial<'a>(
+    mut segments: impl DoubleEndedIterator<Item = &'a str>,
+) -> bool {
+    if !segments.next().is_some_and(is_intact)
+        || !segments.next_back().is_some_and(is_intact)
+        || !segments.next_back().is_some_and(is_intact)
+    {
+        return false;
+    }
+    let mut incomplete = segments.filter(|segment| !is_intact(segment));
+    incomplete.next().is_some_and(|segment| {
+        (segment.len() == 1 || is_initial_token(segment)) && is_prefix(segment)
+    }) && incomplete.next().is_none()
 }
 
 /// Every segment has length 1.
@@ -157,6 +174,22 @@ mod tests {
 
     fn segments(parts: &[&str]) -> Vec<String> {
         parts.iter().map(|part| (*part).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_middle_initial_needs_a_complete_tail_word() {
+        for reading in ["wo'jin't'kai'hui", "wo'zh'bei'jing"] {
+            assert!(has_single_middle_initial(reading.split('\'')), "{reading}");
+        }
+        for reading in [
+            "he'l'lo",
+            "wo'zai'si'h'yong",
+            "wo'be'kai'hui",
+            "wo't'kai'h",
+            "w'jin'kai'hui",
+        ] {
+            assert!(!has_single_middle_initial(reading.split('\'')), "{reading}");
+        }
     }
 
     #[test]
