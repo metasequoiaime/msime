@@ -822,6 +822,28 @@ jobs:
           & $msbuild[0] platforms/windows/settings/MSIME.Settings.vcxproj /restore /t:Build /p:Configuration=RelWithDebInfo /p:Platform=x64 /p:TargetName=msime-client-settings /p:HostApiLibrary="$env:GITHUB_WORKSPACE/target/debug/msime_host_api.dll.lib" /p:NativeDependenciesInclude="$nativeInclude" /p:OutDir="$output" /p:IntDir="$env:GITHUB_WORKSPACE/target/windows-full/x64/settings-obj/" /verbosity:minimal
           if ($LASTEXITCODE -ne 0) { throw 'Settings host build failed' }
           Copy-Item target/debug/msime_host_api.dll $output
+      # 发布脚本的 ARM64 设置窗口用 Visual Studio 2026 缺省的 v145 工具集（MSIME.Settings.vcxproj 的 ARM64 配置），上一步的 x64 固定 v143，编不出 v145 才有的诊断。镜像的 MSVC 升到 14.52 之后，C4864（#12332）和 nlohmann::json 撞上 winrt guid 比较的 C2139（#12519）都过了 PR，只在 nightly 的 ARM64 设置构建里失败。这里按 Build-Client.ps1 的 ARM64 参数完整编一次；ARM64 宿主的导入库像发布脚本给非 full 版本改名时那样，用 edition_windows.py host-def 从上一步 x64 宿主 DLL 的导出表生成，不必再编一份 ARM64 的 Rust。
+      - name: Build the ARM64 settings with the release toolset
+        if: ${{ needs.changes.outputs.windows == 'true' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $msbuild = @(& $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\amd64\MSBuild.exe')
+          if ($msbuild.Count -lt 1) { throw 'MSBuild not found' }
+          $lib = @(& $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\lib.exe')
+          if ($lib.Count -lt 1) { throw 'lib.exe not found' }
+          $arm64 = Join-Path $env:GITHUB_WORKSPACE 'target/windows-full/arm64'
+          New-Item -ItemType Directory -Force -Path $arm64 | Out-Null
+          $definition = Join-Path $arm64 'msime_host_api.def'
+          python platforms/windows/scripts/edition_windows.py host-def --edition full --dll target/debug/msime_host_api.dll --module-name msime_host_api.dll --output $definition
+          if ($LASTEXITCODE -ne 0) { throw 'ARM64 host definition failed' }
+          $hostLibrary = Join-Path $arm64 'msime_host_api.dll.lib'
+          & $lib[-1] /NOLOGO "/DEF:$definition" "/OUT:$hostLibrary" /MACHINE:ARM64
+          if ($LASTEXITCODE -ne 0) { throw 'ARM64 host import library failed' }
+          $nativeInclude = Join-Path $env:GITHUB_WORKSPACE 'target/windows-native-deps/settings/x64-windows-static-md/include'
+          & $msbuild[0] platforms/windows/settings/MSIME.Settings.vcxproj /restore /t:Build /p:Configuration=RelWithDebInfo /p:Platform=ARM64 /p:TargetName=msime-client-settings /p:HostApiLibrary="$hostLibrary" /p:NativeDependenciesInclude="$nativeInclude" /p:OutDir="$arm64/settings/" /p:IntDir="$arm64/settings-obj/" /verbosity:minimal
+          if ($LASTEXITCODE -ne 0) { throw 'ARM64 settings build failed' }
       # 设置应用和 msime-mcp 的 Windows 路径（崩溃采集经 cc/MSVC 编译 CrashRecorder.cpp、遥测目录、配置路径）在 PR 里没有别的作业编译；这里编译设置应用（只编库和可执行文件：它的测试目标在 Windows 上编不过，macOS 专属的 macos_input_source 测试没有按平台排除）并跑 msime-mcp-server 的测试。Tauri 的构建脚本只要求 frontendDist 存在，放一个空页面。
       - name: Compile the settings app and test msime-mcp-server
         if: ${{ needs.changes.outputs.windows == 'true' }}
