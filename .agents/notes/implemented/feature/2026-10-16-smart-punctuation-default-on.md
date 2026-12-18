@@ -15,7 +15,7 @@ Status: implemented
 ### 默认值
 
 - `crates/client-core/src/preferences.rs` 的 `smart_punctuation_default()` 在所有平台上返回 `true`，它是 `smart_punctuation`、`smart_punctuation_repeat`、`smart_punctuation_direct_digit`、`smart_punctuation_direct_letter` 的 `Default` 值和缺键时的 serde 默认。
-- `smart_punctuation_space_convert` 仍处处默认关。它把刚上屏的中文标点按空格改回 ASCII，改写的是用户已经看着落下去的字符，而且没有反悔手势（再按一次空格只是空格），默认关的理由对它仍然成立。
+- `smart_punctuation_space_convert` 仍处处默认关。它把刚上屏的中文标点按空格改回 ASCII，改写的是用户已经看着落下去的字符，而且没有反悔手势（再按一次空格只是空格），默认关的理由对它仍然成立。转换在分句、句末标点后补空格，见 [空格转换补空格](./2026-12-18-space-convert-trailing-space.md)。
 - Host API 在保存快照和执行空格转换时都检查已生效的 `smart_punctuation` 与 `smart_punctuation_space_convert`。快照归宿主保存，偏好热更新不会撤回旧快照，所以关闭任一开关后，旧快照也必须停止改写文字；执行入口过滤快照，继续复用共享的编辑器代次、前文与组字校验。
 - 重复标点转中文在保存和执行快照时都检查实际生效的输入方案，共用 `scheme_allows_repeat_punctuation`：韩文、越南文、藏文和注音不启用，日文保留原有支持。方案热更新后宿主可能仍持有全拼时的快照，不能只在保存时排除；也不能复用排除了日文的前文直出谓词 `SchemeType::host_smart_punctuation`，两种手势的适用范围不同。
 - 跟着改的副本：Windows 安装模板 `platforms/windows/installer/config.default.toml`（四项 `true`，空格转换 `false`）；共享设置页 `punctuationControlState` 的缺键显示值（`packages/ui/src/settings/punctuation-preferences.ts`）；Windows 原生设置页和 Server 读偏好时的回退值（`platforms/windows/settings/main.cpp`、`platforms/windows/src/entrypoints/server_main.cpp`）；macOS 原生 `AppearancePreferences.mm` 在共享文档载入前的回退值和 `CloudAppearanceSettings.h` 的云端快照缺省值。Linux、Android、iOS、HarmonyOS 自己的副本本来就是开，不用改。
