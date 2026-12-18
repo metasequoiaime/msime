@@ -27,13 +27,17 @@ Windows Server 的原生语音（热键或托盘启动，`platforms/windows/src/
 
 ### 剪贴板排除标记
 
+原生粘贴以语音浮层窗口作为剪贴板所有者。清空失败不继续写入；写入完成、关闭剪贴板前取得序列号，等待后再次核对前台、所有者及非零序列号。发生变化时不发送 Ctrl+V。这只能核对到发键前，不能保证目标应用处理粘贴消息时剪贴板仍未被改动。
+
 `copy_text_to_clipboard` 在 `CF_UNICODETEXT` 之外放三个注册格式，值都是 DWORD 0：`ExcludeClipboardContentFromMonitorProcessing`、`CanIncludeInClipboardHistory`、`CanUploadToCloudClipboard`。任一标记放不上就清空剪贴板、改走 `SendInput`，不让识别文本裸着进剪贴板。水杉自己的 `ClipboardMonitor` 认这几个格式，见 [Windows 剪贴板采集跳过敏感内容](2026-10-10-windows-clipboard-privacy-panel-statistics-host-diagnostics.md)。
 
 共享语音面板的 `ctrl_v`（`crates/host-windows` 的 `paste_voice_text`）走同一条规则：写剪贴板时在 `CF_UNICODETEXT` 之前放上同一份名单（`clipboard_privacy::VOICE_CLIPBOARD_MARKERS`），任一标记放不上就清空剪贴板、不发 Ctrl+V，文字留在面板里。剪贴板历史面板的复制和粘贴是用户自己的内容，不带标记。
 
 ### 打字统计
 
-构造时注入 `CommitRecorder`，Server 传入的实现调 `record_typing_statistics_async(..., TypingSource::Voice, 全屏时安静)`。三条路线确实送出文字后记一次，包括 TSF 被拒后退回的 `SendInput`；只记实际送出的那一段：`send_text_via_send_input` 返回送出的 UTF-16 单元数，中途因前台换了而停下时只把前面一段换回 UTF-8 记下。审阅录音由设置应用的面板自己记。`SendInput` 注入的按键带面板注入标记 `PanelTextSendInputExtraInfo`（`tsf/IPC/PassthroughStatistics.h`），tip 的直通统计跳过它们，不会再记一次 unknown。
+构造时注入 `CommitRecorder`，Server 传入的实现调 `record_typing_statistics_async(..., TypingSource::Voice, 全屏时安静)`。三条路线只在 TSF 报告发送成功或系统接受全部事件后按全文记一次，包括 TSF 退回 `SendInput`。这不是编辑器已落字的确认。逐字发送中途停止时只记按下、抬起均成功的前缀，截断的代理对不计；粘贴事件不全时无法推断实际字数，不计。时长仍按采集帧数，不重复计算重试。面板审阅仍由面板自己记。注入的文字带 `PanelTextSendInputExtraInfo`，避免 TIP 重复记为直通字符。
+
+每个 UTF-16 单元需要两条事件，Ctrl+V 需要四条。短写立即停下，只补松开已按下的键。没有发出事件、目标和租约仍有效时，复用六秒的失败浮层，点对勾才重试一次识别后的文字，重新检查代次和焦点，不重传录音、不再覆盖剪贴板。已发送部分事件则显示原文提醒核对，不提供整段重放；失焦照旧取消。
 
 ### 反馈与其余对齐
 
@@ -61,6 +65,8 @@ Windows 豆包原生听写的例外：松键后识别任务未结束时，不允
 
 ## Alternatives considered
 
+- 部分发送后从失败处接着输入可以少补字，但 `V` 的按下就可能触发粘贴，Unicode 的按下也可能已被处理。不能靠补发或改走另一条路线保证不重字，只尝试释放按键。
+
 - 自动重试能省一次点击，但会在用户不知情时再次传输音频、可能产生费用。重用失败卡片的操作按钮，且重发确认与普通收起操作分开命中。
 - 立即开始另一段同时等前一段完成能减少间隔，但两段可能争用同一 TSF 组合。保留单会话约束，优先保护已经录完的内容。
 
@@ -86,6 +92,8 @@ Windows 豆包原生听写的例外：松键后识别任务未结束时，不允
 - **代价与已知上限**：`maintain()` 在语音进行中每轮拿一次焦点闸门的锁，与 `VoiceControllerDispatch` 相同的代价。焦点租约有效、但人切到一个没有水杉 tip 的应用时，TSF 路线仍把文字提交进原来的文档（那正是录音的目标，不会写进别的窗口），录音不会因此取消，这与 macOS 失焦即取消不完全相同。`ctrl_v` 写入剪贴板后前台才换走时，文字留在已标记的剪贴板里而不粘贴。权限判断依赖 miniaudio 把 `E_ACCESSDENIED` 译成 `MA_ACCESS_DENIED`，以及 Windows 在隐私开关关闭时确实返回它；`GetMessageExtraInfo()` 在 tip 里取得到 `SendInput` 的 `dwExtraInfo`，以及默认设备通知的到达时机，都没有在真机上验证。
 
 ## Verification
+
+- `windows-voice-commit-policy` 用模拟返回值覆盖首字失败、中途失败、单个按下事件、代理对边界和 Ctrl+V 接受 0 至 4 条事件时的松键范围，并验证剪贴板序列号与所有者。测试不向真实编辑器注入按键。
 
 `windows-voice-session-epoch` 覆盖待提交保护、确认只能消费一次、过期、取消、超长放弃、完整分包和中途停止。`windows-voice-session-policy` 区分短按与零采样，`windows-server-smoke` 验证收起、过期提示和当前提示之间的点击边界。共享帧测试解压首帧，比较保护开启前后只有起始判停字段不同。
 

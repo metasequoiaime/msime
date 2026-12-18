@@ -1633,7 +1633,7 @@ int wmain(int argc, wchar_t **argv) {
               if (action == WaveOverlay::Action::Cancel)
                 voice_session->cancel();
               else if (action == WaveOverlay::Action::Retry)
-                voice_session->retry_doubao();
+                voice_session->confirm_retry();
               else if (voice_session->recording())
                 voice_session->stop();
               // 识别或润色中点 ✓：只收起浮层，结果照常上屏，与 macOS 一致。

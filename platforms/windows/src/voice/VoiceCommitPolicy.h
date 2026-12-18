@@ -1,11 +1,67 @@
 #pragma once
 // 语音识别结果上屏时不依赖 Win32 的判定：走哪条提交路线、目标是否还在前台、TSF 被拒后能不能退回 SendInput、焦点变了要不要取消，以及 ctrl_v 写剪贴板时附带的排除标记。对应 macOS 的 VoiceTextCommit.h 和 VoiceDeactivation.h：识别出的文字只能写进开始录音时的那个应用，绝不写进别的窗口。
 
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
 namespace msime::windows {
 enum class VoiceCommitRoute { Tsf, SendInput, CtrlV };
+
+// Complete 表示系统接受了全部事件，不代表目标编辑器已确认文本。只有 Failed 能安全地整段重试。
+enum class VoiceDelivery { Stale, Failed, Partial, Complete };
+
+struct VoiceDeliveryResult {
+  VoiceDelivery status = VoiceDelivery::Stale;
+  std::size_t units = 0;
+};
+
+template <class Current, class Send, class Release>
+VoiceDeliveryResult send_voice_units(std::wstring_view text, Current current, Send send, Release release) {
+  constexpr std::size_t kCheckUnits = 16;
+  std::size_t since_check = kCheckUnits;
+  std::size_t sent = 0;
+  for (wchar_t ch : text) {
+    // 保留每 16 个 UTF-16 单元核对一次焦点的策略，不在代理对中间主动停下。
+    if (since_check >= kCheckUnits && !(ch >= 0xDC00 && ch <= 0xDFFF)) {
+      if (!current())
+        return {VoiceDelivery::Stale, sent};
+      since_check = 0;
+    }
+    const auto accepted = send(ch);
+    if (accepted != 2) {
+      if (accepted == 1)
+        release(ch);
+      const bool partial = sent != 0 || accepted != 0;
+      // 低代理未完整送出时，统计前缀不能以孤立的高代理结尾。
+      if (sent && text[sent - 1] >= 0xD800 && text[sent - 1] <= 0xDBFF)
+        --sent;
+      return {partial ? VoiceDelivery::Partial : VoiceDelivery::Failed, sent};
+    }
+    ++sent;
+    ++since_check;
+  }
+  return {sent ? VoiceDelivery::Complete : VoiceDelivery::Failed, sent};
+}
+
+// 顺序固定为 Ctrl 下、V 下、V 上、Ctrl 上。部分发送后只补松键，绝不再按一次 V。
+template <class Send>
+VoiceDelivery send_voice_chord(Send send) {
+  const auto accepted = send(0, 4);
+  if (accepted == 4)
+    return VoiceDelivery::Complete;
+  if (accepted == 0)
+    return VoiceDelivery::Failed;
+  if (accepted == 2)
+    send(2, 2);
+  else
+    send(3, 1);
+  return VoiceDelivery::Partial;
+}
+
+constexpr bool voice_clipboard_current(uint32_t written, uint32_t current, bool owner_matches) {
+  return written != 0 && written == current && owner_matches;
+}
 
 // voice_input.commit_mode 的取值，未知值按 tsf 处理，与 macOS MSIMEVoiceCommitMode 一致。
 constexpr VoiceCommitRoute voice_commit_route(std::string_view mode) {
