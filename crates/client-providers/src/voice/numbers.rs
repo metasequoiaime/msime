@@ -12,7 +12,7 @@
 //! - 带位的整数：含十、百、千、万、亿并且读得通的数（三百二十、一千四百万、两万五）。只有一个「十」时，要后接量词或前有「第」。
 //! - 三个及以上的数字字连写（电话、编号）：一三八零零 → 13800。
 //!
-//! 约数（几十、二十几、十来个）、并列的两个数（三四个）、叠词（三三两两）和几个固定说法（二百五、一五一十）保留汉字。
+//! 约数（几十、二十几、十来个）、百分数以外的分数（二十分之一）、并列的两个数（三四个）、叠词（三三两两）和几个固定说法（二百五、一五一十）保留汉字。
 
 /// 这种模型的最终文本是否要经过 [`convert`]。按清单里的 `kind` 判断，所以在这一规则出现之前装好的模型同样适用，不必重装。
 pub fn applies_to_kind(kind: &str) -> bool {
@@ -297,6 +297,26 @@ fn percent(text: &Text, start: usize) -> Option<Match> {
     })
 }
 
+/// 分数：整段保留汉字。几分之一这类说法的分母常是单个数字字，本来就不改；只改带位的那一半会写成「20分之一」「万分之25」。
+fn fraction(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    let numerator = run_end + 2;
+    // 「二十分之前」的「分」是分钟，后面没有数。
+    if !text.has(run_end, "分之") || text.numeral_end(numerator) == numerator {
+        return None;
+    }
+    let mut end = text.numeral_end(numerator);
+    if text.at(end) == Some('点') {
+        let decimals_end = text.digit_end(end + 1);
+        if decimals_end > end + 1 {
+            end = decimals_end;
+        }
+    }
+    Some(Match {
+        end,
+        written: text.slice(start, end).iter().collect(),
+    })
+}
+
 /// 年份、年代：二零二四年、九八年、八零后、九零年代。
 fn year(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let run = text.slice(start, run_end);
@@ -521,7 +541,8 @@ pub fn convert(text: &str) -> String {
             continue;
         }
         let run_end = text.numeral_end(index);
-        let found = year(&text, index, run_end)
+        let found = fraction(&text, index, run_end)
+            .or_else(|| year(&text, index, run_end))
             .or_else(|| date(&text, index, run_end))
             .or_else(|| clock(&text, index, run_end))
             .or_else(|| decimal(&text, index, run_end))
@@ -704,6 +725,24 @@ mod tests {
         stays("这一点十分重要");
         stays("这两点十分关键");
         becomes("晚上八点十分到", "晚上8点10分到");
+    }
+
+    #[test]
+    fn fractions_are_not_partly_normalized() {
+        for said in [
+            "三分之一",
+            "二十分之一",
+            "二十五分之十二",
+            "一千分之一秒",
+            "万分之二十五",
+            "二百分之三十五",
+            "三分之二十点五",
+        ] {
+            stays(said);
+        }
+        becomes("只剩二十分之一，共三百二十块", "只剩二十分之一，共320块");
+        becomes("上午十点二十分之前到", "上午10点20分之前到");
+        becomes("等二十分钟", "等20分钟");
     }
 
     #[test]
