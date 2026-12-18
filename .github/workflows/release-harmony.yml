@@ -155,7 +155,7 @@ jobs:
           echo "$root/bin" >> "$GITHUB_PATH"
           echo "DEVECO_SDK_HOME=$root/sdk" >> "$GITHUB_ENV"
           echo "MSIME_OHOS_NDK=$root/sdk/default/openharmony/native" >> "$GITHUB_ENV"
-          bash scripts/rustup-install.sh aarch64-unknown-linux-ohos
+          bash scripts/rustup-install.sh aarch64-unknown-linux-ohos x86_64-unknown-linux-ohos
           df -h "$RUNNER_TEMP" | tail -1
       - name: Verify HarmonyOS signing tools with synthetic credentials
         if: ${{ (steps.version.outputs.publish == 'true' || inputs.sign || steps.version.outputs.appgallery != 'none') && !inputs.test_package_id }}
@@ -163,7 +163,13 @@ jobs:
       - name: Build HarmonyOS native host
         if: ${{ !inputs.source_release && !inputs.test_package_id }}
         env: {MSIME_HARMONY_VERSION: "${{ steps.version.outputs.value }}"}
-        run: bash platforms/harmony/build-native.sh arm64-v8a
+        # 每个 ABI 各编一次并 stage 到 entry/libs/<abi>，hvigor 会把它们一起打进 HAP：arm64-v8a 面向真机，
+        # x86_64 面向 2in1 PC 与模拟器。此前只编 arm64，HAP 的 libs/x86_64 里只有预置的 onnx/sherpa，
+        # 缺 libmsimeclient.so / libmsime_host_api.so，x86 设备上一 import 就闪退。x86_64 不开 onnx-rerank（build-native.sh 已内置）。
+        run: |
+          set -euo pipefail
+          bash platforms/harmony/build-native.sh arm64-v8a
+          bash platforms/harmony/build-native.sh x86_64
       - name: Stage the sherpa-onnx HAR
         if: ${{ !inputs.source_release && !inputs.test_package_id }}
         run: bash platforms/harmony/stage-voice-runtime.sh
