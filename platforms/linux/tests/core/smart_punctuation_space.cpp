@@ -74,7 +74,11 @@ int main() {
   for (const auto &[chinese, ascii] : conversions) {
     assert(smart_punctuation_ascii_mark(chinese, 0, marks) == ascii);
     assert(is_space_conversion_key(ascii, marks));
-    assert(space_conversion_ascii_text(chinese, 0, marks) == std::string(1, ascii));
+    // 分句、句末标点后补一个空格，括号和引号不补。
+    const bool trails = std::string_view(",.!?;:").find(ascii) != std::string_view::npos;
+    assert(msime::linux_host::space_conversion_trails_space(ascii) == trails);
+    assert(space_conversion_ascii_text(chinese, 0, marks) ==
+           std::string(1, ascii) + (trails ? " " : ""));
   }
   assert(smart_punctuation_ascii_mark("〈", 0, marks) == 0);
   assert(smart_punctuation_ascii_mark("｛", 0, marks) == 0);
@@ -133,8 +137,8 @@ int main() {
   assert(ascii_mark_from_text(",", true) == 0);
   assert(ascii_mark_from_text("，", true) == ',');
   // Space conversion never consults the character-width mode.
-  assert(space_conversion_ascii_text("，", 0, marks) == ",");
-  assert(space_conversion_ascii_text("。", 0, marks) == ".");
+  assert(space_conversion_ascii_text("，", 0, marks) == ", ");
+  assert(space_conversion_ascii_text("。", 0, marks) == ". ");
 
   // The repeat check asks one question of the document: is that ASCII mark, in
   // the width the host committed it, still in front of the caret.
