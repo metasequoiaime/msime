@@ -136,7 +136,7 @@ static void TestRealKeyArming(MSIMEAppearancePreferences *appearance) {
     assert([[controller valueForKey:@"spaceConvertMark"] integerValue] == ',');
     const NSUInteger composedReplacements = composed.replacements;
     assert([controller handleEvent:space client:composed]);
-    assert([composed.document isEqual:@"你好,"] && composed.replacements == composedReplacements + 1);
+    assert([composed.document isEqual:@"你好, "] && composed.replacements == composedReplacements + 1);
 
     // (b) The ASCII target comes from the mark map, not the key: the backslash key gives 、, and Space turns it into /.
     // 顿号孪生现在按顿号开关判（契约 enumerationComma 段）：按下的 `\` 开着，转回 `\`。
@@ -175,7 +175,7 @@ static void TestRealKeyArming(MSIMEAppearancePreferences *appearance) {
     assert([controller handleEvent:PhysicalKey(18, @"!", NSEventModifierFlagShift) client:shifted]);
     assert([shifted.document isEqual:@"abc！"]);
     assert([controller handleEvent:space client:shifted]);
-    assert([shifted.document isEqual:@"abc!"]);
+    assert([shifted.document isEqual:@"abc! "]);
 
     // (c) An auto-closed pair does not arm: the two halves sit either side of the caret, so rewriting the left one alone would orphan the right. Space is left to the application.
     appearance.pairedPunctuation = YES;
@@ -240,7 +240,7 @@ int main() {
         appearance.smartPunctuationSpaceConvert = YES;
         assert(appearance.smartPunctuation && appearance.smartPunctuationSpaceConvert);
 
-        // Enabled: every standalone Chinese mark from the source mapping becomes its ASCII form. The space is the gesture and is consumed; it is not document content after a successful rewrite. 、 is covered with the real backslash key in TestRealKeyArming, since its ASCII target follows the enumeration-comma switches rather than one fixed key.
+        // Enabled: every standalone Chinese mark from the source mapping becomes its ASCII form. 这个空格不另插入；分句、句末标点（, . : ! ? ;）后面随 ASCII 一起写回一个空格，括号和引号后面不补。 、 is covered with the real backslash key in TestRealKeyArming, since its ASCII target follows the enumeration-comma switches rather than one fixed key.
         for (NSString *pair in @[ @",，", @".。", @":：", @"!！", @"?？", @";；",
                                   @"\"“", @"\"”", @"'‘", @"'’", @"[【", @"]】", @"<《",
                                   @">》", @"(（", @")）", @"'「", @"'」", @"\"『", @"\"』",
@@ -250,6 +250,8 @@ int main() {
             Arm(controller, ascii, editor);
             assert([controller convertSmartPunctuationSpace:Key(@" ") client:editor]);
             NSString *expected = [@"abc" stringByAppendingString:[NSString stringWithCharacters:&ascii length:1]];
+            if ([@",.:!?;" rangeOfString:[pair substringToIndex:1]].location != NSNotFound)
+                expected = [expected stringByAppendingString:@" "];
             assert([editor.document isEqual:expected]);
             assert(editor.replacements == 1);
         }
@@ -258,9 +260,9 @@ int main() {
         SpaceConvertClient *once = ClientWith(@"abc，");
         Arm(controller, ',', once);
         assert([controller convertSmartPunctuationSpace:Key(@" ") client:once]);
-        assert([once.document isEqual:@"abc,"]);
+        assert([once.document isEqual:@"abc, "]);
         assert(![controller convertSmartPunctuationSpace:Key(@" ") client:once]);
-        assert([once.document isEqual:@"abc,"] && once.replacements == 1);
+        assert([once.document isEqual:@"abc, "] && once.replacements == 1);
 
         // Any other key disarms: the conversion is for the space that immediately follows the mark.
         SpaceConvertClient *interrupted = ClientWith(@"abc，");
@@ -319,7 +321,7 @@ int main() {
             SpaceConvertClient *spaced = ClientWith(@"テスト。");
             Arm(controller, '.', spaced);
             assert([controller convertSmartPunctuationSpace:Key(@" ") client:spaced] == !japanese);
-            assert([spaced.document isEqual:(japanese ? @"テスト。" : @"テスト.")]);
+            assert([spaced.document isEqual:(japanese ? @"テスト。" : @"テスト. ")]);
             assert(spaced.replacements == (japanese ? 0u : 1u));
             assert([[controller valueForKey:@"spaceConvertMark"] integerValue] == 0);
 
@@ -396,12 +398,18 @@ int main() {
             return editor;
         };
         auto Ascii = [](NSString *pair) { return [pair substringToIndex:1]; };
+        // 转换后的文字：分句、句末标点后带一个空格。
+        auto Written = [&](NSString *pair) {
+            NSString *ascii = Ascii(pair);
+            return [@",.:!?;" rangeOfString:ascii].location != NSNotFound ? [ascii stringByAppendingString:@" "] : ascii;
+        };
         for (NSString *pair in @[ @",，", @".。", @":：", @"!！", @"?？", @";；", @"\\、",
                                   @"\"“", @"\"”", @"'‘", @"'’", @"[【", @"]】", @"<《",
                                   @">》", @"(（", @")）", @"'「", @"'」", @"\"『", @"\"』",
                                   @"[〖", @"]〗" ]) {
             SpaceConvertClient *editor = Converted(pair);
-            assert([editor.document isEqual:[@"abc" stringByAppendingString:Ascii(pair)]]);
+            assert([editor.document isEqual:[@"abc" stringByAppendingString:Written(pair)]]);
+            // 反悔连补上的空格一起换回中文标点。
             assert([controller revertSmartPunctuationSpace:Key(Ascii(pair)) client:editor]);
             assert([editor.document isEqual:[@"abc" stringByAppendingString:[pair substringFromIndex:1]]]);
             assert(editor.replacements == 2);
@@ -415,13 +423,13 @@ int main() {
         // Control, Option or Command make it a chord, not the punctuation key.
         SpaceConvertClient *chord = Converted(@",，");
         assert(![controller revertSmartPunctuationSpace:KeyWithFlags(@",", NSEventModifierFlagCommand) client:chord]);
-        assert([chord.document isEqual:@"abc,"] && chord.replacements == 1);
+        assert([chord.document isEqual:@"abc, "] && chord.replacements == 1);
 
         // Any other key disarms; the same key afterwards is an ordinary key.
         SpaceConvertClient *otherKey = Converted(@",，");
         assert(![controller revertSmartPunctuationSpace:Key(@"x") client:otherKey]);
         assert(![controller revertSmartPunctuationSpace:Key(@",") client:otherKey]);
-        assert([otherKey.document isEqual:@"abc,"] && otherKey.replacements == 1);
+        assert([otherKey.document isEqual:@"abc, "] && otherKey.replacements == 1);
 
         // One-shot: after a revert, the same key again does not revert a second time.
         SpaceConvertClient *twice = Converted(@",，");
@@ -434,39 +442,53 @@ int main() {
         SpaceConvertClient *revertOther = ClientWith(@"xyz,");
         assert(![controller revertSmartPunctuationSpace:Key(@",") client:revertOther]);
         assert([revertOther.document isEqual:@"xyz,"] && revertOther.replacements == 0);
-        assert([revertArmed.document isEqual:@"abc,"] && revertArmed.replacements == 1);
+        assert([revertArmed.document isEqual:@"abc, "] && revertArmed.replacements == 1);
 
         // The document is authoritative: with the caret moved off the ASCII character, nothing is rewritten.
         SpaceConvertClient *caretMoved = Converted(@",，");
         caretMoved.selection = NSMakeRange(1, 0);
         assert(![controller revertSmartPunctuationSpace:Key(@",") client:caretMoved]);
-        assert([caretMoved.document isEqual:@"abc,"] && caretMoved.replacements == 1);
+        assert([caretMoved.document isEqual:@"abc, "] && caretMoved.replacements == 1);
+
+        // 补上的空格已被删掉（光标前只剩「,」）时，文档与转换时不符，不改写。
+        SpaceConvertClient *spaceGone = Converted(@",，");
+        spaceGone.document = @"abc,";
+        spaceGone.selection = NSMakeRange(4, 0);
+        assert(![controller revertSmartPunctuationSpace:Key(@",") client:spaceGone]);
+        assert([spaceGone.document isEqual:@"abc,"] && spaceGone.replacements == 1);
+
+        // 空格前不再是那个标点（光标前是「x 」）时也不改写。
+        SpaceConvertClient *markGone = Converted(@",，");
+        markGone.document = @"abcx ";
+        markGone.selection = NSMakeRange(5, 0);
+        assert(![controller revertSmartPunctuationSpace:Key(@",") client:markGone]);
+        assert([markGone.document isEqual:@"abcx "] && markGone.replacements == 1);
 
         // Past the 2 s repeat window the key is ordinary.
         SpaceConvertClient *late = Converted(@",，");
         [controller setValue:@(NSProcessInfo.processInfo.systemUptime - 3.0) forKey:@"spaceRevertTime"];
         assert(![controller revertSmartPunctuationSpace:Key(@",") client:late]);
-        assert([late.document isEqual:@"abc,"] && late.replacements == 1);
+        assert([late.document isEqual:@"abc, "] && late.replacements == 1);
 
         // A composition owns the keyboard.
         SpaceConvertClient *revertComposing = Converted(@",，");
         [controller setValue:@{@"editing_text" : @"ni", @"candidates" : @[]} forKey:@"view"];
         assert(![controller revertSmartPunctuationSpace:Key(@",") client:revertComposing]);
-        assert([revertComposing.document isEqual:@"abc,"] && revertComposing.replacements == 1);
+        assert([revertComposing.document isEqual:@"abc, "] && revertComposing.replacements == 1);
         [controller setValue:@{@"editing_text" : @"", @"candidates" : @[]} forKey:@"view"];
 
         // Full-width input owns the punctuation form.
         SpaceConvertClient *revertWide = Converted(@".。");
         appearance.fullWidthInput = YES;
         assert(![controller revertSmartPunctuationSpace:Key(@".") client:revertWide]);
-        assert([revertWide.document isEqual:@"abc."] && revertWide.replacements == 1);
+        assert([revertWide.document isEqual:@"abc. "] && revertWide.replacements == 1);
         appearance.fullWidthInput = NO;
 
         // A pending paired closing around the caret blocks the rewrite.
         SpaceConvertClient *revertPaired = Converted(@",，");
         [controller setValue:@"）" forKey:@"pendingPairedClosing"];
         assert(![controller revertSmartPunctuationSpace:Key(@",") client:revertPaired]);
-        assert([revertPaired.document isEqual:@"abc,"] && revertPaired.replacements == 1);
+        assert([revertPaired.document isEqual:@"abc, "] && revertPaired.replacements == 1);
         [controller setValue:nil forKey:@"pendingPairedClosing"];
 
         // With repeat-to-Chinese off the conversion does not arm a revert at all.
@@ -474,13 +496,13 @@ int main() {
         SpaceConvertClient *noRepeat = Converted(@",，");
         assert([[controller valueForKey:@"spaceRevertKey"] integerValue] == 0);
         assert(![controller revertSmartPunctuationSpace:Key(@",") client:noRepeat]);
-        assert([noRepeat.document isEqual:@"abc,"] && noRepeat.replacements == 1);
+        assert([noRepeat.document isEqual:@"abc, "] && noRepeat.replacements == 1);
         // Turning it off after arming also blocks the revert.
         appearance.smartPunctuationRepeatToChinese = YES;
         SpaceConvertClient *offAfter = Converted(@",，");
         appearance.smartPunctuationRepeatToChinese = NO;
         assert(![controller revertSmartPunctuationSpace:Key(@",") client:offAfter]);
-        assert([offAfter.document isEqual:@"abc,"] && offAfter.replacements == 1);
+        assert([offAfter.document isEqual:@"abc, "] && offAfter.replacements == 1);
 
         [controller clearSmartPunctuationSpaceRevert];
         TestRealKeyArming(appearance);
