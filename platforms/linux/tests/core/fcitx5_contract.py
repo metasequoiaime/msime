@@ -254,6 +254,12 @@ framework_actions = body(source, "candidateActions(const fcitx::CandidateWord &c
 native_canvas = body(source, "bool FcitxState::renderNativeCanvas()")
 assert "candidateMenuActions(state_, *item)" in framework_actions
 assert "candidateMenuActions(*this, *item)" in native_canvas
+# The expanded grid and the scroll rows draw raw expanded_ entries, so both must go through the correction display transform like the collapsed page does; selection keeps the raw index.
+assert native_canvas.count("host::candidate_correction_display(preferences_)") == 2
+assert "const auto entry = host::candidate_for_correction_display(expanded_[at], view_, correctionDisplay);" in native_canvas
+assert "const auto row = host::candidate_for_correction_display(entry, view_, correctionDisplay);" in native_canvas
+assert "const auto display = candidateDisplay(row, traditionalApplies()" in native_canvas
+assert "grid_entries.push_back(at);" in native_canvas
 
 
 # 每个会话一建好就选择加入 FEEDBACK 并报告字段属性，排在任何一个键之前。
@@ -940,7 +946,7 @@ assert fcitx_row.index('candidate.at("translation")') < fcitx_row.index(
 ) < fcitx_row.rindex("return display;")
 ibus_row = body(
     ibus_source,
-    "  for (size_t index = 0; index < candidates.size(); ++index) {\n    const auto &candidate = candidates.at(index);\n    auto value = candidate.at(\"text\").get<std::string>();",
+    "  for (size_t index = 0; index < candidates.size(); ++index) {\n    // 只是这一行画出来的样子：纠错标注档位去掉的星号和原始拼写不影响 rendered_candidates，点选仍按候选身份。\n    const auto candidate = msime::linux_host::candidate_for_correction_display(\n        candidates.at(index), view, state(engine).candidate_correction_display);\n    auto value = candidate.at(\"text\").get<std::string>();",
     "    ibus_lookup_table_append_candidate(table, text);",
 )
 ibus_script = ibus_row[

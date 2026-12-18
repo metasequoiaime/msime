@@ -45,6 +45,7 @@
 #include "../src/candidates/CandidatePanelStatus.h"
 #include "../src/candidates/CandidateScriptAnnotation.h"
 #include "../src/candidates/CandidateRowText.h"
+#include "../src/candidates/CandidateCorrectionDisplay.h"
 #include "../src/candidates/CandidateSources.h"
 #include "../src/core/ShiftCandidateTap.h"
 #include "../src/candidates/CandidatePalette.h"
@@ -5033,7 +5034,11 @@ public:
     const bool classicVertical = layout_ == fcitx::CandidateLayoutHint::Vertical;
     words_.reserve(candidates.size());
     labels_.reserve(candidates.size());
-    for (const auto &candidate : candidates) {
+    const auto correctionDisplay = msime::linux_host::candidate_correction_display(state.preferences_);
+    for (const auto &viewCandidate : candidates) {
+      // 纠错标注档位只改这一行画出来的星号和原始拼写；身份、上屏文字和来源不变，点选照旧。
+      const auto candidate =
+          msime::linux_host::candidate_for_correction_display(viewCandidate, state.view_, correctionDisplay);
       if (candidate.value("highlighted", false)) cursor_ = words_.size();
       words_.push_back(std::make_unique<FcitxCandidate>(
           factory, candidate, state.traditionalApplies(), annotations,
@@ -9405,8 +9410,10 @@ bool FcitxState::renderNativeCanvas() {
     const auto first = expanded_first_row_ * columns;
     const auto last = std::min(count, (expanded_first_row_ + visible) * columns);
     const auto caretEdit = host::caret_edit_suffix(view_);
+    const auto correctionDisplay = host::candidate_correction_display(preferences_);
     for (auto at = first; at < last; ++at) {
-      const auto &entry = expanded_[at];
+      // The correction display setting only changes how the cell is drawn; selection keeps using the raw expanded entry.
+      const auto entry = host::candidate_for_correction_display(expanded_[at], view_, correctionDisplay);
       const auto display = candidateDisplay(entry, traditionalApplies(), showCandidateAnnotations(),
           host::korean_hanja_gloss(view_, entry), traditional_variant_, host::caret_edit_dim_scalars(caretEdit, entry),
           0, candidatePronunciation(entry));
@@ -9439,13 +9446,16 @@ bool FcitxState::renderNativeCanvas() {
       const auto &page = view_.at("candidates");
       const auto last = page.empty() ? size_t{} :
           host::strict_json_required_integer<size_t>(page.back().at("id").at("index"));
+      const auto correctionDisplay = host::candidate_correction_display(preferences_);
       for (size_t at = 0; at < expanded_.size(); ++at) {
         const auto &entry = expanded_[at];
         if (host::strict_json_required_integer<size_t>(entry.at("id").at("index")) <= last ||
             host::strict_json_value(entry, "source", uint64_t{}) == 12 ||
             entry.at("text").get_ref<const std::string &>().empty()) continue;
-        const auto display = candidateDisplay(entry, traditionalApplies(), showCandidateAnnotations(),
-            host::korean_hanja_gloss(view_, entry), traditional_variant_);
+        // Same as the page rows: the correction display setting only changes how the row is drawn, grid_entries keeps the raw index for selection.
+        const auto row = host::candidate_for_correction_display(entry, view_, correctionDisplay);
+        const auto display = candidateDisplay(row, traditionalApplies(), showCandidateAnnotations(),
+            host::korean_hanja_gloss(view_, row), traditional_variant_);
         content.grid_items.push_back({{}, display.body, {}, display.suffix});
         grid_entries.push_back(at);
       }

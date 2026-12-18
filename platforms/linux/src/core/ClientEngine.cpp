@@ -78,6 +78,7 @@
 #include "../candidates/GnomeLookupPage.h"
 #include "../candidates/CandidateScriptAnnotation.h"
 #include "../candidates/CandidateRowText.h"
+#include "../candidates/CandidateCorrectionDisplay.h"
 #include "../candidates/CandidatePronunciation.h"
 #include "../candidates/CandidateSources.h"
 #include "ShiftCandidateTap.h"
@@ -459,6 +460,8 @@ struct State {
   uint32_t traditional_variant = 0;
   std::string candidate_preedit_style = "pinyin";
   bool show_candidate_page_number = true;
+  msime::linux_host::CandidateCorrectionDisplay candidate_correction_display =
+      msime::linux_host::CandidateCorrectionDisplay::Full;
   bool learning = true;
   uint8_t frequency_trigger_count = 1;
   uint8_t frequency_linear_step = 1;
@@ -1179,6 +1182,7 @@ struct State {
     candidate_preedit_style =
         preferences.value("candidate_preedit_style", "pinyin");
     show_candidate_page_number = preferences.value("show_candidate_page_number", true);
+    candidate_correction_display = msime::linux_host::candidate_correction_display(preferences);
     if (candidate_preedit_style != "empty")
       candidate_preedit_style = "pinyin";
     learning = options.at("preferences").value("learning", true);
@@ -1315,6 +1319,7 @@ struct State {
     preedit_style = preedit_override.value_or(::preedit_style(display_preferences));
     candidate_preedit_style = preferences.value("candidate_preedit_style", "pinyin");
     show_candidate_page_number = preferences.value("show_candidate_page_number", true);
+    candidate_correction_display = msime::linux_host::candidate_correction_display(preferences);
     if (candidate_preedit_style != "empty")
       candidate_preedit_style = "pinyin";
     const auto active_scheme = scheme_override.value_or(
@@ -4688,7 +4693,9 @@ void render(IBusEngine *engine, const Json &view) {
   size_t cursor = 0;
   const auto caret_edit = msime::linux_host::caret_edit_suffix(view);
   for (size_t index = 0; index < candidates.size(); ++index) {
-    const auto &candidate = candidates.at(index);
+    // 只是这一行画出来的样子：纠错标注档位去掉的星号和原始拼写不影响 rendered_candidates，点选仍按候选身份。
+    const auto candidate = msime::linux_host::candidate_for_correction_display(
+        candidates.at(index), view, state(engine).candidate_correction_display);
     auto value = candidate.at("text").get<std::string>();
     // 光标后编辑里首选开头固定的那几个字画淡（下面的 dim_end）。字数取自原文的前缀，简繁转换之后再按这一行显示出来的字数截一次，区间不会越出这一行。
     const auto dim_scalars = msime::linux_host::caret_edit_dim_scalars(caret_edit, candidate);
