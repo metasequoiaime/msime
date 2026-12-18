@@ -79,6 +79,16 @@ fn is_removable(chars: &[char], index: usize) -> bool {
         before.is_some_and(|b| test(&b)) && after.is_some_and(|a| test(&a))
     };
     match c {
+        // `.25`、`-.5`、`$.99` 省略了整数位；不把省略号的最后一个点当作小数点。
+        '.' if after.is_some_and(|a| a.is_ascii_digit())
+            && before.is_none_or(|b| {
+                b.is_whitespace()
+                    || is_opening(b)
+                    || matches!(b, '+' | '-' | '=' | '$' | '¥' | '￥' | '€' | '£')
+            }) =>
+        {
+            false
+        }
         // 3.5、v1.2、example.com：两边紧挨着字母或数字的半角点不是句号。
         '.' => !between(char::is_ascii_alphanumeric),
         // 10:30、10：30、1,000。
@@ -270,6 +280,29 @@ mod tests {
         );
         assert_eq!(apply("（。）", PunctuationMode::OmitTrailing), "（）");
         assert_eq!(apply("”", PunctuationMode::OmitTrailing), "”");
+    }
+
+    #[test]
+    fn a_decimal_needs_no_leading_zero() {
+        for text in [
+            ".25",
+            "尺寸是 .25 毫米",
+            "利率是 .5%",
+            "一件 $.99",
+            "偏差（-.05）",
+            "(.75)",
+            "运费 $1.99",
+            "10:30 到账 1,000.50",
+        ] {
+            let said = format!("{text}.");
+            assert_eq!(all(&said), [text; 3], "{said}");
+            assert_eq!(apply(&said, PunctuationMode::Auto), said);
+        }
+        assert_eq!(
+            all("好了. 5 点见."),
+            ["好了. 5 点见", "好了 5 点见", "好了 5 点见"]
+        );
+        assert_eq!(apply("等一下...5秒", PunctuationMode::Space), "等一下 5秒");
     }
 
     #[test]
