@@ -266,7 +266,7 @@ fn linux_assets_yield_a_digest_only_when_well_formed_and_unambiguous() {
             windows.installer_sha256,
             windows.signed
         ),
-        (None, None, Some(false))
+        (None, None, None)
     );
     // 其他平台不看资产。
     let macos = select_platform_release(
@@ -286,7 +286,7 @@ fn linux_assets_yield_a_digest_only_when_well_formed_and_unambiguous() {
 }
 
 #[test]
-fn windows_assets_yield_the_installer_digest_and_mark_the_build_unsigned() {
+fn windows_assets_yield_the_installer_digest_without_claiming_it_is_unsigned() {
     let digest_d = hex('d');
     let windows = |assets: Value| {
         select_platform_release(&[release("windows-v1.2.0", assets)], "windows", None, None).map(
@@ -308,7 +308,7 @@ fn windows_assets_yield_the_installer_digest_and_mark_the_build_unsigned() {
         Some((
             Some("MetasequoiaIME-Full_Setup_v1.2.0.exe".to_owned()),
             Some(digest_d.clone()),
-            Some(false)
+            None
         ))
     );
     // 不带摘要的旧响应仍保留文件名，页面可以据此指向 `.sha256` 文件。
@@ -317,7 +317,7 @@ fn windows_assets_yield_the_installer_digest_and_mark_the_build_unsigned() {
         Some((
             Some("MetasequoiaIME-Full_Setup_v1.2.0.exe".to_owned()),
             None,
-            Some(false)
+            None
         ))
     );
     // 两个安装程序有歧义；需要加引号的文件名绝不会进入命令。
@@ -326,15 +326,15 @@ fn windows_assets_yield_the_installer_digest_and_mark_the_build_unsigned() {
             { "name": "MetasequoiaIME-Full_Setup_v1.2.0.exe", "digest": format!("sha256:{digest_d}") },
             { "name": "MetasequoiaIME-Full_Setup_v1.2.0-x86.exe", "digest": format!("sha256:{digest_d}") },
         ])),
-        Some((None, None, Some(false)))
+        Some((None, None, None))
     );
     assert_eq!(
         windows(
             json!([{ "name": "Setup v1.2.0;calc.exe", "digest": format!("sha256:{digest_d}") }])
         ),
-        Some((None, None, Some(false)))
+        Some((None, None, None))
     );
-    assert_eq!(windows(Value::Null), Some((None, None, Some(false))));
+    assert_eq!(windows(Value::Null), Some((None, None, None)));
 }
 
 #[test]
@@ -467,7 +467,7 @@ fn a_result_serialises_as_hosts_read_it() {
                 "release_url": format!("{PAGE}/tag/windows-v1.2.0"),
                 "installer_name": "MetasequoiaIME-Full_Setup_v1.2.0.exe",
                 "installer_sha256": hex('a'),
-                "signed": false,
+                "signed": null,
                 "channel": "stable",
                 "build_run": null,
             }
@@ -792,7 +792,7 @@ fn the_beta_channel_takes_only_exact_beta_tags() {
         Some("MetasequoiaIME-Wubi_Setup_v1.3.0.exe")
     );
     assert_eq!(beta.installer_sha256, Some(hex('b')));
-    assert_eq!(beta.signed, Some(false));
+    assert_eq!(beta.signed, None);
     // 只有 alpha 和别的预发布：测试版通道里只剩正式版。
     for tag in [
         "windows-v1.5.0-alpha",
