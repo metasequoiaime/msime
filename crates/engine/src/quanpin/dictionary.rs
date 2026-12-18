@@ -405,8 +405,13 @@ impl QuanpinDictionary {
                 Vec::new()
             };
             let typed = fuzzy_segmentation(segmentation, &normalized_segments);
-            let rows = self.fuzzy_candidates(typed.as_ref(), fuzzy);
+            let mut rows = self.fuzzy_candidates(typed.as_ref(), fuzzy);
             mark_fuzzy_tail_completions(&mut result, &rows, raw);
+            if autocorrect_types & autocorrect_type::TRANSPOSITION != 0
+                && is_single_transposition(raw, &self.pinyin_segmentation)
+            {
+                self.append_corrected_fuzzy_words(fuzzy, &mut rows);
+            }
             // 同词的字面前缀不能遮住覆盖更多输入的模糊整词。
             merge_series_by_coverage(&mut result, rows);
             promote_learned_fuzzy_rows(&mut result, &self.paths.user(USER_JOURNAL));
@@ -641,6 +646,37 @@ impl QuanpinDictionary {
         let key = self.series_slot(&cache_key);
         self.series_cache.insert(key, candidates.clone());
         true
+    }
+
+    /// #12277：只补查乱序纠正后的主读法整词，不把每条纠错备选和每一级前缀再展开一遍。
+    fn append_corrected_fuzzy_words(
+        &mut self,
+        fuzzy: FuzzyPinyinOptions,
+        rows: &mut Vec<WordItem>,
+    ) {
+        let reading = self.pinyin_segmentation.as_str();
+        if !reading.contains('\'') || !reading.split('\'').all(is_intact) {
+            return;
+        }
+        let limit = FUZZY_SEGMENTATION_LIMIT;
+        if append_cached_fuzzy_rows(&mut self.fuzzy_row_cache, fuzzy.rules, limit, reading, rows)
+            .is_ok()
+        {
+            return;
+        }
+        let segments: Vec<_> = reading.split('\'').collect();
+        let paths = fuzzy_segmentations(&segments, fuzzy, limit);
+        if !paths.is_empty() {
+            append_queried_fuzzy_rows(
+                &self.database,
+                &mut self.fuzzy_row_cache,
+                &paths,
+                fuzzy.rules,
+                limit,
+                reading,
+                rows,
+            );
+        }
     }
 
     /// 切分的模糊候选按规则与读法缓存（QD:1680-1709），双拼也复用该路径。
@@ -2541,6 +2577,17 @@ fn series_slot_key(
         slot.push_str(rescoring_context);
     }
     slot
+}
+
+fn is_single_transposition(raw: &str, reading: &str) -> bool {
+    let mut typed = raw.bytes();
+    let mut corrected = reading.bytes().filter(|&byte| byte != b'\'');
+    while let (Some(a), Some(b)) = (typed.next(), corrected.next()) {
+        if a != b {
+            return typed.next() == Some(b) && corrected.next() == Some(a) && typed.eq(corrected);
+        }
+    }
+    false
 }
 
 fn fuzzy_segmentation<'a>(segmentation: &'a str, normalized_segments: &[String]) -> Cow<'a, str> {
