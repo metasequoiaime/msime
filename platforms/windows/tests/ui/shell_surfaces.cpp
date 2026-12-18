@@ -213,8 +213,8 @@ int main() {
     const auto emoji = *shell_surface_request(TrayMenuCommand::OpenEmojiPanel);
     const auto keyboard = *shell_surface_request(TrayMenuCommand::OpenKeyboardPanel);
     const ShellSurfaceRequest clipboard{"clipboard", {}};
-    for (const auto &panel : {emoji, keyboard, clipboard, *cloud, *cloud_dictionary, *vocabulary, *handwriting, voice})
-      require(!shell_executable(root, {}, panel));
+    for (const auto &surface_request : {emoji, keyboard, clipboard, *cloud, *cloud_dictionary, *vocabulary, *handwriting, voice})
+      require(!shell_executable(root, {}, surface_request));
     std::ofstream(root / settings_file) << "fixture";
     require(shell_executable(root, {}, *settings) == root / settings_file);
     const auto configured = root / L"configured-settings.exe";
@@ -223,8 +223,8 @@ int main() {
     require(!shell_executable(root, settings_file, *settings));
     require(!shell_executable(root, (root / L"missing.exe").wstring(), *settings));
     std::ofstream(root / native_panels_file) << "fixture";
-    for (const auto &panel : {emoji, keyboard, clipboard, *cloud, *cloud_dictionary, *vocabulary, *handwriting, voice})
-      require(shell_executable(root, configured.wstring(), panel) == root / native_panels_file);
+    for (const auto &surface_request : {emoji, keyboard, clipboard, *cloud, *cloud_dictionary, *vocabulary, *handwriting, voice})
+      require(shell_executable(root, configured.wstring(), surface_request) == root / native_panels_file);
     require(!shell_executable(root, {}, {"unknown", {}}));
 
     // Every surface also travels as the cross-platform route the shell parses.
