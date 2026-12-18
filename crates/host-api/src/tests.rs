@@ -731,6 +731,7 @@ fn smart_punctuation_gesture_boundary_arms_and_decides_from_the_session() {
         "editor_generation": 3, "repeat": null, "space": space
     }));
     assert_eq!(converted["value"]["space_ascii"], 46);
+    assert_eq!(converted["value"]["space_text"], ". ");
     // An auto-closed pair never arms: the caret sits between the two marks.
     let paired = arm(json!({
         "ascii": 40, "commit": "（", "timestamp_ms": 2_000,
@@ -24419,6 +24420,12 @@ fn space_convert_turns_corner_quotes_and_hollow_brackets_back_to_ascii() {
             msime_client_smart_punctuation_decide(handle, text.as_ptr(), text.len())
         });
         assert_eq!(decided["value"]["space_ascii"], key, "{mark}");
+        // 引号和括号后不补空格。
+        assert_eq!(
+            decided["value"]["space_text"],
+            (key as char).to_string(),
+            "{mark}"
+        );
     }
     read(msime_client_destroy(handle));
 }

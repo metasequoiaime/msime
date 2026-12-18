@@ -706,6 +706,7 @@ pub unsafe extern "C" fn msime_client_smart_punctuation_decide(
             Ok(json!({
                 "replace_with": replace.map(|mark| mark.to_string()),
                 "space_ascii": space,
+                "space_text": space.map(msime_client_core::punctuation::space_convert_text),
             }))
         })
     })
