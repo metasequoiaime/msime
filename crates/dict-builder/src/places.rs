@@ -46,6 +46,8 @@ const READINGS: &[(&str, &str)] = &[
     ("乐陵", "lao'ling"),
     ("东阿", "dong'e"),
     ("牟平", "mu'ping"),
+    // 牟 is mù in place names: 牟平 and Zhōngmù County (中牟县, Henan), as Wikipedia gives it. 牟定 in Yunnan stays móu.
+    ("中牟", "zhong'mu"),
     ("穆棱", "mu'ling"),
     ("大埔", "da'bu"),
     ("吴堡", "wu'bu"),
@@ -76,6 +78,10 @@ const READINGS: &[(&str, &str)] = &[
     ("枞阳", "zong'yang"),
     ("荥经", "ying'jing"),
     ("闵行", "min'hang"),
+    // Wikipedia (Shaoling, Luohe): 召 is shào, not zhào, in 召陵区, citing the district government's county history.
+    ("召陵", "shao'ling"),
+    // Wikipedia gives 覃塘区 (Guigang, Guangxi) as Qíntáng Qū; 覃 is qín there, as in the Zhuang surname.
+    ("覃塘", "qin'tang"),
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
