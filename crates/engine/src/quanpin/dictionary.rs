@@ -50,7 +50,7 @@ use crate::types::{
     autocorrect_type, CandidateSource, FirstPageRows, FuzzyPinyinOptions, PersonalDictionaryKind,
     SentenceAssociationOptions, WordItem,
 };
-use crate::user_dictionary::journal::{has_matching_user_weight, record_user_insert};
+use crate::user_dictionary::journal::{record_user_insert, UserWeights};
 use crate::user_dictionary::ngram_store::PersonalNgramStore;
 use crate::user_dictionary::typo_profile::PersonalTypoProfile;
 
@@ -2142,17 +2142,26 @@ impl QuanpinDictionary {
 
 /// 模糊行默认留在字面候选之后；用户调频过的模糊行要和同覆盖的字典行按新权重比较，否则它永远跨不过字面候选组（#11321）。只在日志确认这条权重由用户写入时启用，保留未学习模糊候选的原有站位。
 fn promote_learned_fuzzy_rows(rows: &mut [WordItem], user_db: &std::path::Path) {
-    let learned = rows.iter().any(|row| {
-        row.fuzzy
-            && row.source.is_dictionary()
-            && has_matching_user_weight(
-                user_db,
-                PersonalDictionaryKind::Pinyin,
-                &row.canonical_pinyin,
-                &row.word,
-                row.weight,
-            )
-    });
+    let is_candidate = |row: &WordItem| row.fuzzy && row.source.is_dictionary();
+    if !rows.iter().any(is_candidate) {
+        return;
+    }
+    let Some(weights) = UserWeights::open(user_db, PersonalDictionaryKind::Pinyin) else {
+        return;
+    };
+    // 每行只查一次：`xin` 这类首音节会展开几百个模糊行，在排序比较里现查会让每个键多出几十毫秒（#12547）。
+    let mut ranks: Vec<i64> = Vec::with_capacity(rows.len());
+    let mut learned = false;
+    for row in rows.iter() {
+        let matched =
+            is_candidate(row) && weights.matches(&row.canonical_pinyin, &row.word, row.weight);
+        learned |= matched;
+        ranks.push(if matched || !row.fuzzy {
+            row.weight
+        } else {
+            i64::MIN
+        });
+    }
     if !learned {
         return;
     }
@@ -2170,29 +2179,14 @@ fn promote_learned_fuzzy_rows(rows: &mut [WordItem], user_db: &std::path::Path) 
                     row.pinyin.bytes().filter(|&byte| byte != b'\'').count() == coverage
                 })
                 .count();
-        let bucket = &mut rows[start..end];
-        let positions: Vec<usize> = bucket
-            .iter()
-            .enumerate()
-            .filter_map(|(index, row)| row.source.is_dictionary().then_some(index))
+        let positions: Vec<usize> = (start..end)
+            .filter(|&index| rows[index].source.is_dictionary())
             .collect();
-        let mut dictionary: Vec<WordItem> = positions
-            .iter()
-            .map(|&index| bucket[index].clone())
-            .collect();
-        dictionary.sort_by_key(|row| {
-            let learned = !row.fuzzy
-                || has_matching_user_weight(
-                    user_db,
-                    PersonalDictionaryKind::Pinyin,
-                    &row.canonical_pinyin,
-                    &row.word,
-                    row.weight,
-                );
-            std::cmp::Reverse(if learned { row.weight } else { i64::MIN })
-        });
+        let mut order = positions.clone();
+        order.sort_by_key(|&index| std::cmp::Reverse(ranks[index]));
+        let dictionary: Vec<WordItem> = order.iter().map(|&index| rows[index].clone()).collect();
         for (index, row) in positions.into_iter().zip(dictionary) {
-            bucket[index] = row;
+            rows[index] = row;
         }
         start = end;
     }

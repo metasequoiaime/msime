@@ -707,17 +707,35 @@ pub(crate) fn has_matching_user_weight(
     if key.is_empty() || value.is_empty() {
         return false;
     }
-    let Some(journal) = existing_journal(user_db) else {
-        return false;
-    };
-    journal
-        .prepare_cached(
-            "SELECT 1 FROM user_dictionary_operations WHERE dictionary=?1 AND key=?2 AND value=?3 AND operation='upsert' AND weight=?4",
-        )
-        .and_then(|mut statement| {
-            statement.exists(params![kind.journal_name(), key, value, weight])
-        })
-        .unwrap_or(false)
+    UserWeights::open(user_db, kind).is_some_and(|weights| weights.matches(key, value, weight))
+}
+
+/// 一次查询里逐行核对用户覆盖权重用的日志连接。整批候选共用它，不必每行重新检查路径、取连接。
+pub(crate) struct UserWeights {
+    journal: JournalConnection,
+    kind: PersonalDictionaryKind,
+}
+
+impl UserWeights {
+    /// 没有日志或打不开时为 `None`，不创建日志。
+    pub(crate) fn open(user_db: &Path, kind: PersonalDictionaryKind) -> Option<UserWeights> {
+        existing_journal(user_db).map(|journal| UserWeights { journal, kind })
+    }
+
+    /// 日志里有这个词条的 upsert 行，而且权重与候选当前的权重相同；读取失败时答否。
+    pub(crate) fn matches(&self, key: &str, value: &str, weight: i64) -> bool {
+        if key.is_empty() || value.is_empty() {
+            return false;
+        }
+        self.journal
+            .prepare_cached(
+                "SELECT 1 FROM user_dictionary_operations WHERE dictionary=?1 AND key=?2 AND value=?3 AND operation='upsert' AND weight=?4",
+            )
+            .and_then(|mut statement| {
+                statement.exists(params![self.kind.journal_name(), key, value, weight])
+            })
+            .unwrap_or(false)
+    }
 }
 
 /// A delete tombstone exists (J:611-621).
@@ -880,6 +898,41 @@ mod tests {
                 params![kind.journal_name(), key, value],
             )
             .unwrap();
+    }
+
+    #[test]
+    fn user_weights_answer_a_batch_like_the_single_lookup() {
+        let dir = Dir::new();
+        let user_db = dir.journal();
+        let kind = PersonalDictionaryKind::Pinyin;
+        assert!(UserWeights::open(&user_db, kind).is_none());
+        assert!(!user_db.exists(), "只读的核对不创建日志");
+
+        upsert(&user_db, kind, "xing'qi", "星期", 900, "").unwrap();
+        upsert(&user_db, kind, "xing", "星", 500, "").unwrap();
+        tombstone(&user_db, kind, "xing", "星");
+        let weights = UserWeights::open(&user_db, kind).unwrap();
+        for (key, value, weight, expected) in [
+            ("xing'qi", "星期", 900, true),
+            ("xing'qi", "星期", 899, false),
+            ("xin'qi", "星期", 900, false),
+            ("xing", "星", 500, false),
+            ("", "星期", 900, false),
+            ("xing'qi", "", 900, false),
+        ] {
+            assert_eq!(
+                weights.matches(key, value, weight),
+                expected,
+                "{key} {value}"
+            );
+            assert_eq!(
+                has_matching_user_weight(&user_db, kind, key, value, weight),
+                expected
+            );
+        }
+        drop(weights);
+        let english = UserWeights::open(&user_db, PersonalDictionaryKind::English).unwrap();
+        assert!(!english.matches("xing'qi", "星期", 900));
     }
 
     #[cfg(unix)]
