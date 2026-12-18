@@ -918,6 +918,8 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             remove.invoke(service, java.util.List.of(target), (Runnable) () -> removed[0] = true);
             check(removed[0], "clipboard deletion did not report completion to the selection panel");
             check(!containsText(load.invoke(history), target), "clipboard deletion did not remove the record");
+            // 删除后面板丢掉旧快照、转后台重读（#12144），整段跑在 `runOnMainSync` 里读完的回调不会执行，这里补上读完后的那次重画，列表才有卡片可滚。
+            renderClipboard(panels);
             check(undo.getVisibility() == View.VISIBLE, "clipboard undo did not appear after a deletion");
             check("撤销（7 秒）".contentEquals(undo.getText()),
                 "clipboard undo does not count down from the configured 7 seconds: " + undo.getText());
@@ -972,6 +974,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             removed[0] = false;
             remove.invoke(service, java.util.List.of(target), (Runnable) () -> removed[0] = true);
             check(removed[0], "the second clipboard deletion did not report completion to the selection panel");
+            renderClipboard(panels);
             check(undo.getVisibility() == View.VISIBLE, "clipboard undo did not appear after the second deletion");
             field(type, "clipboardUndoDeadline").setLong(service, android.os.SystemClock.uptimeMillis() - 1);
             method(type, "tickClipboardUndo").invoke(service);
