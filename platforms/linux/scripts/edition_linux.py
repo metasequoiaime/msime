@@ -98,7 +98,8 @@ COMMANDS: Rule = ("setup and settings commands", r"msime-linux-(setup|settings)(
 CLIENT_DIRECTORY: Rule = ("client directory", r"msime-client(?![-\w])", lambda n: n["client_directory"])
 # 包名、IBus 组件与引擎名和图标名。
 PACKAGE: Rule = ("package, IBus engine and icon", r"msime-linux(?![-\w])", lambda n: n["package"])
-DISPLAY_NAME: Rule = ("display name", r"水杉输入法", lambda n: n["zh"])
+# 中文显示名。full 的繁体条目（Name[zh_TW]、Name[zh_HK]）写「水杉輸入法」；版本表只有简体显示名，其他版本的繁体条目也换成简体的版本名。
+DISPLAY_NAME: Rule = ("display name", r"水杉[输輸]入法", lambda n: n["zh"])
 # 桌面入口和 Fcitx5 条目的英文名。
 ENGLISH_NAME: Rule = ("English name", r"^Name=MSIME\b", lambda n: "Name=" + n["en"])
 FCITX5_ADDON_PYTHON: Rule = ("Fcitx5 addon and theme", r'^(FCITX5_INPUT_METHOD|FCITX5_THEME) = "msime"$', lambda n: rf'\1 = "{n["fcitx5_addon"]}"')
@@ -174,7 +175,7 @@ LEFTOVERS = [
     r"msime-linux(?![-\w])",
     r"msime-linux-(online|voice|clipboard)\.(socket|service)",
     r"msime-linux-(setup|settings)(?![-\w])",
-    r"水杉输入法",
+    r"水杉[输輸]入法",
     r"""["'`]msime["'`]""",
     r"theme-set\.d/msime\b(?!-)",
     r"metasequoia\.msime(?![-\w])",

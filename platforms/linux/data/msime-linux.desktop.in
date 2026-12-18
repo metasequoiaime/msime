@@ -2,8 +2,8 @@
 Type=Application
 Name=MSIME
 Name[zh_CN]=水杉输入法
-Name[zh_TW]=水杉输入法
-Name[zh_HK]=水杉输入法
+Name[zh_TW]=水杉輸入法
+Name[zh_HK]=水杉輸入法
 GenericName=Chinese Input Method Settings
 GenericName[zh_CN]=中文输入法设置
 Comment=Configure the MSIME Linux desktop host
