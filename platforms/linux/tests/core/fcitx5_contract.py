@@ -254,6 +254,12 @@ framework_actions = body(source, "candidateActions(const fcitx::CandidateWord &c
 native_canvas = body(source, "bool FcitxState::renderNativeCanvas()")
 assert "candidateMenuActions(state_, *item)" in framework_actions
 assert "candidateMenuActions(*this, *item)" in native_canvas
+# The expanded grid and the scroll rows draw raw expanded_ entries, so both must go through the correction display transform like the collapsed page does; selection keeps the raw index.
+assert native_canvas.count("host::candidate_correction_display(preferences_)") == 2
+assert "const auto entry = host::candidate_for_correction_display(expanded_[at], view_, correctionDisplay);" in native_canvas
+assert "const auto row = host::candidate_for_correction_display(entry, view_, correctionDisplay);" in native_canvas
+assert "const auto display = candidateDisplay(row, traditionalApplies()" in native_canvas
+assert "grid_entries.push_back(at);" in native_canvas
 
 
 # 每个会话一建好就选择加入 FEEDBACK 并报告字段属性，排在任何一个键之前。

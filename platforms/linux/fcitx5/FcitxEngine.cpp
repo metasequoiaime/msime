@@ -9410,8 +9410,10 @@ bool FcitxState::renderNativeCanvas() {
     const auto first = expanded_first_row_ * columns;
     const auto last = std::min(count, (expanded_first_row_ + visible) * columns);
     const auto caretEdit = host::caret_edit_suffix(view_);
+    const auto correctionDisplay = host::candidate_correction_display(preferences_);
     for (auto at = first; at < last; ++at) {
-      const auto &entry = expanded_[at];
+      // The correction display setting only changes how the cell is drawn; selection keeps using the raw expanded entry.
+      const auto entry = host::candidate_for_correction_display(expanded_[at], view_, correctionDisplay);
       const auto display = candidateDisplay(entry, traditionalApplies(), showCandidateAnnotations(),
           host::korean_hanja_gloss(view_, entry), traditional_variant_, host::caret_edit_dim_scalars(caretEdit, entry),
           0, candidatePronunciation(entry));
@@ -9444,13 +9446,16 @@ bool FcitxState::renderNativeCanvas() {
       const auto &page = view_.at("candidates");
       const auto last = page.empty() ? size_t{} :
           host::strict_json_required_integer<size_t>(page.back().at("id").at("index"));
+      const auto correctionDisplay = host::candidate_correction_display(preferences_);
       for (size_t at = 0; at < expanded_.size(); ++at) {
         const auto &entry = expanded_[at];
         if (host::strict_json_required_integer<size_t>(entry.at("id").at("index")) <= last ||
             host::strict_json_value(entry, "source", uint64_t{}) == 12 ||
             entry.at("text").get_ref<const std::string &>().empty()) continue;
-        const auto display = candidateDisplay(entry, traditionalApplies(), showCandidateAnnotations(),
-            host::korean_hanja_gloss(view_, entry), traditional_variant_);
+        // Same as the page rows: the correction display setting only changes how the row is drawn, grid_entries keeps the raw index for selection.
+        const auto row = host::candidate_for_correction_display(entry, view_, correctionDisplay);
+        const auto display = candidateDisplay(row, traditionalApplies(), showCandidateAnnotations(),
+            host::korean_hanja_gloss(view_, row), traditional_variant_);
         content.grid_items.push_back({{}, display.body, {}, display.suffix});
         grid_entries.push_back(at);
       }
