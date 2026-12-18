@@ -468,6 +468,19 @@ fn cardinal(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     if teens && text.has_any(run_end, MEASURES).is_none() && before != Some('第') {
         return None;
     }
+    // 三十六度五、二十块零五是一个数的口语读法，只改前半截会写成「36度五」；和三块五一样整段保留。后面跟量词的（一百元一张、三十块两个）照常改。
+    if matches!(text.at(run_end), Some('度' | '块' | '元')) {
+        let tail = run_end + 1;
+        let tail_end = text.numeral_end(tail);
+        let spoken_fraction = match text.slice(tail, tail_end) {
+            ['零', digit] => digit_of(*digit).is_some_and(|value| value > 0),
+            [digit] => matches!(digit, '二' | '三' | '四' | '五' | '六' | '七' | '八' | '九'),
+            _ => false,
+        };
+        if spoken_fraction && text.has_any(tail_end, MEASURES).is_none() {
+            return None;
+        }
+    }
     Some(Match {
         end: run_end,
         written: cardinal_written(run)?,
@@ -819,5 +832,25 @@ mod tests {
         stays("零");
         becomes("凌晨零点出发", "凌晨0点出发");
         stays("");
+    }
+
+    #[test]
+    fn spoken_amounts_with_a_trailing_digit_stay_whole() {
+        for said in [
+            "体温三十六度五",
+            "三十七度二的低烧",
+            "二十块零五毛",
+            "一百块零五",
+            "三十块五",
+            "十二元八",
+        ] {
+            stays(said);
+        }
+        becomes("一百元一张", "100元一张");
+        becomes("三十块两个", "30块两个");
+        becomes("二十块一碗", "20块一碗");
+        becomes("一百块钱", "100块钱");
+        becomes("零下二十度", "零下20度");
+        becomes("二十度五个人", "20度五个人");
     }
 }
