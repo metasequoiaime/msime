@@ -322,8 +322,25 @@ public final class LetterHintPunctuationDeviceSmoke extends DeviceSmoke {
     }
 
     private void expect(String value) {
-        await(field(PLAIN).and(node -> equalsText(value, node.getText())
-            || value.isEmpty() && (node.isShowingHintText() || node.getText() == null)));
+        try {
+            await(field(PLAIN).and(node -> equalsText(value, node.getText())
+                || value.isEmpty() && (node.isShowingHintText() || node.getText() == null)));
+        } catch (AssertionError failure) {
+            // 失败信息只列出输入法的节点，补上编辑框里实际的文字，才分得清是什么都没输入、输入了角标还是选项里的字符。
+            throw new AssertionError(failure.getMessage() + "; editor held " + editorText(), failure);
+        }
+    }
+
+    /** 合成编辑框此刻的文字，加引号；显示提示文字时为 hint，找不到编辑框时为 missing。 */
+    private String editorText() {
+        dropStaleNodes();
+        for (AccessibilityWindowInfo window : automation.getWindows()) {
+            AccessibilityNodeInfo node = find(window.getRoot(), field(PLAIN));
+            if (node == null) continue;
+            if (node.isShowingHintText()) return "hint";
+            return "\"" + node.getText() + "\"";
+        }
+        return "missing";
     }
 
     private void assertNoOptions() {
