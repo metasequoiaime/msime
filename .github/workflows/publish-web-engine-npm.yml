@@ -21,7 +21,7 @@ jobs:
     # id-token 既用于 trusted publishing（npm 用 GitHub 的 OIDC 令牌换发一次性的发布凭据，仓库里不存 npm token），也用于 provenance：npm 页面会显示这个包由本仓库的 workflow 构建。npm 校验的是最外层调用方的 workflow 文件名，所以 npmjs.com 上 @msime/web-engine 的 Trusted Publisher 要配两条：release-web-engine.yml（发版时调用这里）和 publish-web-engine-npm.yml（单独手动补发）。之前存在仓库里的 NPM_TOKEN 在 web-engine-v0.4.1 发布时被 npm 拒绝（PUT 返回 404），改用 trusted publishing 后不再依赖会过期或被撤销的 token。
     permissions: {contents: read, id-token: write}
     steps:
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: {node-version: 24, registry-url: "https://registry.npmjs.org"}
       - name: Publish @msime/web-engine to npm
         env:

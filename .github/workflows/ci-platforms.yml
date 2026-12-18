@@ -587,7 +587,7 @@ jobs:
         with:
           persist-credentials: false
       # The settings page below is built with the same toolchain contributors and the release build run; the runner's default Node is not pinned to anything.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ needs.changes.outputs.harmonyos == 'true' }}
         with:
           node-version-file: .nvmrc
@@ -619,7 +619,7 @@ jobs:
         if: ${{ needs.changes.outputs.ui == 'true' }}
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ needs.changes.outputs.ui == 'true' }}
         with:
           node-version-file: .nvmrc
@@ -1153,7 +1153,7 @@ jobs:
           tar -xzf "$tools/binaryen.tar.gz" -C "$tools"
           echo "$tools/wasm-bindgen-0.2.128-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
           echo "$tools/binaryen-version_133/bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: ${{ needs.changes.outputs.web == 'true' }}
         with:
           node-version-file: .nvmrc

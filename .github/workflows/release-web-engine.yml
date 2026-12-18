@@ -78,7 +78,7 @@ jobs:
           tar -xzf "$tools/binaryen.tar.gz" -C "$tools"
           echo "$tools/wasm-bindgen-0.2.128-x86_64-unknown-linux-musl" >> "$GITHUB_PATH"
           echo "$tools/binaryen-version_133/bin" >> "$GITHUB_PATH"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
       # 1. 输入：词库 release 里的 msime-pinyin.db、msime-wubi.db、msime-japanese.dat 和 chinese-ime-lm 的整句模型，以及语言词库 release 里的 msime-cantonese.db 和它的许可证，按各自锁文件的 URL 下载，长度和 SHA-256 都对上才用。
