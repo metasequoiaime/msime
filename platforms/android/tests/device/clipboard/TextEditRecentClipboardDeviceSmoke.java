@@ -397,11 +397,20 @@ public final class TextEditRecentClipboardDeviceSmoke extends DeviceSmoke {
         } while (SystemClock.uptimeMillis() < deadline);
         if (entry == null)
             throw new AssertionError("Text edit order entry was not observed; IME showed " + imeTexts());
-        if (!entry.isVisibleToUser()) {
-            if (!entry.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId()))
-                throw new AssertionError("Text edit order could not be scrolled into view");
+        // 键盘页读完设置后会异步重画（首次构建和重新可见各一次），一次 ACTION_SHOW_ON_SCREEN 可能落在被替换掉的那一版上；每轮重新取节点、再请求滚到可见，直到行真正可见，与 TextTrackpadDeviceChecks.settingsNode 的做法相同。
+        deadline = SystemClock.uptimeMillis() + 15000;
+        while (!entry.isVisibleToUser()) {
+            if (SystemClock.uptimeMillis() >= deadline)
+                throw new AssertionError("Text edit order could not be scrolled into view; IME showed " + imeTexts());
+            entry.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
+            SystemClock.sleep(150);
             dropStaleNodes();
-            entry = await(node -> equalsText("文本编辑按键顺序", node.getText()));
+            AccessibilityNodeInfo fresh = null;
+            for (AccessibilityWindowInfo window : automation.getWindows()) {
+                fresh = findAny(window.getRoot(), node -> equalsText("文本编辑按键顺序", node.getText()));
+                if (fresh != null) break;
+            }
+            if (fresh != null) entry = fresh;
         }
         while (!entry.isClickable() && entry.getParent() != null) entry = entry.getParent();
         if (!entry.performAction(AccessibilityNodeInfo.ACTION_CLICK))
