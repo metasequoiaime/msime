@@ -6,6 +6,8 @@ export interface SmartPunctuationRepeatSnapshot {
   readonly committed: number;
   readonly timestamp: number;
   readonly editorGeneration: number;
+  /** 空格转换在标点后补了空格：光标前是「标点 + 空格」，替换时连空格一起删。 */
+  readonly trailingSpace?: boolean;
 }
 
 export class SmartPunctuationRepeatPolicy {
@@ -78,6 +80,7 @@ export class SmartPunctuationRepeatPolicy {
     repeatEnabled: boolean,
     composing: boolean,
     candidateCount: number,
+    precedingBeforeSpace: number = 0,
   ): boolean {
     if (
       !smartEnabled ||
@@ -86,9 +89,13 @@ export class SmartPunctuationRepeatPolicy {
       candidateCount !== 0 ||
       snapshot === null ||
       snapshot.ascii !== ascii ||
-      snapshot.editorGeneration !== editorGeneration ||
-      preceding !== snapshot.committed
+      snapshot.editorGeneration !== editorGeneration
     ) {
+      return false;
+    }
+    if (snapshot.trailingSpace === true) {
+      if (preceding !== 0x20 || precedingBeforeSpace !== snapshot.committed) return false;
+    } else if (preceding !== snapshot.committed) {
       return false;
     }
     return (
