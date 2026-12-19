@@ -1,5 +1,6 @@
 use super::*;
 use crate::ime::personal_rerank::allocations::count;
+use crate::isolated_test as isolation;
 use crate::quanpin::fixture::Fixture;
 
 // 冻结旧查询逐次复制主标记；预热后已有容量的测量另计一次节省。
@@ -407,6 +408,17 @@ fn noninitial_segments_preserve_query_cost_and_owned_results() {
 
 #[test]
 fn full_queries_save_a_key_only_when_initial_rows_outlive_path_answers() {
+    isolation::run(
+        concat!(
+            module_path!(),
+            "::full_queries_save_a_key_only_when_initial_rows_outlive_path_answers"
+        ),
+        assert_full_queries_save_a_key_only_when_initial_rows_outlive_path_answers,
+    )
+    .unwrap();
+}
+
+fn assert_full_queries_save_a_key_only_when_initial_rows_outlive_path_answers() {
     let fixture = fixture();
     for (raw, segmentation) in [
         ("n", "n"),

@@ -1,5 +1,6 @@
 use super::*;
 use crate::ime::personal_rerank::allocations::count;
+use crate::isolated_test as isolation;
 use crate::quanpin::fixture::Fixture;
 
 // 冻结 5d5095eb350e249cd115958bc816854536eea8b1 的完整筛选入口，仅改名并移除注释。
@@ -117,6 +118,17 @@ fn empty_projection_skips_exactly_one_hot_page_allocation() {
 
 #[test]
 fn empty_projection_preserves_stateful_visits_rows_and_cache_storage() {
+    isolation::run(
+        concat!(
+            module_path!(),
+            "::empty_projection_preserves_stateful_visits_rows_and_cache_storage"
+        ),
+        assert_empty_projection_preserves_stateful_visits_rows_and_cache_storage,
+    )
+    .unwrap();
+}
+
+fn assert_empty_projection_preserves_stateful_visits_rows_and_cache_storage() {
     for n in [0, 1, 4, 32, 128] {
         let fixture = Fixture::new();
         fixture.table("ni");
