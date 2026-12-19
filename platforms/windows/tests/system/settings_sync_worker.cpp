@@ -23,7 +23,8 @@ extern "C" char *msime_client_settings_sync_start(const uint8_t *bytes, size_t s
   request = nlohmann::json::parse(bytes, bytes + size);
   if (missing_response) return nullptr;
   auto *copy = static_cast<char *>(std::malloc(answer.size() + 1));
-  if (!copy) throw std::bad_alloc();
+  // 替身是 extern "C" 函数，异常不能越过 C ABI 边界（MSVC C4297），分配失败直接终止测试。
+  if (!copy) std::abort();
   std::memcpy(copy, answer.c_str(), answer.size() + 1);
   return copy;
 }
