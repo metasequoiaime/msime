@@ -21744,6 +21744,7 @@ fn update_background_abi_is_off_in_dev_builds_and_pending_reads_the_record() {
         "release_url": "https://github.com/metasequoiaime/msime/releases/tag/linux-v9.9.9-beta",
         "installer_name": "msime-linux_9.9.9_amd64.deb",
         "installer_sha256": "a".repeat(64),
+        "installer_size": 4096,
         "signed": false,
         "channel": "beta",
         "build_run": 42,
