@@ -16,6 +16,7 @@
 #include "LocalTranslationWindow.h"
 #include "DictionaryCollectionsWindow.h"
 #include "CloudQuickPhraseClearWindow.h"
+#include "UpdateInstaller.h"
 #undef GetCurrentTime
 #undef GetObject
 
@@ -172,6 +173,7 @@ namespace am = msime::settings::account;
 namespace mc = msime::settings::mcp;
 namespace ds = msime::settings::dictionary_sync;
 namespace spk = msime::settings::sentence_pack;
+using msime::settings::UpdateInstallPhase;
 
 struct Response {
   std::string text;
@@ -1165,6 +1167,10 @@ struct UpdateOutcome {
   // 下载按钮打开的地址和文字：正式版是官网下载页「前往下载」，测试版和每日构建是这个构建的发布页「前往发布页」（官网只列正式版）。
   std::wstring download_url;
   std::wstring download_label;
+  // 可以在软件里下载安装时（UpdateInstallModel.h 的 update_installable）：交给 `msime_client_update_download` 的 `update` 原文、安装包的字节数和 SHA256。不可以时 download_request 为空。
+  std::wstring download_request;
+  uint64_t installer_size = 0;
+  std::wstring installer_sha256;
 };
 
 // `msime_client_update_check` 的请求：本版本的 Windows 发布，`channel` 是偏好里的更新通道（已归一成 stable、beta、nightly）。不带架构：同一个安装程序同时支持 x64 和 Arm64。加上 `directory` 就是 `msime_client_update_pending` 的请求。
@@ -1258,6 +1264,16 @@ UpdateOutcome describe_update_value(JsonObject const &value) {
     is_signed = signed_value.GetBoolean();
   outcome.trust = msime::settings::installer_trust(is_signed, name, sha256, installer_placeholder());
   outcome.mirror_url = msime::settings::update_mirror_url(url, name);
+  const auto size_field = update.GetNamedValue(L"installer_size", JsonValue::CreateNullValue());
+  if (size_field.ValueType() == JsonValueType::Number) {
+    const double raw = size_field.GetNumber();
+    if (std::isfinite(raw) && raw > 0 && std::trunc(raw) == raw && raw <= 9007199254740991.0)
+      outcome.installer_size = static_cast<uint64_t>(raw);
+  }
+  if (msime::settings::update_installable(is_signed, name, sha256, outcome.installer_size)) {
+    outcome.download_request = update.Stringify().c_str();
+    outcome.installer_sha256 = sha256;
+  }
   return outcome;
 }
 
@@ -3578,6 +3594,7 @@ struct MainWindow : WindowT<MainWindow> {
       if (save_retry_timer_) save_retry_timer_.Stop();
       // 本地模型的下载随窗口一起停下，下次安装时清掉没装完的临时文件。
       take_response(msime_client_voice_local_model_cancel(nullptr, 0));
+      msime_client_update_download_cancel();
       // 等待中的 Google 登录也随窗口结束，回环端口不再等一个没人看的浏览器。
       cancel_account_google();
     });
@@ -5965,7 +5982,9 @@ private:
     if (!update_button_)
       return;
     update_button_.Content(box_value(update_checking_ ? L"正在检查…" : L"检查更新"));
-    update_button_.IsEnabled(!update_checking_);
+    update_button_.IsEnabled(!update_checking_ &&
+                             update_install_.phase != UpdateInstallPhase::downloading &&
+                             update_install_.phase != UpdateInstallPhase::launching);
     const std::wstring status = update_outcome_ ? update_outcome_->status : L"";
     const bool latest = !update_checking_ && update_outcome_ && update_outcome_->current;
     update_status_.Text(hstring(status));
@@ -6005,12 +6024,199 @@ private:
     StackPanel actions;
     actions.Orientation(Orientation::Horizontal);
     actions.Spacing(8);
+    if (!outcome.download_request.empty())
+      append_update_install(actions, outcome);
     if (!outcome.mirror_url.empty())
       actions.Children().Append(button_control(
           L"国内镜像下载", [this, url = outcome.mirror_url] { open_url(url.c_str()); }));
     actions.Children().Append(button_control(
         outcome.download_label, [this, url = outcome.download_url] { open_url(url.c_str()); }));
     update_result_.Children().Append(actions);
+  }
+
+  // 结果块里在软件内下载安装的部分：下载时是进度条和「取消下载」，下好后是说明和「立即安装」，其余时候是带大小的「下载更新」，上次失败的原因写在按钮上面。说明和进度加在结果块里，按钮加进 `actions`，排在手动下载的按钮前面。
+  void append_update_install(StackPanel const &actions, UpdateOutcome const &outcome) {
+    using enum UpdateInstallPhase;
+    update_progress_bar_ = nullptr;
+    update_progress_label_ = nullptr;
+    const auto phase = update_install_.phase;
+    if (phase == downloading) {
+      Grid row;
+      row.ColumnSpacing(8);
+      ColumnDefinition bar_column;
+      bar_column.Width(GridLength{1, GridUnitType::Star});
+      ColumnDefinition label_column;
+      label_column.Width(GridLength{1, GridUnitType::Auto});
+      row.ColumnDefinitions().Append(bar_column);
+      row.ColumnDefinitions().Append(label_column);
+      ProgressBar bar;
+      bar.Maximum(100);
+      bar.VerticalAlignment(VerticalAlignment::Center);
+      A11y::SetName(bar, L"更新下载进度");
+      auto label = make_text(L"", 12, palette_.text);
+      label.VerticalAlignment(VerticalAlignment::Center);
+      Grid::SetColumn(label, 1);
+      row.Children().Append(bar);
+      row.Children().Append(label);
+      update_result_.Children().Append(row);
+      update_progress_bar_ = bar;
+      update_progress_label_ = label;
+      show_update_progress();
+      actions.Children().Append(
+          button_control(L"取消下载", [] { msime_client_update_download_cancel(); }));
+      return;
+    }
+    if (!update_install_.error.empty()) {
+      auto error = make_text(update_install_.error, 12, danger_color());
+      A11y::SetLiveSetting(error, Automation::Peers::AutomationLiveSetting::Assertive);
+      update_result_.Children().Append(error);
+    }
+    if (phase == ready || phase == launching) {
+      auto hint = make_text(L"安装包已下载并核对。安装时会关闭输入法，请先保存正在输入的内容。", 12,
+                            palette_.text);
+      A11y::SetLiveSetting(hint, Automation::Peers::AutomationLiveSetting::Polite);
+      update_result_.Children().Append(hint);
+      actions.Children().Append(button_control(
+          phase == launching ? L"正在启动…" : L"立即安装", [this] { launch_update(); },
+          phase == ready));
+      return;
+    }
+    actions.Children().Append(button_control(
+        L"下载更新（" + vs::format_model_bytes(static_cast<double>(outcome.installer_size)) + L"）",
+        [this] { download_update(); }));
+  }
+
+  // 「自动下载更新」开着、结果块里有能在软件内安装的版本、还没开始下也没失败过时，不等用户点「下载更新」直接下载。Server 已经在后台下好同一个文件时共享层只核对摘要、不联网，很快就到「立即安装」；Server 正在下时共享层回答 busy，显示「另一个下载还没有结束」。失败或取消以后不自动重来，等用户点按钮或重新检查。
+  void auto_download_update() {
+    if (!loaded_ || !document_.Boolean(L"update_auto_download", false) || !update_outcome_ ||
+        update_outcome_->download_request.empty() ||
+        update_install_.phase != UpdateInstallPhase::idle || !update_install_.error.empty())
+      return;
+    download_update();
+  }
+
+  void show_update_progress() {
+    if (!update_progress_bar_ || !update_progress_label_)
+      return;
+    update_progress_bar_.Value(update_install_.percent);
+    update_progress_label_.Text(
+        hstring(L"正在下载 " + std::to_wstring(update_install_.percent) + L"%"));
+  }
+
+  // 换通道或重新检查后，上一个构建的下载状态作废；正在下载的停下，没下完的部分留给下次。
+  void reset_update_install() {
+    if (update_install_.phase == UpdateInstallPhase::downloading)
+      msime_client_update_download_cancel();
+    ++update_install_generation_;
+    update_install_ = {};
+  }
+
+  // 下载进度的去处：共享层在工作线程上每读一块报一次，百分比变了才送回 UI 线程。
+  struct UpdateDownloadSink {
+    weak_ref<MainWindow> window;
+    Microsoft::UI::Dispatching::DispatcherQueue queue;
+    uint64_t generation;
+    int percent = -1;
+  };
+
+  static void update_download_progress(void *context, uint64_t done, uint64_t total) noexcept {
+    auto &sink = *static_cast<UpdateDownloadSink *>(context);
+    const int percent = msime::settings::update_download_percent(done, total);
+    if (percent == sink.percent)
+      return;
+    sink.percent = percent;
+    try {
+      sink.queue.TryEnqueue([weak = sink.window, generation = sink.generation, percent] {
+        if (auto self = weak.get(); self && !self->closed_ &&
+                                    self->update_install_generation_ == generation) {
+          self->update_install_.percent = percent;
+          self->show_update_progress();
+        }
+      });
+    } catch (...) {
+      // 进度送不回去不影响下载。
+    }
+  }
+
+  // 把安装包下载到本用户的更新目录（与后台检查的记录同一个），换源顺序与模型、词库下载相同：用户填的镜像、项目镜像、GitHub。
+  fire_and_forget download_update() {
+    const auto directory = msime::windows::update_record_directory();
+    if (!update_outcome_ || update_outcome_->download_request.empty() ||
+        update_install_.phase != UpdateInstallPhase::idle)
+      co_return;
+    const auto generation = ++update_install_generation_;
+    update_install_ = {};
+    if (directory.empty() || !directory.is_absolute()) {
+      update_install_.error = msime::settings::update_download_error(L"update_download_storage");
+      show_update_outcome();
+      co_return;
+    }
+    update_install_.phase = UpdateInstallPhase::downloading;
+    JsonObject request;
+    request.SetNamedValue(L"directory", JsonValue::CreateStringValue(hstring(directory.wstring())));
+    request.SetNamedValue(L"update",
+                          JsonObject::Parse(hstring(update_outcome_->download_request)));
+    if (const auto mirror = document_.String(L"voice_input.asr_model_mirror", L"");
+        !mirror.empty()) {
+      JsonArray sources;
+      sources.Append(JsonValue::CreateStringValue(hstring(mirror)));
+      request.SetNamedValue(L"sources", sources);
+    }
+    show_update_outcome();
+    const auto body = utf8(request.Stringify());
+    UpdateDownloadSink sink{get_weak(), DispatcherQueue(), generation};
+    co_await resume_background();
+    auto response = take_response(msime_client_update_download(
+        reinterpret_cast<const uint8_t *>(body.data()), body.size(),
+        &MainWindow::update_download_progress, &sink));
+    sink.queue.TryEnqueue([weak = sink.window, generation, response = std::move(response)] {
+      auto self = weak.get();
+      if (!self || self->closed_ || self->update_install_generation_ != generation)
+        return;
+      self->update_install_ = {};
+      if (response.ok) {
+        try {
+          self->update_install_.installer = std::filesystem::path(
+              std::wstring(JsonObject::Parse(text(response.text))
+                               .GetNamedObject(L"value")
+                               .GetNamedString(L"path")
+                               .c_str()));
+          self->update_install_.phase = UpdateInstallPhase::ready;
+        } catch (...) {
+          self->update_install_.error = msime::settings::update_download_error(L"");
+        }
+      } else {
+        self->update_install_.error =
+            msime::settings::update_download_error(response_error(response));
+      }
+      self->show_update_outcome();
+    });
+  }
+
+  // 核对安装包并启动它。安装程序自己请求管理员权限，用户在 UAC 提示里确认后才开始安装。
+  fire_and_forget launch_update() {
+    if (!update_outcome_ || update_install_.phase != UpdateInstallPhase::ready)
+      co_return;
+    update_install_.phase = UpdateInstallPhase::launching;
+    update_install_.error.clear();
+    show_update_outcome();
+    const auto generation = update_install_generation_;
+    const auto installer = update_install_.installer;
+    const auto sha256 = update_outcome_->installer_sha256;
+    HWND owner = nullptr;
+    check_hresult(get_strong().as<Window>().as<::IWindowNative>()->get_WindowHandle(&owner));
+    auto weak = get_weak();
+    auto queue = DispatcherQueue();
+    co_await resume_background();
+    const auto result = msime::settings::launch_update_installer(owner, installer, sha256);
+    queue.TryEnqueue([weak, generation, result] {
+      auto self = weak.get();
+      if (!self || self->closed_ || self->update_install_generation_ != generation)
+        return;
+      self->update_install_.phase = msime::settings::update_phase_after_launch(result);
+      self->update_install_.error = msime::settings::update_launch_error(result);
+      self->show_update_outcome();
+    });
   }
 
   // 结果块里的一行「说明：代码」，代码那一段用 Consolas，整行可以选中复制（共享页的 `<code>`）。
@@ -6042,6 +6248,7 @@ private:
     ++update_generation_;
     update_checking_ = false;
     update_outcome_.reset();
+    reset_update_install();
     grammar_updates_checking_ = false;
     grammar_updates_available_.clear();
     grammar_updates_notice_.clear();
@@ -6053,6 +6260,7 @@ private:
   fire_and_forget check_for_update() {
     update_checking_ = true;
     update_outcome_.reset();
+    reset_update_install();
     show_update_outcome();
     const auto generation = ++update_generation_;
     auto weak = get_weak();
@@ -6069,6 +6277,7 @@ private:
         self->update_checking_ = false;
         self->update_outcome_ = outcome;
         self->show_update_outcome();
+        self->auto_download_update();
       }
     });
   }
@@ -6096,6 +6305,7 @@ private:
           return;
         self->update_outcome_ = outcome;
         self->show_update_outcome();
+        self->auto_download_update();
       }
     });
   }
@@ -28072,6 +28282,19 @@ private:
                                on_update_channel_changed();
                              }));
     }
+    // 「自动下载更新」（偏好 `update_auto_download`，出厂关闭，#11681 与 macOS 同一个键）：开着时 Server 的后台检查发现新版本先把安装包下好再提醒（UpdateNotifier.h），这一页显示出能在软件内安装的版本时也直接开始下载（auto_download_update）。安装仍由用户点「立即安装」。关闭时删掉这个键；它只属于本机，不进设置文件和账号同步。
+    add_row(updates, 0xE896, L"自动下载更新",
+            L"发现新版本时在后台下载并核对安装包，下好后提醒你安装。安装前仍要你确认。",
+            toggle_control(L"自动下载更新", document_.Boolean(L"update_auto_download", false),
+                           [this](bool value) {
+                             change([&](PreferencesDocument &doc) {
+                               if (value)
+                                 doc.SetBoolean(L"update_auto_download", true);
+                               else
+                                 doc.Remove(L"update_auto_download");
+                             }, false);
+                             auto_download_update();
+                           }));
     if (!indexing_) {
       update_button_ = update_button;
       update_lines_ = update_lines;
@@ -28857,6 +29080,18 @@ private:
   Image update_mascot_{nullptr};
   StackPanel update_result_{nullptr};
   Border update_result_frame_{nullptr};
+
+  // 在软件里下载安装更新：状态跨页面重建保留，换通道、重新检查时作废（代次加一）。进度控件只在下载时有。
+  struct UpdateInstallState {
+    UpdateInstallPhase phase = UpdateInstallPhase::idle;
+    int percent = 0;
+    std::wstring error;
+    std::filesystem::path installer;
+  };
+  UpdateInstallState update_install_;
+  uint64_t update_install_generation_ = 0;
+  ProgressBar update_progress_bar_{nullptr};
+  TextBlock update_progress_label_{nullptr};
 
   // 「关于」页：帮助视图开着没有（macOS 的「帮助」子页，换页回来时关上），刚打开时焦点要不要落在返回上；「发送哪些内容」折叠区展开没有；「复制系统信息」的「已复制」标记和计时器、当前那一个按钮。都跨页面重建保留，不写偏好。
   bool about_help_open_ = false;
