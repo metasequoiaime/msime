@@ -10,7 +10,7 @@
 //! - 时刻：小时后接「点」，再接「X分」、「半」或「整」；只有小时时，前面要有星期或时段词。
 //! - 小数：后面跟着单位（元、公斤、万、亿……），或整数部分是零（零点五）。
 //! - 带位的整数：含十、百、千、万、亿并且读得通的数（三百二十、一千四百万、两万五）。只有一个「十」时，要后接量词或前有「第」。
-//! - 三个及以上的数字字连写（电话、编号）：一三八零零 → 13800。
+//! - 三个及以上的数字字连写（电话、编号）：一三八零零 → 13800，其中的「一」可以读成「幺」。
 //!
 //! 约数（几十、二十几、十来个）、并列的两个数（三四个）、叠词（三三两两）和几个固定说法（二百五、一五一十）保留汉字。
 
@@ -449,6 +449,30 @@ fn digit_run(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     })
 }
 
+/// 带「幺」的号码：电话、房间号里的「一」常读成「幺」，连着三个以上数字字才算（幺幺零、一三八幺二三……）。「幺」不当作普通数字字，「老幺三岁」「幺儿」不受影响。
+fn spelled_number(text: &Text, start: usize) -> Option<Match> {
+    let digit = |c: char| if c == '幺' { Some(1) } else { digit_of(c) };
+    let mut end = start;
+    while text.at(end).is_some_and(|c| digit(c).is_some()) {
+        end += 1;
+    }
+    let run = text.slice(start, end);
+    if run.len() < 3 || !run.contains(&'幺') || run.contains(&'两') {
+        return None;
+    }
+    // 后面紧跟位字时，最后一个数字字属于下一个数（幺妹三百块这类不会连成三个，留作保险）。
+    if text.at(end).is_some_and(is_numeral) {
+        return None;
+    }
+    Some(Match {
+        end,
+        written: run
+            .iter()
+            .map(|c| digit(*c).map(ascii_digit))
+            .collect::<Option<String>>()?,
+    })
+}
+
 /// 带位的整数。
 fn cardinal(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let run = text.slice(start, run_end);
@@ -511,6 +535,11 @@ pub fn convert(text: &str) -> String {
             .then(|| percent(&text, index))
             .flatten()
         {
+            out.push_str(&found.written);
+            index = found.end;
+            continue;
+        }
+        if let Some(found) = spelled_number(&text, index) {
             out.push_str(&found.written);
             index = found.end;
             continue;
@@ -704,6 +733,18 @@ mod tests {
         stays("这一点十分重要");
         stays("这两点十分关键");
         becomes("晚上八点十分到", "晚上8点10分到");
+    }
+
+    #[test]
+    fn numbers_spelled_with_yao_are_whole() {
+        becomes("电话一三八幺二三四五六七八", "电话13812345678");
+        becomes("拨打幺幺零", "拨打110");
+        becomes("幺二零急救", "120急救");
+        becomes("房间号八幺二", "房间号812");
+        stays("老幺三岁");
+        stays("幺儿和幺妹");
+        stays("幺蛾子");
+        stays("老幺二百五");
     }
 
     #[test]
