@@ -11,4 +11,5 @@ pub mod credential;
 pub mod dictionary_updates;
 pub mod proxy;
 pub mod resource_packs;
+pub mod update_download;
 pub mod voice;
