@@ -2,8 +2,12 @@
 //!
 //! Arithmetic follows the usual precedence: `^` first, then `*`, `/` and `%` left to right, then `+` and `-` left to right. exmex only has left-associative binary operators and signs that bind tighter than any of them, so the two inputs where that disagrees with written mathematics, a chained power (`2^3^2`) and a sign in front of a power (`-2^2`), get no rows rather than a disputed number; brackets make either one unambiguous.
 
+use std::num::ParseFloatError;
+use std::str::FromStr;
+
 use chinese_number::{ChineseCase, ChineseCountMethod, ChineseVariant, NumberToChinese};
 use exmex::{ops_factory, BinOp, Express, FlatEx, MakeOperators, Operator};
+use rink_core::types::Numeric;
 use time::{Date, Month};
 
 use super::date_time::{chinese_number, lunar_date, year_digits, LocalDateTime, WEEKDAYS};
@@ -21,14 +25,122 @@ const SIGNIFICANT_DIGITS: usize = 15;
 /// 2^53: integers below it are exact in an f64 and are shown in full.
 const EXACT_INTEGER_LIMIT: f64 = 9_007_199_254_740_992.0;
 
+/// 分子或分母超过这么多二进制位就改用 `f64` 继续算。它比 `f64` 的指数范围宽，所以能显示的结果不会因此变成无穷；同时限制了连续乘方的运算量。
+const EXACT_BITS_LIMIT: usize = 4096;
+
+/// 算式里的一个数。用户输入的是十进制小数，按有理数做加减乘除，相减时才不会把二进制舍入误差放大成看得见的尾数（`100.1-100` 是 0.1，而不是 0.0999999999999943）；开方这类没有有理结果的运算和过大的数才退回 `f64`。
+#[derive(Clone, Debug)]
+struct Exact(Numeric);
+
+impl Default for Exact {
+    fn default() -> Self {
+        Self(Numeric::zero())
+    }
+}
+
+impl FromStr for Exact {
+    type Err = ParseFloatError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        // 先让标准库判断写法是否合法，下面只需拆开已知合法的 `整数.小数`。
+        let value: f64 = text.parse()?;
+        let (integer, fraction) = text.split_once('.').unwrap_or((text, ""));
+        let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
+        if !digits(integer) || !digits(fraction) {
+            return Ok(Self(Numeric::Float(value)));
+        }
+        let integer = if integer.is_empty() { "0" } else { integer };
+        let fraction = (!fraction.is_empty()).then_some(fraction);
+        Ok(Numeric::from_parts(integer, fraction, None)
+            .map_or(Self(Numeric::Float(value)), Self::bounded))
+    }
+}
+
+impl Exact {
+    fn to_f64(&self) -> f64 {
+        self.0.to_f64()
+    }
+
+    /// 有理数的分子、分母中较长一个的二进制位数；浮点数没有。
+    fn bits(value: &Numeric) -> Option<usize> {
+        match value {
+            Numeric::Rational(ratio) => Some(
+                ratio
+                    .numer()
+                    .size_in_base(2)
+                    .max(ratio.denom().size_in_base(2)),
+            ),
+            Numeric::Float(_) => None,
+        }
+    }
+
+    fn bounded(value: Numeric) -> Self {
+        match Self::bits(&value) {
+            Some(bits) if bits > EXACT_BITS_LIMIT => Self(Numeric::Float(value.to_f64())),
+            _ => Self(value),
+        }
+    }
+
+    fn combine(
+        self,
+        other: Self,
+        exact: impl Fn(&Numeric, &Numeric) -> Numeric,
+        float: impl Fn(f64, f64) -> f64,
+    ) -> Self {
+        if Self::bits(&self.0).is_some() && Self::bits(&other.0).is_some() {
+            Self::bounded(exact(&self.0, &other.0))
+        } else {
+            Self(Numeric::Float(float(self.to_f64(), other.to_f64())))
+        }
+    }
+
+    /// 除数为零时交给 `f64`，得到的无穷或 NaN 由 `evaluate` 滤掉；有理数除以零会 panic。
+    fn divide(self, other: Self) -> Self {
+        if other.to_f64() == 0.0 {
+            return Self(Numeric::Float(self.to_f64() / 0.0));
+        }
+        self.combine(other, |a, b| a / b, |a, b| a / b)
+    }
+
+    /// 余数的符号跟随被除数，与 `f64` 的 `%` 相同。
+    fn remainder(self, other: Self) -> Self {
+        if other.to_f64() == 0.0 {
+            return Self(Numeric::Float(f64::NAN));
+        }
+        self.combine(other, |a, b| a.div_rem(b).1, |a, b| a % b)
+    }
+
+    /// 指数是整数且结果不超过位数上限时精确计算，否则用 `f64`。
+    fn pow(self, exponent: Self) -> Self {
+        let exact = exponent
+            .0
+            .as_bigint()
+            .and_then(|exponent| exponent.as_int())
+            .and_then(|exponent| i32::try_from(exponent).ok())
+            .filter(|exponent| {
+                Self::bits(&self.0).is_some_and(|bits| {
+                    bits.saturating_mul(exponent.unsigned_abs() as usize) <= EXACT_BITS_LIMIT
+                }) && (*exponent >= 0 || self.to_f64() != 0.0)
+            });
+        match exact {
+            Some(exponent) => Self::bounded(self.0.pow(exponent)),
+            None => Self(Numeric::Float(self.to_f64().powf(exponent.to_f64()))),
+        }
+    }
+
+    fn negate(self) -> Self {
+        Self(-&self.0)
+    }
+}
+
 // The default float operators minus the named functions and constants, which the mode cannot spell, plus `%` as the remainder. `*`, `/` and `%` share a priority, as do `+` and `-`, so each group evaluates left to right. None is marked commutative: exmex ranks a commutative operator between two literals above its own priority, which would compute `2*6%4` as `2*(6%4)`.
 ops_factory!(
     ArithmeticOps,
-    f64,
+    Exact,
     Operator::make_bin(
         "^",
         BinOp {
-            apply: f64::powf,
+            apply: Exact::pow,
             prio: 4,
             is_commutative: false,
         }
@@ -36,7 +148,7 @@ ops_factory!(
     Operator::make_bin(
         "*",
         BinOp {
-            apply: |a, b| a * b,
+            apply: |a, b| a.combine(b, |a, b| a * b, |a, b| a * b),
             prio: 3,
             is_commutative: false,
         }
@@ -44,7 +156,7 @@ ops_factory!(
     Operator::make_bin(
         "/",
         BinOp {
-            apply: |a, b| a / b,
+            apply: |a, b| a.divide(b),
             prio: 3,
             is_commutative: false,
         }
@@ -52,7 +164,7 @@ ops_factory!(
     Operator::make_bin(
         "%",
         BinOp {
-            apply: |a, b| a % b,
+            apply: |a, b| a.remainder(b),
             prio: 3,
             is_commutative: false,
         }
@@ -60,7 +172,7 @@ ops_factory!(
     Operator::make_bin_unary(
         "+",
         BinOp {
-            apply: |a, b| a + b,
+            apply: |a, b| a.combine(b, |a, b| a + b, |a, b| a + b),
             prio: 1,
             is_commutative: false,
         },
@@ -69,11 +181,11 @@ ops_factory!(
     Operator::make_bin_unary(
         "-",
         BinOp {
-            apply: |a, b| a - b,
+            apply: |a, b| a.combine(b, |a, b| a - b, |a, b| a - b),
             prio: 1,
             is_commutative: false,
         },
-        |a| -a
+        |a| a.negate()
     )
 );
 
@@ -182,7 +294,7 @@ fn power_is_disputed(code: &str) -> bool {
 }
 
 fn evaluate(code: &str) -> Option<f64> {
-    let expression = FlatEx::<f64, ArithmeticOps>::parse(code).ok()?;
+    let expression = FlatEx::<Exact, ArithmeticOps>::parse(code).ok()?;
     // The mode cannot spell a name, but a variable would make `eval` fail rather than answer anyway.
     if !expression.var_names().is_empty() {
         return None;
@@ -190,7 +302,8 @@ fn evaluate(code: &str) -> Option<f64> {
     expression
         .eval(&[])
         .ok()
-        .filter(|value: &f64| value.is_finite())
+        .map(|value| value.to_f64())
+        .filter(|value| value.is_finite())
 }
 
 /// An exact integer in full and anything else to `SIGNIFICANT_DIGITS` significant digits, positional between one millionth and 10^16 and in exponent form outside it; `None` for infinity and NaN.
@@ -380,6 +493,36 @@ mod tests {
         assert_eq!(words("10-12"), ["-2", "10-12=-2"]);
         assert_eq!(words("-(1-1)"), ["0", "-(1-1)=0", "零元整"]);
         assert_eq!(words("10^20"), ["1e20", "10^20=1e20"]);
+    }
+
+    #[test]
+    fn decimal_arithmetic_leaves_no_binary_tail() {
+        for (code, expected) in [
+            ("100.1-100", "0.1"),
+            ("19.9-19", "0.9"),
+            ("1000.01-1000", "0.01"),
+            ("0.3%0.1", "0"),
+            ("1.1^2-1.21", "0"),
+            ("4.35*100%1", "0"),
+            ("0.1*3-0.3", "0"),
+            ("1/3*3-1", "0"),
+        ] {
+            assert_eq!(words(code)[0], expected, "{code}");
+        }
+        assert_eq!(words("100.1-100"), ["0.1", "100.1-100=0.1", "壹角"]);
+    }
+
+    #[test]
+    fn results_without_an_exact_value_fall_back_to_floats() {
+        assert_eq!(words("2^0.5")[0], "1.4142135623731");
+        assert_eq!(words("-7%3")[0], "-1");
+        assert_eq!(words("7%-3")[0], "1");
+        // 连续乘方在位数上限之前精确，之后用浮点数，不会算出几百万位的整数。
+        assert_eq!(words("((1.0001^1000)^1000)^1")[0], "2.67471099311275e43");
+        assert!(words("((9^999)^999)^999").is_empty());
+        for code in ["0^-1", "1%0", "1/(0.1-0.1)"] {
+            assert!(words(code).is_empty(), "{code:?}");
+        }
     }
 
     #[test]
