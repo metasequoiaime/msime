@@ -212,6 +212,7 @@ public:
     WCHAR _smartPunctuationRevertAscii = 0;
     WCHAR _smartPunctuationRevertChinese = 0;
     WCHAR _smartPunctuationRevertBeforeChar = 0;
+    bool _smartPunctuationRevertTrailing = false;
     uint64_t _smartPunctuationRevertFocusToken = 0;
     HWND _smartPunctuationRevertForegroundWindow = nullptr;
     unsigned long long _smartPunctuationRevertDeadline = 0;
@@ -250,9 +251,13 @@ public:
         return readable && !document.empty() ? document.back() : 0;
     }
     bool _SmartPunctuationFingerprintMatches(TfEditCookie, ITfContext *, WCHAR) { return true; }
-    bool _QueueSmartPunctuationRewrite(WCHAR replacement) {
-        if (document.empty()) return false;
-        document.back() = replacement;
+    bool _SmartPunctuationTrailingSpaceMatches(TfEditCookie, ITfContext *, WCHAR, WCHAR) { return true; }
+    // 读不回前文的宿主经 SendInput 改写：删掉 deletes 个字，再打出替换的字。
+    bool _QueueSmartPunctuationRewrite(WCHAR replacement, WCHAR trailing = 0, int deletes = 1) {
+        if (document.size() < static_cast<std::size_t>(deletes)) return false;
+        document.erase(document.size() - deletes);
+        document.push_back(replacement);
+        if (trailing != 0) document.push_back(trailing);
         rewrites.push_back(replacement);
         return true;
     }
@@ -422,6 +427,31 @@ int main() {
         check(ime.document == L"1。" && ime.rewrites == L"。", "窗口内：把 . 换回「。」");
         check(ime._smartPunctuationShadowValid && ime._smartPunctuationShadowChar == L'。', "窗口内：前文影子是「。」");
         check(ime.spaceArms == 0 && !ime._smartPunctuationRevertArmed, "窗口内：不另外武装，武装被消费");
+    }
+    // 9. 空格转换补了空格（「1, 」）：窗口内再按 `,` 把标点连空格一起换回「，」。
+    {
+        ITfContext context;
+        CMetasequoiaIME ime;
+        prepare(ime, L"1, ", false, true);
+        ime._smartPunctuationRevertArmed = true;
+        ime._smartPunctuationRevertAscii = L',';
+        ime._smartPunctuationRevertChinese = L'，';
+        ime._smartPunctuationRevertTrailing = true;
+        check(ime._HandleSmartPunctuationRevert(0, &context, VK_OEM_COMMA, L',') == S_OK, "补了空格：处理成功");
+        check(ime.document == L"1，" && ime.rewrites == L"，", "补了空格：连空格一起换回「，」");
+        check(!ime._smartPunctuationRevertArmed && !ime._smartPunctuationRevertTrailing, "补了空格：武装被消费");
+    }
+    // 读得回前文时，光标前不是空格就不改写，按这颗键照常补一个中文标点。
+    {
+        ITfContext context;
+        CMetasequoiaIME ime;
+        prepare(ime, L"1,", true, false);
+        ime._smartPunctuationRevertArmed = true;
+        ime._smartPunctuationRevertAscii = L',';
+        ime._smartPunctuationRevertChinese = L'，';
+        ime._smartPunctuationRevertTrailing = true;
+        check(ime._HandleSmartPunctuationRevert(0, &context, VK_OEM_COMMA, L',') == S_OK, "空格已删：处理成功");
+        check(ime.document == L"1,，" && ime.rewrites.empty(), "空格已删：不改写前文");
     }
     {
         ITfContext context;

@@ -386,10 +386,23 @@ pub fn arm_space_convert(
     })
 }
 
-/// A space right after a committed Chinese mark rewrites it as ASCII and is swallowed.
+/// 空格转换写回的文字：分句、句末标点（`, . ! ? ; :`）后面补一个空格，英文里这些标点后本来就要接空格，用户不必再按一次；括号、引号、`\` `/` 后面不补，`( ` 这样的空格是错的。
+pub fn space_convert_text(ascii: u8) -> String {
+    let mut text = String::from(ascii as char);
+    if space_convert_trails_space(ascii) {
+        text.push(' ');
+    }
+    text
+}
+
+/// `space_convert_text` 是否在 ASCII 标点后补了空格；反悔手势据此判断光标前是一个字还是两个字。
+pub fn space_convert_trails_space(ascii: u8) -> bool {
+    matches!(ascii, b',' | b'.' | b'!' | b'?' | b';' | b':')
+}
+
+/// 刚上屏的中文标点后按空格，把它改回 ASCII；这个空格不另插入，分句、句末标点由 `space_convert_text` 在 ASCII 后面补上空格。
 ///
-/// Swallowing the space is the whole gesture: the user is correcting the mark they just typed,
-/// not typing a mark and then a space. Nothing here is time-limited - the arming survives as long
+/// Nothing here is time-limited - the arming survives as long
 /// as the caret has not moved and the editor has not changed - because the decision re-reads what
 /// is actually before the caret and declines when it disagrees.
 pub fn decide_space_convert(
@@ -825,6 +838,19 @@ mod tests {
             arm_space_convert("。", false, true, false, 1, 0, &marks).is_none(),
             "the switch is off"
         );
+    }
+
+    /// 分句、句末标点转换后补空格，括号、引号和顿号键不补。
+    #[test]
+    fn space_conversion_text_trails_a_space_only_after_clause_marks() {
+        for ascii in *b",.!?;:" {
+            assert_eq!(space_convert_text(ascii), format!("{} ", ascii as char));
+            assert!(space_convert_trails_space(ascii));
+        }
+        for ascii in *b"()[]<>\"'\\/" {
+            assert_eq!(space_convert_text(ascii), (ascii as char).to_string());
+            assert!(!space_convert_trails_space(ascii));
+        }
     }
 
     #[test]

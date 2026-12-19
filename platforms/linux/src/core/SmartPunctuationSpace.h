@@ -103,13 +103,26 @@ inline constexpr bool is_auto_paired_opening_key(char value) {
          value == '<';
 }
 
+// 空格转换在分句、句末标点（, . ! ? ; :）后补一个空格，与共享层
+// `space_convert_trails_space` 同一张表；括号、引号和顿号键后面不补。
+inline constexpr bool space_conversion_trails_space(char ascii) {
+  return ascii == ',' || ascii == '.' || ascii == '!' || ascii == '?' ||
+         ascii == ';' || ascii == ':';
+}
+
 // Space conversion always writes literal half-width ASCII. It is a rewrite
-// gesture, not ordinary character-width output.
+// gesture, not ordinary character-width output. 按下的空格本身不另插入，
+// 分句、句末标点后的空格随 ASCII 一起写回。
 inline std::string space_conversion_ascii_text(
     std::string_view chinese, char key,
     const msime::input::PunctuationMarks &marks) {
   const auto ascii = smart_punctuation_ascii_mark(chinese, key, marks);
-  return ascii == 0 ? std::string{} : std::string(1, ascii);
+  if (ascii == 0)
+    return {};
+  std::string text(1, ascii);
+  if (space_conversion_trails_space(ascii))
+    text.push_back(' ');
+  return text;
 }
 
 // An ASCII mark as the host would commit it under the current width setting.

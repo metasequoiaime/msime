@@ -3603,6 +3603,8 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
         const uint64_t focusToken = static_cast<uint64_t>(static_cast<uint32_t>(wParam)) |
                                     (static_cast<uint64_t>(static_cast<uint32_t>(lParam)) << 32);
         const WCHAR replacement = pIME->_pendingSmartPunctuationReplacement;
+        const WCHAR trailing = pIME->_pendingSmartPunctuationTrailing;
+        const int deletes = pIME->_pendingSmartPunctuationDeletes;
         const bool requestCurrent = replacement != 0 && focusToken != 0 &&
                                     focusToken == pIME->_pendingSmartPunctuationFocusToken &&
                                     Global::SmartPunctuationRepeatToChineseEnabled.load(std::memory_order_relaxed) &&
@@ -3611,31 +3613,47 @@ LRESULT CALLBACK CMetasequoiaIME_WindowProc(HWND hWnd, UINT message, WPARAM wPar
                                     GetTickCount64() <= pIME->_pendingSmartPunctuationDeadline;
 
         pIME->_pendingSmartPunctuationReplacement = 0;
+        pIME->_pendingSmartPunctuationTrailing = 0;
+        pIME->_pendingSmartPunctuationDeletes = 1;
         pIME->_pendingSmartPunctuationFocusToken = 0;
         pIME->_pendingSmartPunctuationForegroundWindow = nullptr;
         pIME->_pendingSmartPunctuationDeadline = 0;
-        if (!requestCurrent)
+        if (!requestCurrent || deletes < 1 || deletes > 2)
         {
             break;
         }
 
-        INPUT inputs[4] = {};
-        inputs[0].type = INPUT_KEYBOARD;
-        inputs[0].ki.wVk = VK_BACK;
-        inputs[0].ki.dwExtraInfo = SMART_PUNCTUATION_SENDINPUT_EXTRA_INFO;
-        inputs[1] = inputs[0];
-        inputs[1].ki.dwFlags = KEYEVENTF_KEYUP;
-
-        inputs[2].type = INPUT_KEYBOARD;
-        inputs[2].ki.wScan = replacement;
-        inputs[2].ki.dwFlags = KEYEVENTF_UNICODE;
-        inputs[2].ki.dwExtraInfo = SMART_PUNCTUATION_SENDINPUT_EXTRA_INFO;
-        inputs[3] = inputs[2];
-        inputs[3].ki.dwFlags |= KEYEVENTF_KEYUP;
-
-        if (SendInput(ARRAYSIZE(inputs), inputs, sizeof(INPUT)) == ARRAYSIZE(inputs))
+        // 先按 `deletes` 次退格，再打出替换的字；空格转换补空格时后面再跟一个空格。
+        INPUT inputs[8] = {};
+        UINT count = 0;
+        for (int i = 0; i < deletes; ++i)
         {
-            pIME->_smartPunctuationShadowChar = replacement;
+            inputs[count].type = INPUT_KEYBOARD;
+            inputs[count].ki.wVk = VK_BACK;
+            inputs[count].ki.dwExtraInfo = SMART_PUNCTUATION_SENDINPUT_EXTRA_INFO;
+            inputs[count + 1] = inputs[count];
+            inputs[count + 1].ki.dwFlags = KEYEVENTF_KEYUP;
+            count += 2;
+        }
+        const WCHAR texts[] = {replacement, trailing};
+        for (const WCHAR typed : texts)
+        {
+            if (typed == 0)
+            {
+                continue;
+            }
+            inputs[count].type = INPUT_KEYBOARD;
+            inputs[count].ki.wScan = typed;
+            inputs[count].ki.dwFlags = KEYEVENTF_UNICODE;
+            inputs[count].ki.dwExtraInfo = SMART_PUNCTUATION_SENDINPUT_EXTRA_INFO;
+            inputs[count + 1] = inputs[count];
+            inputs[count + 1].ki.dwFlags |= KEYEVENTF_KEYUP;
+            count += 2;
+        }
+
+        if (SendInput(count, inputs, sizeof(INPUT)) == count)
+        {
+            pIME->_smartPunctuationShadowChar = trailing != 0 ? trailing : replacement;
             pIME->_smartPunctuationShadowValid = true;
         }
         else

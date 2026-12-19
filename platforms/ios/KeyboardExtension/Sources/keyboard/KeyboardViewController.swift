@@ -9997,10 +9997,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     }
     countKeyPress(TypingKeyID.space)
     playInputClick(.space)
-    // A space right after a committed Chinese mark rewrites it as ASCII and is swallowed: the
-    // user is correcting the mark they just typed, not typing a mark and then a space. Checked
-    // before anything else claims the key, and before the English branch, because the mark it
-    // corrects was committed while the keyboard was in Chinese.
+    // 刚上屏的中文标点后按空格，改回 ASCII；这个空格不另插入，分句、句末标点后的空格由共享层的
+    // `space_text` 一起给出。Checked before anything else claims the key, and before the English
+    // branch, because the mark it corrects was committed while the keyboard was in Chinese.
     let conversion = session.smartPunctuationDecision(
       character: " ", preceding: precedingCharacter,
       timestampMilliseconds: smartPunctuationNow, editorGeneration: smartPunctuationEditor,
@@ -10010,7 +10009,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         .flatMap(UInt8.init(exactly:)),
        let scalar = UnicodeScalar(UInt32(ascii)) {
       clearSmartPunctuationArming()
-      replacePrecedingCharacter(with: String(Character(scalar)))
+      replacePrecedingCharacter(with: conversion["space_text"] as? String ?? String(Character(scalar)))
       return
     }
     clearSmartPunctuationArming()

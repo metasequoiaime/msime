@@ -359,11 +359,12 @@ char *msime_client_settings_dictionary(const uint8_t *request, size_t length);
  *      {repeat: {ascii, committed, timestamp_ms, editor_generation}|null,
  *       space: {chinese, ascii, editor_generation}|null}
  * decide: {character, preceding, timestamp_ms, editor_generation, repeat, space} ->
- *      {replace_with: "，"|null, space_ascii: 46|null}
+ *      {replace_with: "，"|null, space_ascii: 46|null, space_text: ". "|null}
  * `preceding` is what the editor holds before the caret at the moment of the press;
  * both decisions re-read it and decline when it disagrees with the arming, so a
  * stale snapshot can never rewrite the wrong character. A non-null space_ascii means
- * replace the preceding mark with it and swallow the space. Maximum 4096 bytes. */
+ * replace the preceding mark and swallow the space; space_text is what to write in its place:
+ * the ASCII mark, followed by a space after , . ! ? ; : (`space_convert_text`). Maximum 4096 bytes. */
 char *msime_client_smart_punctuation_arm(uint64_t handle, const uint8_t *request, size_t length);
 char *msime_client_smart_punctuation_decide(uint64_t handle, const uint8_t *request, size_t length);
 /* 双击空格策略。只有当前插入点仍在宿主刚提交的半角空格之后才调用。

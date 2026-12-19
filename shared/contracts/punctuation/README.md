@@ -31,4 +31,6 @@ The contract holds stateless simple mappings plus the opening/closing pairs for 
 - HarmonyOS：`keyboard/input/PairedPunctuationPolicy.ts`、`keyboard/input/SmartPunctuationSpacePolicy.ts`、`keyboard/input/ChineseSymbolFaces.ts`、`keyboard/input/NumberSymbolLayout.ts`（123 层）
 - `crates/client-core/src/punctuation.rs` 的 `ascii_for_chinese_mark`（host-api 的空格转换）
 
+空格转换在 `, . ! ? ; :` 后面补一个空格，这张表也各有一份：`punctuation.rs` 的 `space_convert_trails_space`（经 host-api 的 `space_text` 给 iOS、Android），macOS `InputController.mm` 的 `MSIMESpaceConvertTrailsSpace`，Linux `SmartPunctuationSpace.h` 的 `space_conversion_trails_space`，HarmonyOS `SmartPunctuationSpacePolicy.trailsSpace`，Windows `Global/SmartPunctuationFingerprint.h` 的 `SmartPunctuationSpaceTrailsSpace`。理由见 `.agents/notes/implemented/feature/2026-12-18-space-convert-trailing-space.md`。
+
 After editing `policy.json`, run `python3 shared/contracts/punctuation/generate.py` from the repository root. `scripts/test-punctuation-contract.py` runs it with `--check` in every `scripts/run-checks.sh`, so a header that does not match the JSON fails the gate. The C++ contract test (`shared/contracts/tests/punctuation_contract.cpp`) is built by the Windows project.

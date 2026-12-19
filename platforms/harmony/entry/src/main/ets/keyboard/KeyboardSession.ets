@@ -5019,25 +5019,28 @@ export class KeyboardSession implements HardwareKeyTarget {
     if (!this.punctuationLockedChinese()
         && this.commitEnglishBoundary(String.fromCharCode(ascii))) return;
     let preceding: number = 0;
+    let precedingBeforeSpace: number = 0;
     try {
       // Harmony's getForwardSync returns the bounded text immediately before the cursor.
-      preceding = SmartPunctuationContext.precedingCodePoint(InlinePreeditPolicy.beforePreview(
-        this.inputClient.getForwardSync(2 + this.previewText.length), this.previewText));
+      const before: string = InlinePreeditPolicy.beforePreview(
+        this.inputClient.getForwardSync(4 + this.previewText.length), this.previewText);
+      preceding = SmartPunctuationContext.precedingCodePoint(before);
+      precedingBeforeSpace = SmartPunctuationContext.precedingCodePoint(before, 1);
     } catch (error) {
       // Editor context is optional; zero deliberately falls back to Engine punctuation.
       KeyboardLog.error(`editor punctuation context unavailable: ${describeError(error)}`);
     }
     const now: number = Date.now();
+    const snapshot: SmartPunctuationRepeatSnapshot | null = this.smartPunctuationSnapshot;
     if (SmartPunctuationRepeatPolicy.shouldReplace(
-      this.smartPunctuationSnapshot, ascii, preceding, now, this.editorGeneration,
+      snapshot, ascii, preceding, now, this.editorGeneration,
       this.smartPunctuation, this.smartPunctuationRepeat, this.composing(),
-      this.currentCandidates.length)) {
+      this.currentCandidates.length, precedingBeforeSpace)) {
       const chinese: string | null = SmartPunctuationRepeatPolicy.chineseMark(ascii);
       if (chinese !== null) {
         try {
-          // deleteEditorBackwardSync(1) removes the one scalar just before the caret. The preceding
-          // scalar was checked above, so a replacement cannot consume unrelated text.
-          this.deleteEditorBackwardSync(1);
+          // 删掉光标前已核对过的那一个字；空格转换补了空格时是「标点 + 空格」两个字，不会吃掉别的文字。
+          this.deleteEditorBackwardSync(snapshot?.trailingSpace === true ? 2 : 1);
           this.insertEditorTextSync(chinese);
           this.recordTypingStatistics(chinese, this.typingSource());
           this.clearSmartPunctuationRepeat();
@@ -8977,11 +8980,12 @@ export class KeyboardSession implements HardwareKeyTarget {
       return false;
     }
     const ascii: string = String.fromCharCode(snapshot.ascii);
+    const text: string = SmartPunctuationSpacePolicy.text(snapshot.ascii);
     try {
       // The preceding scalar was just checked to be the armed mark, so this cannot eat other text.
       this.deleteEditorBackwardSync(1);
-      this.insertEditorTextSync(ascii);
-      this.recordTypingStatistics(ascii, this.typingSource());
+      this.insertEditorTextSync(text);
+      this.recordTypingStatistics(text, this.typingSource());
     } catch (error) {
       KeyboardLog.error(`punctuation space conversion unavailable: ${describeError(error)}`);
       this.clearSmartPunctuationSpace();
@@ -8991,8 +8995,18 @@ export class KeyboardSession implements HardwareKeyTarget {
     // Typing the same mark again turns it back, which is the existing repeat behaviour and what the
     // source arms at this point too: the conversion has to be undoable without reaching for
     // backspace, or a mis-fire costs more than it saves.
-    this.smartPunctuationSnapshot = SmartPunctuationRepeatPolicy.snapshot(
+    const repeat: SmartPunctuationRepeatSnapshot | null = SmartPunctuationRepeatPolicy.snapshot(
       snapshot.ascii, ascii, Date.now(), this.editorGeneration);
+    // 补了空格时光标前是「标点 + 空格」，反悔要连空格一起换回中文标点。
+    this.smartPunctuationSnapshot = repeat === null || !SmartPunctuationSpacePolicy.trailsSpace(snapshot.ascii)
+      ? repeat
+      : {
+        ascii: repeat.ascii,
+        committed: repeat.committed,
+        timestamp: repeat.timestamp,
+        editorGeneration: repeat.editorGeneration,
+        trailingSpace: true,
+      };
     return true;
   }
 

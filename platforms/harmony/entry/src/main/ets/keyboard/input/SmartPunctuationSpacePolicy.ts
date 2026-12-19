@@ -29,11 +29,23 @@ export interface SmartPunctuationSpaceSnapshot {
 export enum SpaceConvertDecision {
   /** Not armed, or this is not the key that would convert: the space is the editor's. */
   NONE,
-  /** Replace the preceding Chinese mark with its ASCII twin and swallow the space. */
+  /** 把光标前的中文标点换成 `text()` 给出的 ASCII，这个空格不另插入。 */
   CONVERT,
 }
 
 export class SmartPunctuationSpacePolicy {
+  /** 分句、句末标点（`, . ! ? ; :`）转换后补一个空格，与共享层 `space_convert_trails_space` 同一张表。 */
+  static trailsSpace(ascii: number): boolean {
+    return ascii === 0x2c || ascii === 0x2e || ascii === 0x21 || ascii === 0x3f || ascii === 0x3b ||
+      ascii === 0x3a;
+  }
+
+  /** 空格转换写回的文字：ASCII 标点，分句、句末标点后带一个空格。 */
+  static text(ascii: number): string {
+    const mark: string = String.fromCharCode(ascii);
+    return SmartPunctuationSpacePolicy.trailsSpace(ascii) ? mark + " " : mark;
+  }
+
   /**
    * The ASCII twin of a Chinese punctuation mark, or 0 where there is none.
    *

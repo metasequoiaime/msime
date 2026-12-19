@@ -7602,6 +7602,12 @@ group("bounds Harmony smart punctuation editor context", () => {
     SmartPunctuationContext.precedingCodePoint("fixture\ud800") === 0,
     "unpaired surrogate context is rejected",
   );
+  check(
+    SmartPunctuationContext.precedingCodePoint("fixture🌲, ", 1) === 0x2c &&
+      SmartPunctuationContext.precedingCodePoint("🌲, ", 2) === 0x1f332 &&
+      SmartPunctuationContext.precedingCodePoint(", ", 2) === 0,
+    "an offset counts scalars back from the caret",
+  );
 });
 
 group("replaces a repeated smart ASCII mark only in the same short-lived editor state", () => {
@@ -7648,6 +7654,29 @@ group("replaces a repeated smart ASCII mark only in the same short-lived editor 
   check(
     SmartPunctuationRepeatPolicy.snapshot(0x2c, "，", 1000, 4) !== null,
     "a full-width ASCII mark remains replaceable when full-width input is enabled",
+  );
+});
+
+group("a repeat after a space conversion that trailed a space replaces both characters", () => {
+  const base: SmartPunctuationRepeatSnapshot | null = SmartPunctuationRepeatPolicy.snapshot(
+    0x2c,
+    ",",
+    1000,
+    4,
+  );
+  const trailing: SmartPunctuationRepeatSnapshot | null =
+    base === null ? null : { ...base, trailingSpace: true };
+  check(
+    SmartPunctuationRepeatPolicy.shouldReplace(trailing, 0x2c, 0x20, 1500, 4, true, true, false, 0, 0x2c),
+    "the mark followed by the space it trailed is replaced",
+  );
+  check(
+    !SmartPunctuationRepeatPolicy.shouldReplace(trailing, 0x2c, 0x2c, 1500, 4, true, true, false, 0, 0x61),
+    "with the space gone the document no longer matches",
+  );
+  check(
+    !SmartPunctuationRepeatPolicy.shouldReplace(trailing, 0x2c, 0x20, 1500, 4, true, true, false, 0, 0x61),
+    "a space after something else is not the conversion's",
   );
 });
 
@@ -15015,6 +15044,19 @@ group("space after a Chinese mark rewrites it as ASCII", () => {
   check(SmartPunctuationSpacePolicy.asciiFor(0x201c) === 0x22, "“ becomes a straight quote");
   check(SmartPunctuationSpacePolicy.asciiFor(0x201d) === 0x22, "and so does ”");
   check(SmartPunctuationSpacePolicy.asciiFor(0x4e2d) === 0, "a Han character has no ASCII twin");
+
+  for (const ascii of [0x2c, 0x2e, 0x21, 0x3f, 0x3b, 0x3a]) {
+    check(
+      SmartPunctuationSpacePolicy.text(ascii) === String.fromCharCode(ascii) + " ",
+      `clause mark ${String.fromCharCode(ascii)} is written back with a space`,
+    );
+  }
+  for (const ascii of [0x28, 0x29, 0x5b, 0x5d, 0x3c, 0x3e, 0x22, 0x27, 0x5c, 0x2f]) {
+    check(
+      SmartPunctuationSpacePolicy.text(ascii) === String.fromCharCode(ascii),
+      `bracket, quote or slash ${String.fromCharCode(ascii)} gets no space`,
+    );
+  }
 
   const armed = SmartPunctuationSpacePolicy.arm("。", false, true, true, 7);
   check(armed !== null && armed.ascii === 0x2e, "committing 。 arms the conversion");
