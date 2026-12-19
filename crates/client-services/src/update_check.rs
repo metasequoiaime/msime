@@ -60,6 +60,9 @@ pub struct ReleaseUpdate {
     pub installer_name: Option<String>,
     /// 安装包的 SHA-256，小写十六进制：正式版和测试版取 GitHub 计算的摘要，仅在 GitHub 给出时才有；每日构建取 nightly 状态里记的摘要。
     pub installer_sha256: Option<String>,
+    /// 安装包的字节数，取自 GitHub 的发布附件；没有安装包或 GitHub 没给出时为 `None`。以前写下的记录没有这一项。
+    #[serde(default)]
+    pub installer_size: Option<u64>,
     /// 已知未签名的安装包为 `Some(false)`：Linux、Windows 7 的发布，以及 Linux 和 Windows 的每日构建。Windows 的正式版和测试版由发版 workflow 签名，但签没签从发布列表看不出来，与其他不清楚的平台一样为 `None`。
     pub signed: Option<bool>,
     /// 这个发布属于哪个通道：正式发布 `stable`，`-beta.N`（或旧式 `-beta`）预发布 `beta`，滚动的 nightly 发布 `nightly`。以前写下的记录没有这一项，按 `stable` 读。
@@ -388,6 +391,7 @@ pub fn select_channel_release(
             "linux" | "windows" => {
                 let installer = platform_installer(platform, assets, edition, arch);
                 update.installer_name = installer.as_ref().map(|asset| asset.name.clone());
+                update.installer_size = installer.as_ref().and_then(|asset| asset.size);
                 update.installer_sha256 = installer.and_then(|asset| asset.sha256);
                 // Windows 的发版 workflow 按仓库变量决定签不签名，发布列表里看不出来，不能说成未签名。
                 update.signed = (platform == "linux").then_some(false);
@@ -418,6 +422,7 @@ pub fn select_channel_release(
                     continue;
                 };
                 update.installer_name = Some(installer.name);
+                update.installer_size = installer.size;
                 update.installer_sha256 = installer.sha256;
                 update.signed = Some(false);
             }
@@ -512,6 +517,7 @@ fn nightly_release(
         release_url: html_url.to_owned(),
         installer_name: None,
         installer_sha256: None,
+        installer_size: None,
         signed: None,
         channel: UpdateChannel::Nightly,
         build_run,
@@ -554,6 +560,7 @@ fn nightly_release(
             synthetic.push(serde_json::json!({
                 "name": canonical,
                 "digest": format!("sha256:{sha256}"),
+                "size": asset.get("size"),
             }));
             canonical_names.push((canonical, name.to_owned()));
         }
@@ -564,6 +571,7 @@ fn nightly_release(
                 .find(|(canonical, _)| *canonical == asset.name)
                 .map(|(_, actual)| actual.clone())
         });
+        update.installer_size = installer.as_ref().and_then(|asset| asset.size);
         update.installer_sha256 = installer.and_then(|asset| asset.sha256);
         update.signed = Some(false);
     }
@@ -608,6 +616,7 @@ fn validate_release(tag: &str, html_url: &str) -> Option<ReleaseUpdate> {
         release_url: html_url.to_owned(),
         installer_name: None,
         installer_sha256: None,
+        installer_size: None,
         signed: None,
         channel: UpdateChannel::Stable,
         build_run: None,
@@ -625,6 +634,7 @@ fn is_https_url(value: &str) -> bool {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct ReleaseAsset {
     name: String,
+    size: Option<u64>,
     sha256: Option<String>,
 }
 
@@ -649,6 +659,10 @@ fn select_unique_release_asset(
         }
         return Some(ReleaseAsset {
             name: name.to_owned(),
+            size: asset
+                .get("size")
+                .and_then(Value::as_u64)
+                .filter(|size| *size > 0),
             sha256: github_digest(asset.get("digest")),
         });
     }

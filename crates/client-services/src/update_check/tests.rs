@@ -53,7 +53,7 @@ fn windows_release() -> Value {
     release(
         "windows-v1.2.0",
         json!([
-            { "name": "MetasequoiaIME-Full_Setup_v1.2.0.exe", "digest": digest('a') },
+            { "name": "MetasequoiaIME-Full_Setup_v1.2.0.exe", "digest": digest('a'), "size": 1024 },
             { "name": "MetasequoiaIME-Full_Setup_v1.2.0.exe.sha256", "digest": digest('b') },
             // `msime-windows` 的安装程序名。本仓库从不发布它；放在这里是为了证明 `full` 不会把它当成自己的安装包。
             { "name": "MetasequoiaIME_Setup_v1.2.0.exe", "digest": digest('e') },
@@ -467,6 +467,7 @@ fn a_result_serialises_as_hosts_read_it() {
                 "release_url": format!("{PAGE}/tag/windows-v1.2.0"),
                 "installer_name": "MetasequoiaIME-Full_Setup_v1.2.0.exe",
                 "installer_sha256": hex('a'),
+                "installer_size": 1024,
                 "signed": null,
                 "channel": "stable",
                 "build_run": null,
@@ -944,6 +945,38 @@ fn the_nightly_channel_reads_the_rolling_release_state_and_its_installers() {
 }
 
 #[test]
+fn the_installer_size_comes_from_the_published_asset() {
+    let size = |release: &Value, channel| {
+        select_channel_release(
+            std::slice::from_ref(release),
+            "windows",
+            None,
+            None,
+            channel,
+        )
+        .unwrap()
+        .installer_size
+    };
+    assert_eq!(size(&windows_release(), UpdateChannel::Stable), Some(1024));
+    let entry = nightly_entry(Some("1.4.0"), Some(900), &WINDOWS_NIGHTLY[..1]);
+    let asset = |size: Value| {
+        let name = WINDOWS_NIGHTLY[0].0;
+        nightly(
+            json!({ "windows": entry.clone() }),
+            json!([{ "name": name, "digest": digest('1'), "size": size }]),
+        )
+    };
+    assert_eq!(
+        size(&asset(json!(2048)), UpdateChannel::Nightly),
+        Some(2048)
+    );
+    // 没有大小或大小不像样时只是不知道，安装包照常列出。
+    for bad in [Value::Null, json!(0), json!(-1), json!("2048")] {
+        assert_eq!(size(&asset(bad), UpdateChannel::Nightly), None);
+    }
+}
+
+#[test]
 fn a_nightly_installer_must_be_published_and_match_its_digest() {
     let entry = nightly_entry(Some("1.4.0"), Some(900), &WINDOWS_NIGHTLY[..1]);
     let installer = |assets: Value| {
@@ -1219,6 +1252,7 @@ fn an_update_without_the_new_fields_still_reads() {
     let update: ReleaseUpdate = serde_json::from_value(old).unwrap();
     assert_eq!(update.channel, UpdateChannel::Stable);
     assert_eq!(update.build_run, None);
+    assert_eq!(update.installer_size, None);
     let nightly = select_channel_release(
         &channel_releases(),
         "windows",
