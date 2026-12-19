@@ -11,6 +11,8 @@
 #include <condition_variable>
 #include <cstddef>
 #include <exception>
+#include <filesystem>
+#include <fstream>
 #include <mutex>
 #include <optional>
 #include <stdexcept>
@@ -228,12 +230,112 @@ std::string current_channel(const UpdateNotifier::State &state) {
   return state.options.channel ? state.options.channel() : std::string("stable");
 }
 
+bool auto_download_enabled(const UpdateNotifier::State &state) {
+  return state.options.auto_download && state.options.auto_download();
+}
+
+std::string call_host(char *(*function)(const uint8_t *, size_t), const std::string &body) {
+  if (auto owned = host_api::own_string(function(reinterpret_cast<const uint8_t *>(body.data()), body.size())))
+    return owned.get();
+  return {};
+}
+
+// 自动下载每读一块回调一次：Server 要退出或者用户关掉了开关时让共享层停下，没下完的部分留着，下次续传。
+void download_progress(void *context, uint64_t, uint64_t) noexcept {
+  auto &state = *static_cast<UpdateNotifier::State *>(context);
+  try {
+    bool stopping = false;
+    {
+      std::lock_guard<std::mutex> lock(state.mutex);
+      stopping = state.stopping;
+    }
+    if (stopping || !auto_download_enabled(state))
+      msime_client_update_download_cancel();
+  } catch (...) {
+    // 读不到偏好时不打断下载，Server 退出时 stop() 照样会取消。
+  }
+}
+
+// 已经说过「已下载」的那个安装包的 SHA-256，记在更新目录里，Server 重启后不再为同一个安装包弹通知。
+std::filesystem::path announced_file(const UpdateNotifier::State &state) {
+  return std::filesystem::u8path(state.options.directory) / L"auto-download-notified";
+}
+
+std::string read_announced(const UpdateNotifier::State &state) {
+  std::ifstream file(announced_file(state), std::ios::binary);
+  std::string sha256;
+  if (file)
+    std::getline(file, sha256);
+  return sha256;
+}
+
+void write_announced(const UpdateNotifier::State &state, const std::string &sha256) {
+  std::ofstream file(announced_file(state), std::ios::binary | std::ios::trunc);
+  if (file)
+    file << sha256;
+}
+
+// 本进程里自动下载的进展：下好并核对过的、说过「已下载」的安装包（各自的 SHA-256）。
+struct AutoDownloadMemory {
+  std::string downloaded;
+  std::optional<std::string> announced;
+};
+
+// 在后台模式下调用共享层下载并核对安装包，阻塞到结束。已经下好同一个文件时共享层只核对摘要，不联网。
+bool download_installer(UpdateNotifier::State &state, const nlohmann::json &update) {
+  const std::string mirror = state.options.mirror ? state.options.mirror() : std::string();
+  const auto body = update_download_request(state.options.directory, update, mirror)
+                        .dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+  log_line(state, "Downloading the update installer in the background");
+  const bool background = SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN) != 0;
+  std::string response;
+  if (auto owned = host_api::own_string(msime_client_update_download(
+          reinterpret_cast<const uint8_t *>(body.data()), body.size(), &download_progress, &state)))
+    response = owned.get();
+  if (background)
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_END);
+  const bool downloaded = parse_update_download_response(response);
+  log_line(state, downloaded ? "Update installer downloaded and verified"
+                             : "Background update download did not finish; retrying on the next check");
+  return downloaded;
+}
+
+// 偏好开着自动下载时，先把安装包下好再提醒。要下的是这次要提醒的构建；这次没有要提醒的，就是记录里仍比本版本新的构建（上一轮下载没成功、或者用户提醒之后才打开开关）。下好时提醒改说「已下载」；这次本来不提醒的，每个安装包另说一次。下不成时原样返回这次的提醒。
+std::optional<UpdateNotice> prepare_notice(UpdateNotifier::State &state, const std::string &request,
+                                           UpdateBackgroundResult result, AutoDownloadMemory &memory) {
+  auto notice = std::move(result.notice);
+  if (state.options.windows7 || !auto_download_enabled(state))
+    return notice;
+  const nlohmann::json update =
+      notice ? std::move(result.update)
+             : parse_update_pending_response(call_host(&msime_client_update_pending, request));
+  if (!update_auto_downloadable(update))
+    return notice;
+  const auto sha256 = update.at("installer_sha256").get<std::string>();
+  if (sha256 != memory.downloaded) {
+    if (!download_installer(state, update))
+      return notice;
+    memory.downloaded = sha256;
+  }
+  if (!memory.announced)
+    memory.announced = read_announced(state);
+  if (!notice && *memory.announced != sha256)
+    notice = parse_update_notice(update);
+  if (!notice)
+    return notice;
+  notice->downloaded = true;
+  memory.announced = sha256;
+  write_announced(state, sha256);
+  return notice;
+}
+
 // 工作线程：到点就调用一次共享层，有要提醒的构建就交给窗口。通道变了以后把下一次调用推到 `update_channel_settle` 之后（已经更晚的不提前），到时共享层见到新通道会立刻重查。共享层回答「关掉了」时结束（开发构建、MSIME_DISABLE_UPDATE_CHECK 在本进程里不会再变）。
 void run_worker(const std::shared_ptr<UpdateNotifier::State> &state) {
   using clock = std::chrono::steady_clock;
   auto next = clock::now() + update_first_check_delay;
   std::string last_channel = current_channel(*state);
   bool failure_logged = false;
+  AutoDownloadMemory memory;
   std::unique_lock<std::mutex> lock(state->mutex);
   while (!state->stopping) {
     state->wake.wait_for(lock, update_channel_poll, [&] { return state->stopping; });
@@ -255,11 +357,7 @@ void run_worker(const std::shared_ptr<UpdateNotifier::State> &state) {
                                                 state->options.version, state->options.edition, channel,
                                                 state->options.architecture)
                           .dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
-    std::string response;
-    if (auto owned = host_api::own_string(msime_client_update_background_check(
-            reinterpret_cast<const uint8_t *>(body.data()), body.size())))
-      response = owned.get();
-    const auto result = parse_update_background_response(response);
+    auto result = parse_update_background_response(call_host(&msime_client_update_background_check, body));
     if (result.status == UpdateCheckStatus::disabled) {
       log_line(*state, "Background update check disabled in this build or environment");
       lock.lock();
@@ -271,9 +369,10 @@ void run_worker(const std::shared_ptr<UpdateNotifier::State> &state) {
     }
     if (result.notice)
       log_line(*state, "Update available on channel " + channel + "; notifying");
+    auto notice = prepare_notice(*state, body, std::move(result), memory);
     lock.lock();
-    if (result.notice && !state->stopping) {
-      state->pending = result.notice;
+    if (notice && !state->stopping) {
+      state->pending = std::move(notice);
       if (state->window)
         PostMessageW(state->window, ready_message, 0, 0);
     }
@@ -338,6 +437,8 @@ void UpdateNotifier::stop() {
     window = state_->window;
   }
   state_->wake.notify_all();
+  // 正在自动下载时让共享层停下（本进程里只有这个线程下载更新），工作线程才能在下面的等待里回来。
+  msime_client_update_download_cancel();
   bool finished = false;
   {
     std::unique_lock<std::mutex> lock(state_->mutex);
