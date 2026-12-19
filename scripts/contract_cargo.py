@@ -4,8 +4,14 @@ from contextlib import contextmanager
 import errno
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import time
+
+
+# 冷 runner 上第一个用到 Cargo 的检查要先装固定工具链、下载依赖再编译整个 crate；作业本身 10 分钟封顶。
+BUILD_TIMEOUT = 420
+CHECK_TIMEOUT = 60
 
 
 @contextmanager
@@ -37,3 +43,11 @@ def contract_cargo_lock(path=None):
                 msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
             else:
                 fcntl.flock(lock.fileno(), fcntl.LOCK_UN)
+
+
+def run_contract_example(cargo, root, package, example):
+    """编译并以 ``--check`` 运行一个 Cargo 导出器；编译和检查各有时限，编译慢不会被当成检查失败。"""
+    target = ["--quiet", "--locked", "-p", package, "--example", example]
+    with contract_cargo_lock():
+        subprocess.run([cargo, "build", *target], cwd=root, check=True, timeout=BUILD_TIMEOUT)
+        subprocess.run([cargo, "run", *target, "--", "--check"], cwd=root, check=True, timeout=CHECK_TIMEOUT)

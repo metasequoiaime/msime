@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""用真实子进程核对 Cargo 契约锁的互斥和进程退出后的释放。"""
+"""用真实子进程核对 Cargo 契约锁的互斥和进程退出后的释放，以及导出器编译与检查分开计时。"""
 
 from pathlib import Path
 import os
@@ -8,8 +8,9 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 
-from contract_cargo import contract_cargo_lock
+from contract_cargo import contract_cargo_lock, run_contract_example
 
 WORKER = r'''
 from pathlib import Path
@@ -82,6 +83,16 @@ class ContractCargoLockTests(unittest.TestCase):
         holder.wait(timeout=10)
         self.wait_for(second, waiting)
         self.finish(waiting)
+
+    def test_building_the_exporter_has_its_own_longer_deadline(self):
+        with mock.patch("contract_cargo.subprocess.run") as run:
+            run_contract_example("cargo", self.root, "synthetic", "exporter")
+        target = ["--quiet", "--locked", "-p", "synthetic", "--example", "exporter"]
+        build, check = run.call_args_list
+        self.assertEqual(build.args[0], ["cargo", "build", *target])
+        self.assertEqual(check.args[0], ["cargo", "run", *target, "--", "--check"])
+        self.assertGreater(build.kwargs["timeout"], check.kwargs["timeout"])
+        self.assertTrue(build.kwargs["check"] and check.kwargs["check"])
 
 
 if __name__ == "__main__":
