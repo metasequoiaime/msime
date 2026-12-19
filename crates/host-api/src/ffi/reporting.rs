@@ -577,7 +577,7 @@ pub unsafe extern "C" fn msime_client_notices(request: *const u8, length: usize)
     })
 }
 
-/// 把宿主所在平台在请求通道里最新的构建与当前运行的构建比较，结果为 `{status:"available"|"current", update:{version:{display,parts}, release_url, installer_name, installer_sha256, signed, channel, build_run}}`；该平台还没有发布时为 `{status:"none"}`。请求为 `{platform, current_version, edition?, arch?, channel?}`，`channel` 是 `stable`（缺省）、`beta` 或 `nightly`。会在网络上阻塞，每个请求最多十秒，不要在 UI 线程或输入线程上调用。
+/// 把宿主所在平台在请求通道里最新的构建与当前运行的构建比较，结果为 `{status:"available"|"current", update:{version:{display,parts}, release_url, installer_name, installer_sha256, installer_size, signed, channel, build_run}}`；该平台还没有发布时为 `{status:"none"}`。请求为 `{platform, current_version, edition?, arch?, channel?}`，`channel` 是 `stable`（缺省）、`beta` 或 `nightly`。会在网络上阻塞，每个请求最多十秒，不要在 UI 线程或输入线程上调用。
 /// # Safety
 /// `request` 指向 `length` 个可读的 UTF-8 JSON 字节。传入空指针会被拒绝。
 #[no_mangle]
