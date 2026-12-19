@@ -201,7 +201,6 @@ pub fn query_units(code: &str) -> Option<Vec<String>> {
         return None;
     }
     let (number, letters) = code.split_at(code.len() - unsigned.len() + number_end);
-    let value: f64 = number.parse().ok()?;
     let (source, target) = parse_units(letters)?;
     let mut rows: Vec<String> = Vec::with_capacity(result_capacity(source, target));
     let mut push = |row: String| {
@@ -214,7 +213,7 @@ pub fn query_units(code: &str) -> Option<Vec<String>> {
     };
     let explicit = target.is_some();
     let mut convert_to = |target: &Unit| {
-        let Some(converted) = convert(number, value, source, target) else {
+        let Some(converted) = convert(number, source, target) else {
             return;
         };
         let Some(text) = format_number(converted) else {
@@ -310,20 +309,42 @@ fn result_capacity(source: &Unit, target: Option<&Unit>) -> usize {
     targets.min(RESULT_LIMIT)
 }
 
-/// 把源单位的 `value` 转成目标单位。`number` 保留经过校验的数值和可选前缀符号，原样交给 Rink 以保持十进制精度。
-fn convert(number: &str, value: f64, source: &Unit, target: &Unit) -> Option<f64> {
+/// 温度换算。加减 273.15 和 32 时用 `f64` 会把舍入误差放大成看得见的尾数（`273.16k'c` 得 0.0100000000000477），所以全程用整数计算，只在最后相除一次。
+///
+/// `number` 是经过校验的数值，最多 `NUMBER_LIMIT` 位，`i128` 不会溢出。
+fn convert_temperature(number: &str, source: &Unit, target: &Unit) -> f64 {
+    let decimals = number
+        .split_once('.')
+        .map_or(0, |(_, fraction)| fraction.len());
+    let scale = (0..decimals).fold(1i128, |scale, _| scale * 10);
+    let digits = number
+        .bytes()
+        .filter(u8::is_ascii_digit)
+        .fold(0i128, |digits, byte| digits * 10 + i128::from(byte - b'0'));
+    let reading = if number.starts_with('-') {
+        -digits
+    } else {
+        digits
+    };
+    // 中间值是摄氏度的 900 × scale 倍：900 同时消掉 273.15 的两位小数和 5/9 的分母。
+    let kelvin_offset = 27_315 * 9 * scale;
+    let celsius = match source.label {
+        "℉" => (reading - 32 * scale) * 500,
+        "K" => reading * 900 - kelvin_offset,
+        _ => reading * 900,
+    };
+    let converted = match target.label {
+        "℉" => celsius / 5 * 9 + 32 * 900 * scale,
+        "K" => celsius + kelvin_offset,
+        _ => celsius,
+    };
+    converted as f64 / (900 * scale) as f64
+}
+
+/// 把源单位的 `number` 转成目标单位。`number` 保留经过校验的数值和可选前缀符号，原样交给 Rink 以保持十进制精度。
+fn convert(number: &str, source: &Unit, target: &Unit) -> Option<f64> {
     if source.quantity == Quantity::Temperature {
-        let kelvin = match source.label {
-            "℃" => value + 273.15,
-            "℉" => (value - 32.0) * 5.0 / 9.0 + 273.15,
-            _ => value,
-        };
-        let converted = match target.label {
-            "℃" => kelvin - 273.15,
-            "℉" => (kelvin - 273.15) * 9.0 / 5.0 + 32.0,
-            _ => kelvin,
-        };
-        return converted.is_finite().then_some(converted);
+        return Some(convert_temperature(number, source, target));
     }
     let context = context()?;
     // 查询只拼接表内单位名称和经过校验、最多带一个前缀符号的数值。
@@ -369,6 +390,21 @@ mod tests {
         assert_eq!(rows("100cf"), ["212℉", "212", "100℃=212℉"]);
         assert_eq!(rows("32f'c")[0], "0℃");
         assert_eq!(rows("0c'k")[0], "273.15K");
+    }
+
+    #[test]
+    fn temperature_offsets_leave_no_binary_tail() {
+        for (code, expected) in [
+            ("273.16k'c", "0.01℃"),
+            ("32.1f'c", "0.0555555555555556℃"),
+            ("-17.8c'f", "-0.04℉"),
+            ("0.1c'k", "273.25K"),
+            ("-273.15c'k", "0K"),
+            ("0k'f", "-459.67℉"),
+            ("1234567890123456k'c", "1234567890123180℃"),
+        ] {
+            assert_eq!(rows(code)[0], expected, "{code}");
+        }
     }
 
     #[test]
@@ -461,7 +497,7 @@ mod tests {
                 .filter(|unit| unit.quantity == source.quantity && !std::ptr::eq(*unit, source))
             {
                 assert!(
-                    convert("1", 1.0, source, target).is_some(),
+                    convert("1", source, target).is_some(),
                     "{} -> {}",
                     source.rink,
                     target.rink
