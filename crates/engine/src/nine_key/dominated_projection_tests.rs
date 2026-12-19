@@ -1,4 +1,4 @@
-use super::isolated_test as isolation;
+use crate::isolated_test as isolation;
 use super::*;
 use crate::ime::personal_rerank::allocations::count;
 use crate::quanpin::fixture::Fixture;

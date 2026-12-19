@@ -1,5 +1,6 @@
 use super::*;
 use crate::ime::personal_rerank::allocations::count;
+use crate::isolated_test as isolation;
 use crate::quanpin::fixture::Fixture;
 
 fn old_filtered(
@@ -116,6 +117,17 @@ fn filtered_cold_answers_do_not_clone_rejected_row_fields() {
 
 #[test]
 fn filtered_queries_preserve_cold_fuzzy_marking_and_cache_state() {
+    isolation::run(
+        concat!(
+            module_path!(),
+            "::filtered_queries_preserve_cold_fuzzy_marking_and_cache_state"
+        ),
+        assert_filtered_queries_preserve_cold_fuzzy_marking_and_cache_state,
+    )
+    .unwrap();
+}
+
+fn assert_filtered_queries_preserve_cold_fuzzy_marking_and_cache_state() {
     let fixture = Fixture::new();
     for (key, word, weight) in [
         ("ni", "合成甲", 500),

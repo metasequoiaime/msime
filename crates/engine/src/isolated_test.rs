@@ -1,6 +1,8 @@
+//! 在同一测试可执行文件的子进程里单独运行一个用例。别的用例会关闭全部日志、推进进程级代次，两臂对照分配次数或个人模型版本的用例不能和它们同处一个进程。
+
 use std::process::Command;
 
-const CHILD: &str = "MSIME_ISOLATED_NINE_KEY_TEST";
+const CHILD: &str = "MSIME_ISOLATED_TEST";
 const COMPLETE: &str = "MSIME_ISOLATED_TEST_COMPLETE:";
 
 fn harness_name(qualified_name: &str) -> &str {
@@ -8,7 +10,7 @@ fn harness_name(qualified_name: &str) -> &str {
     qualified_name.split_once("::").unwrap().1
 }
 
-pub(super) fn run(qualified_name: &str, test: impl FnOnce()) -> Result<(), String> {
+pub(crate) fn run(qualified_name: &str, test: impl FnOnce()) -> Result<(), String> {
     let name = harness_name(qualified_name);
     match std::env::var(CHILD) {
         Ok(target) if target == name => {
@@ -44,7 +46,7 @@ fn run_child(name: &str) -> Result<(), String> {
 
 #[test]
 fn a_missing_child_target_is_not_success() {
-    let failure = run_child("missing_isolated_nine_key_test").unwrap_err();
+    let failure = run_child("missing_isolated_test").unwrap_err();
     assert!(failure.contains("未收到隔离测试完成标记"), "{failure}");
 }
 
