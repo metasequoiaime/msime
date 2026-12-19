@@ -9,6 +9,7 @@
 //! - 完整日期：某月某日（号）。
 //! - 时刻：小时后接「点」，再接「X分」、「半」或「整」；只有小时时，前面要有星期或时段词。
 //! - 小数：后面跟着单位（元、公斤、万、亿……），或整数部分是零（零点五）。
+//! - 版本号和 IP 地址：「版本」后面用「点」连起来的三段以上（版本二点零点三 → 版本2.0.3），或四段都不超过 255 的数（一九二点一六八点一点一）。其他两个以上「点」连起来的数整段保留。
 //! - 带位的整数：含十、百、千、万、亿并且读得通的数（三百二十、一千四百万、两万五）。只有一个「十」时，要后接量词或前有「第」。
 //! - 三个及以上的数字字连写（电话、编号）：一三八零零 → 13800。
 //!
@@ -297,6 +298,45 @@ fn percent(text: &Text, start: usize) -> Option<Match> {
     })
 }
 
+/// 两个以上「点」连起来的一串数：版本号（版本二点零点三）和 IP 地址（一九二点一六八点一点一）写成数字，其余（八点十点十二点各一次）分不清，整段保留，不能按小数或时刻只改其中一截。
+fn dotted(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    let mut parts = vec![(start, run_end)];
+    let mut end = run_end;
+    while text.at(end) == Some('点') {
+        let part_end = text.numeral_end(end + 1);
+        if part_end == end + 1 {
+            break;
+        }
+        parts.push((end + 1, part_end));
+        end = part_end;
+    }
+    if parts.len() < 3 {
+        return None;
+    }
+    let written: Option<Vec<String>> = parts
+        .iter()
+        .map(|&(from, to)| {
+            let part = text.slice(from, to);
+            digit_string(part).or_else(|| Some(cardinal_value(part)?.to_string()))
+        })
+        .collect();
+    // 后面还有「点」说明是几个钟点，跟着单位说明最后一截是量。
+    let closed = text.at(end) != Some('点') && text.has_any(end, DECIMAL_UNITS).is_none();
+    let written = written.filter(|parts| {
+        let version =
+            text.ends_with_any(start, &["版本", "版本号", "版本是", "版本号是", "V", "v"]);
+        let address = parts.len() == 4 && parts.iter().all(|part| part.parse::<u8>().is_ok());
+        closed && (version || address)
+    });
+    Some(Match {
+        end,
+        written: written.map_or_else(
+            || text.slice(start, end).iter().collect(),
+            |parts| parts.join("."),
+        ),
+    })
+}
+
 /// 年份、年代：二零二四年、九八年、八零后、九零年代。
 fn year(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let run = text.slice(start, run_end);
@@ -521,7 +561,8 @@ pub fn convert(text: &str) -> String {
             continue;
         }
         let run_end = text.numeral_end(index);
-        let found = year(&text, index, run_end)
+        let found = dotted(&text, index, run_end)
+            .or_else(|| year(&text, index, run_end))
             .or_else(|| date(&text, index, run_end))
             .or_else(|| clock(&text, index, run_end))
             .or_else(|| decimal(&text, index, run_end))
@@ -704,6 +745,21 @@ mod tests {
         stays("这一点十分重要");
         stays("这两点十分关键");
         becomes("晚上八点十分到", "晚上8点10分到");
+    }
+
+    #[test]
+    fn numbers_joined_by_several_points_are_not_partly_normalized() {
+        becomes("版本二点零点三", "版本2.0.3");
+        becomes("升级到版本号十点十二点一", "升级到版本号10.12.1");
+        becomes("IP是一九二点一六八点一点一", "IP是192.168.1.1");
+        becomes("网关是十点零点零点一", "网关是10.0.0.1");
+        stays("八点十点十二点各一次");
+        stays("二点零点三");
+        stays("三百点二十点一百点五十");
+        // 只有一个「点」的照旧按小数和时刻读。
+        becomes("二点五公斤", "2.5公斤");
+        becomes("下午三点二十分", "下午3点20分");
+        stays("版本三点零");
     }
 
     #[test]
