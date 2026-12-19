@@ -6086,6 +6086,15 @@ private:
         [this] { download_update(); }));
   }
 
+  // 「自动下载更新」开着、结果块里有能在软件内安装的版本、还没开始下也没失败过时，不等用户点「下载更新」直接下载。Server 已经在后台下好同一个文件时共享层只核对摘要、不联网，很快就到「立即安装」；Server 正在下时共享层回答 busy，显示「另一个下载还没有结束」。失败或取消以后不自动重来，等用户点按钮或重新检查。
+  void auto_download_update() {
+    if (!loaded_ || !document_.Boolean(L"update_auto_download", false) || !update_outcome_ ||
+        update_outcome_->download_request.empty() ||
+        update_install_.phase != UpdateInstallPhase::idle || !update_install_.error.empty())
+      return;
+    download_update();
+  }
+
   void show_update_progress() {
     if (!update_progress_bar_ || !update_progress_label_)
       return;
@@ -6268,6 +6277,7 @@ private:
         self->update_checking_ = false;
         self->update_outcome_ = outcome;
         self->show_update_outcome();
+        self->auto_download_update();
       }
     });
   }
@@ -6295,6 +6305,7 @@ private:
           return;
         self->update_outcome_ = outcome;
         self->show_update_outcome();
+        self->auto_download_update();
       }
     });
   }
@@ -28271,6 +28282,19 @@ private:
                                on_update_channel_changed();
                              }));
     }
+    // 「自动下载更新」（偏好 `update_auto_download`，出厂关闭，#11681 与 macOS 同一个键）：开着时 Server 的后台检查发现新版本先把安装包下好再提醒（UpdateNotifier.h），这一页显示出能在软件内安装的版本时也直接开始下载（auto_download_update）。安装仍由用户点「立即安装」。关闭时删掉这个键；它只属于本机，不进设置文件和账号同步。
+    add_row(updates, 0xE896, L"自动下载更新",
+            L"发现新版本时在后台下载并核对安装包，下好后提醒你安装。安装前仍要你确认。",
+            toggle_control(L"自动下载更新", document_.Boolean(L"update_auto_download", false),
+                           [this](bool value) {
+                             change([&](PreferencesDocument &doc) {
+                               if (value)
+                                 doc.SetBoolean(L"update_auto_download", true);
+                               else
+                                 doc.Remove(L"update_auto_download");
+                             }, false);
+                             auto_download_update();
+                           }));
     if (!indexing_) {
       update_button_ = update_button;
       update_lines_ = update_lines;

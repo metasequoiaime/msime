@@ -1231,6 +1231,11 @@ int wmain(int argc, wchar_t **argv) {
     // 更新通道（共享偏好 `update_channel`，归一成 stable、beta、nightly），后台更新检查的线程每次调用前读它，同样随偏好发布更新。
     auto update_channel = std::make_shared<std::pair<std::mutex, std::string>>();
     update_channel->second = update_channel_preference(prepared.at("value").at("preferences"));
+    // 「自动下载更新」（偏好 `update_auto_download`）和下载镜像（`voice_input.asr_model_mirror`）：后台检查发现新版本时要不要先把安装包下好、先试哪个镜像，同样随偏好发布更新；下载途中关掉开关会让下载停下。
+    auto update_auto_download = std::make_shared<std::atomic<bool>>(
+        update_auto_download_preference(prepared.at("value").at("preferences")));
+    auto update_mirror = std::make_shared<std::pair<std::mutex, std::string>>();
+    update_mirror->second = update_download_mirror(prepared.at("value").at("preferences"));
     // 「我的词条」经 WebDAV 网盘的自动同步（DictionarySyncWorker.h）：先建出来接住偏好里网盘配置的变化和候选窗口删词的通知，受管理的 Server 进入消息循环之前才起工作线程。
     auto dictionary_sync = std::make_shared<DictionarySyncWorker>(
         dictionary_sync_configured(prepared.at("value").at("preferences")));
@@ -1399,7 +1404,8 @@ int wmain(int argc, wchar_t **argv) {
          input_mode_hud_enabled, input_mode_hud_logo, tsf_config, candidate_layout,
          tsf_config_mutex, tray_preferences, tray_preferences_mutex,
          tsf_config_revision, candidate_theme, toolbar_settings, candidate_cloud_badge,
-         language_dictionaries, update_channel, dictionary_sync](const PreferenceSnapshot &snapshot) {
+         language_dictionaries, update_channel, update_auto_download, update_mirror,
+         dictionary_sync](const PreferenceSnapshot &snapshot) {
           const auto preferences =
               nlohmann::json::parse(snapshot.serialized()).at("preferences");
           candidate_theme->publish(preferences);
@@ -1439,6 +1445,13 @@ int wmain(int argc, wchar_t **argv) {
             auto channel = update_channel_preference(preferences);
             std::lock_guard<std::mutex> lock(update_channel->first);
             update_channel->second = std::move(channel);
+          }
+          update_auto_download->store(update_auto_download_preference(preferences),
+                                      std::memory_order_release);
+          {
+            auto mirror = update_download_mirror(preferences);
+            std::lock_guard<std::mutex> lock(update_mirror->first);
+            update_mirror->second = std::move(mirror);
           }
           // 设置窗口测试连接通过并保存了网盘、或者清掉了它：自动同步跟着开始或停下。
           dictionary_sync->configure(dictionary_sync_configured(preferences));
@@ -2539,6 +2552,13 @@ int wmain(int argc, wchar_t **argv) {
         update_options.channel = [update_channel] {
           std::lock_guard<std::mutex> lock(update_channel->first);
           return update_channel->second;
+        };
+        update_options.auto_download = [update_auto_download] {
+          return update_auto_download->load(std::memory_order_acquire);
+        };
+        update_options.mirror = [update_mirror] {
+          std::lock_guard<std::mutex> lock(update_mirror->first);
+          return update_mirror->second;
         };
         update_options.open_about = [&] {
           const auto request = shell_surface_request(TrayMenuCommand::OpenAbout);
