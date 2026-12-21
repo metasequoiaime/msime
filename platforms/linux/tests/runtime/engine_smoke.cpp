@@ -4431,7 +4431,7 @@ int main(int argc, char **argv) {
     publish_surrounding("好；", 2);
     const auto deletes_before_space = seen.delete_surrounding_calls;
     require(
-        key(IBUS_space) && seen.committed == "；;" &&
+        key(IBUS_space) && seen.committed == "；; " &&
             seen.delete_surrounding_calls == deletes_before_space + 1 &&
             seen.delete_surrounding_offset == -1 &&
             seen.delete_surrounding_count == 1,
@@ -4440,7 +4440,7 @@ int main(int argc, char **argv) {
     // Auto-completed pairs are deliberately outside the gesture: rewriting
     // only the left half would orphan the closing half.
     publish_surrounding("好", 1);
-    require(key(IBUS_quotedbl) && seen.committed == "；;“”",
+    require(key(IBUS_quotedbl) && seen.committed == "；; “”",
             "Paired quote fixture was not committed");
     publish_surrounding("好“”", 2);
     const auto deletes_before_pair_space = seen.delete_surrounding_calls;
