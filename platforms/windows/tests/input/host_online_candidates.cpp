@@ -128,15 +128,15 @@ int main(int argc, char **argv) {
     bool selected = false;
     for (const auto &item : view.at("candidates")) if (item.at("text") == "呢好") {
         const auto shown = identity(item);
-        auto stale = shown;
-        stale.text = "另一个词";
-        require(!tip.select_checked(stale, &raw, &error), "same-generation text mismatch rejected");
-        stale = shown;
-        stale.source = candidate_source_database;
-        require(!tip.select_checked(stale, &raw, &error), "same-generation source mismatch rejected");
-        stale = shown;
-        stale.session = server.view().at("session");
-        require(!tip.select_checked(stale, &raw, &error), "another session's candidate rejected");
+        auto mismatched = shown;
+        mismatched.text = "另一个词";
+        require(!tip.select_checked(mismatched, &raw, &error), "same-generation text mismatch rejected");
+        mismatched = shown;
+        mismatched.source = candidate_source_database;
+        require(!tip.select_checked(mismatched, &raw, &error), "same-generation source mismatch rejected");
+        mismatched = shown;
+        mismatched.session = server.view().at("session");
+        require(!tip.select_checked(mismatched, &raw, &error), "another session's candidate rejected");
         require(tip.view(&raw, &error) && json::parse(raw).at("value") == view,
                 "rejected selection keeps the full local composition and candidates");
         require(tip.select_checked(shown, &raw, &error), "new local candidate selectable");

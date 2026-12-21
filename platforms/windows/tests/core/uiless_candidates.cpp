@@ -179,12 +179,12 @@ int main() {
     static_assert(sizeof(FanyImeNamedpipeDataToTsfWorkerThread) == 404);
     constexpr auto old_capabilities = FanyImeProtocol::Capabilities | FanyImeProtocol::UiLessCandidates;
     constexpr auto checked_capabilities = old_capabilities | FanyImeProtocol::CheckedUiLessSelection;
-    const auto hello = FanyImeProtocol::Hello(42, 10, checked_capabilities);
-    const auto old_peer = FanyImeProtocol::Negotiate(hello, old_capabilities);
-    const auto new_peer = FanyImeProtocol::Negotiate(hello, checked_capabilities);
+    const auto checked_hello = FanyImeProtocol::Hello(42, 10, checked_capabilities);
+    const auto old_peer = FanyImeProtocol::Negotiate(checked_hello, old_capabilities);
+    const auto new_peer = FanyImeProtocol::Negotiate(checked_hello, checked_capabilities);
     require(old_peer.accepted && old_peer.capabilities == old_capabilities);
     require(new_peer.accepted && new_peer.capabilities == checked_capabilities);
-    const auto hello_reply = FanyImeProtocol::Reply(hello, new_peer);
+    const auto hello_reply = FanyImeProtocol::Reply(checked_hello, new_peer);
     require(FanyImeProtocol::AcceptReply(hello_reply, 10) &&
             FanyImeProtocol::ReplyCapabilities(hello_reply) == checked_capabilities);
     const auto decoded = FanyImeUiLessSelection::Decode(FanyImeUiLessSelection::Encode(

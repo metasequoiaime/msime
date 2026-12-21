@@ -397,11 +397,30 @@ public final class TextEditRecentClipboardDeviceSmoke extends DeviceSmoke {
         } while (SystemClock.uptimeMillis() < deadline);
         if (entry == null)
             throw new AssertionError("Text edit order entry was not observed; IME showed " + imeTexts());
-        if (!entry.isVisibleToUser()) {
-            if (!entry.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId()))
-                throw new AssertionError("Text edit order could not be scrolled into view");
+        // 入口在键盘页下方（#12486 在它上面加了一行），对文字节点发 ACTION_SHOW_ON_SCREEN 在 API 35 上不会把页面滚过去（12-18 分支验收里请求了 15 秒仍不可见）。改为对这一行所在的可滚动容器反复 ACTION_SCROLL_FORWARD，每轮重新取节点，直到它真正可见；失败时报告行的屏幕位置和滚动是否被接受。
+        deadline = SystemClock.uptimeMillis() + 15000;
+        boolean scrolled = false;
+        AccessibilityNodeInfo container = null;
+        while (!entry.isVisibleToUser()) {
+            if (SystemClock.uptimeMillis() >= deadline) {
+                android.graphics.Rect where = new android.graphics.Rect();
+                entry.getBoundsInScreen(where);
+                throw new AssertionError("Text edit order could not be scrolled into view; row at " + where
+                    + ", scroll container " + (container == null ? "missing" : "found") + ", last scroll accepted " + scrolled);
+            }
+            container = entry.getParent();
+            while (container != null && !container.isScrollable()) container = container.getParent();
+            scrolled = container != null
+                ? container.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+                : entry.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
+            SystemClock.sleep(200);
             dropStaleNodes();
-            entry = await(node -> equalsText("文本编辑按键顺序", node.getText()));
+            AccessibilityNodeInfo fresh = null;
+            for (AccessibilityWindowInfo window : automation.getWindows()) {
+                fresh = findAny(window.getRoot(), node -> equalsText("文本编辑按键顺序", node.getText()));
+                if (fresh != null) break;
+            }
+            if (fresh != null) entry = fresh;
         }
         while (!entry.isClickable() && entry.getParent() != null) entry = entry.getParent();
         if (!entry.performAction(AccessibilityNodeInfo.ACTION_CLICK))

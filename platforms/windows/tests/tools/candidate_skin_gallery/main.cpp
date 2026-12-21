@@ -817,14 +817,14 @@ int wmain(int argc, wchar_t **argv) {
         const GalleryShot font_shot{"", true, false, false};
         Look look;
         look.palette = candidate_native_palette(false);
-        auto fonts = defaults;
-        fonts.fonts.family = english_font;
-        fonts.fonts.fallback = {han_font};
+        auto font_defaults = defaults;
+        font_defaults.fonts.family = english_font;
+        font_defaults.fonts.fallback = {han_font};
         for (const bool routed : {false, true}) {
-          fonts.fonts.han_family = routed ? std::optional<std::string>{han_font} : std::nullopt;
+          font_defaults.fonts.han_family = routed ? std::optional<std::string>{han_font} : std::nullopt;
           const auto directory = output / (routed ? "han-font-after" : "han-font-before");
           std::filesystem::create_directories(directory);
-          if (render_shot(font_shot, look, fonts, anchor, backdrop, directory, false, true))
+          if (render_shot(font_shot, look, font_defaults, anchor, backdrop, directory, false, true))
             ++written;
           else
             ++failed;
