@@ -7,7 +7,7 @@
 //! - 百分数：百分之十二 → 12%，百分之三点五 → 3.5%。
 //! - 年份：两到四个数字字后接「年」（二零二四年、九八年），两个数字字后接「后」或「年代」（八零后）。
 //! - 完整日期：某月某日（号）。
-//! - 时刻：小时后接「点」，再接「X分」、「半」或「整」；只有小时时，前面要有星期或时段词。
+//! - 时刻：小时后接「点」，再接「X分」、「半」或「整」，或接省掉「分」的两位分钟（十点十五）；只有小时时，前面要有星期或时段词，或者是一段时间的一头（八点到十点）。
 //! - 小数：后面跟着单位（元、公斤、万、亿……），或整数部分是零（零点五）。
 //! - 版本号和 IP 地址：「版本」后面用「点」连起来的三段以上（版本二点零点三 → 版本2.0.3），或四段都不超过 255 的数（一九二点一六八点一点一）。其他两个以上「点」连起来的数整段保留。
 //! - 带位的整数：含十、百、千、万、亿并且读得通的数（三百二十、一千四百万、两万五）。只有一个「十」时，要后接量词或前有「第」。
@@ -426,12 +426,19 @@ fn clock(text: &Text, start: usize, run_end: usize) -> Option<Match> {
         && matches!(text.chars[start], '一' | '二' | '三' | '四' | '五' | '六')
         && text.ends_with_any(start, &["周", "星期", "礼拜"]);
     let hour_start = start + usize::from(weekday);
+    // 「第三点」是条目，不是三点钟。
+    if text.ends_with_any(hour_start, &["第"]) {
+        return None;
+    }
     let hour = cardinal_value(text.slice(hour_start, run_end)).filter(|&hour| hour <= 24)?;
     let mut found = clock_suffix(
         text,
         run_end + 1,
         hour,
-        weekday || text.ends_with_any(start, TIMES_OF_DAY),
+        weekday
+            || text.ends_with_any(start, TIMES_OF_DAY)
+            || in_time_range(text, start, run_end + 1),
+        !refers_to_a_point(text, hour_start, run_end),
     )?;
     if weekday {
         found.written.insert(0, text.chars[start]);
@@ -439,11 +446,45 @@ fn clock(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     Some(found)
 }
 
+/// 「这一点二十世纪就有人提出」「这两点二十年前就定了」：「点」是前面说过的一条，后面的数不是分钟。「一点」还常是「有一点」「差一点」，所以一点前面要没有别的字或是「从」，才接省掉「分」的分钟。
+fn refers_to_a_point(text: &Text, start: usize, run_end: usize) -> bool {
+    text.ends_with_any(start, &["这", "那", "哪", "以上", "以下", "上述"])
+        || (text.slice(start, run_end) == ['一'] && !stands_alone(text, start))
+}
+
+/// `start` 前面没有别的字，或者是「从」。
+fn stands_alone(text: &Text, start: usize) -> bool {
+    start
+        .checked_sub(1)
+        .and_then(|index| text.at(index))
+        .is_none_or(|c| c == '从' || !c.is_alphanumeric())
+}
+
+/// 「八点到十点」「十点半到两点」里的钟点：没有时段词也确定是时刻。否则十以上的那一头按「X点」的量词规则改了，另一头还是汉字。
+fn in_time_range(text: &Text, start: usize, after_point: usize) -> bool {
+    const TO: [char; 2] = ['到', '至'];
+    let previous = |back: usize| start.checked_sub(back).and_then(|index| text.at(index));
+    if previous(1).is_some_and(|c| TO.contains(&c)) && matches!(previous(2), Some('点' | '半')) {
+        return true;
+    }
+    if !text.at(after_point).is_some_and(|c| TO.contains(&c)) {
+        return false;
+    }
+    let next = after_point + 1;
+    let next_end = text.numeral_end(next);
+    // 「早一点到十点」的「一点」不是钟点，一点前面要没有别的字或是「从」。
+    let one = text.slice(start, after_point - 1) == ['一'];
+    (!one || stands_alone(text, start))
+        && text.at(next_end) == Some('点')
+        && cardinal_value(text.slice(next, next_end)).is_some_and(|hour| hour <= 24)
+}
+
 fn clock_suffix(
     text: &Text,
     after_point: usize,
     hour: u64,
     after_time_of_day: bool,
+    bare_minutes: bool,
 ) -> Option<Match> {
     let minute_run = text.numeral_end(after_point);
     if minute_run > after_point {
@@ -452,7 +493,18 @@ fn clock_suffix(
         let padded = said.len() > 1 && said[0] == '零';
         let minute = cardinal_value(if padded { &said[1..] } else { said }).filter(|m| *m < 60)?;
         if text.at(minute_run) != Some('分') || text.has(minute_run, "分钟") {
-            return None;
+            // 口语常省掉「分」。小数是逐字读的（三点一五），所以带「十」的两位数只能是分钟；「零五」两者都像，要有时段词。后面还跟着量词或约数词时，这个数不属于时刻。
+            let spoken =
+                (said.len() > 1 && said.contains(&'十') && (bare_minutes || after_time_of_day))
+                    || (padded && after_time_of_day);
+            let counted = text.has_any(minute_run, MEASURES).is_some()
+                || text.has_any(minute_run, DECIMAL_UNITS).is_some()
+                || text.has_any(minute_run, &["世纪", "年代"]).is_some()
+                || matches!(text.at(minute_run), Some('几' | '多' | '来'));
+            return (spoken && !counted).then(|| Match {
+                end: minute_run,
+                written: format!("{hour}点{minute:02}"),
+            });
         }
         // 「X点十分」也是「这一点十分重要」里的副词「十分」，没有时段词时分不清，保留汉字。
         if said == ['十'] && !after_time_of_day {
@@ -562,6 +614,19 @@ fn cardinal(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let before = start.checked_sub(1).and_then(|index| text.at(index));
     if matches!(before, Some('几' | '数')) || matches!(text.at(run_end), Some('几' | '来')) {
         return None;
+    }
+    // 二十点五、十二点零五：没有单位也没有时段词，分不清小数和时刻，只改「点」前面会写成「20点五」，整段保留。
+    if text.at(run_end) == Some('点') {
+        let tail_end = text.digit_end(run_end + 1);
+        if tail_end > run_end + 1
+            && tail_end == text.numeral_end(run_end + 1)
+            && text.has_any(tail_end, MEASURES).is_none()
+        {
+            return Some(Match {
+                end: tail_end,
+                written: text.slice(start, tail_end).iter().collect(),
+            });
+        }
     }
     // 单独的十和十一到十九常是别的词（十分、十全、十一长假），后面跟着量词或前面有「第」才确定是数。
     let teens = run.first() == Some(&'十') && run.len() <= 2;
@@ -870,6 +935,60 @@ mod tests {
         // 与版本号、带「幺」的号码在同一句里时各按各的规则。
         becomes("版本二点零点三占二十分之一", "版本2.0.3占二十分之一");
         becomes("拨打幺幺零的占万分之二十五", "拨打110的占万分之二十五");
+    }
+
+    #[test]
+    fn minutes_said_without_the_mark_are_still_a_time() {
+        becomes("十点十五到", "10点15到");
+        becomes("下午三点二十开会", "下午3点20开会");
+        becomes("周五十二点四十五出发", "周五12点45出发");
+        becomes("晚上八点零五到", "晚上8点05到");
+        becomes("十二点零五元", "12.05元");
+        becomes("上午十点二十个人到", "上午10点20个人到");
+        becomes("十点二十分钟后", "10点20分钟后");
+        stays("第三点十五");
+        stays("三点二十几");
+    }
+
+    #[test]
+    fn a_point_that_was_made_is_not_an_hour() {
+        // 「点」是前面说过的一条，后面的数照旧单独读。
+        becomes("这一点二十世纪就有人提出", "这一点20世纪就有人提出");
+        becomes("这一点二十年前就有人提出", "这一点20年前就有人提出");
+        becomes("这两点二十多年前就定了", "这两点20多年前就定了");
+        becomes("那三点二十五人都同意", "那三点25人都同意");
+        becomes("以上三点二十五位代表都同意", "以上三点25位代表都同意");
+        becomes("有一点二十世纪的味道", "有一点20世纪的味道");
+        becomes("这三点三十家公司都做到了", "这三点30家公司都做到了");
+        becomes("这一点三十所学校都做到了", "这一点30所学校都做到了");
+        stays("这一点三十六计里也有");
+        // 真的钟点照改。
+        becomes("一点二十开会", "1点20开会");
+        becomes("下午一点二十开会", "下午1点20开会");
+        becomes("从一点二十开始", "从1点20开始");
+        becomes("两点四十五出发", "2点45出发");
+        becomes("晚饭后三点二十见", "晚饭后3点20见");
+    }
+
+    #[test]
+    fn both_ends_of_a_time_range_are_written_alike() {
+        becomes("八点到十点", "8点到10点");
+        becomes("十点到两点", "10点到2点");
+        becomes("九点半到十一点半", "9点半到11点半");
+        becomes("从一点至三点", "从1点至3点");
+        becomes("八点到八点半", "8点到8点半");
+        stays("早一点到");
+        becomes("早一点到十点", "早一点到10点");
+        stays("三点到家");
+    }
+
+    #[test]
+    fn a_decimal_without_a_unit_is_not_partly_normalized() {
+        stays("得了二十点五");
+        stays("十二点零五");
+        stays("平均分一百二十点三七");
+        becomes("二十点五公里", "20.5公里");
+        becomes("十点一个人来", "10点一个人来");
     }
 
     #[test]
