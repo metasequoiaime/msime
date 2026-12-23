@@ -6,6 +6,7 @@ use crate::*;
 use msime_client_core::edition::{
     filter_downloaded_account_settings, filter_uploaded_account_settings,
 };
+use msime_client_core::settings_document::{export_document, import_document};
 use msime_client_services::account::settings_sync::{
     android_local_settings, apply_android_settings, custom_keyboard_skins, export_android_settings,
     insert_android_local_settings, insert_custom_keyboard_skins, HostKeyboardFeedback,
@@ -284,9 +285,14 @@ struct AccountSettingsExportRequest {
     schema: Option<AccountPreferenceSchema>,
     #[serde(default)]
     cloud: Option<AccountPreferences>,
+    /// 为真时结果另带 `document`，见 [`msime_client_account_settings_export`]。
+    #[serde(default)]
+    include_document: bool,
 }
 
 /// 把本机设置导出成账号设置文档的键值。请求 `{preferences_directory, feedback?: {soundEnabled, hapticsEnabled, hapticStrength}|null, custom_keyboard_skins?: JSON 数组字符串|null, android_local?: {同步键: 值}|null, schema?: 服务端字段表|null, cloud?: 云端文档 {revision, settings}|null}`。`android_local` 是 Android 本地设置文件里参与同步的值（应用主题、单手、按键细节、工具栏的常用语/输入方式/隐藏、手写、离线语音），不在表里或取值不合规的键不导出。结果 `{settings, merged?}`：`settings` 已按本机版本过滤，带 `schema` 时只留字段表收录的键；同时带 `schema` 和 `cloud` 时 `merged` 是合并后的整份文档，宿主拿它按 `revision` 做 CAS 上传。凭据和诊断日志永远不导出；隐私模式、开发者选项和语音数据贡献只在 Android 本地设置里，也不在可同步的键里。
+///
+/// `settings` 只有账号服务端收的那些键，大多数共享偏好不在里面。本地备份要带走全部设置，另给 `include_document: true`，结果多一个 `document`：与桌面「导出设置」相同的设置文件全文（`msime_client_core::settings_document`，不含凭据和只属于本机的部分），恢复时原样交给 [`msime_client_account_settings_apply`]。
 /// # Safety
 /// `request` must point to `length` readable bytes. Null is rejected.
 /// The returned response must be released with `msime_client_string_free`.
@@ -334,6 +340,11 @@ pub unsafe extern "C" fn msime_client_account_settings_export(
                         value["merged"] =
                             serde_json::to_value(merged).map_err(|error| error.to_string())?;
                     }
+                    if request.include_document {
+                        value["document"] = export_document(&snapshot.preferences)
+                            .map_err(|error| error.to_string())?
+                            .into();
+                    }
                     Ok(value)
                 },
             )
@@ -349,9 +360,14 @@ struct AccountSettingsApplyRequest {
     schema: AccountPreferenceSchema,
     #[serde(default)]
     feedback: Option<HostKeyboardFeedback>,
+    /// 本地备份里的设置文件全文，见 [`msime_client_account_settings_apply`]。
+    #[serde(default)]
+    document: Option<String>,
 }
 
 /// 把云端设置文档应用到本机偏好并保存。请求 `{preferences_directory, cloud: {revision, settings}, schema, feedback?: 宿主当前的按键反馈|null}`；文档里有按键反馈的键而没有传 `feedback` 时失败。取值不认识或超出本机范围的键只跳过它自己。结果 `{preferences: 保存后的快照, feedback: 应用后的按键反馈|null（宿主写回自己的存储）, custom_keyboard_skins: 云端的皮肤库 JSON|null（宿主合并进自己的皮肤库）, android_local: {同步键: 值}（宿主写回本地设置文件）, skipped: [键名]}`。偏好在锁内按读到的修订号比较并交换写回，期间被别处改过时以 `preferences changed; reload before saving` 失败。
+///
+/// 恢复本地备份时另给 `document`（导出时的 `document`）：应用完 `cloud` 再按「导入设置」的规则套上它，两者在同一次保存里写回。它出自更新的版本或读不懂时只跳过它，`cloud` 照常应用，结果的 `document_error` 是错误码；没有给或已经套上时是 null。
 /// # Safety
 /// `request` must point to `length` readable bytes. Null is rejected.
 /// The returned response must be released with `msime_client_string_free`.
@@ -403,6 +419,17 @@ pub unsafe extern "C" fn msime_client_account_settings_apply(
                         applied.skipped.extend(local_skipped);
                         applied.skipped.sort();
                     }
+                    let mut document_error = None;
+                    if let Some(document) = &request.document {
+                        match import_document(
+                            document.as_bytes(),
+                            &applied.preferences,
+                            store.edition(),
+                        ) {
+                            Ok(preferences) => applied.preferences = preferences,
+                            Err(error) => document_error = Some(error.code()),
+                        }
+                    }
                     let snapshot = if applied.preferences == local.preferences {
                         local
                     } else {
@@ -416,9 +443,13 @@ pub unsafe extern "C" fn msime_client_account_settings_apply(
                         "custom_keyboard_skins": skins,
                         "android_local": android_local,
                         "skipped": applied.skipped,
+                        "document_error": document_error,
                     }))
                 },
             )
         }
     })
 }
+
+#[cfg(test)]
+mod tests;

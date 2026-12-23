@@ -18,6 +18,8 @@ pub(crate) trait Model {
 
 type Reply = mpsc::Sender<Result<String, Error>>;
 struct Job {
+    /// 加载模型时看的取消标记：同一代次的任务共用，只有卸载和退出才置位，见 [`LOAD_BUDGET`]。
+    loading: Arc<AtomicBool>,
     path: PathBuf,
     text: String,
     language: String,
@@ -26,6 +28,9 @@ struct Job {
     reply: Reply,
     epoch: u64,
 }
+
+/// 冷加载要校验并读入几百 MB 权重，比一次按键的间隔长得多。加载跟着任务一起取消的话，用户接着打字就每次从头加载，永远加载不完（#12552）。所以加载只认卸载和退出，也不受触发它的那个任务的截止时间限制，但总时长有上限。
+const LOAD_BUDGET: Duration = Duration::from_secs(120);
 
 enum Command {
     Translate(Job),
@@ -36,10 +41,17 @@ enum Command {
 /// 取消标记可由宿主的候选代次、失焦或关闭操作设置。
 pub struct Worker {
     sender: mpsc::SyncSender<Command>,
-    tokens: Mutex<Vec<Weak<AtomicBool>>>,
+    tokens: Mutex<Tokens>,
     epoch: Arc<AtomicU64>,
     closed: Arc<AtomicBool>,
     thread: Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+
+#[derive(Default)]
+struct Tokens {
+    jobs: Vec<Weak<AtomicBool>>,
+    /// 当前代次的加载取消标记，卸载时置位并换新。
+    loading: Arc<AtomicBool>,
 }
 
 /// 丢弃等待句柄会取消任务；超时也会取消底层加载和生成。
@@ -52,16 +64,25 @@ pub struct Pending {
 
 impl Pending {
     pub fn wait(mut self) -> Result<String, Error> {
-        match self
-            .receiver
-            .recv_timeout(self.deadline.saturating_duration_since(Instant::now()))
-        {
-            Ok(result) => {
-                self.finished = true;
-                result
+        // 取消后工作线程可能还在加载模型，那次加载留给下一个任务用，这里不陪着等。
+        const POLL: Duration = Duration::from_millis(20);
+        loop {
+            let remaining = self.deadline.saturating_duration_since(Instant::now());
+            match self.receiver.recv_timeout(remaining.min(POLL)) {
+                Ok(result) => {
+                    self.finished = true;
+                    return result;
+                }
+                Err(mpsc::RecvTimeoutError::Disconnected) => return Err(Error::Unavailable),
+                Err(mpsc::RecvTimeoutError::Timeout) => {
+                    if self.cancelled.load(Ordering::Relaxed) {
+                        return Err(Error::Cancelled);
+                    }
+                    if remaining <= POLL {
+                        return Err(Error::Timeout);
+                    }
+                }
             }
-            Err(mpsc::RecvTimeoutError::Timeout) => Err(Error::Timeout),
-            Err(mpsc::RecvTimeoutError::Disconnected) => Err(Error::Unavailable),
         }
     }
 }
@@ -114,9 +135,14 @@ impl Worker {
                         check(&job, &worker_epoch)?;
                         if cached.as_ref().is_none_or(|(path, _)| path != &job.path) {
                             cached = None;
-                            let model = load(&job.path, job.deadline, job.cancelled.clone())?;
-                            check(&job, &worker_epoch)?;
+                            let model = load(
+                                &job.path,
+                                job.deadline.max(Instant::now() + LOAD_BUDGET),
+                                job.loading.clone(),
+                            )?;
+                            // 先留下模型再看这个任务还要不要：它取消了，下一个任务正好用上。
                             cached = Some((job.path.clone(), model));
+                            check(&job, &worker_epoch)?;
                         }
                         let result = cached.as_ref().ok_or(Error::Unavailable)?.1.translate(
                             &job.text,
@@ -139,7 +165,7 @@ impl Worker {
             .map_err(|_| Error::Unavailable)?;
         Ok(Self {
             sender,
-            tokens: Mutex::new(Vec::new()),
+            tokens: Mutex::new(Tokens::default()),
             epoch,
             closed,
             thread: Mutex::new(Some(thread)),
@@ -163,8 +189,9 @@ impl Worker {
         if self.closed.load(Ordering::Acquire) {
             return Err(Error::Unavailable);
         }
-        tokens.retain(|token| token.strong_count() > 0);
+        tokens.jobs.retain(|token| token.strong_count() > 0);
         let job = Job {
+            loading: tokens.loading.clone(),
             path,
             text,
             language,
@@ -180,7 +207,7 @@ impl Worker {
                 mpsc::TrySendError::Full(_) => Error::Busy,
                 mpsc::TrySendError::Disconnected(_) => Error::Unavailable,
             })?;
-        tokens.push(Arc::downgrade(&cancelled));
+        tokens.jobs.push(Arc::downgrade(&cancelled));
         Ok(Pending {
             receiver,
             cancelled,
@@ -202,9 +229,11 @@ impl Worker {
 
     /// 关闭功能、切换模型和删除权重前使所有在途任务失效并释放缓存。
     pub fn unload(&self) {
-        if let Ok(tokens) = self.tokens.lock() {
+        if let Ok(mut tokens) = self.tokens.lock() {
             self.epoch.fetch_add(1, Ordering::AcqRel);
-            for token in tokens.iter().filter_map(Weak::upgrade) {
+            tokens.loading.store(true, Ordering::Relaxed);
+            tokens.loading = Arc::default();
+            for token in tokens.jobs.iter().filter_map(Weak::upgrade) {
                 token.store(true, Ordering::Relaxed);
             }
             // 队列满时执行中的任务结束也会观察到代次变化并卸载。
@@ -322,6 +351,46 @@ mod tests {
             std::thread::yield_now();
         }
         assert_eq!(dropped.load(Ordering::SeqCst), 1);
+    }
+
+    /// #12552：加载途中换了候选，任务取消，加载继续，下一个任务直接用上模型。
+    #[test]
+    fn a_cancelled_job_does_not_restart_loading() {
+        let loads = Arc::new(AtomicUsize::new(0));
+        let (started, began) = mpsc::channel();
+        let (release, released) = mpsc::channel();
+        let counter = loads.clone();
+        let worker = Worker::with_loader(Duration::from_secs(60), move |_, deadline, cancel| {
+            counter.fetch_add(1, Ordering::SeqCst);
+            started.send(()).unwrap();
+            released.recv().unwrap();
+            if cancel.load(Ordering::Relaxed) || Instant::now() >= deadline {
+                return Err(Error::Cancelled);
+            }
+            Ok(Fake {
+                dropped: Arc::new(AtomicUsize::new(0)),
+            })
+        })
+        .unwrap();
+        // 截止时间也只管这个任务，不管它触发的加载。
+        let first = worker
+            .submit(
+                std::env::temp_dir().join("synthetic.gguf"),
+                "合成文本".into(),
+                "en".into(),
+                Instant::now() + Duration::from_millis(500),
+                Arc::new(AtomicBool::new(false)),
+            )
+            .unwrap();
+        began.recv_timeout(Duration::from_secs(2)).unwrap();
+        first.cancelled.store(true, Ordering::Relaxed);
+        // 加载还没结束，取消的任务也马上返回。
+        assert_eq!(first.wait(), Err(Error::Cancelled));
+        std::thread::sleep(Duration::from_millis(600));
+        let second = submit(&worker);
+        release.send(()).unwrap();
+        assert_eq!(second.wait().unwrap(), "合成文本");
+        assert_eq!(loads.load(Ordering::SeqCst), 1);
     }
 
     #[test]

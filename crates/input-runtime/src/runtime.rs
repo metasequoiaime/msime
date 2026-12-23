@@ -2351,10 +2351,17 @@ impl<E: InputEngine> Runtime<E> {
             }
             translations
         } else {
-            answers
-                .into_iter()
-                .map(|(text, translation, _)| (text, translation))
-                .collect()
+            // 本地模型的译文和词典释义可能一起交回同一个候选，译文优先，不看先后。
+            let answers = answers.into_iter();
+            let mut translations = HashMap::with_capacity(answers.size_hint().0);
+            for (text, translation, gloss) in answers {
+                if gloss {
+                    translations.entry(text).or_insert(translation);
+                } else {
+                    translations.insert(text, translation);
+                }
+            }
+            translations
         };
         let any = !translations.is_empty() || !highlight_translations.is_empty();
         // The answer to a `/fy` request arrives through the same host path as candidate glosses, so a host forwarding `translation_query` needs nothing else: it becomes the row that commits the translation, not a gloss under the English.
