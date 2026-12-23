@@ -299,11 +299,23 @@ fn percent(text: &Text, start: usize) -> Option<Match> {
 }
 
 /// 两个以上「点」连起来的一串数：版本号（版本二点零点三）和 IP 地址（一九二点一六八点一点一）写成数字，其余（八点十点十二点各一次）分不清，整段保留，不能按小数或时刻只改其中一截。
-fn dotted(text: &Text, start: usize, run_end: usize) -> Option<Match> {
-    let mut parts = vec![(start, run_end)];
-    let mut end = run_end;
+///
+/// 每一截里的「一」都可以读成「幺」（幺九二点幺六八点一点幺），所以先于号码规则判断。
+fn dotted(text: &Text, start: usize) -> Option<Match> {
+    let part_end = |from: usize| {
+        let mut end = from;
+        while text.at(end).is_some_and(|c| c == '幺' || is_numeral(c)) {
+            end += 1;
+        }
+        end
+    };
+    let mut end = part_end(start);
+    if end == start {
+        return None;
+    }
+    let mut parts = vec![(start, end)];
     while text.at(end) == Some('点') {
-        let part_end = text.numeral_end(end + 1);
+        let part_end = part_end(end + 1);
         if part_end == end + 1 {
             break;
         }
@@ -316,8 +328,12 @@ fn dotted(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let written: Option<Vec<String>> = parts
         .iter()
         .map(|&(from, to)| {
-            let part = text.slice(from, to);
-            digit_string(part).or_else(|| Some(cardinal_value(part)?.to_string()))
+            let part: Vec<char> = text
+                .slice(from, to)
+                .iter()
+                .map(|&c| if c == '幺' { '一' } else { c })
+                .collect();
+            digit_string(&part).or_else(|| Some(cardinal_value(&part)?.to_string()))
         })
         .collect();
     // 后面还有「点」说明是几个钟点，跟着单位说明最后一截是量。
@@ -579,7 +595,7 @@ pub fn convert(text: &str) -> String {
             index = found.end;
             continue;
         }
-        if let Some(found) = spelled_number(&text, index) {
+        if let Some(found) = dotted(&text, index).or_else(|| spelled_number(&text, index)) {
             out.push_str(&found.written);
             index = found.end;
             continue;
@@ -590,8 +606,7 @@ pub fn convert(text: &str) -> String {
             continue;
         }
         let run_end = text.numeral_end(index);
-        let found = dotted(&text, index, run_end)
-            .or_else(|| year(&text, index, run_end))
+        let found = year(&text, index, run_end)
             .or_else(|| date(&text, index, run_end))
             .or_else(|| clock(&text, index, run_end))
             .or_else(|| decimal(&text, index, run_end))
@@ -801,6 +816,18 @@ mod tests {
         stays("幺儿和幺妹");
         stays("幺蛾子");
         stays("老幺二百五");
+    }
+
+    #[test]
+    fn yao_inside_versions_and_addresses_is_whole() {
+        becomes("IP是幺九二点幺六八点一点幺", "IP是192.168.1.1");
+        becomes("IP是一九二点幺六八点一点一", "IP是192.168.1.1");
+        becomes("版本二点幺点三", "版本2.1.3");
+        stays("幺二零点三点五");
+        becomes(
+            "版本二点零点三，电话一三八幺二三四五六七八",
+            "版本2.0.3，电话13812345678",
+        );
     }
 
     #[test]
