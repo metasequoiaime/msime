@@ -1257,6 +1257,15 @@ impl QuanpinDictionary {
                     &alternatives,
                     result,
                 );
+                if resolution.unreadable_input {
+                    result = self.merge_alternative_tails(
+                        raw,
+                        primary_segmentation,
+                        &resolution.corrected,
+                        &alternatives,
+                        result,
+                    );
+                }
             }
             // Costlier readings go below the whole primary tier, so a frequent dearer correction (gau -> gai, weight 13) never precedes the cheaper one (gau -> gua, weight 10).
             for costlier in &resolution.costlier_corrected_cuts {
@@ -1412,6 +1421,63 @@ impl QuanpinDictionary {
         if rows.is_empty() {
             return result;
         }
+        let alternative_full = rows
+            .into_iter()
+            .map(|row| {
+                WordItem::new(
+                    row.key.clone(),
+                    row.value,
+                    row.weight,
+                    CandidateSource::Database,
+                    row.key,
+                )
+            })
+            .collect();
+        self.merge_into_primary_page(
+            raw,
+            primary_segmentation,
+            primary_segments,
+            alternative_full,
+            result,
+        )
+    }
+
+    /// 带简拼尾巴的同成本读法（`dhis` 的 `shi's`）：完整音节的精确查询查不到它们，按简拼级联查出后与主读法按词频合并。只给按字面读不通的输入用，读得通的输入照旧只取主读法。
+    fn merge_alternative_tails(
+        &mut self,
+        raw: &str,
+        primary_segmentation: &str,
+        primary_segments: &[String],
+        alternatives: &[Vec<String>],
+        result: Vec<WordItem>,
+    ) -> Vec<WordItem> {
+        let mut rows = Vec::new();
+        for cut in alternatives {
+            if cut.last().is_some_and(|tail| !is_intact(tail)) {
+                let found = self.database.query_segments_keyed_flat(
+                    cut,
+                    ALTERNATIVE_SEGMENTATION_CANDIDATE_LIMIT,
+                    QuerySource::Quanpin,
+                );
+                rows.extend(matched_items(found, &join_segments(cut)));
+            }
+        }
+        if rows.is_empty() {
+            return result;
+        }
+        rows.sort_by_key(|item| std::cmp::Reverse(item.weight));
+        self.merge_into_primary_page(raw, primary_segmentation, primary_segments, rows, result)
+    }
+
+    /// 备选读法的行与主读法吃完全部按键的行按词频合并，`alternative_full` 须按词频降序。
+    fn merge_into_primary_page(
+        &mut self,
+        raw: &str,
+        primary_segmentation: &str,
+        primary_segments: &[String],
+        alternative_full: Vec<WordItem>,
+        result: Vec<WordItem>,
+    ) -> Vec<WordItem> {
         let cache_key = path_cache_key(raw, primary_segmentation);
         enum PrimaryPage<'a> {
             Cached(&'a PathPage),
@@ -1426,18 +1492,6 @@ impl QuanpinDictionary {
                 primary_segments,
             ))
         };
-        let alternative_full = rows
-            .into_iter()
-            .map(|row| {
-                WordItem::new(
-                    row.key.clone(),
-                    row.value,
-                    row.weight,
-                    CandidateSource::Database,
-                    row.key,
-                )
-            })
-            .collect();
         match primary_full {
             PrimaryPage::Cached(page) => {
                 merge_alternative_rows(result, page.cloned_rows(cache_key), alternative_full)
