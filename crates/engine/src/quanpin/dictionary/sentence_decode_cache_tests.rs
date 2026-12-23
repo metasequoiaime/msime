@@ -1,4 +1,5 @@
 use super::*;
+use crate::isolated_test as isolation;
 use crate::quanpin::fixture::Fixture;
 
 fn fixture() -> Fixture {
@@ -52,6 +53,14 @@ fn a_repeated_reading_reuses_the_decoded_sentences_with_the_same_rows() {
 
 #[test]
 fn a_personal_model_change_decodes_again() {
+    isolation::run(
+        concat!(module_path!(), "::a_personal_model_change_decodes_again"),
+        assert_a_personal_model_change_decodes_again,
+    )
+    .unwrap();
+}
+
+fn assert_a_personal_model_change_decodes_again() {
     let fixture = fixture();
     let mut dictionary = QuanpinDictionary::new(&fixture.paths);
     dictionary.query("fanouer", "", 0, FuzzyPinyinOptions::default());

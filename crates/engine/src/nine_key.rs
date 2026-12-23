@@ -4504,8 +4504,6 @@ mod dominated_projection_tests;
 #[cfg(test)]
 mod filter_projection_tests;
 #[cfg(test)]
-mod isolated_test;
-#[cfg(test)]
 mod leading_entry_refresh_tests;
 #[cfg(test)]
 mod leading_entry_tests;

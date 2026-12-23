@@ -26,6 +26,8 @@ mod helpcode;
 #[doc(hidden)]
 pub mod host;
 mod ime;
+#[cfg(test)]
+mod isolated_test;
 mod japanese;
 mod korean;
 pub use korean::KoreanLayout;

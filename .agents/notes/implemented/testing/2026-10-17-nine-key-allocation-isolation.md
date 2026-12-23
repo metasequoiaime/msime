@@ -45,3 +45,11 @@ Status: implemented
 ## Consequences
 
 四个预算测试各启动一个测试子进程，增加相应启动成本。隔离只处理其他测试的进程级失效，不改变被测体内部的真实失效、定时事务、生产缓存关闭或文件访问规则，也不据此宣称历史偶发失败的全部原因已穷尽。
+
+## 2026-12-18 补充：全拼对照用例比较个人模型版本
+
+`filtered_queries_preserve_cold_fuzzy_marking_and_cache_state` 在并行全测里偶发失败：两臂查询之间，别的用例调用 `close_cached_journals` 推进了进程级 `STORE_GENERATION`，后一臂查询前先重载个人模型，`personal_version` 就比前一臂大一。生产行为没有问题，是用例和失效源同处一个进程。
+
+全拼词典里共有 17 个用例比较两臂的 `personal_version`，或拿它和模型当前的版本比较，原因相同，一并改为在单目标子进程里运行。隔离器因此从 `nine_key::isolated_test` 移到 crate 根，标识改名为 `MSIME_ISOLATED_TEST`；测试名、夹具和断言都不变。
+
+受控证据：临时加一个每 0.5 毫秒调用一次 `close_cached_journals` 的用例，与 `quanpin::dictionary` 的用例并行跑。隔离前 `empty_projection_preserves_stateful_visits_rows_and_cache_storage` 以版本不等失败；隔离后同样的压力下 191 个用例全部通过。临时用例已删除。
