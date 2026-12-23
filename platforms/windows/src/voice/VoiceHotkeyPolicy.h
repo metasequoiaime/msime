@@ -172,6 +172,11 @@ constexpr bool voice_key_is_suppressed(unsigned key, bool ralt_latched,
   return false;
 }
 
+// 被快捷键吞掉的键，松开是否也要吞。按下全被吞掉时，系统不知道它按着，松开照吞；但钩子超时那段时间里，长按产生的自动重复按下会漏进系统，这时再吞掉松开，系统里的这个键就一直按着，之后每个键都成了组合键，再按一次它也恢复不了（#12580）。`system_down` 取自 GetAsyncKeyState：低级钩子回调时它还没算上当前这个事件，被吞掉的按下也不会计入。
+constexpr bool voice_key_is_swallowed(bool suppressed, bool up, bool system_down) {
+  return suppressed && !(up && system_down);
+}
+
 // The key-up that clears a latch is the same key that set it.
 constexpr bool voice_key_clears_ralt_latch(unsigned key, bool up) {
   return up && key == voice_key_ralt;
@@ -220,6 +225,14 @@ constexpr bool voice_hold_becomes_chord(unsigned key, bool down, bool repeat,
   if (voice_key_is_modifier(key) || key == voice_key_escape)
     return false;
   return !voice_space_locks_hold(key, active, bindings);
+}
+
+// 按住的右 Alt 一直在自动重复，直到松开或又按下别的键。最近一次按下的仍是它，却已经比最慢的重复间隔（开始重复前最多 1 秒）还久没有动静，说明它早就松开了，只是钩子没见到：钩子超时被系统跳过，或者松开发生在锁屏、UAC 的安全桌面上。不认出来的话，下一个键会被当成右 Alt 组合键，补发的右 Alt 再也等不到松开，之后每个键都变成 Alt 组合键，换哪个输入法都打不了字（#12580）。时刻是 KBDLLHOOKSTRUCT::time，按无符号数相减，回绕也成立。
+inline constexpr std::uint32_t voice_hold_repeat_silence_ms = 1500;
+constexpr bool voice_hold_release_missed(VoiceHoldShortcut active, unsigned last_down_key,
+                                         std::uint32_t last_down_time, std::uint32_t now) {
+  return voice_hold_suppresses_ralt(active) && last_down_key == voice_key_ralt &&
+         now - last_down_time > voice_hold_repeat_silence_ms;
 }
 
 // A chord drops only the recording its own hold started. `hold_session` is the session epoch that hold's start produced, 0 when it started nothing: a dictation was already running (Ctrl+F9, a custom toggle hotkey, the toolbar microphone, a settings review capture), the hold stopped a locked dictation, or the start failed. Any other recording keeps running, because the user pressed a shortcut and did not ask to end that dictation; before #10518 its right Alt release would have stopped and submitted it, and cancelling it instead would throw the audio away. A changed epoch means the hold's recording already ended and something else started a new one, and a locked recording is one the user asked to keep.
