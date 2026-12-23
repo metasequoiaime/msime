@@ -8168,7 +8168,8 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         }) : msime::mac::TypingSource::Unknown;
     _capsLockTapConsumedEvent = NO;
     const BOOL handled = [self handleKeyEvent:event client:sender];
-    const BOOL finalHandled = handled || _capsLockTapConsumedEvent;
+    const BOOL finalHandled = handled || _capsLockTapConsumedEvent ||
+        (!selfPosted && [self settlePendingPairedClosingForKey:event client:sender]);
     if (event.type == NSEventTypeKeyDown && sender && !selfPosted) {
         // A key event is the wake-up edge: restore the toolbar before the next event arrives, even if
         // a preceding focus or preference callback left its requested visibility stale.
@@ -8185,6 +8186,30 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         msime_macos_diagnostic_writef("[key-latency] stage=handle type=%s handled=%d elapsed_ms=%.3f", label, finalHandled ? 1 : 0, elapsedMs);
     }
     return finalHandled;
+}
+
+// 输入法没有接下的键交给应用之前，先让光标后面那个待补的后半个标点收尾，规则见 `pending_closing_key_action`。返回 YES 表示这个键到此为止。
+- (BOOL)settlePendingPairedClosingForKey:(NSEvent *)event client:(id)sender {
+    using msime::mac::PendingClosingKeyAction;
+    if (event.type != NSEventTypeKeyDown || !_pendingPairedClosing.length || !sender || sender != _activeClient) return NO;
+    // 组字还在时标记文字里有拼写，由组字自己的路径收尾。
+    if ([_view[@"editing_text"] length] || MSIMEViewHasCompositionCandidates(_view) || [_view[@"phrase_prefix"] length]) return NO;
+    const BOOL modified = (event.modifierFlags & (NSEventModifierFlagShift | NSEventModifierFlagControl |
+                                                  NSEventModifierFlagOption | NSEventModifierFlagCommand)) != 0;
+    const char32_t character = event.characters.length ? [event.characters characterAtIndex:0] : 0;
+    const PendingClosingKeyAction action = msime::mac::pending_closing_key_action(event.keyCode, character, modified);
+    if (action == PendingClosingKeyAction::None) return NO;
+    if (action == PendingClosingKeyAction::Drop || action == PendingClosingKeyAction::DropAndConsume) {
+        _pendingPairedClosing = nil;
+        [(id<MSIMETextClient>)_activeClient setMarkedText:@"" selectionRange:NSMakeRange(0, 0)
+                                        replacementRange:NSMakeRange(NSNotFound, NSNotFound)];
+    } else {
+        [self flushPendingPairedClosing];
+    }
+    // 这一对已经结束，光标也要挪走了，后面再按同一个标点不能当成跨过它。
+    _pairedPunctuation.clear();
+    _clientHasMarkedText = NO;
+    return action == PendingClosingKeyAction::DropAndConsume || action == PendingClosingKeyAction::CommitAndConsume;
 }
 
 - (void)recordPassthroughKey:(NSEvent *)event client:(id)sender {
