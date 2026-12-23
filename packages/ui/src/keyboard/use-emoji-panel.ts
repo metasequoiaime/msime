@@ -387,7 +387,10 @@ export function useEmojiPanel(
     item.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
   );
   const canCopy = Boolean(client.copyText ?? client.clipboard?.copy);
-  const effectiveMode = !client.sendText ? "copy" : !canCopy ? "input" : activationMode;
+  /** 宿主只提供一种操作时，选中的模式不起作用。 */
+  const modeFor = (mode: PanelActivationMode): PanelActivationMode =>
+    !client.sendText ? "copy" : !canCopy ? "input" : mode;
+  const effectiveMode = modeFor(activationMode);
 
   /** 插入成功后关闭面板（`closeAfterInsert`）：关窗前把最近使用直接写进存储，因为窗口关掉后 React 来不及在提交阶段落盘。 */
   function closeAfterInsert(recentItem?: EmojiCatalogItem) {
@@ -545,12 +548,14 @@ export function useEmojiPanel(
   }
 
   function selectPage(next: EmojiPage) {
-    if (next === "symbols") setActivationMode("input");
+    // 符号页默认输入到原应用；提示按切换后的模式写，这时 `activationMode` 还是旧值。
+    const mode = next === "symbols" ? "input" : activationMode;
+    setActivationMode(mode);
     setPage(next);
     setItemPage(0);
     setQuery("");
     setNotice(
-      next === "clipboard" || effectiveMode === "copy"
+      next === "clipboard" || modeFor(mode) === "copy"
         ? "点击项目即可复制"
         : "点击项目即可输入到原应用",
     );
