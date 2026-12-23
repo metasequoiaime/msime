@@ -16,7 +16,7 @@ Android 设置页「键盘」增加「拼音显示位置」，读新增的共享
 
 `CandidatePreeditStylePolicy` 统一规范化偏好并决定两件事：组字是否写入编辑器，以及候选栏是否绘制拼写。盛京银行的应用兼容例外仍然把拼音留在候选栏；14 键、编辑器截短和非拼写类方案仍按原有规则处理。候选栏模式下九键继续用 `nine_key_reading` 显示拼音，绝不写入按下的数字；已选的 `phrase_prefix` 始终独立保留在候选栏。
 
-普通全拼 26 键的候选栏优先取与编辑器相同的 `preedit`。空值沿用原读音回退，专用英文、本地模式、其他方案及键面或本次组字属于网格时仍用对应的读音。光标沿用[字母按键的映射](../bug-fix/2026-10-29-letter-caret-before-display-separator.md)，因此自动隔音符前后的两个显示位置指向同一个原始按键位置，光标画在自动隔音符前。拼音位置偏好的意义和缺省值沿用原决策。
+26 键拼写类方案（全拼、双拼、五笔、粤语）的候选栏取与编辑器相同的 `preedit`，由 `CandidatePreeditStylePolicy.barSpelling` 决定。空值退回按键原文，专用英文、本地模式、其他方案及键面或本次组字属于网格时仍用对应的读音。最初只有全拼取 `preedit`，双拼一直画 `editing_text`，「双拼显示原始按键」和「原始按键按音节分隔」在候选栏位置都不起作用（#12585）；引擎已经按这两个开关生成了 `preedit`，所以改成同一条规则，不在宿主另算分隔。光标沿用[字母按键的映射](../bug-fix/2026-10-29-letter-caret-before-display-separator.md)，因此自动隔音符前后的两个显示位置指向同一个原始按键位置，光标画在自动隔音符前。拼音位置偏好的意义和缺省值沿用原决策。
 
 这项决定取代触屏宿主永久忽略 `candidate_preedit_style` 的旧约定，见 [触屏组字笔记](2026-10-15-touch-composition-in-field.md)。桌面和 HarmonyOS 的既有语义不变。
 
@@ -30,7 +30,7 @@ Android 设置页「键盘」增加「拼音显示位置」，读新增的共享
 
 ## Verification
 
-在 API 35 原生合成编辑器用 `CandidateCanvasDeviceSmoke -e compact spelling` 检查 #12027。修复前同一套件读到 `nihao`，在等待 `ni'hao` 时失败。修复版通过候选栏模式中的空白编辑器、放大编辑条在自动隔音符前的光标、候选上屏和 `zhong'guo'ren` 的两个边界。通用 `DeviceSmoke` 继续用原限长编辑器和相同按键验证被截短的组字，候选栏的精确预期更新为带隔音符的拼写，编辑器内容与提交断言沿用原值。既有 `CompositionCaretPolicySmoke` 和 `CandidatePreeditStylePolicySmoke` 通过。
+在 API 35 原生合成编辑器用 `CandidateCanvasDeviceSmoke -e compact spelling` 检查 #12027。修复前同一套件读到 `nihao`，在等待 `ni'hao` 时失败。修复版通过候选栏模式中的空白编辑器、放大编辑条在自动隔音符前的光标、候选上屏和 `zhong'guo'ren` 的两个边界。通用 `DeviceSmoke` 继续用原限长编辑器和相同按键验证被截短的组字，候选栏的精确预期更新为带隔音符的拼写，编辑器内容与提交断言沿用原值。既有 `CompositionCaretPolicySmoke` 和 `CandidatePreeditStylePolicySmoke` 通过。#12585 在 `CandidatePreeditStylePolicySmoke` 补了双拼原始按键、分隔、展开三种 `preedit` 以及网格、本地模式不取 `preedit` 的用例；没有在设备上复验。
 
 ## Consequences
 

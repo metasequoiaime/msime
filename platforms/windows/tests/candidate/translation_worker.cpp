@@ -260,6 +260,68 @@ int main() {
       require(harness.results.empty(), "nothing is delivered");
     }
 
+    // 本机词典的释义不等防抖，也不等服务：先交词典的，防抖过后再交服务的。服务没添什么时不重复交（#12550）。
+    {
+      using Clock = std::chrono::steady_clock;
+      std::mutex mutex;
+      std::condition_variable changed;
+      std::vector<std::pair<std::string, Clock::time_point>> shown;
+      std::vector<std::string> asked;
+      const auto rows = [](const FocusLease &owner, const std::string &text) {
+        return TranslationWorker::Result{owner, 11, text};
+      };
+      TranslationWorker worker(
+          [&](TranslationWorker::Result result) {
+            std::lock_guard lock(mutex);
+            shown.emplace_back(std::move(result.translations), Clock::now());
+            changed.notify_all();
+          },
+          [&](const FocusLease &owner, const std::string &query,
+              const std::function<bool()> &) -> std::optional<TranslationWorker::Result> {
+            std::lock_guard lock(mutex);
+            asked.push_back(query);
+            changed.notify_all();
+            return rows(owner, query == "same" ? "dictionary same" : "service " + query);
+          },
+          [&](const FocusLease &owner, const std::string &query,
+              const std::function<bool()> &) -> std::optional<TranslationWorker::Result> {
+            if (query == "none")
+              return std::nullopt;
+            return rows(owner, "dictionary " + query);
+          });
+      const auto wait = [&](size_t results, size_t queries) {
+        std::unique_lock lock(mutex);
+        return changed.wait_for(lock, std::chrono::seconds(5), [&] {
+          return shown.size() >= results && asked.size() >= queries;
+        });
+      };
+      const auto begun = Clock::now();
+      require(worker.submit(lease(42, 7, 9), "ni"), "the request is accepted");
+      require(wait(2, 1), "both stages are delivered");
+      require(shown[0].first == "dictionary ni" && shown[1].first == "service ni",
+              "the dictionary comes first and the service follows");
+      require(shown[1].second - begun >= std::chrono::milliseconds(400),
+              "the service still waits for the debounce");
+      require(shown[1].second - shown[0].second >= std::chrono::milliseconds(300),
+              "the dictionary does not");
+      // 连着打字：每一页都先有词典释义，服务只被问最后一次。
+      require(worker.submit(lease(42, 7, 9), "hao"), "the next page is accepted");
+      require(wait(3, 1), "its dictionary glosses are shown");
+      require(worker.submit(lease(42, 7, 9), "same"), "the page after it is accepted");
+      require(wait(4, 2), "the service is asked again");
+      std::this_thread::sleep_for(beyond_debounce);
+      {
+        std::lock_guard lock(mutex);
+        require(asked == std::vector<std::string>{"ni", "same"},
+                "a superseded page never reaches the service");
+        require(shown.size() == 4 && shown[3].first == "dictionary same",
+                "an answer that adds nothing is not delivered twice");
+      }
+      require(worker.submit(lease(42, 7, 9), "none"), "a page without entries is accepted");
+      require(wait(5, 3) && shown[4].first == "service none",
+              "a page the dictionary cannot answer still reaches the service");
+    }
+
     // Rejected envelopes never reach the translator: no lease, no query, or a
     // query past the bound this side is willing to carry.
     {

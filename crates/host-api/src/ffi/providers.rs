@@ -297,7 +297,7 @@ fn selected_translation_services(
 /// Return the visible candidate texts that may receive asynchronous translations.
 /// The generation must be echoed to `msime_client_apply_translations`.
 ///
-/// 候选词翻译的范围是「仅当前高亮」（`candidate_translation_scope = "highlighted"`）时，`candidates` 只有高亮的那一个候选，在线、系统、账号、AI 翻译和只为候选词翻译查的离线词典都只为它工作；高亮不在这一页时没有这一份。「显示英文释义」开关的离线释义不受范围限制：它要查的时候，查询另带一份 `gloss_query`，是一份完整的查询文档，覆盖这一页全部候选（含高亮那个），但不带任何翻译服务（`provider` 为 `none`、各服务配置为空），宿主用处理普通查询的同一条路径算它，把它的每条回答标上 `"gloss": true`，和主查询的回答一起（或分开，但不要单独交一个空数组：空数组表示清掉全部释义）交给 `msime_client_apply_translations`，代次相同。高亮不在这一页、只剩离线释义要查时，返回的就是那一份不带服务的文档本身。范围是「全部」时查询和以前一样，没有 `gloss_query`。
+/// 候选词翻译的范围是「仅当前高亮」（`candidate_translation_scope = "highlighted"`）时，`candidates` 只有高亮的那一个候选，在线、系统、账号、AI 翻译和只为候选词翻译查的离线词典都只为它工作；高亮不在这一页时没有这一份。「显示英文释义」开关的离线释义不受范围限制：它要查的时候，查询另带一份 `gloss_query`，是一份完整的查询文档，覆盖这一页全部候选（含高亮那个），但不带任何翻译服务（`provider` 为 `none`、各服务配置为空），宿主用处理普通查询的同一条路径算它，把它的每条回答标上 `"gloss": true`，和主查询的回答一起（或分开，但不要单独交一个空数组：空数组表示清掉全部释义）交给 `msime_client_apply_translations`，代次相同。高亮不在这一页、只剩离线释义要查时，返回的就是那一份不带服务的文档本身。范围是「全部」时没有 `gloss_query`，只有所选服务是本地模型、且离线释义的语言与它的目标语言相同时例外：模型答得慢，词典释义先画，不带标记的模型译文盖过带标记的词典释义。
 #[no_mangle]
 pub extern "C" fn msime_client_translation_query(handle: u64) -> *mut c_char {
     response(|| {
@@ -383,13 +383,33 @@ pub extern "C" fn msime_client_translation_query(handle: u64) -> *mut c_char {
                 generation: candidates_view.generation,
             };
             if !crate::translation_scope_highlighted(preferences) {
-                return Ok(document
-                    .build(
-                        &candidates_view.candidates,
-                        preferences.candidate_translations,
-                        true,
-                    )?
-                    .unwrap_or(Value::Null));
+                let Some(mut query) = document.build(
+                    &candidates_view.candidates,
+                    preferences.candidate_translations,
+                    true,
+                )?
+                else {
+                    return Ok(Value::Null);
+                };
+                // 本地模型要几秒才答得完一页，冷加载时更久。离线释义开关开着、又是同一种目标语言时，词典释义另成一份 `gloss_query` 先画出来，模型答上哪个再换哪个；没有它，打开本地翻译反而看不到释义（#12552）。语言不同就不带，免得把另一种语言的释义画在译文的位置上。
+                if query["provider"] == "local"
+                    && preferences.candidate_english_gloss
+                    && query["target_language"] == json!(preferences.translation_target_language)
+                {
+                    let glosses = TranslationDocument {
+                        target_languages: &target_languages[..1],
+                        english_gloss: matches!(
+                            preferences.translation_target_language,
+                            msime_client_core::preferences::TranslationTargetLanguage::En
+                        ),
+                        ..document
+                    }
+                    .build(&candidates_view.candidates, false, false)?;
+                    if let Some(glosses) = glosses {
+                        query["gloss_query"] = glosses;
+                    }
+                }
+                return Ok(query);
             }
             // 「仅当前高亮」：候选词翻译只问高亮的那一个，离线释义开关要的释义另成一份不带服务的 `gloss_query`，覆盖整页。
             let highlighted = candidates_view

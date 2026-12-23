@@ -2051,6 +2051,44 @@ static void TestPairedPunctuationClosesThePair() {
     MSIMERemoveTestPreferenceSuite(defaults, suite);
 }
 
+// 补出的后半个还是标记文字时，应用收到退格、回车或方向键之前它必须已经收尾：Word 在标记文字里收到退格会把 U+007F 写进正文（#12545）。
+static void TestPendingClosingSettlesBeforePassthroughKeys() {
+    NSString *suite = [@"app.msime.test.paired-passthrough." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSUserDefaults *defaults = [[NSUserDefaults alloc] initWithSuiteName:suite];
+    MSIMEAppearancePreferences *appearance = [[MSIMEAppearancePreferences alloc] initWithDefaults:defaults];
+    NSDictionary *idle = @{ @"focused": @YES, @"editing_text": @"", @"candidates": @[] };
+    NSString *const backspace = @"\x7f", *const forwardDelete = @"\uF728", *const right = @"\uF703";
+    struct { unsigned short code; NSString *characters; BOOL handled; NSString *committed; } const cases[] = {
+        {51, backspace, NO, nil},          // 后半个去掉，应用接着删掉前半个
+        {117, forwardDelete, YES, nil},    // 删的就是后半个
+        {124, right, YES, @"」"},          // 跨过后半个
+        {36, @"\r", NO, @"」"},            // 后半个先上屏，换行写在它后面
+        {123, @"\uF702", NO, @"」"},
+    };
+    for (const auto &item : cases) {
+        ModeController *controller = [ModeController alloc];
+        ShortcutSession *session = [ShortcutSession new];
+        ShortcutClient *client = [ShortcutClient new];
+        client.document = @"";
+        [controller setValue:appearance forKey:@"appearance"];
+        [controller setValue:session forKey:@"session"];
+        [controller setValue:client forKey:@"activeClient"];
+        [controller setValue:idle forKey:@"view"];
+        [controller apply:@{@"commit": @"「", @"view": idle}];
+        assert([client.committed isEqual:@"「"] && [client.marked isEqual:@"」"]);
+        client.committed = nil;
+        session.nextTransition = @{ @"handled": @NO, @"commit": NSNull.null, @"view": idle };
+        assert([controller handleEvent:LayoutKey(item.code, item.characters, 0) client:client] == item.handled);
+        assert(![[controller valueForKey:@"pendingPairedClosing"] length]);
+        assert(item.committed ? [client.committed isEqual:item.committed] : !client.committed.length && !client.marked.length);
+        // 收尾只发生一次：再按同一个键时已经没有待补的后半个，直接归应用。
+        client.committed = nil;
+        assert(![controller handleEvent:LayoutKey(item.code, item.characters, 0) client:client]);
+        assert(!client.committed.length);
+    }
+    [defaults removePersistentDomainForName:suite];
+}
+
 static void TestPairedPunctuationClosesBrace() {
     // 独立英文模式保留大括号的成对补全；普通中文方案的 Shift+[ / Shift+] 另测直角引号。
     NSString *suite = [@"app.msime.test.paired-brace." stringByAppendingString:NSUUID.UUID.UUIDString];
@@ -18709,6 +18747,7 @@ int main(int argc, char **argv) {
         @autoreleasepool { TestPairedPunctuationPreferences(); }
         @autoreleasepool { TestPairedPunctuationHostExclusion(); }
         @autoreleasepool { TestPairedPunctuationClosesThePair(); }
+        @autoreleasepool { TestPendingClosingSettlesBeforePassthroughKeys(); }
         @autoreleasepool { TestPairedPunctuationClosesBrace(); }
         @autoreleasepool { TestShiftCornerQuotesThroughRealSession(); }
         @autoreleasepool { TestEmojiBridgeFallback(); }

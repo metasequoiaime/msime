@@ -249,6 +249,10 @@ def main() -> int:
         (state / "anonymous-session.json").write_text("{}")
         (state / "account-refresh.lock").write_text("")
         assert setup.anonymous_account_state(state)
+        # 注册账号的进程启动崩溃采集，读上报授权时写下首份偏好和它的锁（#12590）。
+        (state / "preferences.json").write_text("{}")
+        (state / "preferences.lock").write_text("")
+        assert setup.anonymous_account_state(state)
         (state / "unrelated.json").write_text("{}")
         assert not setup.anonymous_account_state(state)
     with tempfile.TemporaryDirectory() as directory:

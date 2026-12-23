@@ -323,3 +323,64 @@ fn a_highlight_off_the_displayed_page_leaves_only_the_offline_gloss_query() {
     assert_eq!(translation(&applied["value"]["view"], 1), Some("gloss two"));
     read(msime_client_destroy(handle));
 }
+
+/// #12552：开着离线释义时改用本地模型，词典释义仍要能画出来，不等模型。
+#[cfg(any(
+    target_os = "macos",
+    target_os = "windows",
+    all(target_os = "linux", not(target_env = "ohos"))
+))]
+#[test]
+fn the_local_model_keeps_the_offline_gloss_of_the_same_language() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut preferences = Preferences {
+        candidate_english_gloss: true,
+        ..scoped_preferences(CandidateTranslationScope::All)
+    };
+    preferences.local_translation.enabled = true;
+    preferences.local_translation.target_language = "en".into();
+    let handle = test_host_with_pinyin_fixture(dir.path(), preferences.clone());
+    let typed = type_nihao(handle);
+    let query = read(msime_client_translation_query(handle))["value"].clone();
+    assert_eq!(query["provider"], "local", "{query}");
+    let glosses = &query["gloss_query"];
+    assert_eq!(query_texts(glosses), candidate_texts(&typed), "{glosses}");
+    assert_eq!(glosses["generation"], query["generation"]);
+    assert_eq!(glosses["provider"], "none");
+    assert_eq!(glosses["english_gloss"], true);
+    assert_eq!(glosses["target_languages"], json!(["en"]));
+    assert!(glosses["resources"].is_string());
+
+    // 译文盖过词典释义，不看先后；模型没答上的留着释义。
+    let generation = query["generation"].as_u64().unwrap();
+    let gloss = json!([
+        {"text": "本地", "translation": "gloss one", "gloss": true},
+        {"text": "拟好", "translation": "gloss two", "gloss": true}
+    ]);
+    let applied = apply(handle, generation, gloss.clone());
+    assert_eq!(
+        translation(&applied["value"]["view"], 0),
+        Some("gloss one"),
+        "{applied}"
+    );
+    let mut both = vec![json!({"text": "本地", "translation": "model"})];
+    both.extend(gloss.as_array().unwrap().iter().cloned());
+    let applied = apply(handle, generation, json!(both));
+    let shown = &applied["value"]["view"];
+    assert_eq!(translation(shown, 0), Some("model"), "{shown}");
+    assert_eq!(translation(shown, 1), Some("gloss two"), "{shown}");
+
+    // 模型译成别的语言，或者没开离线释义，都不带词典释义。
+    preferences.local_translation.target_language = "yue".into();
+    assert_eq!(update(handle, 1, &preferences)["ok"], true);
+    let query = read(msime_client_translation_query(handle))["value"].clone();
+    assert_eq!(query["provider"], "local");
+    assert!(query.get("gloss_query").is_none(), "{query}");
+    preferences.local_translation.target_language = "en".into();
+    preferences.candidate_english_gloss = false;
+    assert_eq!(update(handle, 2, &preferences)["ok"], true);
+    let query = read(msime_client_translation_query(handle))["value"].clone();
+    assert_eq!(query["provider"], "local");
+    assert!(query.get("gloss_query").is_none(), "{query}");
+    read(msime_client_destroy(handle));
+}

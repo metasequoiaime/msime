@@ -71,8 +71,10 @@ FCITX5_THEME_PREFIXES = ("shape-", "decoration-", "background-", "canvas-", "the
 # 生成的 theme.conf 只有几 KiB，超过这个大小的不会是宿主写的。
 FCITX5_THEME_CONF_LIMIT = 256 * 1024
 IBUS_PANEL = "org.freedesktop.ibus.panel"
-# 安装包注册匿名账号时留下的文件：身份、会话和 Rust 刷新令牌用的锁文件。与 msime-linux-prepare 的 installer_account_state、设置应用 linux_setup.rs 的同名清单一致。
+# 安装包注册匿名账号时留下的文件：身份、会话和 Rust 刷新令牌用的锁文件。与下面的偏好文件一起，和 msime-linux-prepare 的 installer_account_state、设置应用 linux_setup.rs 的清单一致。
 ANONYMOUS_ACCOUNT_FILES = {"anonymous-account.json", "anonymous-session.json", "account-refresh.lock"}
+# 注册匿名账号的进程同时启动崩溃采集，采集读上报授权时会在同一目录写下首份偏好和它的锁（#12590）。准备状态时保留已有偏好，不覆盖，所以有它们的目录也能继续。
+FIRST_RUN_STATE_FILES = ANONYMOUS_ACCOUNT_FILES | {"preferences.json", "preferences.lock"}
 
 
 def data_home() -> Path:
@@ -327,7 +329,7 @@ def prepare_state(prefix: Path, resources: Path, state: Path, cloud_candidates: 
 
 
 def anonymous_account_state(state: Path) -> bool:
-    """Allow the installer-created account files to coexist with first-run state."""
+    """首次配置前安装流程自己写下的文件不算已有状态。"""
     if not state.is_dir() or state.is_symlink():
         return False
     try:
@@ -335,7 +337,7 @@ def anonymous_account_state(state: Path) -> bool:
     except OSError:
         return False
     return bool(entries) and all(
-        entry.name in ANONYMOUS_ACCOUNT_FILES and entry.is_file() and not entry.is_symlink()
+        entry.name in FIRST_RUN_STATE_FILES and entry.is_file() and not entry.is_symlink()
         for entry in entries
     )
 

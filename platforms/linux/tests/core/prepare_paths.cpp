@@ -3,6 +3,7 @@
 
 #include <cassert>
 #include <filesystem>
+#include <fstream>
 
 int main() {
   const auto root = std::filesystem::temp_directory_path() / "msime-prepare-paths-test";
@@ -36,6 +37,28 @@ int main() {
   std::filesystem::permissions(root, std::filesystem::perms::others_write, std::filesystem::perm_options::add);
   assert(!msime_linux::state_directory_path_is_safe(linked / "new-state"));
   assert(msime_linux::state_directory_path_is_safe(root / "fresh-state"));
+
+  // 首次配置前，注册匿名账号的进程会留下账号文件，它的崩溃采集还会写下首份偏好和锁（#12590）；这样的目录可以继续准备，混进别的文件或对他人开放就不行。
+  const auto state = root / "first-run";
+  const auto owner_only = [](const std::filesystem::path &path, std::filesystem::perms mode) {
+    std::filesystem::permissions(path, mode, std::filesystem::perm_options::replace);
+  };
+  const auto file_mode = std::filesystem::perms::owner_read | std::filesystem::perms::owner_write;
+  std::filesystem::create_directory(state);
+  owner_only(state, std::filesystem::perms::owner_all);
+  assert(!msime_linux::installer_account_state(state));
+  for (const auto *name : {"anonymous-account.json", "anonymous-session.json", "account-refresh.lock",
+                           "preferences.json", "preferences.lock"}) {
+    std::ofstream(state / name) << "{}";
+    owner_only(state / name, file_mode);
+    assert(msime_linux::installer_account_state(state));
+  }
+  owner_only(state / "preferences.json", file_mode | std::filesystem::perms::group_read);
+  assert(!msime_linux::installer_account_state(state));
+  owner_only(state / "preferences.json", file_mode);
+  std::ofstream(state / "clipboard-history.json") << "{}";
+  owner_only(state / "clipboard-history.json", file_mode);
+  assert(!msime_linux::installer_account_state(state));
 
   std::filesystem::remove_all(root, error);
   return 0;
