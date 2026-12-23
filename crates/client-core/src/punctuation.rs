@@ -2,14 +2,20 @@
 
 use crate::preferences::{BracketStyle, Preferences, PunctuationLock, QuoteStyle};
 
+/// 这些标点后面已经不缺句号，双击空格就是两个空格。Android 的 `DoubleSpacePeriodPolicy` 有同一张表。
+const MARKS_BEFORE_NO_PERIOD: &str = "。，、；：？！….,;:?!";
+
 /// 宿主确认刚插入的半角空格仍在同一个插入点后，判断是否可以把它替换成句号。
 pub fn double_space_period(
     elapsed_ms: u64,
     preceding: char,
     english: bool,
 ) -> Option<&'static str> {
-    (elapsed_ms <= 500 && !preceding.is_whitespace() && !preceding.is_control())
-        .then_some(if english { ". " } else { "。" })
+    (elapsed_ms <= 500
+        && !preceding.is_whitespace()
+        && !preceding.is_control()
+        && !MARKS_BEFORE_NO_PERIOD.contains(preceding))
+    .then_some(if english { ". " } else { "。" })
 }
 
 /// 解析后的引号样式：`corner_when_traditional` 已按繁体开关定成两者之一。
@@ -433,6 +439,17 @@ mod tests {
         assert_eq!(double_space_period(501, '好', false), None);
         for preceding in [' ', '\t', '\n', '\u{a0}', '\u{3000}', '\0'] {
             assert_eq!(double_space_period(100, preceding, false), None);
+        }
+    }
+
+    #[test]
+    fn double_space_period_does_not_follow_another_mark() {
+        for preceding in "。，、；：？！….,;:?!".chars() {
+            assert_eq!(double_space_period(100, preceding, false), None);
+            assert_eq!(double_space_period(100, preceding, true), None);
+        }
+        for preceding in "）」”)\"%😀".chars() {
+            assert_eq!(double_space_period(100, preceding, false), Some("。"));
         }
     }
 

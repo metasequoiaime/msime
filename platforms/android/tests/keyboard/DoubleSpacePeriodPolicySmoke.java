@@ -30,6 +30,10 @@ public final class DoubleSpacePeriodPolicySmoke {
         check(!DoubleSpacePeriodPolicy.isReplaceableSpaceContext("  "), "连续两个空格不替换");
         check(!DoubleSpacePeriodPolicy.isReplaceableSpaceContext("\n "), "换行后单独空格不替换");
         check(!DoubleSpacePeriodPolicy.isReplaceableSpaceContext("好\u3000"), "全角空格结尾不替换");
+        for (char mark : "。，、；：？！….,;:?!".toCharArray()) {
+            check(!DoubleSpacePeriodPolicy.isReplaceableSpaceContext(mark + " "), "已有标点后不再补句号");
+        }
+        check(DoubleSpacePeriodPolicy.isReplaceableSpaceContext("） "), "右括号后仍可补句号");
         System.out.println("double space period policy smoke passed");
     }
 
