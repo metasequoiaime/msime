@@ -1063,6 +1063,9 @@ public final class MSIMEInputService extends InputMethodService {
     private int inputFailureRecoveryAttempts;
     private Runnable inputViewRefreshTask;
     final ExecutorService preferencesWorker = Executors.newSingleThreadExecutor();
+    /** 只扫用户词库、发布本机词库版本，与建会话的 {@link #preferencesWorker} 分开。 */
+    private final ExecutorService dictionaryVersionWorker =
+        Executors.newSingleThreadExecutor(ThreadPolicy.namedDaemonFactory("msime-dictionary-version"));
     private final ExecutorService typingStatisticsWorker = new ThreadPoolExecutor(
         1, 1, 0, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(32),
         new ThreadPoolExecutor.AbortPolicy());
@@ -2584,6 +2587,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (imeDictionarySync != null) imeDictionarySync.stop();
         if (imeSettingsWebDavSync != null) imeSettingsWebDavSync.stop();
         preferencesWorker.shutdown();
+        dictionaryVersionWorker.shutdown();
         // Queued before the shutdown, so the worker still writes it.
         flushKeyPresses();
         flushTypingStatistics();
@@ -3161,8 +3165,15 @@ public final class MSIMEInputService extends InputMethodService {
                     if (deferrable && generation != dictionarySnapshotGeneration) return;
                     try {
                         Path root = DictionarySnapshotQueue.directory(application);
-                        DictionarySnapshotWorker.process(root, root.resolve("staging"), options,
-                            () -> SyncSignals.accountId(application));
+                        // 服务销毁时一次做完，做完才关得掉工作线程；平时把只读的整份扫描让给另一个线程，下一个输入框建会话不用排在它后面（#12586）。
+                        if (immediate) {
+                            DictionarySnapshotWorker.process(root, root.resolve("staging"), options,
+                                () -> SyncSignals.accountId(application));
+                        } else if (!DictionarySnapshotWorker.processQueued(root, root.resolve("staging"),
+                                options, () -> SyncSignals.accountId(application))) {
+                            publishDictionaryVersion(root, options, deferrable, generation);
+                            return;
+                        }
                         if (deferrable) main.post(dictionarySnapshotBacklog::settled);
                     }
                     catch (Exception | LinkageError ignored) { /* Retry at the next idle boundary. */ }
@@ -3175,6 +3186,19 @@ public final class MSIMEInputService extends InputMethodService {
         } else {
             task.run();
         }
+    }
+
+    /** 在自己的低优先级线程上扫用户词库、发布本机版本；开始之前又有输入框要建会话时跳过，仍记着欠一轮。 */
+    private void publishDictionaryVersion(Path root, String options, boolean deferrable, long generation) {
+        dictionaryVersionWorker.execute(() -> {
+            if (deferrable && generation != dictionarySnapshotGeneration) return;
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+            try {
+                DictionarySnapshotWorker.publishVersion(root, options);
+                if (deferrable) main.post(dictionarySnapshotBacklog::settled);
+            }
+            catch (Exception | LinkageError ignored) { /* Retry at the next idle boundary. */ }
+        });
     }
 
     private void applyCandidateAppearance(JSONObject preferences) {

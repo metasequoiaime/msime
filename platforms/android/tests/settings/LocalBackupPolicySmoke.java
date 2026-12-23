@@ -1,6 +1,8 @@
+import app.msime.android.AndroidLocalSettings;
 import app.msime.android.LocalBackupPolicy;
 import app.msime.android.LocalBackupPolicy.Compatibility;
 import app.msime.android.LocalBackupPolicy.Restored;
+import app.msime.android.SymbolCategoryOrderPolicy;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -118,6 +120,20 @@ public final class LocalBackupPolicySmoke {
         check(!LocalBackupPolicy.checksumsMatch(declared, actual), "an entry nobody declared is damaged");
         equal(LocalBackupPolicy.entryLimit(LocalBackupPolicy.HABITS), LocalBackupPolicy.MAX_HABITS_BYTES, "habits limit");
         equal(LocalBackupPolicy.entryLimit("future.json"), -1L, "unknown entries have no limit");
+        // 全部共享偏好的设置文件（#12584）：进包、进校验和，旧包没有它照样对得上。
+        check(LocalBackupPolicy.ENTRIES.contains(LocalBackupPolicy.PREFERENCES), "the full preferences document is an entry");
+        equal(LocalBackupPolicy.entryLimit(LocalBackupPolicy.PREFERENCES), 1024L * 1024, "preferences limit");
+        Map<String, String> old = Map.of(LocalBackupPolicy.SETTINGS, "aa");
+        check(LocalBackupPolicy.checksumsMatch(old, old), "a backup from before the full document still matches");
+        // 每一项进备份的本地设置，导出的值都要能按自己的规则读回来。
+        for (AndroidLocalSettings.Spec spec : AndroidLocalSettings.specs().values()) {
+            if (LocalBackupPolicy.backsUpLocalSetting(spec.key)) equal(spec.accept(spec.defaultValue), spec.defaultValue, spec.key);
+        }
+        String order = SymbolCategoryOrderPolicy.format(SymbolCategoryOrderPolicy.move(
+            SymbolCategoryOrderPolicy.DEFAULT_ORDER, SymbolCategoryOrderPolicy.DEFAULT_ORDER.get(0), 2));
+        check(LocalBackupPolicy.backsUpLocalSetting(AndroidLocalSettings.SYMBOL_CATEGORY_ORDER), "symbol category order is backed up");
+        equal(AndroidLocalSettings.spec(AndroidLocalSettings.SYMBOL_CATEGORY_ORDER).accept(order), order,
+            "a custom symbol category order survives the restore check");
         equal(LocalBackupPolicy.rolledBack("常用语", true),
             "常用语没能恢复，这次恢复已经全部撤销，本机保持恢复前的样子。请稍后重试。", "a failed part undoes the restore");
         check(LocalBackupPolicy.rolledBack("设置", false).contains("撤销时也出了错"), "a failed undo is reported as such");

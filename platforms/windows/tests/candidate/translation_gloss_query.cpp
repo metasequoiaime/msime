@@ -102,6 +102,68 @@ int main() {
       REQUIRE(nlohmann::json::parse(*merged).size() == 1);
     }
 
+    // 本地模型：英文目标只问词典没答上的候选，空释义不算答上；词典没有回答时整页都问。
+    {
+      const auto primary = nlohmann::json{{"target_language", "en"},
+                                          {"candidates", candidates({"你好", "拟好", "你号"})}};
+      const std::string glosses =
+          R"([{"text":"你好","translation":"hello"},{"text":"你号","translation":""}])";
+      auto asked = primary;
+      REQUIRE(leave_unanswered_candidates(asked, glosses));
+      REQUIRE(asked.at("candidates") == candidates({"拟好", "你号"}));
+      asked = primary;
+      REQUIRE(leave_unanswered_candidates(asked, std::nullopt) && asked == primary);
+      REQUIRE(leave_unanswered_candidates(asked, std::string("not json")) && asked == primary);
+      // 全答上了就不用问模型。
+      asked = nlohmann::json{{"target_language", "en"}, {"candidates", candidates({"你好"})}};
+      REQUIRE(!leave_unanswered_candidates(asked, glosses));
+      // 其他语言的译文排在词典前面，整页都问。
+      asked = primary;
+      asked["target_language"] = "ja";
+      REQUIRE(leave_unanswered_candidates(asked, glosses));
+      REQUIRE(asked.at("candidates").size() == 3);
+    }
+
+    // 不等防抖先画的那一份只查本机词典，不能带任何服务。
+    {
+      const auto query = nlohmann::json{{"generation", 7},
+                                        {"english_gloss", true},
+                                        {"provider", "tencent"},
+                                        {"translation_account", true},
+                                        {"tencent_tmt", {{"enabled", true}}},
+                                        {"custom_translation", {{"enabled", true}}},
+                                        {"niutrans", {{"enabled", true}}},
+                                        {"ai_assistant", {{"enabled", true}}},
+                                        {"candidates", candidates({"你好"})}};
+      auto offline = offline_gloss_query(query);
+      REQUIRE(offline && !offline->gloss);
+      REQUIRE(offline->query.at("provider") == "none");
+      REQUIRE(offline->query.at("translation_account") == false);
+      for (const auto *service : {"custom_translation", "tencent_tmt", "niutrans", "ai_assistant"})
+        REQUIRE(offline->query.at(service).is_null());
+      REQUIRE(offline->query.at("candidates") == query.at("candidates"));
+      // 其他语言的离线词典也算；两样都没有就没有这一份。
+      auto other = query;
+      other["english_gloss"] = false;
+      REQUIRE(!offline_gloss_query(other));
+      other["offline_gloss_languages"] = nlohmann::json::array();
+      REQUIRE(!offline_gloss_query(other));
+      other["offline_gloss_languages"] = nlohmann::json::array({"ja"});
+      REQUIRE(offline_gloss_query(other).has_value());
+      // gloss_query 本来就不带服务，原样用，回答要标 gloss。
+      auto scoped = query;
+      scoped["gloss_query"] = {{"provider", "none"}, {"candidates", candidates({"你好", "拟好"})}};
+      offline = offline_gloss_query(scoped);
+      REQUIRE(offline && offline->gloss && offline->query == scoped.at("gloss_query"));
+      // 本地模型译成别的语言时没有 gloss_query，不能先画一份英文释义；/fy 没有词典可查。
+      auto local = query;
+      local["provider"] = "local";
+      REQUIRE(!offline_gloss_query(local));
+      auto sentence = query;
+      sentence["sentence"] = true;
+      REQUIRE(!offline_gloss_query(sentence));
+    }
+
     // 读音按整页候选算：带 gloss_query 时是它覆盖的整页（含高亮那个），不是只有高亮候选的主查询。
     {
       auto query = nlohmann::json{{"generation", 7}, {"candidates", candidates({"你好"})}};

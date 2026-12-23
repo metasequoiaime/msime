@@ -107,6 +107,15 @@ public final class DictionarySnapshotQueue {
         }
     }
 
+    /** 只发布本机词库版本，不认领请求（Rust 的 `state`），返回发布以后的状态。日志自上次发布以来没变时不重扫。 */
+    public static JSONObject publishVersion(Path directory, String options) throws Failure {
+        try {
+            return call(request("state", directory).put("options", new JSONObject(options)));
+        } catch (JSONException invalid) {
+            throw new Failure("snapshot_invalid");
+        }
+    }
+
     /** 队列里有一个还在排队或准备中的请求。 */
     public static boolean active(JSONObject state) {
         JSONObject request = state.optJSONObject("request");

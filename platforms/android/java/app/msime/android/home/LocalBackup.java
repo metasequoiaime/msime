@@ -125,11 +125,8 @@ final class LocalBackup {
             dictionary = work.resolve("export-dictionary.ndjson");
             habitsFile = work.resolve("export-habits.ndjson");
             archive = work.resolve(defaultName(context));
-            JSONObject settings = CloudSync.nativeValue(NativeClient.accountSettingsExport(
-                new JSONObject().put("preferences_directory", directory)
-                    .put("feedback", CloudSync.hostFeedback(context)).toString()))
-                .getJSONObject("settings");
-            settings.remove(SKINS_KEY);
+            JSONObject exported = exportSettings(context, directory);
+            JSONObject settings = exported.getJSONObject("settings");
             JSONObject local = new JSONObject();
             for (Map.Entry<String, Object> entry : AndroidLocalSettings.load(context).explicit().entrySet()) {
                 if (LocalBackupPolicy.backsUpLocalSetting(entry.getKey())) local.put(entry.getKey(), entry.getValue());
@@ -150,6 +147,7 @@ final class LocalBackup {
             int skinCount = new JSONArray(skins).length();
             Map<String, byte[]> texts = new LinkedHashMap<>();
             texts.put(LocalBackupPolicy.SETTINGS, TextPolicy.utf8Bytes(new JSONObject().put("settings", settings).toString()));
+            texts.put(LocalBackupPolicy.PREFERENCES, TextPolicy.utf8Bytes(exported.getString("document")));
             texts.put(LocalBackupPolicy.ANDROID_LOCAL, TextPolicy.utf8Bytes(local.toString()));
             texts.put(LocalBackupPolicy.SKINS, TextPolicy.utf8Bytes(skins));
             texts.put(LocalBackupPolicy.PHRASES,
@@ -199,6 +197,16 @@ final class LocalBackup {
             deleteQuietly(habitsFile);
             deleteQuietly(archive);
         }
+    }
+
+    /** 本机设置：`settings` 是账号设置文档（不含皮肤库，皮肤另存一项），`document` 是全部共享偏好的设置文件。 */
+    private static JSONObject exportSettings(Context context, String directory) throws JSONException {
+        JSONObject exported = CloudSync.nativeValue(NativeClient.accountSettingsExport(
+            new JSONObject().put("preferences_directory", directory)
+                .put("feedback", CloudSync.hostFeedback(context))
+                .put("include_document", true).toString()));
+        exported.getJSONObject("settings").remove(SKINS_KEY);
+        return exported;
     }
 
     /** 把输入习惯写到 `file`（`export_habits`），返回条数；读不出来时返回 null 并删掉半成品，备份照样导出其余部分。 */
@@ -348,6 +356,7 @@ final class LocalBackup {
         try {
             JSONObject settings = jsonEntry(zip, LocalBackupPolicy.SETTINGS, LocalBackupPolicy.MAX_SETTINGS_BYTES);
             if (settings != null && settings.has("settings") && settings.optJSONObject("settings") == null) return false;
+            jsonEntry(zip, LocalBackupPolicy.PREFERENCES, LocalBackupPolicy.MAX_PREFERENCES_BYTES);
             jsonEntry(zip, LocalBackupPolicy.ANDROID_LOCAL, LocalBackupPolicy.MAX_ANDROID_LOCAL_BYTES);
             byte[] skins = entryBytes(zip, LocalBackupPolicy.SKINS, LocalBackupPolicy.MAX_SKINS_BYTES);
             if (skins != null) new JSONArray(TextPolicy.utf8(skins));
@@ -434,9 +443,9 @@ final class LocalBackup {
                 boolean settings;
                 int skins;
                 int phrases;
-                List<String> unheld = new ArrayList<>(1);
+                List<String> unheld = new ArrayList<>(2);
                 try {
-                    settings = restoreSettings(context, directory, zip);
+                    settings = restoreSettings(context, directory, zip, unheld);
                     part = "自定义皮肤";
                     skins = restoreSkins(directory, zip);
                     part = "常用语";
@@ -472,6 +481,8 @@ final class LocalBackup {
      */
     private static final class Undo {
         final JSONObject settings;
+        /** 全部共享偏好的设置文件，账号文档不收的键靠它换回。 */
+        final String preferences;
         final KeyboardFeedbackStore.Settings feedback;
         final Map<String, Object> local;
         final List<CustomSkinLibrary.Item> skins;
@@ -480,9 +491,10 @@ final class LocalBackup {
         /** 本机已经有的那几条正文；全部成功后才认领其中的预置示例（{@link #adoptPresentStarters}），失败时不用撤销认领。 */
         final List<String> presentPhrases = new ArrayList<>();
 
-        private Undo(JSONObject settings, KeyboardFeedbackStore.Settings feedback, Map<String, Object> local,
-                List<CustomSkinLibrary.Item> skins) {
+        private Undo(JSONObject settings, String preferences, KeyboardFeedbackStore.Settings feedback,
+                Map<String, Object> local, List<CustomSkinLibrary.Item> skins) {
             this.settings = settings;
+            this.preferences = preferences;
             this.feedback = feedback;
             this.local = local;
             this.skins = skins;
@@ -492,12 +504,8 @@ final class LocalBackup {
             // 先完成旧键迁移，避免在共享设置导出和本地设置快照之间被另一进程迁移，撤销时丢掉旧选择。
             if (!KeyLayoutStyleMigration.migrate(context, directory))
                 throw new IOException("key layout migration failed before undo capture");
-            JSONObject settings = CloudSync.nativeValue(NativeClient.accountSettingsExport(
-                new JSONObject().put("preferences_directory", directory)
-                    .put("feedback", CloudSync.hostFeedback(context)).toString()))
-                .getJSONObject("settings");
-            settings.remove(SKINS_KEY);
-            return new Undo(settings, KeyboardFeedbackStore.load(context),
+            JSONObject exported = exportSettings(context, directory);
+            return new Undo(exported.getJSONObject("settings"), exported.getString("document"), KeyboardFeedbackStore.load(context),
                 new LinkedHashMap<>(AndroidLocalSettings.load(context).explicit()),
                 CustomSkinLibrary.read(Paths.get(directory)));
         }
@@ -515,7 +523,8 @@ final class LocalBackup {
                 undone = false;
             }
             try {
-                if (settings.length() > 0) applySettingsDocument(context, directory, settings);
+                String rejected = applySettingsDocument(context, directory, settings, preferences);
+                if (rejected != null) throw new IOException("preferences undo rejected: " + rejected);
             } catch (IOException | JSONException | RuntimeException error) {
                 Log.w(TAG, "settings undo failed", error);
                 undone = false;
@@ -543,9 +552,9 @@ final class LocalBackup {
         }
     }
 
-    /** 把一份设置文档按它自己每个值的类型声明字段表，交给 client-services 应用（与云同步同一条路）。偏好恰好被键盘抢先写了一次时重读重来一次。 */
-    private static void applySettingsDocument(Context context, String directory, JSONObject settings)
-            throws IOException, JSONException {
+    /** 把一份设置文档按它自己每个值的类型声明字段表，交给 client-services 应用（与云同步同一条路），`preferences` 不为 null 时同一次保存里再套上这份设置文件。偏好恰好被键盘抢先写了一次时重读重来一次。返回设置文件没能套上的错误码，否则返回 null。 */
+    @Nullable private static String applySettingsDocument(Context context, String directory, JSONObject settings,
+            @Nullable String preferences) throws IOException, JSONException {
         Map<String, String> types = LocalBackupPolicy.fieldTypes(CloudSync.map(settings));
         if (types == null) throw new IOException("too many settings");
         JSONObject fields = new JSONObject();
@@ -556,15 +565,15 @@ final class LocalBackup {
             .put("update_mode", "replace").put("revision_required", true);
         JSONObject cloud = new JSONObject().put("revision", 0).put("settings", settings);
         try {
-            CloudSync.applySettings(context, directory, cloud, schema);
+            return CloudSync.applySettings(context, directory, cloud, schema, preferences);
         } catch (IllegalStateException changed) {
             // 偏好按读到的修订号比较并交换；键盘恰好在这时写了一次偏好就重读重来一次。
-            CloudSync.applySettings(context, directory, cloud, schema);
+            return CloudSync.applySettings(context, directory, cloud, schema, preferences);
         }
     }
 
-    /** 设置文档按备份里的值声明字段类型后交给 client-services 应用，再写回 Android 本地设置。改了任何设置时返回 true；写入失败时抛出，由调用方撤销。 */
-    private static boolean restoreSettings(Context context, String directory, ZipFile zip)
+    /** 设置文档按备份里的值声明字段类型后交给 client-services 应用，连同全部共享偏好的设置文件（旧版本导出的包没有它），再写回 Android 本地设置。改了任何设置时返回 true；写入失败时抛出，由调用方撤销。设置文件出自更新的版本、本版本读不懂时只跳过它，记进 `unheld` 在结果里说明。 */
+    private static boolean restoreSettings(Context context, String directory, ZipFile zip, List<String> unheld)
             throws IOException, JSONException {
         if (!KeyLayoutStyleMigration.migrate(context, directory))
             throw new IOException("key layout migration failed before backup restore");
@@ -579,10 +588,17 @@ final class LocalBackup {
             for (Map.Entry<String, Object> style : restoredStyles.entrySet())
                 settings.put(style.getKey(), style.getValue());
         }
-        if (settings != null && settings.length() > 0) {
-            settings.remove(SKINS_KEY);
-            applySettingsDocument(context, directory, settings);
-            applied = true;
+        byte[] preferences = entryBytes(zip, LocalBackupPolicy.PREFERENCES, LocalBackupPolicy.MAX_PREFERENCES_BYTES);
+        if (settings == null) settings = new JSONObject();
+        settings.remove(SKINS_KEY);
+        if (settings.length() > 0 || preferences != null) {
+            String rejected = applySettingsDocument(context, directory, settings,
+                preferences == null ? null : TextPolicy.utf8(preferences));
+            if (rejected != null) {
+                Log.w(TAG, "backup preferences rejected: " + rejected);
+                unheld.add("部分键盘与输入设置");
+            }
+            applied = settings.length() > 0 || rejected == null;
         }
         if (local != null) {
             Map<String, Object> edits = new LinkedHashMap<>(local.length());
