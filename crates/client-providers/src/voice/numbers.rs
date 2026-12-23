@@ -11,7 +11,7 @@
 //! - 小数：后面跟着单位（元、公斤、万、亿……），或整数部分是零（零点五）。
 //! - 版本号和 IP 地址：「版本」后面用「点」连起来的三段以上（版本二点零点三 → 版本2.0.3），或四段都不超过 255 的数（一九二点一六八点一点一）。其他两个以上「点」连起来的数整段保留。
 //! - 带位的整数：含十、百、千、万、亿并且读得通的数（三百二十、一千四百万、两万五）。只有一个「十」时，要后接量词或前有「第」。
-//! - 三个及以上的数字字连写（电话、编号）：一三八零零 → 13800。
+//! - 三个及以上的数字字连写（电话、编号）：一三八零零 → 13800，其中的「一」可以读成「幺」。
 //!
 //! 约数（几十、二十几、十来个）、并列的两个数（三四个）、叠词（三三两两）和几个固定说法（二百五、一五一十）保留汉字。
 
@@ -299,11 +299,23 @@ fn percent(text: &Text, start: usize) -> Option<Match> {
 }
 
 /// 两个以上「点」连起来的一串数：版本号（版本二点零点三）和 IP 地址（一九二点一六八点一点一）写成数字，其余（八点十点十二点各一次）分不清，整段保留，不能按小数或时刻只改其中一截。
-fn dotted(text: &Text, start: usize, run_end: usize) -> Option<Match> {
-    let mut parts = vec![(start, run_end)];
-    let mut end = run_end;
+///
+/// 每一截里的「一」都可以读成「幺」（幺九二点幺六八点一点幺），所以先于号码规则判断。
+fn dotted(text: &Text, start: usize) -> Option<Match> {
+    let part_end = |from: usize| {
+        let mut end = from;
+        while text.at(end).is_some_and(|c| c == '幺' || is_numeral(c)) {
+            end += 1;
+        }
+        end
+    };
+    let mut end = part_end(start);
+    if end == start {
+        return None;
+    }
+    let mut parts = vec![(start, end)];
     while text.at(end) == Some('点') {
-        let part_end = text.numeral_end(end + 1);
+        let part_end = part_end(end + 1);
         if part_end == end + 1 {
             break;
         }
@@ -316,8 +328,12 @@ fn dotted(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let written: Option<Vec<String>> = parts
         .iter()
         .map(|&(from, to)| {
-            let part = text.slice(from, to);
-            digit_string(part).or_else(|| Some(cardinal_value(part)?.to_string()))
+            let part: Vec<char> = text
+                .slice(from, to)
+                .iter()
+                .map(|&c| if c == '幺' { '一' } else { c })
+                .collect();
+            digit_string(&part).or_else(|| Some(cardinal_value(&part)?.to_string()))
         })
         .collect();
     // 后面还有「点」说明是几个钟点，跟着单位说明最后一截是量。
@@ -489,6 +505,30 @@ fn digit_run(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     })
 }
 
+/// 带「幺」的号码：电话、房间号里的「一」常读成「幺」，连着三个以上数字字才算（幺幺零、一三八幺二三……）。「幺」不当作普通数字字，「老幺三岁」「幺儿」不受影响。
+fn spelled_number(text: &Text, start: usize) -> Option<Match> {
+    let digit = |c: char| if c == '幺' { Some(1) } else { digit_of(c) };
+    let mut end = start;
+    while text.at(end).is_some_and(|c| digit(c).is_some()) {
+        end += 1;
+    }
+    let run = text.slice(start, end);
+    if run.len() < 3 || !run.contains(&'幺') || run.contains(&'两') {
+        return None;
+    }
+    // 后面紧跟位字时，最后一个数字字属于下一个数（幺妹三百块这类不会连成三个，留作保险）。
+    if text.at(end).is_some_and(is_numeral) {
+        return None;
+    }
+    Some(Match {
+        end,
+        written: run
+            .iter()
+            .map(|c| digit(*c).map(ascii_digit))
+            .collect::<Option<String>>()?,
+    })
+}
+
 /// 带位的整数。
 fn cardinal(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let run = text.slice(start, run_end);
@@ -555,14 +595,18 @@ pub fn convert(text: &str) -> String {
             index = found.end;
             continue;
         }
+        if let Some(found) = dotted(&text, index).or_else(|| spelled_number(&text, index)) {
+            out.push_str(&found.written);
+            index = found.end;
+            continue;
+        }
         if !is_numeral(text.chars[index]) {
             out.push(text.chars[index]);
             index += 1;
             continue;
         }
         let run_end = text.numeral_end(index);
-        let found = dotted(&text, index, run_end)
-            .or_else(|| year(&text, index, run_end))
+        let found = year(&text, index, run_end)
             .or_else(|| date(&text, index, run_end))
             .or_else(|| clock(&text, index, run_end))
             .or_else(|| decimal(&text, index, run_end))
@@ -760,6 +804,30 @@ mod tests {
         becomes("二点五公斤", "2.5公斤");
         becomes("下午三点二十分", "下午3点20分");
         stays("版本三点零");
+    }
+
+    #[test]
+    fn numbers_spelled_with_yao_are_whole() {
+        becomes("电话一三八幺二三四五六七八", "电话13812345678");
+        becomes("拨打幺幺零", "拨打110");
+        becomes("幺二零急救", "120急救");
+        becomes("房间号八幺二", "房间号812");
+        stays("老幺三岁");
+        stays("幺儿和幺妹");
+        stays("幺蛾子");
+        stays("老幺二百五");
+    }
+
+    #[test]
+    fn yao_inside_versions_and_addresses_is_whole() {
+        becomes("IP是幺九二点幺六八点一点幺", "IP是192.168.1.1");
+        becomes("IP是一九二点幺六八点一点一", "IP是192.168.1.1");
+        becomes("版本二点幺点三", "版本2.1.3");
+        stays("幺二零点三点五");
+        becomes(
+            "版本二点零点三，电话一三八幺二三四五六七八",
+            "版本2.0.3，电话13812345678",
+        );
     }
 
     #[test]
