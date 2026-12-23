@@ -17,9 +17,9 @@ const SMALL_CATALOG_DEDUP: usize = 64;
 const KAOMOJI_CATEGORY: &str = "kaomoji";
 const SYMBOLS_CATEGORY: &str = "symbols";
 
-const KAOMOJI_SQL: &str = "SELECT kaomoji,'All',keywords FROM kaomoji_catalog WHERE (?1 = '' OR kaomoji LIKE ?2 OR keywords LIKE ?2) AND (?5 = '' OR ?5 = 'All') ORDER BY sort_order LIMIT ?3 OFFSET ?4";
-const SYMBOLS_SQL: &str = "SELECT symbol,category,keywords FROM symbol_catalog WHERE (?1 = '' OR symbol LIKE ?2 OR category LIKE ?2 OR parent_category LIKE ?2 OR keywords LIKE ?2) AND (?5 = '' OR category = ?5) AND (?6 = '' OR COALESCE(NULLIF(parent_category,''),category) = ?6) ORDER BY sort_order LIMIT ?3 OFFSET ?4";
-const EMOJI_SQL: &str = "SELECT emoji,category,keywords FROM emoji WHERE (?1 = '' OR category = ?1) AND (?2 = '' OR pinyin LIKE ?3 OR keywords LIKE ?3 OR emoji LIKE ?3) ORDER BY sort_order LIMIT ?4 OFFSET ?5";
+const KAOMOJI_SQL: &str = "SELECT kaomoji,'All',keywords FROM kaomoji_catalog WHERE (?1 = '' OR kaomoji LIKE ?2 ESCAPE '\\' OR keywords LIKE ?2 ESCAPE '\\') AND (?5 = '' OR ?5 = 'All') ORDER BY sort_order LIMIT ?3 OFFSET ?4";
+const SYMBOLS_SQL: &str = "SELECT symbol,category,keywords FROM symbol_catalog WHERE (?1 = '' OR symbol LIKE ?2 ESCAPE '\\' OR category LIKE ?2 ESCAPE '\\' OR parent_category LIKE ?2 ESCAPE '\\' OR keywords LIKE ?2 ESCAPE '\\') AND (?5 = '' OR category = ?5) AND (?6 = '' OR COALESCE(NULLIF(parent_category,''),category) = ?6) ORDER BY sort_order LIMIT ?3 OFFSET ?4";
+const EMOJI_SQL: &str = "SELECT emoji,category,keywords FROM emoji WHERE (?1 = '' OR category = ?1) AND (?2 = '' OR pinyin LIKE ?3 ESCAPE '\\' OR keywords LIKE ?3 ESCAPE '\\' OR emoji LIKE ?3 ESCAPE '\\') ORDER BY sort_order LIMIT ?4 OFFSET ?5";
 
 const KAOMOJI_GROUPS_SQL: &str = "SELECT 'All' FROM kaomoji_catalog LIMIT 1";
 const SYMBOLS_GROUPS_SQL: &str = "SELECT category FROM symbol_catalog WHERE category IS NOT NULL AND category != '' GROUP BY category ORDER BY MIN(sort_order), category";
@@ -190,10 +190,18 @@ fn deduplicate_catalog_items(items: &mut Vec<EmojiCatalogItem>) {
     items.truncate(write);
 }
 
+/// 按字面包含 `search` 的 `LIKE` 模式，配合语句里的 `ESCAPE '\'`：`%`、`_` 是面板里真有的符号，颜文字里 `_` 更常见，不能当通配符。
 fn search_pattern(search: &str) -> String {
-    let mut pattern = String::with_capacity(search.len() + 2);
+    let special = |character: char| matches!(character, '%' | '_' | '\\');
+    let escapes = search.matches(special).count();
+    let mut pattern = String::with_capacity(search.len() + escapes + 2);
     pattern.push('%');
-    pattern.push_str(search);
+    for character in search.chars() {
+        if special(character) {
+            pattern.push('\\');
+        }
+        pattern.push(character);
+    }
     pattern.push('%');
     pattern
 }
@@ -346,6 +354,37 @@ mod tests {
         let pattern = search_pattern("arrow");
         assert_eq!(pattern, "%arrow%");
         assert_eq!(pattern.capacity(), pattern.len());
+        let escaped = search_pattern(r"50%_\");
+        assert_eq!(escaped, r"%50\%\_\\%");
+        assert_eq!(escaped.capacity(), escaped.len());
+    }
+
+    #[test]
+    fn search_takes_wildcard_characters_literally() {
+        let (_dir, resources) = fixture();
+        Connection::open(resources.join(assets::OTHER_DICTIONARY))
+            .unwrap()
+            .execute_batch(
+                r"INSERT INTO symbol_catalog VALUES('%','Operators','Math',6,'percent');
+                  INSERT INTO symbol_catalog VALUES('\','Operators','Math',7,'backslash');
+                  INSERT INTO kaomoji_catalog VALUES('¯\(ツ)/¯',3,'耸肩');",
+            )
+            .unwrap();
+        let search = |text: &str, category: &str| {
+            let slice =
+                read_emoji_catalog_slice(&resources, text, category, "", 0, 10, "", false).unwrap();
+            slice
+                .items
+                .into_iter()
+                .map(|item| item.text)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(search("%", "symbols"), ["%"]);
+        assert_eq!(search(r"\", "symbols"), [r"\"]);
+        assert!(search("_", "symbols").is_empty());
+        assert_eq!(search("_", "kaomoji"), ["(^_^)"]);
+        assert_eq!(search(r"\", "kaomoji"), [r"¯\(ツ)/¯"]);
+        assert!(search("%", "").is_empty());
     }
 
     #[test]
