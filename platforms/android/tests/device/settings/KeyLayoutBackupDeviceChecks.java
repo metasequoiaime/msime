@@ -8,7 +8,9 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -105,6 +107,19 @@ final class KeyLayoutBackupDeviceChecks {
                 new JSONObject().put(NINE, "up"));
             check("up".equals(nineKeySwipe(target, directory)), "the shared field wins over the legacy key");
             check(!localHas(target, isolated, NINE), "the legacy nine-key key is removed after restore");
+
+            // 账号文档不收的共享偏好（#12584）随 preferences.json 恢复；读不懂的设置文件只跳过它并在结果里说明。
+            JSONObject exported = (JSONObject) call(target, BACKUP, null, "exportSettings",
+                new Class<?>[] {Context.class, String.class}, isolated, directory);
+            JSONObject preferences = new JSONObject(exported.getString("document"));
+            boolean suggestions = !preferences.getJSONObject("preferences").getBoolean("english_suggestions");
+            preferences.getJSONObject("preferences").put("english_suggestions", suggestions);
+            check(restorePreferences(target, isolated, directory, root, preferences).isEmpty(),
+                "the preferences document is applied");
+            check(suggestions == value(call(target, NATIVE, null, "loadPreferences", new Class<?>[] {String.class},
+                directory)).getJSONObject("preferences").getBoolean("english_suggestions"), "a preference outside the account document is restored");
+            check(restorePreferences(target, isolated, directory, root, preferences.put("version", 1000)).size() == 1,
+                "a newer preferences document is reported");
         } finally {
             try (java.util.stream.Stream<java.nio.file.Path> files = Files.walk(root.toPath())) {
                 for (java.nio.file.Path file : (Iterable<java.nio.file.Path>) files.sorted(Comparator.reverseOrder())::iterator)
@@ -122,9 +137,24 @@ final class KeyLayoutBackupDeviceChecks {
         }
         try (ZipFile zip = new ZipFile(archive)) {
             check(Boolean.TRUE.equals(call(target, BACKUP, null, "restoreSettings",
-                new Class<?>[] {Context.class, String.class, ZipFile.class}, isolated, directory, zip)),
-                "backup settings are applied");
+                new Class<?>[] {Context.class, String.class, ZipFile.class, List.class}, isolated, directory, zip,
+                new ArrayList<String>())), "backup settings are applied");
         }
+    }
+
+    /** 只带 preferences.json 的备份，返回结果里点名没恢复的部分。 */
+    private static List<String> restorePreferences(Context target, Context isolated, String directory, File root,
+            JSONObject preferences) throws Exception {
+        File archive = new File(root, "synthetic-preferences.zip");
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(archive.toPath()))) {
+            entry(zip, "preferences.json", preferences);
+        }
+        List<String> unheld = new ArrayList<>();
+        try (ZipFile zip = new ZipFile(archive)) {
+            call(target, BACKUP, null, "restoreSettings",
+                new Class<?>[] {Context.class, String.class, ZipFile.class, List.class}, isolated, directory, zip, unheld);
+        }
+        return unheld;
     }
 
     private static void entry(ZipOutputStream zip, String name, JSONObject value) throws Exception {

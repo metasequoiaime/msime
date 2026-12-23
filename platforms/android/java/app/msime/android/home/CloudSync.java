@@ -3,6 +3,7 @@ package app.msime.android.home;
 import android.app.Activity;
 import android.content.Context;
 import android.util.Log;
+import androidx.annotation.Nullable;
 import app.msime.android.AccountStore;
 import app.msime.android.AndroidLocalSettings;
 import app.msime.android.CloudSyncChoicePolicy;
@@ -127,11 +128,18 @@ public final class CloudSync {
     /** 把一份设置文档（`{revision, settings}`）应用到本机：偏好由 client-core 按修订号保存，按键反馈、皮肤库和 Android 本地设置由这里写回各自的存储。`schema` 是服务端的字段表；本地备份恢复时是按备份里的值声明的字段表（{@link LocalBackup}）。 */
     static void applySettings(Context context, String directory, JSONObject document, JSONObject schema)
             throws IOException, JSONException {
+        applySettings(context, directory, document, schema, null);
+    }
+
+    /** 同上，本地备份恢复时另带 {@code full}（设置文件全文，账号文档不收的共享偏好都在里面），与账号文档在同一次保存里写回。返回它没能套上的错误码，套上了或没有给时返回 null。 */
+    @Nullable static String applySettings(Context context, String directory, JSONObject document, JSONObject schema,
+            @Nullable String full) throws IOException, JSONException {
         JSONObject request = new JSONObject()
             .put("preferences_directory", directory)
             .put("cloud", document)
             .put("schema", schema)
             .put("feedback", hostFeedback(context));
+        if (full != null) request.put("document", full);
         JSONObject value = nativeValue(NativeClient.accountSettingsApply(request.toString()));
         JSONObject applied = value.optJSONObject("feedback");
         if (applied != null) {
@@ -146,6 +154,7 @@ public final class CloudSync {
         if (local != null) AndroidLocalSettings.applySynced(context, map(local));
         JSONArray skipped = value.optJSONArray("skipped");
         if (skipped != null && skipped.length() > 0) Log.i(TAG, "settings skipped on this device: " + skipped);
+        return value.opt("document_error") instanceof String code ? code : null;
     }
 
     /** 宿主当前的按键反馈，设置文档的导出和应用都要带上它。 */
