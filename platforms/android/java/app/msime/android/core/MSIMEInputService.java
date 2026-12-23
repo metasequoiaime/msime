@@ -13063,13 +13063,9 @@ public final class MSIMEInputService extends InputMethodService {
                 nineKeyPreedit = GridHelpcodePolicy.reading(nineKeyPreedit, gridHelpcodeDisplay());
             }
             String spelling = !nineKeyPreedit.isEmpty() ? nineKeyPreedit
-                : reading.isEmpty() ? editingText : reading;
-            // 普通全拼在两处使用同一段分词，切换显示位置时保留引擎插入的隔音符。
-            if (viewScheme == InputSchemeTraits.QUANPIN && !dedicatedEnglish && "none".equals(localModeKey)
-                    && !drawnKeyGrid && !caretKeyGrid) {
-                String segmented = InputViewValuePolicy.textOr(view, "preedit", "");
-                if (!segmented.isEmpty()) spelling = segmented;
-            }
+                : CandidatePreeditStylePolicy.barSpelling(viewScheme,
+                    !dedicatedEnglish && "none".equals(localModeKey) && !drawnKeyGrid && !caretKeyGrid,
+                    reading, InputViewValuePolicy.textOr(view, "preedit", ""), editingText);
             String localModeTitle = "none".equals(localModeKey) ? spelling : editingText;
             // 本地模式自己的名字说明正在哪个模式里，不是拼写，所以照常画；模式在触发键之后拼写的内容和其他拼写一样，写进输入框后就不画。
             boolean localModeName = false;
