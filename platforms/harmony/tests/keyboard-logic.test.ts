@@ -4892,6 +4892,14 @@ group("sentence capitalization looks past closers and whitespace", () => {
     EnglishCapitalizationPolicy.shouldShift(sentences, 'Hi." ') === true,
     "a closing quote after the stop is skipped",
   );
+  for (const closing of "）」』】》〉〗〕］｝") {
+    check(
+      EnglishCapitalizationPolicy.shouldShift(sentences, `你好。${closing} `) === true &&
+        EnglishCapitalizationPolicy.shouldShift(sentences, `你好。${closing}`) === false &&
+        EnglishCapitalizationPolicy.shouldShift(sentences, `你好${closing} `) === false,
+      `a full-width closer ${closing} is skipped like the ASCII ones`,
+    );
+  }
   check(
     EnglishCapitalizationPolicy.shouldShift(sentences, "Hi) ") === false,
     "a closer with no terminator behind it does not start a sentence",

@@ -38,6 +38,11 @@ public final class EnglishCapitalizationPolicySmoke {
         expect(true, EnglishCapitalizationPolicy.Mode.SENTENCES, "Done.\u00a0");
         expect(true, EnglishCapitalizationPolicy.Mode.SENTENCES, "   ");
         expect(true, EnglishCapitalizationPolicy.Mode.SENTENCES, "\u4f60\u597d\u3002 ");
+        for (String closing : new String[] {"）", "」", "』", "】", "》", "〉", "〗", "〕", "］", "｝"}) {
+            expect(true, EnglishCapitalizationPolicy.Mode.SENTENCES, "你好。" + closing + " ");
+            expect(false, EnglishCapitalizationPolicy.Mode.SENTENCES, "你好。" + closing);
+            expect(false, EnglishCapitalizationPolicy.Mode.SENTENCES, "你好" + closing + " ");
+        }
         expect(false, EnglishCapitalizationPolicy.Mode.SENTENCES, "Hello.");
         expect(false, EnglishCapitalizationPolicy.Mode.SENTENCES, "Really?");
         expect(false, EnglishCapitalizationPolicy.Mode.SENTENCES, "Done.\u201d");

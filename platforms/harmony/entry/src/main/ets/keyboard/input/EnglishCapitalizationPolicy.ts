@@ -21,16 +21,11 @@ function isApostrophe(codePoint: number): boolean {
   return codePoint === 0x27 || codePoint === 0x2019;
 }
 
+/** 句末标点和空白之间可以隔着的收尾符号；中文标点下打出的 `）」』》` 等与半角的一样跳过。 */
+const CLOSING: string = "'\")]}\u2019\u201d）」』】》〉〗〕］｝";
+
 function isClosing(codePoint: number): boolean {
-  return (
-    codePoint === 0x27 ||
-    codePoint === 0x22 ||
-    codePoint === 0x2019 ||
-    codePoint === 0x201d ||
-    codePoint === 0x29 ||
-    codePoint === 0x5d ||
-    codePoint === 0x7d
-  );
+  return CLOSING.indexOf(String.fromCodePoint(codePoint)) >= 0;
 }
 
 function isSentenceTerminator(codePoint: number): boolean {
