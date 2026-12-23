@@ -8,6 +8,7 @@
 //! - 年份：两到四个数字字后接「年」（二零二四年、九八年），两个数字字后接「后」或「年代」（八零后）。
 //! - 完整日期：某月某日（号）。
 //! - 时刻：小时后接「点」，再接「X分」、「半」或「整」，或接省掉「分」的两位分钟（十点十五）；只有小时时，前面要有星期或时段词，或者是一段时间的一头（八点到十点）。
+//! - 分秒连说的时长：十五分三十秒 → 15分30秒。
 //! - 小数：后面跟着单位（元、公斤、万、亿……），或整数部分是零（零点五）。
 //! - 版本号和 IP 地址：「版本」后面用「点」连起来的三段以上（版本二点零点三 → 版本2.0.3），或四段都不超过 255 的数（一九二点一六八点一点一）。其他两个以上「点」连起来的数整段保留。
 //! - 带位的整数：含十、百、千、万、亿并且读得通的数（三百二十、一千四百万、两万五）。只有一个「十」时，要后接量词或前有「第」。
@@ -446,6 +447,38 @@ fn clock(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     Some(found)
 }
 
+/// 分秒连说的时长或成绩：十五分三十秒 → 15分30秒。「分」单独不算量词（十分重要），秒数却会照量词规则改写，所以两段一起判断。两个都是单个数字字的（三分五秒）本来就不改，照旧保留。
+fn minutes_and_seconds(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    if text.at(run_end) != Some('分') {
+        return None;
+    }
+    let seconds_start = run_end + 1;
+    let seconds_end = text.numeral_end(seconds_start);
+    if text.at(seconds_end) != Some('秒') {
+        return None;
+    }
+    let (minutes, seconds) = (
+        text.slice(start, run_end),
+        text.slice(seconds_start, seconds_end),
+    );
+    if minutes.len() < 2 && seconds.len() < 2 && minutes != ['十'] && seconds != ['十'] {
+        return None;
+    }
+    let padded = seconds.len() > 1 && seconds[0] == '零';
+    let second =
+        cardinal_value(if padded { &seconds[1..] } else { seconds }).filter(|s| *s < 60)?;
+    let minute = cardinal_value(minutes)?;
+    let written = if padded {
+        format!("{minute}分{second:02}秒")
+    } else {
+        format!("{minute}分{second}秒")
+    };
+    Some(Match {
+        end: seconds_end + 1,
+        written,
+    })
+}
+
 /// 「这一点二十世纪就有人提出」「这两点二十年前就定了」：「点」是前面说过的一条，后面的数不是分钟。「一点」还常是「有一点」「差一点」，所以一点前面要没有别的字或是「从」，才接省掉「分」的分钟。
 fn refers_to_a_point(text: &Text, start: usize, run_end: usize) -> bool {
     text.ends_with_any(start, &["这", "那", "哪", "以上", "以下", "上述"])
@@ -695,6 +728,7 @@ pub fn convert(text: &str) -> String {
             .or_else(|| year(&text, index, run_end))
             .or_else(|| date(&text, index, run_end))
             .or_else(|| clock(&text, index, run_end))
+            .or_else(|| minutes_and_seconds(&text, index, run_end))
             .or_else(|| decimal(&text, index, run_end))
             .or_else(|| digit_run(&text, index, run_end))
             .or_else(|| cardinal(&text, index, run_end));
@@ -857,6 +891,19 @@ mod tests {
         becomes("一周二十公里", "一周20公里");
         becomes("每周二十点五公里", "每周20.5公里");
         stays("星期二和礼拜六");
+    }
+
+    #[test]
+    fn minutes_and_seconds_are_written_alike() {
+        becomes("跑了十五分三十秒", "跑了15分30秒");
+        becomes("十分三十秒", "10分30秒");
+        becomes("五分二十秒", "5分20秒");
+        becomes("二十五分零五秒", "25分05秒");
+        becomes("一小时十二分八秒", "一小时12分8秒");
+        becomes("两点二十五分三十秒", "2点25分30秒");
+        stays("三分五秒");
+        stays("十分重要");
+        becomes("十分钟三十秒", "10分钟30秒");
     }
 
     #[test]
