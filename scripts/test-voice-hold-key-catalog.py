@@ -6,20 +6,11 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from contract_cargo import contract_cargo_lock
+from contract_cargo import run_contract_example
 
 
 ROOT = Path(__file__).resolve().parents[1]
 WINDOWS_SOURCE = ROOT / "platforms/windows/settings/VoiceSettings.h"
-
-
-def run_cargo_check(cargo: str) -> None:
-    with contract_cargo_lock():
-        subprocess.run(
-            [cargo, "run", "--quiet", "--locked", "-p", "msime-client-providers", "--example",
-             "export_voice_hold_key_catalog", "--", "--check"],
-            cwd=ROOT, check=True, timeout=120,
-        )
 
 
 def check_windows_consumer(source: str) -> None:
@@ -73,7 +64,7 @@ def main() -> None:
     if cargo is None:
         print("skipped: 没有 Cargo，跳过按住录音目录生成物漂移检查")
     else:
-        run_cargo_check(cargo)
+        run_contract_example(cargo, ROOT, "msime-client-providers", "export_voice_hold_key_catalog")
     check_windows_consumer(WINDOWS_SOURCE.read_text(encoding="utf-8"))
     print("按住录音共享目录及 Windows 消费者通过")
 
