@@ -1377,8 +1377,6 @@ pub mod windows_panel_paste;
 pub mod windows_voice;
 
 #[cfg(test)]
-mod android_backup_tests;
-#[cfg(test)]
 mod preference_schema_tests;
 
 // Every export has always been reachable at the crate root; the domain split

@@ -32,4 +32,4 @@ Status: implemented
 
 ## Verification
 
-`crates/host-api/src/ffi/android_backup_tests.rs`：导出再恢复后两边的设置文件全文相同、修订号只加一、本机凭据不变；没有 `document` 的旧包照旧；更新版本的设置文件被跳过并报告。`LocalBackupPolicySmoke` 核对新条目的上限和校验和，并确认每一项进备份的本地设置（包括符号分类顺序）都能按自己的规则读回。`KeyLayoutBackupDeviceChecks` 补了经 JNI 的恢复，需要设备，本机没有运行。
+`crates/host-api/src/ffi/android_data/tests.rs`：导出再恢复后两边的设置文件全文相同、修订号只加一、本机凭据不变；没有 `document` 的旧包照旧；更新版本的设置文件被跳过并报告。`LocalBackupPolicySmoke` 核对新条目的上限和校验和，并确认每一项进备份的本地设置（包括符号分类顺序）都能按自己的规则读回。`KeyLayoutBackupDeviceChecks` 补了经 JNI 的恢复，需要设备，本机没有运行。

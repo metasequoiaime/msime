@@ -450,3 +450,6 @@ pub unsafe extern "C" fn msime_client_account_settings_apply(
         }
     })
 }
+
+#[cfg(test)]
+mod tests;
