@@ -82,6 +82,8 @@ final class ImeVoiceEntry {
     /** 这次聆听开始时读到的语音标点方式（{@link VoicePunctuation}），结果上屏前按它处理；与 {@link #generation} 同时更新。 */
     private String punctuationMode = VoicePunctuation.AUTO;
     private boolean recognizing;
+    private String recognitionLanguage;
+    private String heardText;
     private boolean diagnosticAllowed;
     /** 这次聆听由长按空格开始、空格还按着：松手才结束，停顿不自动结束。 */
     private boolean held;
@@ -186,6 +188,8 @@ final class ImeVoiceEntry {
         uploadStopped = false;
         long session = ++generation;
         punctuationMode = configured.punctuationMode();
+        recognitionLanguage = language;
+        heardText = null;
         long startedAt = SystemClock.uptimeMillis();
         recognizing = true;
         held = false;
@@ -322,10 +326,21 @@ final class ImeVoiceEntry {
      */
     private void heard(long session, String partial, boolean pauseEnds) {
         if (session != generation || !recognizing || listening == null || partial == null || partial.isEmpty()) return;
-        listening.setPartial(partial);
-        if (!locked) editorPreview.update(partial);
+        showHeard(partial);
         if (!pauseEnds) return;
         armSilenceStop(session);
+    }
+
+    private void showHeard(String partial) {
+        heardText = partial;
+        String shown = s.voiceText.shown(partial, recognitionLanguage);
+        listening.setPartial(shown);
+        if (recognizing && !locked) editorPreview.update(shown);
+    }
+
+    void chineseOutputChanged() {
+        if (listening != null && heardText != null && (recognizing || pendingDelivery != null))
+            showHeard(heardText);
     }
 
     /** 采集线程报来的麦克风音量（0–1）：聆听面板的光圈随它涨落。 */
@@ -656,6 +671,7 @@ final class ImeVoiceEntry {
         held = false;
         locked = false;
         pendingDelivery = null;
+        heardText = null;
         polisher.cancel();
         // 后台任务保留旧实例，新识别不能复用它永久生效的取消标记。
         polisher = new VoicePolisher();
@@ -834,7 +850,8 @@ final class ImeVoiceEntry {
                 notice, pcm, elapsedMillis, language, provider);
             if (finishButton != null) ViewPolicy.setEnabled(finishButton, true);
             if (listening != null) {
-                listening.showWaitingForSend(text);
+                if (TextPolicy.hasText(text)) heardText = text;
+                listening.showWaitingForSend(s.voiceText.shown(text, language));
                 listening.setHint("录音已结束，点发送或取消");
                 listening.setContentDescription("录音已结束，等待发送或取消");
             }
@@ -856,11 +873,29 @@ final class ImeVoiceEntry {
             return;
         }
         // 聆听可能长达一分钟（豆包流式可到五分钟）：这期间用户点到了别处、应用改写了输入框，或者开始了组字，结果就不能盲目插在现在的光标处。与识别窗口那条路一样，先存进语音结果，由用户在结果面板里显式插入。
-        ImeVoicePreview.Delivery previewDelivery = editorPreview.deliver(text);
-        boolean previewUnavailable = previewDelivery == ImeVoicePreview.Delivery.NONE;
-        if (previewDelivery == ImeVoicePreview.Delivery.POSITION_CHANGED
-                || (previewUnavailable && (!s.voiceInsertionReady() || !s.voiceTargetMatches()))) {
-            boolean kept = s.stashVoiceResult(text);
+        VoiceTextOutput.Outcome outcome = s.voiceText.deliver(text, language, new VoiceTextOutput.Target() {
+            @Override public ImeVoicePreview.Delivery replaceDraft(String recognized, String spoken) {
+                return editorPreview.deliver(recognized, spoken);
+            }
+
+            @Override public boolean canInsert() {
+                return s.voiceInsertionReady() && s.voiceTargetMatches();
+            }
+
+            @Override public boolean stash(String recognized) {
+                return s.stashVoiceResult(recognized);
+            }
+
+            @Override public void committed(String recognized) {
+                if (s.imePrivacyGate.recordsVoice()) recordVoice(elapsedMillis);
+                if (pcm != null && pcm.length > 0 && s.imePrivacyGate.contributesVoice()
+                        && !EditorPolicy.password(s.editorInputType)) {
+                    contribute(pcm, recognized, language, provider);
+                }
+            }
+        });
+        if (outcome == VoiceTextOutput.Outcome.STASHED || outcome == VoiceTextOutput.Outcome.LOST) {
+            boolean kept = outcome == VoiceTextOutput.Outcome.STASHED;
             // 保留下来的文字可能不完整（到了上限或识别途中断开），这句说明不能丢；提示只显示最后一句，所以并成一句，语音结果面板随后打开。
             s.notice(!kept ? "输入位置已变化；结果已安全清除"
                 : notice != null ? notice + "，已存入语音结果"
@@ -869,17 +904,10 @@ final class ImeVoiceEntry {
             if (kept) s.showVoiceResult();
             return;
         }
-        boolean committed = previewDelivery == ImeVoicePreview.Delivery.COMMITTED
-            || (previewUnavailable && s.commitText(text, TypingSource.VOICE));
-        if (!committed) {
+        if (outcome == VoiceTextOutput.Outcome.REJECTED) {
             s.notice("编辑器拒绝插入；结果已安全清除");
             dismiss();
             return;
-        }
-        if (s.imePrivacyGate.recordsVoice()) recordVoice(elapsedMillis);
-        if (pcm != null && pcm.length > 0 && s.imePrivacyGate.contributesVoice()
-                && !EditorPolicy.password(s.editorInputType)) {
-            contribute(pcm, text, language, provider);
         }
         s.notice(notice);
         if (holdSpaceButton != null) {
@@ -887,7 +915,7 @@ final class ImeVoiceEntry {
             return;
         }
         if (listening != null) {
-            listening.showDone(text);
+            listening.showDone(s.voiceText.shown(text, language));
             s.main.postDelayed(() -> {
                 if (session == generation) dismiss();
             }, DONE_NOTICE_MILLIS);

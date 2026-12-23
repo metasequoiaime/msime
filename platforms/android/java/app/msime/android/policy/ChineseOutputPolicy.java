@@ -1,5 +1,7 @@
 package app.msime.android;
 
+import java.util.Locale;
+
 /** Host-boundary Simplified/Traditional output policy without Android dependencies. */
 public final class ChineseOutputPolicy {
     public static final String STANDARD_VARIANT = "s2t";
@@ -44,6 +46,13 @@ public final class ChineseOutputPolicy {
     /** 简繁开关在偏好文档里写的键。 */
     public static String preferenceKey(boolean followsCantonese) {
         return followsCantonese ? "cantonese_simplified_output" : "traditional_chinese_output";
+    }
+
+    public static String voiceOutput(String text, boolean traditional, String language,
+                                     Converter converter) {
+        boolean japanese = language != null
+            && "ja".equals(Locale.forLanguageTag(language.replace('_', '-')).getLanguage());
+        return text == null ? null : output(text, traditional, !japanese, converter);
     }
 
     public static String output(String text, boolean traditional, boolean applies,
