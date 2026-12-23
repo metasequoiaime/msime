@@ -99,13 +99,38 @@ enum TauriPersonalDictionaryBridge {
     // The export holds the user's own words; a code search may have left bundled rows on the page.
     let matching = state.entries.filter { $0.kind == kind && !$0.isBundled }
     let page = matching.dropFirst(min(offset, matching.count)).prefix(limit)
-    var text = page.map { word in
-      format == "windows"
-        ? "\(word.key)\t\(word.value)\t\(word.weight)"
-        : "\(word.value)\t\(word.key)\t\(word.weight)"
-    }.joined(separator: "\n")
+    var text = page.map { exportRow($0, keyFirst: format == "windows") }.joined(separator: "\n")
     if !text.isEmpty { text += "\n" }
     return ["text": text, "has_more": matching.count > offset + limit]
+  }
+
+  /// 与 `client-services` 的 `dictionary::export::export_row` 同一种写法：含换行、制表符、首尾空白或会被当成注释的词转义后写成一行，第四列标 `escaped`，共享导入据此还原。
+  static func exportRow(_ word: PersonalWord, keyFirst: Bool) -> String {
+    let scalars = word.value.unicodeScalars
+    // 逐标量判断：`#️⃣` 这样的字形簇也以 `#` 开头，导入一样会当成注释。
+    let startsWithHash = scalars.first == "#"
+    let escaped = scalars.contains(where: { $0 == "\n" || $0 == "\t" })
+      || word.value.trimmingCharacters(in: .whitespacesAndNewlines) != word.value
+      || (!keyFirst && startsWithHash)
+    guard escaped else {
+      return keyFirst
+        ? "\(word.key)\t\(word.value)\t\(word.weight)"
+        : "\(word.value)\t\(word.key)\t\(word.weight)"
+    }
+    var field = String.UnicodeScalarView()
+    if startsWithHash { field.append("\\") }
+    for scalar in scalars {
+      switch scalar {
+      case "\n": field.append(contentsOf: "\\n".unicodeScalars)
+      case "\t": field.append(contentsOf: "\\t".unicodeScalars)
+      case "\\": field.append(contentsOf: "\\\\".unicodeScalars)
+      default: field.append(scalar)
+      }
+    }
+    let value = String(field)
+    return keyFirst
+      ? "\(word.key)\t\(value)\t\(word.weight)\tescaped"
+      : "\(value)\t\(word.key)\t\(word.weight)\tescaped"
   }
 
   private static func word(_ value: Any?) throws -> PersonalWord? {

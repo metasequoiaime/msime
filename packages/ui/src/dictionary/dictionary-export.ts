@@ -37,6 +37,29 @@ export async function loadDictionaryExportText(
   return text;
 }
 
+/** 第四列（「导出全部」是第五列）的标记：这一行的词是转义过的。与 `client-services` 的 `dictionary::export` 同一种写法。 */
+const ESCAPED = "escaped";
+
+/** 「导出全部」的一行。快捷短语可以含换行和制表符，转义后仍是一条一行。 */
+function personalExportRow(label: string, entry: DictionaryEntry): string {
+  if (!/[\n\t]/.test(entry.value)) {
+    return `${label}\t${entry.key}\t${entry.value}\t${entry.weight}`;
+  }
+  const value = entry.value
+    .replaceAll("\\", "\\\\")
+    .replaceAll("\n", "\\n")
+    .replaceAll("\t", "\\t");
+  return `${label}\t${entry.key}\t${value}\t${entry.weight}\t${ESCAPED}`;
+}
+
+/** 逐行导入时还原带标记的词；没有标记的行按原文读。 */
+export function importedDictionaryValue(value: string, marker: string | undefined): string {
+  if (marker?.trim() !== ESCAPED) return value;
+  return value.replace(/\\([\s\S])/g, (_, character: string) =>
+    character === "n" ? "\n" : character === "t" ? "\t" : character,
+  );
+}
+
 const PERSONAL_EXPORT_HEADER = "# 类别\t编码\t词条\t权重\n";
 
 const personalDictionaryExportKinds: readonly [LocalDictionaryKind, string][] = [
@@ -58,9 +81,7 @@ export function personalDictionaryExportPayload(entries: DictionaryEntry[]): {
   rows: number;
 } {
   const rows = personalDictionaryExportKinds.flatMap(([kind, label]) =>
-    entries
-      .filter((entry) => entry.kind === kind)
-      .map((entry) => `${label}\t${entry.key}\t${entry.value}\t${entry.weight}`),
+    entries.filter((entry) => entry.kind === kind).map((entry) => personalExportRow(label, entry)),
   );
   const body = `${PERSONAL_EXPORT_HEADER}${rows.length ? `${rows.join("\n")}\n` : ""}`;
   if (utf8ByteLength(body) > MAX_DICTIONARY_EXPORT_BYTES) {
@@ -89,7 +110,7 @@ export async function loadAllPersonalDictionaryEntries(dictionary: {
       const page = await dictionary.list(offset, DICTIONARY_PAGE_SIZE, kind, "");
       for (const entry of page.entries) {
         if (entry.kind !== kind || entry.source === "bundled") continue;
-        const row = `${label}\t${entry.key}\t${entry.value}\t${entry.weight}`;
+        const row = personalExportRow(label, entry);
         bytes += utf8ByteLength(row) + 1;
         if (bytes > MAX_DICTIONARY_EXPORT_BYTES) {
           throw new Error("dictionary_export_limit");

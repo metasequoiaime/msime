@@ -1449,6 +1449,49 @@ fn journal_export_pages_only_the_requested_kind() {
     }
 }
 
+/// 多行快捷短语一条导出一行，按行数翻页不会跳过后面的词条，导出的文本能原样导回。
+#[test]
+fn journal_export_keeps_a_multiline_phrase_on_one_row() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    for name in ["user", "resources", "dictionaries", "cache"] {
+        std::fs::create_dir(root.join(name)).unwrap();
+    }
+    let connection = rusqlite::Connection::open(root.join("user/msime_user.db")).unwrap();
+    connection.execute_batch(
+        "CREATE TABLE user_dictionary_operations(dictionary TEXT NOT NULL,key TEXT NOT NULL,value TEXT NOT NULL,operation TEXT NOT NULL,weight INTEGER NOT NULL,user_inserted INTEGER NOT NULL,PRIMARY KEY(dictionary,key,value));
+         INSERT INTO user_dictionary_operations VALUES
+         ('quick','qa','第一行' || char(10) || '第二行' || char(9) || '丙','upsert',7,1),
+         ('quick','qb','C:\\new','upsert',2,1);",
+    ).unwrap();
+    drop(connection);
+    let options = json!({
+        "api_version": 1,
+        "resources": root.join("resources"),
+        "user_data": root.join("user"),
+        "cache": root.join("cache"),
+        "dictionaries": root.join("dictionaries"),
+        "preferences": msime_client_core::preferences::Preferences::default(),
+    });
+    for format in ["standard", "windows"] {
+        let reply = dictionary_request_json(&serde_json::to_vec(&json!({
+            "options": options,
+            "action": {"operation": "export", "kind": "quick_phrase", "format": format, "offset": 0, "limit": 1000},
+        })).unwrap()).unwrap();
+        let text = reply["text"].as_str().unwrap();
+        assert_eq!(text.lines().count(), 2, "{text:?}");
+        let (entries, report) = parse_import(&Kind::QuickPhrase, format, text, None).unwrap();
+        assert_eq!((report.failed, report.swapped), (0, false));
+        assert_eq!(
+            entries
+                .iter()
+                .map(|entry| (entry.key.as_str(), entry.value.as_str(), entry.weight))
+                .collect::<Vec<_>>(),
+            [("qa", "第一行\n第二行\t丙", 7), ("qb", "C:\\new", 2)]
+        );
+    }
+}
+
 #[test]
 fn journal_list_kind_does_not_truncate_after_other_dictionaries() {
     let directory = tempfile::tempdir().unwrap();

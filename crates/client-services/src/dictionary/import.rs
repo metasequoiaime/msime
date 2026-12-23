@@ -363,6 +363,13 @@ fn parse_row(
 ) -> Result<ImportEntry, ImportIssue> {
     let mut columns = Vec::with_capacity(3);
     columns.extend(line.splitn(4, '\t'));
+    // 本应用导出含换行等字符的词时在第四列作了标记，见 `export` 模块。
+    let escaped = matches!(format, ImportFormat::Standard | ImportFormat::Windows)
+        && columns.len() == 4
+        && columns[3].trim() == super::export::ESCAPED;
+    if escaped {
+        columns.pop();
+    }
     let valid_columns = if format == ImportFormat::Gboard {
         columns.len() == 3
     } else {
@@ -373,9 +380,14 @@ fn parse_row(
     }
     // Windows 和 Gboard 都是编码在前，其他格式是词在前。
     let (word, key) = if matches!(format, ImportFormat::Windows | ImportFormat::Gboard) {
-        (columns[1].trim(), columns[0].trim())
+        (columns[1], columns[0].trim())
     } else {
-        (columns[0].trim(), columns[1].trim())
+        (columns[0], columns[1].trim())
+    };
+    let word = if escaped {
+        super::export::unescape(word)
+    } else {
+        word.trim().to_owned()
     };
     let key = if format == ImportFormat::Rime
         && matches!(kind, ImportKind::Pinyin | ImportKind::QuickPhrase)
@@ -416,10 +428,17 @@ fn parse_row(
     if word.is_empty() {
         return Err(ImportIssue::EmptyValue);
     }
-    if !crate::text::is_bounded_text(word, MAX_VALUE_BYTES) {
+    let allowed_controls: &[char] = if escaped && kind == ImportKind::QuickPhrase {
+        &['\n', '\t']
+    } else {
+        &[]
+    };
+    if word.len() > MAX_VALUE_BYTES
+        || crate::has_disallowed_control_with_allowed(&word, allowed_controls)
+    {
         return Err(ImportIssue::ValueTooLong);
     }
-    if kind == ImportKind::QuickPhrase && !crate::is_bounded_utf16(word, MAX_QUICK_PHRASE_UTF16) {
+    if kind == ImportKind::QuickPhrase && !crate::is_bounded_utf16(&word, MAX_QUICK_PHRASE_UTF16) {
         return Err(ImportIssue::QuickPhraseTooLong);
     }
     if weight < 0 {
@@ -431,7 +450,7 @@ fn parse_row(
     let weight = weight.max(1);
     Ok(ImportEntry {
         key,
-        value: word.to_owned(),
+        value: word,
         weight,
         line: 0, // Filled in by the caller, which knows the line number.
     })
