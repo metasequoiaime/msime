@@ -6,7 +6,7 @@
 //!
 //! - 百分数：百分之十二 → 12%，百分之三点五 → 3.5%。
 //! - 年份：两到四个数字字后接「年」（二零二四年、九八年），两个数字字后接「后」或「年代」（八零后）。
-//! - 完整日期：某月某日（号）。
+//! - 完整日期：某月某日（号）；省掉「日」时，只改一半会不一致的也整体写成数字（六月二十三 → 6月23）。
 //! - 时刻：小时后接「点」，再接「X分」、「半」或「整」，或接省掉「分」的两位分钟（十点十五）；只有小时时，前面要有星期或时段词，或者是一段时间的一头（八点到十点）。
 //! - 小数：后面跟着单位（元、公斤、万、亿……），或整数部分是零（零点五）。
 //! - 版本号和 IP 地址：「版本」后面用「点」连起来的三段以上（版本二点零点三 → 版本2.0.3），或四段都不超过 255 的数（一九二点一六八点一点一）。其他两个以上「点」连起来的数整段保留。
@@ -406,14 +406,29 @@ fn date(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let day_start = run_end + 1;
     let day_end = text.numeral_end(day_start);
     let day = cardinal_value(text.slice(day_start, day_end))?;
-    let mark = text.at(day_end).filter(|c| matches!(c, '日' | '号'))?;
     if !(1..=31).contains(&day) {
         return None;
     }
-    Some(Match {
-        end: day_end + 1,
-        written: format!("{month}月{day}{mark}"),
+    if let Some(mark) = text.at(day_end).filter(|c| matches!(c, '日' | '号')) {
+        return Some(Match {
+            end: day_end + 1,
+            written: format!("{month}月{day}{mark}"),
+        });
+    }
+    // 口语常省掉「日」。二十以上的日、十月以后的月单看都会被改写，另一半却留着汉字（六月23、10月十五），所以两半一起写；「八月十五」这类两半本来都不改的照旧保留。
+    let half_written = day >= 20 || (month >= 10 && day >= 10);
+    (half_written && ends_the_count(text, day_end)).then(|| Match {
+        end: day_end,
+        written: format!("{month}月{day}"),
     })
+}
+
+/// `end` 前的数后面没有量词、单位或约数词，不是在数后面的东西（六月二十个人、六月二十几）。
+fn ends_the_count(text: &Text, end: usize) -> bool {
+    text.has_any(end, MEASURES).is_none()
+        && text.has_any(end, DECIMAL_UNITS).is_none()
+        && text.has_any(end, &["世纪", "年代"]).is_none()
+        && !matches!(text.at(end), Some('几' | '多' | '来' | '余'))
 }
 
 /// 时刻：小时 + 点 + 分钟/半/整，或者时段词后的「X点」。
@@ -613,6 +628,10 @@ fn cardinal(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     // 约数：几十、数百、二十几、十来个。
     let before = start.checked_sub(1).and_then(|index| text.at(index));
     if matches!(before, Some('几' | '数')) || matches!(text.at(run_end), Some('几' | '来')) {
+        return None;
+    }
+    // 正月二十、腊月二十三是农历日子，月份没有数字写法，只改日子会写成「正月20」。
+    if text.ends_with_any(start, &["正月", "腊月", "冬月"]) && ends_the_count(text, run_end) {
         return None;
     }
     // 二十点五、十二点零五：没有单位也没有时段词，分不清小数和时刻，只改「点」前面会写成「20点五」，整段保留。
@@ -840,6 +859,23 @@ mod tests {
         stays("两三年前");
         stays("三四年前的事");
         stays("七八年没见");
+    }
+
+    #[test]
+    fn dates_said_without_the_day_mark_are_not_partly_normalized() {
+        becomes("六月二十三开会", "6月23开会");
+        becomes("二零二六年五月二十", "2026年5月20");
+        becomes("十月十五见", "10月15见");
+        becomes("十二月二十三", "12月23");
+        becomes("六月二十三号", "6月23号");
+        // 后面的数是在数别的东西，月份照旧保留。
+        becomes("六月二十个人报名", "六月20个人报名");
+        becomes("六月二十多人报名", "六月20多人报名");
+        becomes("六月二十万人报名", "六月20万人报名");
+        for said in ["八月十五中秋节", "五月初五", "正月二十", "腊月二十三祭灶"]
+        {
+            stays(said);
+        }
     }
 
     #[test]
