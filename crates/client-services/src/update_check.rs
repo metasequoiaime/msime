@@ -60,7 +60,7 @@ pub struct ReleaseUpdate {
     pub installer_name: Option<String>,
     /// 安装包的 SHA-256，小写十六进制：正式版和测试版取 GitHub 计算的摘要，仅在 GitHub 给出时才有；每日构建取 nightly 状态里记的摘要。
     pub installer_sha256: Option<String>,
-    /// Linux 和 Windows 的发布 workflow 发布的是未签名安装包，因此为 `Some(false)`；不清楚的平台为 `None`。
+    /// 已知未签名的安装包为 `Some(false)`：Linux、Windows 7 的发布，以及 Linux 和 Windows 的每日构建。Windows 的正式版和测试版由发版 workflow 签名，但签没签从发布列表看不出来，与其他不清楚的平台一样为 `None`。
     pub signed: Option<bool>,
     /// 这个发布属于哪个通道：正式发布 `stable`，`-beta.N`（或旧式 `-beta`）预发布 `beta`，滚动的 nightly 发布 `nightly`。以前写下的记录没有这一项，按 `stable` 读。
     #[serde(default)]
@@ -389,7 +389,8 @@ pub fn select_channel_release(
                 let installer = platform_installer(platform, assets, edition, arch);
                 update.installer_name = installer.as_ref().map(|asset| asset.name.clone());
                 update.installer_sha256 = installer.and_then(|asset| asset.sha256);
-                update.signed = Some(false);
+                // Windows 的发版 workflow 按仓库变量决定签不签名，发布列表里看不出来，不能说成未签名。
+                update.signed = (platform == "linux").then_some(false);
             }
             "windows7" => {
                 if tag != format!("v{}", update.version.display)
@@ -436,7 +437,7 @@ fn build_key_cmp(left: &ReleaseUpdate, right: &ReleaseUpdate) -> Ordering {
     })
 }
 
-/// Linux 和 Windows 发布里本版本（Linux 上还限定本架构）唯一的安装包。两边的发布 workflow 发的都是未签名安装包：Linux 的产物都没有签名（`.deb` 没有，也没有分离的 GPG 签名），Windows 的签名是本地手动完成的步骤。
+/// Linux 和 Windows 发布里本版本（Linux 上还限定本架构）唯一的安装包。Linux 的产物都没有签名（`.deb` 没有，也没有分离的 GPG 签名）；Windows 的正式版和测试版由发版 workflow 签名，每日构建不签名（见 `docs/code-signing-policy.md`）。
 fn platform_installer(
     platform: &str,
     assets: Option<&Vec<Value>>,
