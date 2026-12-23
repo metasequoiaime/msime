@@ -1,6 +1,6 @@
 package app.msime.android;
 
-/** 空闲工具栏的排法：品牌键在行首，其余可见工具和收起键按固定格宽、固定间距聚到行尾，与 iOS 的工具栏相同（40 的格子、8 的间距）。间距不随可见工具的数量和工具栏尺寸变化。 */
+/** 空闲工具栏的排法：品牌键在行首，其余可见工具和收起键按固定格宽、固定间距聚到行尾（工具栏靠左时聚到行首，{@link ToolbarEditPolicy.Side}），默认与 iOS 的工具栏相同（40 的格子、8 的间距）。间距不随可见工具的数量和工具栏尺寸变化。 */
 public final class ToolbarClusterPolicy {
     /** 工具栏尺寸为 100% 时一个工具的格宽，也是工具的最小点击宽度。 */
     public static final int CELL_DP = 40;

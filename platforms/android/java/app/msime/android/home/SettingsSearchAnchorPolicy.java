@@ -55,6 +55,7 @@ public final class SettingsSearchAnchorPolicy {
         String wanted = anchor.trim();
         String label = text.toString().trim();
         return !wanted.isEmpty() && (label.equals(wanted)
-            || ("键盘高度".equals(wanted) && "键盘高度（展开屏）".equals(label)));
+            || ("键盘高度".equals(wanted) && "键盘高度（展开屏）".equals(label))
+            || ("右侧常驻按钮".equals(wanted) && "按钮顺序".equals(label)));
     }
 }

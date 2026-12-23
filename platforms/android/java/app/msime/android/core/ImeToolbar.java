@@ -19,7 +19,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 /**
- * 键盘顶部一行（设计 50 dp）：空闲时是工具栏（品牌、中间工具和右侧常驻按钮），组词时是候选条（读音 + 候选 chip + 分隔线 + 展开键），「键盘调整」时照常显示，盖在遮罩下面。状态仍在服务里。
+ * 键盘顶部一行（设计 50 dp）：空闲时是工具栏（品牌、中间工具和靠边的常驻按钮），组词时是候选条（读音 + 候选 chip + 分隔线 + 展开键），「键盘调整」时照常显示，盖在遮罩下面。状态仍在服务里。
  */
 final class ImeToolbar {
     /** 组词时读音那一行的最小高度（设计稿按 12 sp 的读音排的 14 dp）。读音字号跟设置「预编辑字号」（`candidate_preedit_font_size`）按比例缩放（ReadingRowPolicy.textSizeSp，默认仍是 12 sp），字号变大、系统字体放大或厂商字体更高时按读音实际高度加上 {@link #READING_GAP_DP} 加高，见 ReadingRowPolicy；空闲时的工具栏取读音行加候选行的同一高度，打字时键盘不变高。 */
@@ -36,6 +36,8 @@ final class ImeToolbar {
     private final java.util.EnumMap<ToolbarOrderPolicy.Item, Button> editButtons =
         new java.util.EnumMap<>(ToolbarOrderPolicy.Item.class);
     private java.util.List<ToolbarOrderPolicy.Item> appliedOrder;
+    private ToolbarEditPolicy.Side side = ToolbarEditPolicy.Side.RIGHT;
+    private View spacer;
     private ToolbarOrderPolicy.Item pinnedItem = ToolbarPinnedPolicy.DEFAULT;
     private LinearLayout recentClipPinnedSlot;
     /** 「最近复制」那一行自己的剪贴板入口和收起键，和工具栏上的同一套配色。 */
@@ -66,7 +68,7 @@ final class ImeToolbar {
         this.s = s;
     }
 
-    /** 空闲工具栏：品牌、表情、常用语、剪贴板、皮肤、输入方式、浮动键盘、文本编辑、撤销、重做、语音、随机数字、收起及编辑动作；品牌键固定在行首，可配置的右侧常驻按钮（默认收起，{@link ToolbarPinnedPolicy}）固定在行尾，其余可见工具按固定格宽、固定间距聚到常驻按钮左边（{@link ToolbarClusterPolicy}，与 iOS 相同），图标间距不随可见工具的数量变化；放不下时中间的工具横向滚动，起始位置露出用户排在最前面的工具；哪些显示由 render 按 `touch_toolbar` 与本地设置决定。数字键面上有算式结果时，品牌键右边多一个结果胶囊（{@link ImeCalculator}）。 */
+    /** 空闲工具栏：品牌、表情、常用语、剪贴板、皮肤、输入方式、浮动键盘、文本编辑、撤销、重做、语音、随机数字、收起及编辑动作；品牌键固定在行首，可配置的常驻按钮（默认收起，{@link ToolbarPinnedPolicy}）固定在靠的那一端（默认行尾，{@link ToolbarEditPolicy.Side}），其余可见工具按固定格宽、固定间距聚到它旁边（{@link ToolbarClusterPolicy}，与 iOS 相同），图标间距不随可见工具的数量变化；放不下时中间的工具横向滚动，起始位置露出用户排在最前面的工具；哪些显示由 render 按 `touch_toolbar` 与本地设置决定。数字键面上有算式结果时，品牌键右边多一个结果胶囊（{@link ImeCalculator}）。 */
     void installShortcutBar(Button dismissButton) {
         appliedOrder = null;
         s.shortcutBar.removeAllViews();
@@ -95,8 +97,8 @@ final class ImeToolbar {
         if (result.getParent() instanceof LinearLayout parent) parent.removeView(result);
         s.shortcutBar.addView(result, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.WRAP_CONTENT, s.pixels(44)));
-        // 结果胶囊和工具之间的可伸缩空白：滚动区铺满视口（fillViewport），工具放得下时空白吃掉余下的宽度，工具靠行尾；放不下时空白宽度为 0，内容从头排起，滚动起始位置就是用户排在最前面的工具。
-        View spacer = new View(s);
+        // 结果胶囊和工具之间的可伸缩空白：滚动区铺满视口（fillViewport），工具放得下时空白吃掉余下的宽度，靠右时空白在工具前面、靠左时在后面；放不下时空白宽度为 0，内容从头排起，滚动起始位置就是用户排在最前面的工具。
+        spacer = new View(s);
         spacer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         s.shortcutBar.addView(spacer, new LinearLayout.LayoutParams(0, 0, 1));
         applyShortcutOrder();
@@ -127,7 +129,7 @@ final class ImeToolbar {
         edgeButtonWidth = edgeWidth;
         middleButtonWidth = middleWidth;
         shortcutButtonHeight = height;
-        // 26 键长空格样式的「符」与品牌键和右侧常驻按钮一起缩放，避免矮行裁掉图标。
+        // 26 键长空格样式的「符」与品牌键和常驻按钮一起缩放，避免矮行裁掉图标。
         for (Button button : new Button[] {s.moreButton, s.symbolShortcutButton}) {
             if (button == null) continue;
             resizeButton(button, edgeWidth, height);
@@ -190,15 +192,19 @@ final class ImeToolbar {
         button.requestLayout();
     }
 
-    /** 行尾的常驻按钮（以及被强制露出、排在它右边的收起键）比工具的格子宽，它们前面的间距按 {@link ToolbarClusterPolicy#edgeGap} 收窄，最后一个工具到常驻按钮的图标中心距与工具之间相同。放进「最近复制」那一行时不动，那里的间距由那一行自己排。 */
+    /** 靠边的常驻按钮（以及被强制露出、排在它外侧的收起键）比工具的格子宽，它们前面的间距按 {@link ToolbarClusterPolicy#edgeGap} 收窄，最后一个工具到常驻按钮的图标中心距与工具之间相同。放进「最近复制」那一行时不动，那里的间距由那一行自己排。 */
     private void applyEdgeGap(int edgeWidth, int cellWidth) {
         if (shortcutButtons == null) return;
         int gap = ToolbarClusterPolicy.edgeGap(s.pixels(ToolbarClusterPolicy.GAP_DP), edgeWidth, cellWidth);
         for (Button button : new Button[] {pinnedButton(), dismissOnEdge ? s.dismissShortcutButton : null}) {
             if (button == null || button.getParent() != s.shortcutToolbar
                     || !(button.getLayoutParams() instanceof LinearLayout.LayoutParams params)) continue;
-            if (params.getMarginStart() == gap) continue;
-            params.setMarginStart(gap);
+            boolean right = side == ToolbarEditPolicy.Side.RIGHT;
+            int start = right ? gap : s.pixels(1);
+            int end = right ? s.pixels(1) : gap - s.pixels(ToolbarClusterPolicy.GAP_DP);
+            if (params.getMarginStart() == start && params.getMarginEnd() == end) continue;
+            params.setMarginStart(start);
+            params.setMarginEnd(end);
             button.requestLayout();
         }
     }
@@ -214,7 +220,7 @@ final class ImeToolbar {
 
     void openEditor() {
         s.closeMoreTools();
-        s.openHostPage("TOOLBAR_EDITOR");
+        s.imeToolbarEditor.open();
     }
 
     /** 只移动已有视图，保留按钮原来的回调、触摸区域、无障碍身份与面板激活态。 */
@@ -224,13 +230,16 @@ final class ImeToolbar {
             s.localSettings.text(AndroidLocalSettings.TOOLBAR_ORDER));
         ToolbarOrderPolicy.Item selected = ToolbarPinnedPolicy.item(
             s.localSettings.choice(AndroidLocalSettings.TOOLBAR_PINNED));
-        if (!order.equals(appliedOrder) || selected != pinnedItem) {
+        ToolbarEditPolicy.Side chosen = ToolbarEditPolicy.Side.of(
+            s.localSettings.choice(AndroidLocalSettings.TOOLBAR_SIDE));
+        if (!order.equals(appliedOrder) || selected != pinnedItem || chosen != side) {
             pinnedItem = selected;
+            side = chosen;
             for (Button button : shortcutButtons) {
                 if (button.getParent() instanceof LinearLayout parent) parent.removeView(button);
             }
-            // 算式结果和它后面的可伸缩空白保留为中间滚动区的头两项，常驻按钮不进滚动区。
-            int index = ToolbarClusterPolicy.LEADING_CHILDREN;
+            // 算式结果（靠右时还有它后面的可伸缩空白）保留在中间滚动区最前面，常驻按钮不进滚动区。
+            int index = leadingChildren();
             for (ToolbarOrderPolicy.Item item : order) {
                 if (item == pinnedItem) continue;
                 Button button = buttonFor(item);
@@ -240,6 +249,8 @@ final class ImeToolbar {
                 s.shortcutBar.addView(button, Math.min(index++, s.shortcutBar.getChildCount()), params);
                 ViewPolicy.setMinimumWidth(button, s.pixels(40));
             }
+            placeSpacer();
+            placeRecentClipSlot();
             appliedOrder = order;
         }
         Button pinned = buttonFor(pinnedItem);
@@ -251,32 +262,33 @@ final class ImeToolbar {
                 shortcutButtonHeight > 0 ? shortcutButtonHeight : s.pixels(44));
             params.setMarginStart(parent == s.shortcutToolbar ? s.pixels(1) : 0);
             params.setMarginEnd(parent == s.shortcutToolbar ? s.pixels(1) : 0);
-            parent.addView(pinned, params);
+            parent.addView(pinned, edgeIndex(parent), params);
             ViewPolicy.setMinimumWidth(pinned, s.pixels(40));
         }
         placeForcedDismiss(order, parent);
         applyEdgeGap(edgeButtonWidth(), middleButtonWidth());
     }
 
-    /** 候选条模式的展开键、「显示方式：隐藏」时临时露出那一行的返回键都是收起键：常驻位换成别的工具时，这几种状态把它挪到常驻按钮右边，状态结束再放回中间滚动区它原来的顺位。 */
+    /** 候选条模式的展开键、「显示方式：隐藏」时临时露出那一行的返回键都是收起键：常驻位换成别的工具时，这几种状态把它挪到常驻按钮外侧，状态结束再放回中间滚动区它原来的顺位。 */
     private void placeForcedDismiss(java.util.List<ToolbarOrderPolicy.Item> order, LinearLayout edge) {
         Button dismiss = s.dismissShortcutButton;
         dismissOnEdge = pinnedItem != ToolbarOrderPolicy.Item.DISMISS && s.dismissKeyForced;
         if (pinnedItem == ToolbarOrderPolicy.Item.DISMISS) return;
         LinearLayout target = dismissOnEdge ? edge : s.shortcutBar;
-        if (dismiss.getParent() == target
-                && (!dismissOnEdge || target.getChildAt(target.getChildCount() - 1) == dismiss)) return;
+        if (dismiss.getParent() == target && (!dismissOnEdge || target.indexOfChild(dismiss)
+                == (side == ToolbarEditPolicy.Side.RIGHT ? target.getChildCount() - 1
+                    : target.indexOfChild(pinnedButton()) - 1))) return;
         if (dismiss.getParent() instanceof LinearLayout oldParent) oldParent.removeView(dismiss);
         int height = shortcutButtonHeight > 0 ? shortcutButtonHeight : s.pixels(44);
         if (dismissOnEdge) {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(edgeButtonWidth(), height);
             params.setMarginStart(edge == s.shortcutToolbar ? s.pixels(1) : 0);
             params.setMarginEnd(edge == s.shortcutToolbar ? s.pixels(1) : 0);
-            edge.addView(dismiss, params);
+            edge.addView(dismiss, side == ToolbarEditPolicy.Side.RIGHT ? -1 : edge.indexOfChild(pinnedButton()), params);
             return;
         }
-        // 中间滚动区最前面是算式结果和可伸缩空白，后面按排序排列，跳过放在常驻位的那一个。
-        int index = ToolbarClusterPolicy.LEADING_CHILDREN;
+        // 中间滚动区最前面是算式结果（靠右时还有可伸缩空白），后面按排序排列，跳过放在常驻位的那一个。
+        int index = leadingChildren();
         for (ToolbarOrderPolicy.Item item : order) {
             if (item == ToolbarOrderPolicy.Item.DISMISS) break;
             if (item != pinnedItem) index++;
@@ -285,6 +297,34 @@ final class ImeToolbar {
         params.setMarginStart(s.pixels(ToolbarClusterPolicy.GAP_DP));
         s.shortcutBar.addView(dismiss, Math.min(index, s.shortcutBar.getChildCount()), params);
         ViewPolicy.setMinimumWidth(dismiss, s.pixels(40));
+    }
+
+    private int leadingChildren() {
+        return side == ToolbarEditPolicy.Side.RIGHT ? ToolbarClusterPolicy.LEADING_CHILDREN : 1;
+    }
+
+    private void placeSpacer() {
+        if (spacer == null) return;
+        s.shortcutBar.removeView(spacer);
+        s.shortcutBar.addView(spacer, side == ToolbarEditPolicy.Side.RIGHT ? 1
+            : Math.min(s.shortcutBar.getChildCount(), appliedToolCount() + 1));
+    }
+
+    private void placeRecentClipSlot() {
+        if (recentClipPinnedSlot == null || !(recentClipPinnedSlot.getParent() instanceof LinearLayout row)) return;
+        row.removeView(recentClipPinnedSlot);
+        row.addView(recentClipPinnedSlot, side == ToolbarEditPolicy.Side.RIGHT ? -1 : 0);
+    }
+
+    private int appliedToolCount() {
+        int count = 0;
+        for (Button button : shortcutButtons) if (button.getParent() == s.shortcutBar) count++;
+        return count;
+    }
+
+    private int edgeIndex(LinearLayout parent) {
+        if (side == ToolbarEditPolicy.Side.RIGHT) return -1;
+        return parent == s.shortcutToolbar ? parent.indexOfChild(s.shortcutScroll) : 0;
     }
 
     private Button buttonFor(ToolbarOrderPolicy.Item item) {
@@ -580,7 +620,7 @@ final class ImeToolbar {
         recentClipActionButton = chip.action();
         recentClipDismissButton = chip.dismiss();
         KeyboardPressButton paste = chip.paste();
-        // 文本编辑面板也显示最近复制；右侧常驻按钮随这一行一起移动，剪贴板预览不会把它挤掉。
+        // 文本编辑面板也显示最近复制；常驻按钮随这一行一起移动，剪贴板预览不会把它挤掉。
         recentClipPinnedSlot = LayoutPolicy.row(s);
         ViewPolicy.setCenteredVertically(recentClipPinnedSlot);
         row.addView(recentClipPinnedSlot, LayoutPolicy.linearParamsPx(s.pixels(44), LinearLayout.LayoutParams.MATCH_PARENT));

@@ -1,6 +1,6 @@
 package app.msime.android;
 
-/** 工具栏右侧常驻按钮的取值规则；按钮身份复用 {@link ToolbarOrderPolicy}。 */
+/** 工具栏常驻按钮（靠边的那一个）的取值规则；按钮身份复用 {@link ToolbarOrderPolicy}。 */
 public final class ToolbarPinnedPolicy {
     public static final ToolbarOrderPolicy.Item DEFAULT = ToolbarOrderPolicy.Item.DISMISS;
 
@@ -19,9 +19,5 @@ public final class ToolbarPinnedPolicy {
                 if (item.id.equals(value)) return item;
         }
         return DEFAULT;
-    }
-
-    public static String label(String value) {
-        return item(value).label;
     }
 }

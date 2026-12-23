@@ -37,3 +37,5 @@ Android 新增本机设置 `platform.android.toolbar_pinned`，默认值为 `dis
 - `ToolbarPinnedDeviceCheck` 另查常驻位为文本编辑、普通收起入口关闭时：候选条模式下收起键可见、读作「显示软键盘」、位于常驻按钮右边，点它退出候选条模式；「显示方式：隐藏」并打开表情面板时它同样在右端读作「返回键盘」；状态结束后回到中间滚动区并隐藏。
 - `TextEditRecentClipboardDeviceSmoke -e pinned-clipboard true` 在 API 28/35 通过：90%/150% 两档由真实编辑器的全选、复制触发系统剪贴板预览，返回键盘后点按右侧常驻文本编辑，面板实际打开、预览保留、窗口位置和编辑器文字不变；关闭预览后同一个入口仍有效。新检查放在独立 helper，原默认套件的配置与前置条件不变，完整设备脚本另调用专项。
 - API 35 原 `TextEditRecentClipboardDeviceSmoke` 已通过。完整设备套件尚未完成，PR 保持 Draft；#11313 的既有数字与角标专项失败由独立 PR 跟踪，不在此处更改测试前置条件或跳过。
+
+「右侧常驻按钮」选择项由[工具栏图标面板](2026-12-24-android-toolbar-icon-editor.md)部分取代：拖到边上的按钮即常驻，可以靠左；常驻键的存储与收起键的保护仍归本篇。

@@ -13,14 +13,14 @@ public final class ToolbarVoiceButtonSmoke {
         String key = ToolbarOrderPolicy.Item.VOICE.preferenceKey;
         check("touch_voice_shortcut".equals(key), "the voice tool is switched by touch_voice_shortcut");
 
-        String options = read("home/KeyboardOptionsPage.java");
-        check(body(options, "private static boolean toolbarButton(")
-                .contains("if (member.equals(ToolbarOrderPolicy.VOICE_SHORTCUT_PREFERENCE)) return preferences.optBoolean(member, false);"),
-            "the toolbar settings read the voice switch from the top-level preference, off by default");
-        String saveToolbar = body(options, "private void saveToolbar(String member, boolean value) {");
-        check(saveToolbar.contains("preferences -> preferences.put(member, value)"),
-            "the toolbar settings write the voice switch at the top level, not into touch_toolbar");
-        check(!saveToolbar.contains("AndroidLocalSettings.SPACE_VOICE"),
+        String store = read("settings/ToolbarLayoutStore.java");
+        check(body(store, "private static boolean shared(")
+                .contains("if (key.equals(ToolbarOrderPolicy.VOICE_SHORTCUT_PREFERENCE)) return preferences.optBoolean(key, false);"),
+            "the toolbar editor reads the voice switch from the top-level preference, off by default");
+        String apply = body(store, "public static void apply(");
+        check(apply.contains("preferences.put(entry.getKey(), (boolean) entry.getValue()); continue;"),
+            "the toolbar editor writes the voice switch at the top level, not into touch_toolbar");
+        check(!store.contains("AndroidLocalSettings.SPACE_VOICE"),
             "the toolbar switch does not change long-press space voice");
 
         String voicePage = read("home/VoicePage.java");

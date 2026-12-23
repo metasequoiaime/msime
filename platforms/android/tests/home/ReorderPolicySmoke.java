@@ -5,6 +5,7 @@ import java.util.List;
 /** 排序面板的挪动、序号与拖动（#10392、#10396，#10546 合并为一份）：拖动一次跨过几行时保存的顺序要和屏幕上一致，读屏「上移」「下移」只在表内提供，拖动的位次、落点和贴边自动滚动在「文本编辑按键顺序」「符号分类顺序」「按钮顺序」和「九键左侧符号」编辑页同一套规则。 */
 public final class ReorderPolicySmoke {
     public static void main(String[] args) {
+        edgeSlot();
         List<String> order = List.of("a", "b", "c", "d");
 
         check(ReorderPolicy.moved(order, 1, 2).equals(List.of("a", "c", "b", "d")), "adjacent move down swaps neighbours");
@@ -90,6 +91,17 @@ public final class ReorderPolicySmoke {
         check(ReorderPolicy.scrollTowardRoom(16, 80, -40, 120) == 16, "with room left it keeps scrolling");
         check(ReorderPolicy.scrollTowardRoom(0, 120, -40, 120) == 0, "no step stays no step");
         System.out.println("ReorderPolicySmoke ok");
+    }
+
+    private static void edgeSlot() {
+        float[] right = {20, 60, 100, 340, 280};
+        check(ReorderPolicy.stripTarget(280, 0, right, 4, 10) == 4, "reaching the fixed end slot");
+        check(ReorderPolicy.stripTarget(260, 0, right, 4, 10) == 2, "scrolled-away items do not count");
+        check(ReorderPolicy.stripTarget(20, 4, right, 4, 10) == 0, "the fixed item can be dragged to the start");
+        float[] left = {20, -40, 80, 120};
+        check(ReorderPolicy.stripTarget(20, 3, left, 0, 10) == 0, "reaching the fixed start slot");
+        check(ReorderPolicy.stripTarget(45, 3, left, 0, 10) == 2, "short of the fixed slot stays after it");
+        check(ReorderPolicy.stripTarget(130, 0, left, 0, 10) == 3, "the fixed item can be dragged to the end");
     }
 
     private static void check(boolean condition, String message) {

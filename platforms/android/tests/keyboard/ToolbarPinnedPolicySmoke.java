@@ -6,7 +6,6 @@ public final class ToolbarPinnedPolicySmoke {
         check(ToolbarPinnedPolicy.item(null) == ToolbarOrderPolicy.Item.DISMISS, "missing pin defaults to dismiss");
         check(ToolbarPinnedPolicy.item("unknown") == ToolbarOrderPolicy.Item.DISMISS, "unknown pin defaults to dismiss");
         check(ToolbarPinnedPolicy.item("text_edit") == ToolbarOrderPolicy.Item.TEXT_EDIT, "text edit pin maps by ID");
-        check("文本编辑".equals(ToolbarPinnedPolicy.label("text_edit")), "pin label follows item");
         check(ToolbarPinnedPolicy.choices().length == ToolbarOrderPolicy.DEFAULT_ORDER.size(), "pin choices cover toolbar items");
         check(AndroidLocalSettings.defaults().choice(AndroidLocalSettings.TOOLBAR_PINNED)
             .equals(ToolbarPinnedPolicy.DEFAULT.id), "registered pin default matches policy");
