@@ -24,11 +24,13 @@ fn setup_program_name() -> String {
 const SETUP_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 const MAX_LINE_BYTES: usize = 2048;
 const MAX_LINES: usize = 2000;
-/// 安装包的 postinst 会在首次配置之前为每个登录用户注册匿名账号，所以状态目录在首次配置时通常已经存在、里面只有这几份文件：身份、会话，以及 Rust 刷新匿名令牌时与设置应用共用的 `account-refresh.lock`。`msime-linux-setup` 接受只含这些文件的目录（脚本里的 `ANONYMOUS_ACCOUNT_FILES`），`msime-linux-prepare` 的 `installer_account_state` 也一样，三处清单必须一致。
-const ANONYMOUS_ACCOUNT_FILES: [&str; 3] = [
+/// 安装包的 postinst 会在首次配置之前为每个登录用户注册匿名账号，所以状态目录在首次配置时通常已经存在、里面只有这几份文件：身份、会话，Rust 刷新匿名令牌时与设置应用共用的 `account-refresh.lock`，以及同一进程的崩溃采集读上报授权时写下的首份偏好和它的锁（#12590）。准备状态时保留已有偏好，不覆盖。`msime-linux-setup` 接受只含这些文件的目录（脚本里的 `FIRST_RUN_STATE_FILES`），`msime-linux-prepare` 的 `installer_account_state` 也一样，三处清单必须一致。
+const FIRST_RUN_STATE_FILES: [&str; 5] = [
     "anonymous-account.json",
     "anonymous-session.json",
     "account-refresh.lock",
+    "preferences.json",
+    "preferences.lock",
 ];
 pub const SETUP_OUTPUT_EVENT: &str = "linux-setup-output";
 /// 配置进行到哪一步，驱动首次配置页的进度条；载荷是 `msime-linux-setup` 报告的阶段名。
@@ -245,7 +247,7 @@ fn setup_program() -> Option<PathBuf> {
     )
 }
 
-/// 与 `msime-linux-prepare` 的 `installer_account_state` 同一判定（它比脚本的 `anonymous_account_state` 多查属主和权限，以更严的为准）：属于当前用户、不对组和其他用户开放的非空目录，不是符号链接，其中每一项都是同样属主和权限的匿名账号普通文件。
+/// 与 `msime-linux-prepare` 的 `installer_account_state` 同一判定（它比脚本的 `anonymous_account_state` 多查属主和权限，以更严的为准）：属于当前用户、不对组和其他用户开放的非空目录，不是符号链接，其中每一项都是同样属主和权限的、安装流程写下的普通文件。
 fn only_anonymous_account(directory: &Path) -> bool {
     let private = |metadata: &fs::Metadata| {
         metadata.uid() == rustix::process::geteuid().as_raw() && metadata.mode() & 0o077 == 0
@@ -265,7 +267,7 @@ fn only_anonymous_account(directory: &Path) -> bool {
             entry
                 .file_name()
                 .to_str()
-                .is_some_and(|name| ANONYMOUS_ACCOUNT_FILES.contains(&name))
+                .is_some_and(|name| FIRST_RUN_STATE_FILES.contains(&name))
                 && fs::symlink_metadata(entry.path())
                     .is_ok_and(|metadata| metadata.is_file() && private(&metadata))
         })
@@ -922,7 +924,7 @@ mod tests {
         };
         std::fs::create_dir_all(&directory).unwrap();
         mode(&directory, 0o700);
-        for name in ANONYMOUS_ACCOUNT_FILES {
+        for name in FIRST_RUN_STATE_FILES {
             std::fs::write(directory.join(name), "{}").unwrap();
             mode(&directory.join(name), 0o600);
         }
@@ -937,9 +939,11 @@ mod tests {
         assert!(status_for(Some(&options), Some(program)).directory_occupied);
         mode(&directory, 0o700);
 
-        std::fs::write(directory.join("preferences.json"), "{}").unwrap();
+        // 其他文件说明这里已有用户状态。
+        std::fs::write(directory.join("clipboard-history.json"), "{}").unwrap();
+        mode(&directory.join("clipboard-history.json"), 0o600);
         assert!(status_for(Some(&options), Some(program)).directory_occupied);
-        std::fs::remove_file(directory.join("preferences.json")).unwrap();
+        std::fs::remove_file(directory.join("clipboard-history.json")).unwrap();
 
         std::fs::create_dir(directory.join("anonymous-session.json.d")).unwrap();
         assert!(status_for(Some(&options), Some(program)).directory_occupied);
