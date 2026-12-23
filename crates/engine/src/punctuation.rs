@@ -181,8 +181,17 @@ pub struct PunctuationPolicy {
     next_double_quote_is_opening: bool,
     next_single_quote_is_opening: bool,
     book_title_nesting: u32,
-    /// 最近一次交替引号的按键；空闲退格若正好删掉这枚引号，可以把交替状态撤回。
-    last_alternating_quote: Option<u8>,
+    /// 最近一枚引号或书名号；空闲退格若正好删掉它，可以把交替或嵌套状态撤回。
+    last_stateful_mark: Option<StatefulMark>,
+}
+
+/// 会改变下一枚标点的标点，撤回时各自要恢复什么。
+#[derive(Debug, Clone, Copy)]
+enum StatefulMark {
+    DoubleQuote,
+    SingleQuote,
+    /// 书名号之前的嵌套层数。成对补全会在开书名号之后再减一层，所以记层数而不是记方向。
+    BookTitle(u32),
 }
 
 impl Default for PunctuationPolicy {
@@ -193,7 +202,7 @@ impl Default for PunctuationPolicy {
             next_double_quote_is_opening: true,
             next_single_quote_is_opening: true,
             book_title_nesting: 0,
-            last_alternating_quote: None,
+            last_stateful_mark: None,
         }
     }
 }
@@ -203,12 +212,12 @@ impl PunctuationPolicy {
     pub fn translate(&mut self, key: u8) -> Option<&'static str> {
         // 设成保留英文的键不是中文标点（契约第 7 版）：和关掉的顿号键一样返回 `None`，按普通字符交回宿主；引号键不推进交替，书名号键不动嵌套。
         if self.marks.preserve_english.contains(key) {
-            self.last_alternating_quote = None;
+            self.last_stateful_mark = None;
             return None;
         }
         if self.marks.brackets == BracketMarks::Hollow {
             if let Some(&(_, output)) = HOLLOW_BRACKETS.iter().find(|(input, _)| *input == key) {
-                self.last_alternating_quote = None;
+                self.last_stateful_mark = None;
                 return Some(output);
             }
         }
@@ -218,22 +227,20 @@ impl PunctuationPolicy {
                 b'\\' => self.marks.enumeration_comma_backslash,
                 _ => self.marks.enumeration_comma_slash,
             };
-            self.last_alternating_quote = None;
+            self.last_stateful_mark = None;
             return enabled.then_some(output);
         }
         if let Some(&(_, output)) = SIMPLE.iter().find(|(input, _)| *input == key) {
-            self.last_alternating_quote = None;
+            self.last_stateful_mark = None;
             return Some(output);
         }
         let corner = self.marks.quotes == QuoteMarks::Corner;
-        if !matches!(key, b'"' | b'\'') {
-            self.last_alternating_quote = None;
-        }
+        self.last_stateful_mark = None;
         // Without host pairing this alternation is the only way to type a closing quote, and a host that does pair rewrites the closing quote itself, so it runs either way (punctuation_policy.cpp:12).
         // 交替状态按键保存，和出哪一组字无关：换样式不重置它。
         match key {
             b'"' => {
-                self.last_alternating_quote = Some(key);
+                self.last_stateful_mark = Some(StatefulMark::DoubleQuote);
                 Some(alternate(
                     &mut self.next_double_quote_is_opening,
                     if corner {
@@ -244,7 +251,7 @@ impl PunctuationPolicy {
                 ))
             }
             b'\'' => {
-                self.last_alternating_quote = Some(key);
+                self.last_stateful_mark = Some(StatefulMark::SingleQuote);
                 Some(alternate(
                     &mut self.next_single_quote_is_opening,
                     if corner {
@@ -255,6 +262,7 @@ impl PunctuationPolicy {
                 ))
             }
             NESTED_OPENING_INPUT => {
+                self.last_stateful_mark = Some(StatefulMark::BookTitle(self.book_title_nesting));
                 self.book_title_nesting += 1;
                 Some(if self.book_title_nesting == 1 {
                     NESTED_OPENING
@@ -264,6 +272,7 @@ impl PunctuationPolicy {
             }
             // An unmatched `>` leaves the count at zero, so the next `<` still opens the outer pair.
             NESTED_CLOSING_INPUT => {
+                self.last_stateful_mark = Some(StatefulMark::BookTitle(self.book_title_nesting));
                 if self.book_title_nesting == 0 {
                     return Some(NESTED_CLOSING);
                 }
@@ -278,20 +287,22 @@ impl PunctuationPolicy {
         }
     }
 
-    /// 记住一次非标点输入或编辑动作，使退格不会撤销更早的引号。
-    pub fn clear_quote_undo(&mut self) {
-        self.last_alternating_quote = None;
+    /// 记住一次非标点输入或编辑动作，使退格不会撤销更早的引号或书名号。
+    pub fn clear_mark_undo(&mut self) {
+        self.last_stateful_mark = None;
     }
 
-    /// 撤销最近一次交替引号。宿主只在空闲退格确实删掉刚才的标点时调用。
-    pub fn undo_last_quote(&mut self) {
-        let Some(key) = self.last_alternating_quote.take() else {
-            return;
-        };
-        match key {
-            b'"' => self.next_double_quote_is_opening = !self.next_double_quote_is_opening,
-            b'\'' => self.next_single_quote_is_opening = !self.next_single_quote_is_opening,
-            _ => {}
+    /// 撤销最近一枚引号的交替或书名号的嵌套。宿主只在空闲退格确实删掉刚才的标点时调用。
+    pub fn undo_last_mark(&mut self) {
+        match self.last_stateful_mark.take() {
+            Some(StatefulMark::DoubleQuote) => {
+                self.next_double_quote_is_opening = !self.next_double_quote_is_opening;
+            }
+            Some(StatefulMark::SingleQuote) => {
+                self.next_single_quote_is_opening = !self.next_single_quote_is_opening;
+            }
+            Some(StatefulMark::BookTitle(nesting)) => self.book_title_nesting = nesting,
+            None => {}
         }
     }
 
@@ -614,13 +625,43 @@ mod tests {
     fn deleting_the_last_quote_restores_its_direction() {
         let mut policy = PunctuationPolicy::default();
         assert_eq!(policy.translate(b'"'), Some("“"));
-        policy.undo_last_quote();
+        policy.undo_last_mark();
         assert_eq!(policy.translate(b'"'), Some("“"));
 
         // 其他标点会结束撤销窗口；这是正常的引号交替，删除后面的字符不能重新打开它。
         assert_eq!(policy.translate(b':'), Some("："));
-        policy.undo_last_quote();
+        policy.undo_last_mark();
         assert_eq!(policy.translate(b'"'), Some("”"));
+    }
+
+    #[test]
+    fn deleting_the_last_book_title_mark_restores_the_nesting() {
+        let mut policy = PunctuationPolicy::default();
+        assert_eq!(policy.translate(b'<'), Some("《"));
+        policy.undo_last_mark();
+        assert_eq!(policy.translate(b'<'), Some("《"));
+
+        // 内层和闭书名号同样撤回；没有可闭合的 `>` 本来就不改层数。
+        assert_eq!(policy.translate(b'<'), Some("〈"));
+        policy.undo_last_mark();
+        assert_eq!(policy.translate(b'>'), Some("》"));
+        policy.undo_last_mark();
+        assert_eq!(policy.translate(b'>'), Some("》"));
+        assert_eq!(policy.translate(b'>'), Some("》"));
+        policy.undo_last_mark();
+        assert_eq!(policy.book_title_nesting, 0);
+
+        // 成对补全已经减过一层，删掉这一对以后不再多减。
+        assert_eq!(policy.translate(b'<'), Some("《"));
+        assert_eq!(policy.translate(b'<'), Some("〈"));
+        policy.balance_after_auto_close(b'<');
+        policy.undo_last_mark();
+        assert_eq!(policy.book_title_nesting, 1);
+
+        // 中间有别的输入时不撤回。
+        policy.clear_mark_undo();
+        policy.undo_last_mark();
+        assert_eq!(policy.translate(b'<'), Some("〈"));
     }
 
     /// qp_paired_punctuation_disabled: alternation and nesting run with pairing off, and toggling pairing resets neither.
@@ -728,7 +769,7 @@ mod tests {
         // 固定映射不是交替引号：退格撤销不碰它，也不撤销更早的引号。
         assert_eq!(policy.translate(b'"'), Some("”"));
         assert_eq!(policy.translate(b'{'), Some("「"));
-        policy.undo_last_quote();
+        policy.undo_last_mark();
         assert_eq!(policy.translate(b'"'), Some("“"));
     }
 
