@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <system_error>
 #include <utility>
 #include "../../../../shared/contracts/msime_edition.h"
 
@@ -68,17 +69,42 @@ VoiceHotkeyController::VoiceHotkeyController(VoiceInputSession &voice,
                             HWND_MESSAGE, nullptr, klass.hInstance, this);
   if (window_) {
     instance_ = this;
-    hook_ = SetWindowsHookExW(WH_KEYBOARD_LL,
-                              &VoiceHotkeyController::keyboard_proc,
-                              klass.hInstance, 0);
+    std::promise<void> ready;
+    auto installed = ready.get_future();
+    try {
+      hook_thread_ = std::thread(&VoiceHotkeyController::run_hook, this, std::move(ready));
+      installed.wait();
+    } catch (const std::system_error &) {
+      // 起不了线程和装不上钩子一样，只是没有语音快捷键，其余输入照常。
+      instance_ = nullptr;
+    }
   }
 }
 
+void VoiceHotkeyController::run_hook(std::promise<void> ready) {
+  // 先建好消息队列再报就绪，析构投递的 WM_QUIT 才不会丢。
+  MSG message{};
+  (void)PeekMessageW(&message, nullptr, WM_USER, WM_USER, PM_NOREMOVE);
+  hook_thread_id_ = GetCurrentThreadId();
+  hook_ = SetWindowsHookExW(WH_KEYBOARD_LL, &VoiceHotkeyController::keyboard_proc,
+                            GetModuleHandleW(nullptr), 0);
+  const HHOOK hook = hook_;
+  ready.set_value();
+  if (!hook)
+    return;
+  while (GetMessageW(&message, nullptr, 0, 0) > 0)
+    DispatchMessageW(&message);
+  UnhookWindowsHookEx(hook);
+}
+
 VoiceHotkeyController::~VoiceHotkeyController() {
-  const bool release_ralt = suppress_ralt_until_up_.load();
-  if (hook_)
-    UnhookWindowsHookEx(hook_);
+  // 先停钩子线程：它退出后不会再有回调，下面的状态和 instance_ 才能动。
+  if (hook_thread_.joinable()) {
+    (void)PostThreadMessageW(hook_thread_id_, WM_QUIT, 0, 0);
+    hook_thread_.join();
+  }
   hook_ = nullptr;
+  const bool release_ralt = suppress_ralt_until_up_.load();
   if (instance_ == this)
     instance_ = nullptr;
   if (window_)
@@ -107,14 +133,18 @@ void VoiceHotkeyController::refresh() {
   observed_hotkey_ctrl_win_ = config.hotkey_ctrl_win;
   observed_hotkey_rctrl_ralt_ = config.hotkey_rctrl_ralt;
   observed_hotkey_hold_space_lock_ = config.hotkey_hold_space_lock;
-  const bool release_ralt = suppress_ralt_until_up_.load();
   // After a chord the application holds the right Alt this hook replayed, and the user is still holding the physical key. The latch is what keeps that key's auto-repeat from starting a new hold that would swallow its release, so it survives the reset: the release still reaches this hook (the hook stays installed) and the application, and clears the latch there.
-  const bool ralt_chord = ralt_chord_until_up_.load();
   if (active_hold_.load() != VoiceHoldShortcut::None ||
       (!config.enabled && voice_.recording()))
     voice_.stop();
-  reset_state();
-  ralt_chord_until_up_ = ralt_chord;
+  bool release_ralt = false;
+  {
+    std::lock_guard lock(state_mutex_);
+    release_ralt = suppress_ralt_until_up_.load();
+    const bool ralt_chord = ralt_chord_until_up_.load();
+    reset_state();
+    ralt_chord_until_up_ = ralt_chord;
+  }
   if (release_ralt)
     force_release_ralt();
 }
@@ -212,6 +242,15 @@ void VoiceHotkeyController::replay_as_ralt_chord(const KBDLLHOOKSTRUCT &key) {
   (void)SendInput(2, inputs, sizeof(INPUT));
 }
 
+void VoiceHotkeyController::end_missed_hold() {
+  ralt_pressed_ = false;
+  suppress_ralt_until_up_ = false;
+  active_hold_ = VoiceHoldShortcut::None;
+  hold_locked_ = false;
+  if (window_ && !voice_.locked())
+    PostMessageW(window_, kStopMessage, 0, 0);
+}
+
 void VoiceHotkeyController::reset_state() {
   ralt_pressed_ = false;
   lctrl_pressed_ = false;
@@ -239,6 +278,16 @@ LRESULT CALLBACK VoiceHotkeyController::keyboard_proc(int code, WPARAM wparam,
   const bool down = wparam == WM_KEYDOWN || wparam == WM_SYSKEYDOWN;
   const bool up = wparam == WM_KEYUP || wparam == WM_SYSKEYUP;
   const auto config = self.config_provider_();
+  const bool active = self.active_provider_();
+  std::lock_guard lock(self.state_mutex_);
+  if (down) {
+    if (key->vkCode != VK_RMENU &&
+        voice_hold_release_missed(self.active_hold_.load(), self.last_down_key_,
+                                  self.last_down_time_, key->time))
+      self.end_missed_hold();
+    self.last_down_key_ = key->vkCode;
+    self.last_down_time_ = key->time;
+  }
   const VoiceHotkeyBindings bindings{config.hotkey_ralt, config.hotkey_ctrl_f9,
                                      config.hotkey_ctrl_win,
                                      config.hotkey_rctrl_ralt,
@@ -256,7 +305,7 @@ LRESULT CALLBACK VoiceHotkeyController::keyboard_proc(int code, WPARAM wparam,
     self.ralt_chord_until_up_ = false;
 
   const auto toggle_stroke = self.toggle_strokes_.observe(key->vkCode, down, up);
-  if (!config.enabled || !self.active_provider_()) {
+  if (!config.enabled || !active) {
     self.active_hold_ = VoiceHoldShortcut::None;
     if (self.voice_.recording() && !self.cancel_posted_.exchange(true))
       PostMessageW(self.window_, kCancelMessage, 0, 0);

@@ -1705,7 +1705,11 @@ int wmain(int argc, wchar_t **argv) {
           std::lock_guard lock(*voice_config_mutex);
           return *voice_config;
         },
-        [&] { return server.mode_view().has_value(); });
+        // 钩子在自己的线程上问。mode_view() 遇到锁忙也返回空，录音中当成「输入法不在」会把听写取消掉，所以录音中再用 mode_active() 分清是忙还是真的不在。
+        [&, session = voice.get()] {
+          return server.mode_view().has_value() ||
+                 (session->recording() && server.mode_active());
+        });
     CloudClipboardAutoSync cloud_clipboard(
         config.state_root, production ? anonymous_account_directory() : config.state_root);
     ClipboardMonitor clipboard_monitor(

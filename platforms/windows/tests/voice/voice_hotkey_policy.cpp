@@ -20,6 +20,22 @@ constexpr VoiceHotkeyBindings all_off{false, false, false, false, false};
 
 int main() {
   try {
+    // 漏掉的右 Alt 松开（#12580）：最近一次按下的仍是右 Alt 却早就不再重复，才算已经松开。
+    REQUIRE(voice_hold_release_missed(VoiceHoldShortcut::RAlt, voice_key_ralt, 1000, 2501));
+    REQUIRE(voice_hold_release_missed(VoiceHoldShortcut::RCtrlRAlt, voice_key_ralt, 1000, 9000));
+    // 还在重复、或者刚按下还没到开始重复的时候，仍是按住：下一个键照旧成为组合键。
+    REQUIRE(!voice_hold_release_missed(VoiceHoldShortcut::RAlt, voice_key_ralt, 1000, 1030));
+    REQUIRE(!voice_hold_release_missed(VoiceHoldShortcut::RAlt, voice_key_ralt, 1000, 2000));
+    REQUIRE(!voice_hold_release_missed(VoiceHoldShortcut::RAlt, voice_key_ralt, 1000, 2500));
+    // 按着右 Alt 又按下别的键之后右 Alt 不再重复，没有动静说明不了什么。
+    REQUIRE(!voice_hold_release_missed(VoiceHoldShortcut::RAlt, voice_key_lshift, 1000, 9000));
+    // 没有按住，或者按住的不是右 Alt，都不适用。
+    REQUIRE(!voice_hold_release_missed(VoiceHoldShortcut::None, voice_key_ralt, 1000, 9000));
+    REQUIRE(!voice_hold_release_missed(VoiceHoldShortcut::CtrlWin, voice_key_ralt, 1000, 9000));
+    // 系统时钟计数回绕。
+    REQUIRE(!voice_hold_release_missed(VoiceHoldShortcut::RAlt, voice_key_ralt, 0xFFFFFFF0u, 0x10u));
+    REQUIRE(voice_hold_release_missed(VoiceHoldShortcut::RAlt, voice_key_ralt, 0xFFFFFFF0u, 0x1000u));
+
     // Modifier bookkeeping. An event that is neither a press nor a release says
     // nothing about the key, so it must not be read as a release - a modifier
     // wrongly marked up ends a hold the user is still holding.
