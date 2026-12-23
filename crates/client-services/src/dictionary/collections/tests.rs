@@ -1573,3 +1573,42 @@ fn third_party_matches_without_collections_is_empty() {
 }
 
 mod batch;
+
+/// #12586：手机键盘每次建会话前、每次失焦后都刷新一次待发送队列。没有要送的词、或要送的词用不到集合内容时，几十 MB 的集合文件一个也不读；这里把文件写坏，读到它就会报错。
+#[test]
+fn flushing_does_not_read_collection_files_it_has_no_use_for() {
+    let mut fixture = Fixture::new();
+    let view = fixture
+        .store
+        .create("合成", PersonalWordKind::Pinyin)
+        .unwrap();
+    let id = id_of(&view, "合成");
+    fixture.store.add_words(&id, vec![shuishan(9_000)]).unwrap();
+    fixture.drain();
+    let path = fixture
+        .store
+        .directory
+        .join(format!("{}.json", Uuid::parse_str(&id).unwrap()));
+    let original = std::fs::read(&path).unwrap();
+    std::fs::write(&path, b"{").unwrap();
+
+    let view = fixture.store.flush().unwrap();
+    assert_eq!((view.sent, view.outbox_pending), (Some(0), 0));
+    assert_eq!(view.collections[0].entry_count, 1);
+    let view = fixture
+        .store
+        .begin_flush()
+        .unwrap()
+        .flush_with_engine(|_| panic!("没有要送的词"))
+        .unwrap();
+    assert_eq!((view.sent, view.outbox_pending), (Some(0), 0));
+    // 设置页要看词条，照旧读出来并报告损坏。
+    assert!(matches!(
+        fixture.store.load(),
+        Err(DictionaryCollectionsError::Corrupt)
+    ));
+
+    // 恢复文件，确认跳过读取没有动过任何内容。
+    std::fs::write(&path, original).unwrap();
+    assert_eq!(fixture.store.load().unwrap().collections[0].entry_count, 1);
+}

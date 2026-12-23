@@ -865,9 +865,11 @@ impl DictionaryCollectionsStore {
     }
 
     /// 在原集合锁内读取并校验一次状态；调用方必须为整个刷新作用域设置时间预算。
+    ///
+    /// 手机键盘每次建会话前、每次失焦后都走这里，导入几十万条时集合文件有几十 MB。待发送队列空着时只读索引和队列；有词要送时也先不读集合的词条，到 [`Self::prune_preexisting`] 真要用才读（#12586）。
     pub fn begin_flush(&self) -> Result<CollectionFlush<'_>> {
         let lock = self.lock()?;
-        let state = self.read_state(&lock.directory)?;
+        let state = self.read_queue(&lock.directory)?;
         Ok(CollectionFlush {
             store: self,
             lock,
@@ -1032,7 +1034,7 @@ impl DictionaryCollectionsStore {
                 }
             }
         }
-        state.prune_preexisting();
+        self.prune_preexisting(directory, state)?;
         self.write_preexisting(directory, state)?;
         if state.outbox_dirty {
             self.write_outbox(directory, &state.outbox)?;
@@ -1091,7 +1093,7 @@ impl DictionaryCollectionsStore {
                 Err(error) => return Err(error.into()),
             }
         }
-        state.prune_preexisting();
+        self.prune_preexisting(directory, state)?;
         self.write_preexisting(directory, state)?;
         let (sent, _) = self.flush_locked(directory, state);
         if sent > 0 || state.outbox_dirty {
@@ -1156,8 +1158,10 @@ impl DictionaryCollectionsStore {
             state.outbox_dirty = true;
         }
         let failure = self.send_locked(state, &queue);
-        state.prune_preexisting();
-        match self.write_preexisting(directory, state) {
+        match self
+            .prune_preexisting(directory, state)
+            .and_then(|()| self.write_preexisting(directory, state))
+        {
             Ok(()) => failure,
             Err(error) => (failure.0, failure.1.or(Some(error))),
         }
@@ -1270,7 +1274,18 @@ impl DictionaryCollectionsStore {
         })
     }
 
+    /// 索引、待发送队列和全部集合的词条。
     fn read_state(&self, directory: &crate::file_lock::PrivateDirectory) -> Result<State> {
+        let mut state = self.read_queue(directory)?;
+        if state.outbox.is_empty() {
+            state.preexisting = self.read_preexisting(directory)?;
+        }
+        self.load_entries(directory, &mut state)?;
+        Ok(state)
+    }
+
+    /// 只读索引和待发送队列，集合的词条留着不读。队列空着时也不读 `preexisting.json`：这时没有要送的词，用不到它。
+    fn read_queue(&self, directory: &crate::file_lock::PrivateDirectory) -> Result<State> {
         let index: CollectionIndex = self
             .read_json(directory, std::ffi::OsStr::new(INDEX_FILE), MAX_INDEX_BYTES)?
             .unwrap_or(CollectionIndex {
@@ -1278,18 +1293,6 @@ impl DictionaryCollectionsStore {
                 collections: Vec::new(),
             });
         validate_index(&index)?;
-        let mut entries = HashMap::with_capacity(index.collections.len());
-        for metadata in &index.collections {
-            let file: CollectionFile = self
-                .read_json(
-                    directory,
-                    std::ffi::OsStr::new(&format!("{}.json", metadata.id.hyphenated())),
-                    MAX_COLLECTION_BYTES,
-                )?
-                .ok_or(DictionaryCollectionsError::Corrupt)?;
-            validate_collection(metadata, &file)?;
-            entries.insert(metadata.id, file.entries);
-        }
         let outbox: OutboxFile = self
             .read_json(
                 directory,
@@ -1298,6 +1301,28 @@ impl DictionaryCollectionsStore {
             )?
             .unwrap_or_default();
         let outbox = Outbox::from_file(outbox)?;
+        let preexisting = if outbox.is_empty() {
+            HashSet::new()
+        } else {
+            self.read_preexisting(directory)?
+        };
+        Ok(State {
+            index,
+            entries: HashMap::new(),
+            entries_loaded: false,
+            outbox,
+            preexisting,
+            dirty: HashSet::new(),
+            deleted: Vec::new(),
+            outbox_dirty: false,
+            preexisting_dirty: false,
+        })
+    }
+
+    fn read_preexisting(
+        &self,
+        directory: &crate::file_lock::PrivateDirectory,
+    ) -> Result<HashSet<String>> {
         let preexisting: PreexistingFile = self
             .read_json(
                 directory,
@@ -1308,16 +1333,47 @@ impl DictionaryCollectionsStore {
         if preexisting.identities.iter().any(String::is_empty) {
             return Err(DictionaryCollectionsError::Corrupt);
         }
-        Ok(State {
-            index,
-            entries,
-            outbox,
-            preexisting: preexisting.identities.into_iter().collect(),
-            dirty: HashSet::new(),
-            deleted: Vec::new(),
-            outbox_dirty: false,
-            preexisting_dirty: false,
-        })
+        Ok(preexisting.identities.into_iter().collect())
+    }
+
+    /// 读出并校验每个集合的词条；已经读过时什么也不做。
+    fn load_entries(
+        &self,
+        directory: &crate::file_lock::PrivateDirectory,
+        state: &mut State,
+    ) -> Result<()> {
+        if state.entries_loaded {
+            return Ok(());
+        }
+        let mut entries = HashMap::with_capacity(state.index.collections.len());
+        for metadata in &state.index.collections {
+            let file: CollectionFile = self
+                .read_json(
+                    directory,
+                    std::ffi::OsStr::new(&format!("{}.json", metadata.id.hyphenated())),
+                    MAX_COLLECTION_BYTES,
+                )?
+                .ok_or(DictionaryCollectionsError::Corrupt)?;
+            validate_collection(metadata, &file)?;
+            entries.insert(metadata.id, file.entries);
+        }
+        state.entries = entries;
+        state.entries_loaded = true;
+        Ok(())
+    }
+
+    /// 整理「原有词」记录。没有这种记录时不必知道集合里有哪些词，词条也就不读。
+    fn prune_preexisting(
+        &self,
+        directory: &crate::file_lock::PrivateDirectory,
+        state: &mut State,
+    ) -> Result<()> {
+        if state.preexisting.is_empty() {
+            return Ok(());
+        }
+        self.load_entries(directory, state)?;
+        state.prune_preexisting();
+        Ok(())
     }
 
     fn read_json<T: serde::de::DeserializeOwned>(
@@ -1641,6 +1697,8 @@ fn stable_collection_request_id(operation: &OutboxOperation) -> String {
 struct State {
     index: CollectionIndex,
     entries: HashMap<Uuid, Vec<PersonalWord>>,
+    /// `entries` 读过没有。只有刷新待发送队列的路径会见到没读的（[`DictionaryCollectionsStore::read_queue`]），要看词条得先 `load_entries`。
+    entries_loaded: bool,
     outbox: Outbox,
     /// 用户词库里本来就有的词，停用和删除都不删它们。
     preexisting: HashSet<String>,

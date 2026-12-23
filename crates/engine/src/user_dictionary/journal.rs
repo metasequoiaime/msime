@@ -486,11 +486,13 @@ pub fn ensure_user_database(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Drop ranking rows left by the old rebalance staircase so installer replay cannot bury shipped frequencies such as 先/xian under negative weights. The reference ignores this statement's result (J:528-531): replay skips those rows anyway, so a busy journal must not fail the operation that asked for the journal.
+/// Drop ranking rows left by the old rebalance staircase so installer replay cannot bury shipped frequencies such as 先/xian under negative weights. The reference ignores this statement's result (J:528-531): replay skips those rows anyway, so a busy journal must not fail the operation that asked for it.
+///
+/// 每个会话第一次写学习记录时都会走到这里，而几乎总是一行也不用删。没有合适的索引时 SQLite 经主键逐条回表看权重，几十万条的日志要读完整份，用户第一次按空格就卡在这里（#12586）。`stale_pinyin_upserts` 只收要删的那些行，平时是空的；`INDEXED BY` 是因为没有统计信息时规划器仍会选主键。建索引在每份日志上只做一次，按表顺序扫一遍。
 pub(crate) fn drop_stale_pinyin_upserts(connection: &Connection) {
-    let _ = connection.execute(
-        "DELETE FROM user_dictionary_operations WHERE dictionary='pinyin' AND operation='upsert' AND weight < 1",
-        [],
+    let _ = connection.execute_batch(
+        "CREATE INDEX IF NOT EXISTS stale_pinyin_upserts ON user_dictionary_operations(weight) WHERE dictionary='pinyin' AND operation='upsert' AND weight < 1;\
+         DELETE FROM user_dictionary_operations INDEXED BY stale_pinyin_upserts WHERE dictionary='pinyin' AND operation='upsert' AND weight < 1;",
     );
 }
 
@@ -1093,6 +1095,51 @@ mod tests {
             ),
             1
         );
+    }
+
+    /// #12586：清理旧行只查那几行，不随日志变大而读完整份。
+    #[test]
+    fn stale_row_cleanup_looks_up_only_the_stale_rows() {
+        let dir = Dir::new();
+        let journal = dir.journal();
+        ensure_user_database(&journal).unwrap();
+        let connection = Connection::open(&journal).unwrap();
+        let plan: String = connection
+            .query_row(
+                "EXPLAIN QUERY PLAN DELETE FROM user_dictionary_operations INDEXED BY stale_pinyin_upserts WHERE dictionary='pinyin' AND operation='upsert' AND weight < 1",
+                [],
+                |row| row.get(3),
+            )
+            .unwrap();
+        assert!(plan.contains("stale_pinyin_upserts"), "{plan}");
+        // 只收要删的行：普通的调频行和别的词库种类都不进这个索引。
+        upsert(
+            &journal,
+            PersonalDictionaryKind::Pinyin,
+            "ni'hao",
+            "你好",
+            9,
+            "",
+        )
+        .unwrap();
+        upsert(&journal, PersonalDictionaryKind::Wubi, "a", "工", 0, "").unwrap();
+        upsert(
+            &journal,
+            PersonalDictionaryKind::Pinyin,
+            "xian",
+            "先",
+            -3,
+            "",
+        )
+        .unwrap();
+        let indexed: i64 = connection
+            .query_row(
+                "SELECT count(*) FROM user_dictionary_operations INDEXED BY stale_pinyin_upserts WHERE dictionary='pinyin' AND operation='upsert' AND weight < 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(indexed, 1);
     }
 
     #[test]

@@ -20,6 +20,24 @@ public final class DictionarySnapshotWorker {
     }
 
     /**
+     * 有请求排着就处理，再合并输入记录，返回处理过请求没有。没有请求时不发布本机词库版本：那要扫一遍整份用户词库，几十万条时要几秒，由 {@link #publishVersion} 在别的线程上做，不占着建会话要用的工作线程（#12586）。
+     */
+    public static boolean processQueued(Path queueDirectory, Path stagingDirectory, String options,
+            Supplier<String> currentAccountId) throws Exception {
+        if (DictionarySnapshotQueue.active(DictionarySnapshotQueue.read(queueDirectory))) {
+            process(queueDirectory, stagingDirectory, options, currentAccountId);
+            return true;
+        }
+        mergePendingLearning(options);
+        return false;
+    }
+
+    /** 发布本机词库版本，不认领请求。只读用户词库，会话开着时也可以做。 */
+    public static void publishVersion(Path queueDirectory, String options) throws Exception {
+        DictionarySnapshotQueue.publishVersion(queueDirectory, options);
+    }
+
+    /**
      * 合并本地备份恢复时排下的输入记录（`merge_pending_learning`，#5659）。这里键盘已经没有会话，拿得到独占维护权；不放在建会话前的个人词库同步里，免得一份大备份拖慢恢复后第一次弹出键盘。没有待合并的文件时原生侧什么也不做；失败时原生侧保留文件、记下次数，下次空闲再试，连续失败几次后放弃，所以这里不看结果。
      */
     static void mergePendingLearning(String options) {
