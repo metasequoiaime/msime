@@ -39,6 +39,8 @@ pub struct SeriesResolution {
     pub costlier_corrected_cuts: Vec<Vec<String>>,
     /// 输入本身是一段正在打的合法全拼时找到的纠错读法（主读法、同成本读法、更贵读法依次排列）。它们不当主键、不进按词频竞争的备选，查询时整组从第二页开头接上，不抢首选也不上首页（#11772）。
     pub deferred_corrected_cuts: Vec<Vec<String>>,
+    /// 输入按字面一种切法也没有，主读法是前段连邻键一起纠出来的（#12277）。这时几种同成本读法一样可疑，带简拼尾巴的也要一起查。
+    pub unreadable_input: bool,
     pub segmentation: String,
     pub cache_key: String,
 }
@@ -56,7 +58,9 @@ pub fn resolve_series_query(
         && !has_only_complete_pinyin_segments(segments)
         && !looks_like_syllable_with_jianpin_tail(raw);
     if eligible {
-        if let Some((cuts, tail)) = correction_cuts(raw, autocorrect_types) {
+        let unreadable = unreadable(raw, segments);
+        if let Some((cuts, tail)) = correction_cuts(raw, autocorrect_types, unreadable) {
+            result.unreadable_input = unreadable;
             // 打对了一半的全拼（`wozaishiyongsougo` 正打到 `gou` 的 `go`）不能被纠错读法抢走主键：那样已经读出来的字会被改读、分组被重新拆开（#11772）。纠错读法仍查，只是排到字面读法后面。
             if reads_as_full_pinyin_while_typing(raw)
                 || has_single_middle_initial(segments.iter().map(String::as_str))
@@ -85,14 +89,38 @@ pub fn resolve_series_query(
     result
 }
 
+/// 按字面一种切法也没有：切分为空，或调用方把整串原样当一段交来。
+fn unreadable(raw: &str, segments: &[String]) -> bool {
+    match segments {
+        [] => true,
+        [only] => only == raw && !is_prefix(raw) && !is_intact(raw),
+        _ => false,
+    }
+}
+
 /// 整串的纠错读法；整串搜不到时退到去掉末尾一两个字母简拼的前段，返回读法和那段简拼尾巴。
-fn correction_cuts(raw: &str, autocorrect_types: u32) -> Option<(Vec<AutocorrectCut>, &str)> {
+///
+/// 前段默认不用邻键纠错。`unreadable` 是整串按字面一种切法也没有（`dhis`、`xhif`）：没有字面候选可以干扰，不纠就一个候选都没有，这时前段也试邻键（#12277）。
+fn correction_cuts(
+    raw: &str,
+    autocorrect_types: u32,
+    unreadable: bool,
+) -> Option<(Vec<AutocorrectCut>, &str)> {
     let cuts = autocorrect_cut_kbest(raw, autocorrect_types, AUTOCORRECT_CUT_KBEST);
     if !cuts.is_empty() {
         return Some((cuts, ""));
     }
     // The k-best search only reaches the end when every segment is a complete syllable, so "hauzh" (hau typo + zh jianpin) fails outright. Retry on the head without a trailing incomplete syllable, shortest tail first so the correction explains as much of the input as possible. Neighbor corrections are left out of the head: they have the widest false-positive surface, and stacking them on a speculative jianpin boundary turns deletion-shaped input into noise (shng -> sun + g -> 笋干).
-    let head_types = autocorrect_types & !autocorrect_type::NEIGHBOR;
+    correction_cuts_before_tail(raw, autocorrect_types & !autocorrect_type::NEIGHBOR).or_else(
+        || {
+            (unreadable && autocorrect_types & autocorrect_type::NEIGHBOR != 0)
+                .then(|| correction_cuts_before_tail(raw, autocorrect_types))
+                .flatten()
+        },
+    )
+}
+
+fn correction_cuts_before_tail(raw: &str, head_types: u32) -> Option<(Vec<AutocorrectCut>, &str)> {
     let mut tail_len = 1;
     while head_types != 0 && tail_len <= 2 && tail_len < raw.len() {
         let (head, tail) = raw.split_at(raw.len() - tail_len);
@@ -639,6 +667,36 @@ mod tests {
     }
 
     /// #11772：合法全拼打到一半（末尾的 `go`、`be` 还没打完）时纠错读法不当主键，整组延后；整串读不成合法全拼时照旧改写。
+    /// #12277：整串按字面读不通时，前段的邻键错字也要纠，不能一个候选都没有。
+    #[test]
+    fn an_unreadable_input_corrects_a_neighbor_typo_before_a_jianpin_tail() {
+        let both = autocorrect_type::TRANSPOSITION | autocorrect_type::NEIGHBOR;
+        for (raw, reading) in [
+            ("dhis", ["shi", "s"]),
+            ("sgis", ["shi", "s"]),
+            ("xhif", ["chi", "f"]),
+            ("vunz", ["cun", "z"]),
+        ] {
+            for segments in [Vec::new(), owned(&[raw])] {
+                let resolved = resolve_series_query(raw, &segments, both);
+                assert!(resolved.corrected_input, "{raw}");
+                let reading = owned(&reading);
+                assert!(
+                    resolved.corrected == reading
+                        || resolved.alternative_corrected_cuts.contains(&reading)
+                        || resolved.costlier_corrected_cuts.contains(&reading),
+                    "{raw}: {resolved:?}"
+                );
+            }
+            // 没开邻键纠错时照旧不猜。
+            let resolved = resolve_series_query(raw, &[], autocorrect_type::TRANSPOSITION);
+            assert!(!resolved.corrected_input, "{raw}");
+        }
+        // 字面读得通（sh'n'g）时，邻键仍不进前段，免得把「笋干」这类猜测混进来。
+        let shng = resolve_series_query("shng", &owned(&["sh", "n", "g"]), both);
+        assert!(!shng.corrected.contains(&"sun".to_owned()), "{shng:?}");
+    }
+
     #[test]
     fn resolution_defers_corrections_of_full_pinyin_being_typed() {
         let product = crate::types::request_autocorrect_mask(true, true);

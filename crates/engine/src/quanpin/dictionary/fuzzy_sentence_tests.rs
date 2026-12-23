@@ -222,3 +222,39 @@ fn incomplete_segment_literal_sentences_are_not_marked_fuzzy() {
         }
     }
 }
+
+/// #12277：`dhis` 按字面读不通，邻键纠成 `shi'shi` 的简拼，选中后吃掉全部按键。
+#[test]
+fn a_neighbor_typo_before_a_jianpin_tail_still_has_candidates() {
+    let fixture = Fixture::new();
+    fixture
+        .insert("shi'shi", "事实", 9000)
+        .insert("chi'shang", "吃上", 3000)
+        .insert("chi'fan", "吃饭", 9000)
+        .insert("cun'zai", "存在", 9000);
+    // `dhis` 的 `d` 挨着 `s` 也挨着 `c`，两种读法按词频合并，不能只出先找到的那一种。
+    for (raw, word) in [
+        ("dhis", "事实"),
+        ("sgis", "事实"),
+        ("xhif", "吃饭"),
+        ("vunz", "存在"),
+    ] {
+        let mut options = SessionOptions::new(fixture.paths.clone());
+        options.learning = false;
+        options.autocorrect_types = autocorrect_type::TRANSPOSITION | autocorrect_type::NEIGHBOR;
+        let mut session = Session::new(options).unwrap();
+        for byte in raw.bytes() {
+            session.character(byte, false);
+        }
+        let view = session.snapshot();
+        let seat = view
+            .candidates
+            .iter()
+            .position(|row| row.word == word)
+            .unwrap_or_else(|| panic!("{raw}: {:?}", view.candidates));
+        assert_eq!(seat, 0, "{raw}: {:?}", view.candidates);
+        assert_eq!(view.candidates[seat].corrected_from, raw);
+        assert_eq!(session.select(seat).commit.as_deref(), Some(word));
+        assert!(session.snapshot().editing_text.is_empty());
+    }
+}
