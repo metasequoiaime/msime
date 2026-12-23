@@ -22,6 +22,7 @@ int main() {
     require(!update_installable(std::nullopt, L"", sha256, 1024));
     require(!update_installable(std::nullopt, L"msime-linux_9.9.9_amd64.deb", sha256, 1024));
     require(!update_installable(std::nullopt, L"..\\setup.exe", sha256, 1024));
+    require(!update_installable(std::nullopt, L".exe", sha256, 1024));
     require(!update_installable(std::nullopt, name, L"", 1024));
     require(!update_installable(std::nullopt, name, sha256, 0));
 
@@ -40,12 +41,30 @@ int main() {
       require(!message.empty() && message.find(L"update_download") == std::wstring::npos);
     }
 
-    // 拒绝 UAC 之后可以直接再点一次；文件变了或签名无效要重新下载。
+    // 发布者名单：换证书期间新、旧两个主体都认，其余一律不认；读不出主体时也不认。
+    const std::wstring current(64, L'1'), next(64, L'2'), other(64, L'3');
+    require(update_publisher_allowed(current, {current}));
+    require(!update_publisher_allowed(next, {current}));
+    require(update_publisher_allowed(current, {current, next}));
+    require(update_publisher_allowed(next, {current, next}));
+    require(!update_publisher_allowed(other, {current, next}));
+    require(!update_publisher_allowed(current, {}));
+    require(!update_publisher_allowed(L"", {L""}));
+    require(!update_publisher_allowed(current.substr(1), {current}));
+    // 产品里的名单不能是空的，每一项都要合形状：写错一位会让所有人收不到更新。
+    require(!update_publishers().empty());
+    for (const auto publisher : update_publishers())
+      require(installer_sha256_valid(publisher) &&
+              update_publisher_allowed(publisher, update_publishers()));
+    require(!update_publisher_allowed(other, update_publishers()));
+
+    // 拒绝 UAC 之后可以直接再点一次；文件变了或签名没通过核对要重新下载。
     require(update_launch_error(InstallerLaunch::started).empty());
     require(update_launch_error(InstallerLaunch::declined).empty());
     require(update_phase_after_launch(InstallerLaunch::declined) == UpdateInstallPhase::ready);
     require(update_phase_after_launch(InstallerLaunch::failed) == UpdateInstallPhase::ready);
-    for (const auto result : {InstallerLaunch::changed, InstallerLaunch::untrusted}) {
+    for (const auto result : {InstallerLaunch::changed, InstallerLaunch::untrusted,
+                              InstallerLaunch::publisher, InstallerLaunch::revoked}) {
       require(!update_launch_error(result).empty());
       require(update_phase_after_launch(result) == UpdateInstallPhase::idle);
     }

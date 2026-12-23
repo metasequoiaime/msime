@@ -1128,6 +1128,19 @@ jobs:
             ctest --test-dir $output -C Release -R '^(windows-state-directory|windows-crash-recorder|windows-clipboard-monitor|windows-cloud-clipboard-write)$' --output-on-failure --no-tests=error
             if ($LASTEXITCODE -ne 0) { throw "State directory tests failed for $($arch.Platform)" }
           }
+      # 「关于」页启动安装包之前的核对（settings/UpdateInstaller.cpp）：对真的签名文件验证书链、发布者名单和吊销，只能在 Windows 上跑。复用上面两棵 pipe-only 构建树，`-V` 把吊销状态查没查到留在日志里。
+      - name: Test the update installer signature and publisher checks as x64 and x86
+        if: ${{ needs.changes.outputs.windows == 'true' }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($platform in 'x64', 'Win32') {
+            $output = "target/windows-state-directory/$platform"
+            cmake --build $output --config Release --target windows-update-install-model windows-update-installer --parallel 2
+            if ($LASTEXITCODE -ne 0) { throw "Update installer build failed for $platform" }
+            ctest --test-dir $output -C Release -R '^windows-update-install(-model|er)$' -V --no-tests=error
+            if ($LASTEXITCODE -ne 0) { throw "Update installer tests failed for $platform" }
+          }
       # 候选窗的取色（CandidatePalette.h、CandidateSkin.h：默认选中行的对比度、选中行释义色、皮肤槽位）只用头文件和 nlohmann_json，在 Windows GNU 交叉编译作业里只编译不运行。这里复用上一步 x64 的 pipe-only 构建树，用 MSVC 编译并运行 windows-candidate-palette 和 windows-candidate-skin，不另装依赖。
       - name: Test the candidate palette and skin colours
         if: ${{ needs.changes.outputs.windows == 'true' }}

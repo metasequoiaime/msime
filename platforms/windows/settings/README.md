@@ -92,7 +92,16 @@ Win7 兼容设置是独立的 Win32 产品范围，只展示本机核心设置�
 
 「关于」页「版本更新」标签的「当前版本」一行照共享页：说明是版本号，行尾「检查更新」（检查中写「正在检查…」）。检查在本窗口中完成，不再打开共享应用：工作线程调用 `msime_client_update_check`（`crates/client-services/src/update_check.rs`，与共享设置页、鸿蒙走同一份 Rust 逻辑），请求带 `platform: windows`、本版本 id、当前版本和偏好里的更新通道（`channel`），结果写在版本号下面：「已是最新版本」（下面再加 64 DIP 的 updated 插画）「暂无可用发行版」「检查失败，请稍后重试」或「发现新版本 vX」。发现新版本时这一行下面单列结果块（共享页的 `updateResult`）：「水杉 IME vX 已发布。」、未签名时的红字警告、有摘要时「下载后请核对 SHA256：」和「核对命令：」（`Get-FileHash`，都用 Consolas），然后是「国内镜像下载」（`https://dl.msime.app/gh/` 加该版本安装包在 GitHub 上的下载地址，照共享页的 `mirrorDownloadUrl`；回答里没有合形状的安装包名时不画）和「前往下载」（官网下载页；测试版和每日构建是打开回答里发布页的「前往发布页」，官网只列正式版）。
 
-结果块里能在软件内更新时，第一个按钮是「下载更新（232 MB）」，两个手动下载的按钮仍然留着。条件是检查结果里有合形状的 `.exe` 安装包名、SHA256 和字节数，而且没有标明未签名（`UpdateInstallModel.h` 的 `update_installable`）；每日构建没有签名，所以只有手动下载。点下去以后在工作线程上调用 `msime_client_update_download`（共享层负责换源、断点续传和校验，文件放在更新记录目录的 `installers\` 下），这里画进度条和「取消下载」，下载期间「检查更新」不可用；取消或断线后已下的部分留着，下次接着下。下好后写「安装包已下载并核对。安装时会关闭输入法，请先保存正在输入的内容。」，按钮换成「立即安装」。`UpdateInstaller.cpp` 以只共享读的方式打开安装包，重新核对 SHA256 和 Authenticode 签名，通过后才用 `ShellExecuteExW` 启动；安装程序自己请求管理员权限，用户在 UAC 里选「否」时停在「立即安装」。文件变了或签名无效时不启动，退回下载。换通道或重新检查时状态作废、下载停下；关窗口也停下下载。没有自动下载，也不会自动安装。Windows 7 专用设置照旧只有手动下载。判断和文字由 `tests/ui/update_install_model.cpp` 核对。
+结果块里能在软件内更新时，第一个按钮是「下载更新（232 MB）」，两个手动下载的按钮仍然留着。条件是检查结果里有合形状的 `.exe` 安装包名、SHA256 和字节数，而且没有标明未签名（`UpdateInstallModel.h` 的 `update_installable`）；每日构建没有签名，所以只有手动下载。点下去以后在工作线程上调用 `msime_client_update_download`（共享层负责换源、断点续传和校验，文件放在更新记录目录的 `installers\` 下），这里画进度条和「取消下载」，下载期间「检查更新」不可用；取消或断线后已下的部分留着，下次接着下。下好后写「安装包已下载并核对。安装时会关闭输入法，请先保存正在输入的内容。」，按钮换成「立即安装」。`UpdateInstaller.cpp` 以只共享读的方式打开安装包，重新核对 SHA256、Authenticode 签名和发布者，并联网查签名证书的吊销状态（查不到时不拦），通过后才用 `ShellExecuteExW` 启动；安装程序自己请求管理员权限，用户在 UAC 里选「否」时停在「立即安装」。文件变了、签名无效、签名的不是我们或证书已吊销时不启动，退回下载。换通道或重新检查时状态作废、下载停下；关窗口也停下下载。没有自动下载，也不会自动安装。Windows 7 专用设置照旧只有手动下载。判断和文字由 `tests/ui/update_install_model.cpp` 核对，签名和发布者由 `tests/ui/update_installer.cpp` 在真的 Windows 上核对。
+
+允许的发布者是 `UpdateInstallModel.h` 的 `update_publishers`，每一项是签名证书完整主体的 SHA256。换签名证书之前，用新证书签一个文件，在 PowerShell 7 里算出它的摘要：
+
+```powershell
+$subject = (Get-AuthenticodeSignature .\signed.exe).SignerCertificate.SubjectName.RawData
+[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($subject)).ToLowerInvariant()
+```
+
+摘要与名单里的相同时什么都不用改。不同时把它加进名单、旧的留着，先用旧证书发一版，等用户更新到这一版以后再用新证书签名；直接换证书会让所有旧版本拒绝在软件内更新，只能手动下载。
 
 「当前版本」下面一行是「更新通道」下拉框：稳定版（默认）、测试版、每日构建，写偏好 `update_channel`（等于稳定版时共享层不写进文档；它只属于本机，不进设置文件和账号同步）。稳定版只认正式发布，测试版另外接受 `-beta.N`（以及旧的 `-beta`）tag 发出的预发布，每日构建再接受滚动的 `nightly` 发布；选择规则全在共享层，说明文字与共享页相同。找到的是测试版或每日构建时结果里写明通道（照共享页的 `describeUpdateVersion`）：「发现新版本 测试版 v0.3.1」「水杉 IME 每日构建 v0.3.1（构建 123）已发布。」，括号里是发布 workflow 的运行 ID；找到正式版时措辞与以前相同。换通道时上一次的结果作废，还在路上的检查回来时也丢掉。称呼和选项在 `AboutPageModel.h` 与 `common/UpdateChannelText.h`（Server 的新版本通知用同一份写法），由 `tests/ui/about_page_model.cpp` 核对。
 
