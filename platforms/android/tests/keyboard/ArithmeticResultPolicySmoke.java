@@ -31,6 +31,9 @@ public final class ArithmeticResultPolicySmoke {
         check("1.5", ".5+1");
         check("100000000000000", "99999999999999+1");
         check("5", "版本 2+3");
+        check("5", "第1,2+3");
+        check("5", "涨了 5% 2+3");
+        check("239", "共 3 项,234+5");
         // 除法之后再乘：中间值的舍入误差不能放大到结果里。
         check("10000000", "50/3*600000");
         check("1000000", "1/7*7000000");
@@ -53,7 +56,9 @@ public final class ArithmeticResultPolicySmoke {
                 "2026-10-08", "2026/10/08", "今天 2026-10-08", "138-1234-5678", "+86 138-1234-5678", "0571-88886666",
                 "10-08", "电话 010-12345678",
                 // 代价：不带空格的同号连减、连除也当成号码；加上空格或换个运算符就照常算。
-                "20-10-5", "100/5/2"}) {
+                "20-10-5", "100/5/2",
+                // 前半截读不全的数不能只算后半截
+                "1,234+5", "2+1,234*2", "12,345,678-1", "１，２３４＋５", "2^10+5", "(1+2)^10+5", "50%-10+5", "50% - 10 + 5"}) {
             check(ArithmeticResultPolicy.evaluateTrailing(text) == null, "no result for " + text);
         }
         check(ArithmeticResultPolicy.evaluateTrailing(null) == null, "no text, no result");
