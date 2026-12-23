@@ -7,7 +7,7 @@ public final class KeyboardShortcutIconPolicy {
      *
      * <p>`PHRASE`、`CLIPBOARD`、`SCHEME` 是新设计工具栏上的常用语、剪贴板、输入方式；它们与 `EMOJI`、`SKIN`、`DISMISS` 一起由 {@link KeyboardShortcutButton} 按设计的 Material 实心图标绘制。
      */
-    public enum Icon { SETTINGS, REPLY, EMOJI, VOICE, SKIN, DISMISS, GLOBE, BOOKMARK, PHRASE, CLIPBOARD, SCHEME, FLOATING, TEXT_EDIT, LOCAL_INPUT, UNDO, REDO, SYMBOL, RANDOM_DIGITS, EDIT_ACTION }
+    public enum Icon { SETTINGS, REPLY, EMOJI, VOICE, SKIN, DISMISS, GLOBE, BOOKMARK, PHRASE, CLIPBOARD, SCHEME, FLOATING, TEXT_EDIT, LOCAL_INPUT, UNDO, REDO, SYMBOL, RANDOM_DIGITS, EDIT_ACTION, ONE_HAND }
 
     private KeyboardShortcutIconPolicy() {}
 
@@ -26,6 +26,7 @@ public final class KeyboardShortcutIconPolicy {
             case "浮动键盘" -> Icon.FLOATING;
             case "文本编辑" -> Icon.TEXT_EDIT;
             case "本地输入" -> Icon.LOCAL_INPUT;
+            case "单手模式" -> Icon.ONE_HAND;
             case "全选", "剪切", "复制", "粘贴" -> Icon.EDIT_ACTION;
             case "撤销" -> Icon.UNDO;
             case "重做" -> Icon.REDO;
@@ -53,7 +54,7 @@ public final class KeyboardShortcutIconPolicy {
     /** 这个图标是否按设计的 Material 实心图标（24 dp）绘制；为假的沿用旧的描边画法。 */
     public static boolean materialGlyph(Icon icon) {
         return switch (icon) {
-            case EMOJI, PHRASE, CLIPBOARD, SKIN, SCHEME, FLOATING, TEXT_EDIT, LOCAL_INPUT, DISMISS -> true;
+            case EMOJI, PHRASE, CLIPBOARD, SKIN, SCHEME, FLOATING, TEXT_EDIT, LOCAL_INPUT, DISMISS, ONE_HAND -> true;
             case SETTINGS, REPLY, VOICE, GLOBE, BOOKMARK, UNDO, REDO, SYMBOL, RANDOM_DIGITS, EDIT_ACTION -> false;
         };
     }

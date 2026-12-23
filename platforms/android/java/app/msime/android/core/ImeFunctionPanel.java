@@ -87,6 +87,7 @@ final class ImeFunctionPanel {
             if (s.toolbarClipboard) hiddenItems.add(FunctionPanelModel.Id.CLIPBOARD);
             if (s.toolbarFloating) hiddenItems.add(FunctionPanelModel.Id.FLOATING);
             if (s.toolbarTextEdit) hiddenItems.add(FunctionPanelModel.Id.TEXT_EDIT);
+            if (s.imeToolbar.oneHandedShortcutEnabled()) hiddenItems.add(FunctionPanelModel.Id.ONE_HAND);
             // 语音输入始终保留，工具栏关闭或隐藏时也可从这里直接进入（#10309）。
         }
         if (!s.hasPendingVoiceResult()) hiddenItems.add(FunctionPanelModel.Id.VOICE_RESULT);
@@ -183,7 +184,7 @@ final class ImeFunctionPanel {
                     () -> s.toggleOneHanded(true)),
                 toggle(!"off".equals(s.oneHandedMode)),
                 // 分离式键盘画着或键盘浮动的时候单手模式不生效，磁贴显示为不可用，免得点了没有反应。
-                ready && !s.panelPreferenceSaving && !s.splitKeyboardDrawn() && !s.floatingDrawn());
+                ready && !s.panelPreferenceSaving && ImeOneHandedShortcut.available(s));
             case PRIVACY -> add(entries, states, enabled,
                 icon(item, KeyboardIconPaths.Icon.INCOGNITO, s::toggleIncognito, null),
                 toggle(s.incognitoEnabled), ready && !s.panelPreferenceSaving);

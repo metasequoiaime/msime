@@ -464,6 +464,7 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             String description = button == ToolbarOrderPolicy.Item.UNDO || button == ToolbarOrderPolicy.Item.REDO
                 ? "由当前应用处理；部分输入框不支持，密码框不可用"
                 : button == ToolbarOrderPolicy.Item.VOICE ? VOICE_TOGGLE_DESCRIPTION
+                : button == ToolbarOrderPolicy.Item.ONE_HAND ? "点按进入或退出单手模式，进入后键盘靠右，点侧边箭头换到左侧；分离式或浮动键盘时不可用"
                 : button == ToolbarOrderPolicy.Item.RANDOM_DIGITS
                     ? "在中文工具栏显示“随”开关；点按后打乱数字九宫格，每输入一个数字重新排列" : null;
             boolean isPinned = button.id.equals(pinned);
