@@ -361,12 +361,13 @@ fn parse_row(
     format: ImportFormat,
     line: &str,
 ) -> Result<ImportEntry, ImportIssue> {
-    let mut columns = Vec::with_capacity(3);
+    let mut columns = Vec::with_capacity(4);
     columns.extend(line.splitn(4, '\t'));
-    let valid_columns = if format == ImportFormat::Gboard {
-        columns.len() == 3
-    } else {
-        (2..=3).contains(&columns.len())
+    let valid_columns = match format {
+        ImportFormat::Gboard => columns.len() == 3,
+        // Rime 词典可以在词频后带 `stem`（造词码）等附加列，水杉用不上，忽略即可；官方五笔 86 词典的一级简码（工 a、的 r）都带这一列。
+        ImportFormat::Rime => columns.len() >= 2,
+        ImportFormat::Standard | ImportFormat::Windows => (2..=3).contains(&columns.len()),
     };
     if !valid_columns {
         return Err(ImportIssue::ColumnCount);
@@ -685,6 +686,29 @@ mod tests {
 
         let standard = parse(ImportKind::Pinyin, "standard", "你好\tni hao\n", LIMIT);
         assert_eq!(standard, Err(ImportError::NoUsableRows));
+    }
+
+    #[test]
+    fn rime_rows_keep_their_word_when_extra_columns_follow_the_weight() {
+        // 与官方 `wubi86.dict.yaml` 相同的列：text、code、weight、stem；第四列之后的内容同样忽略。
+        let text = "---\ncolumns:\n  - text\n  - code\n  - weight\n  - stem\n...\n工\ta\t99454797\taa\n了\tb\t30\tbn\t备注\n式\taa\t20\n";
+        let report = parse(ImportKind::Wubi, "rime", text, MAX_ENTRIES).unwrap();
+        assert_eq!(report.failed, 0);
+        assert_eq!(
+            report
+                .entries
+                .iter()
+                .map(|entry| (entry.key.as_str(), entry.value.as_str(), entry.weight))
+                .collect::<Vec<_>>(),
+            [("a", "工", 99_454_797), ("b", "了", 30), ("aa", "式", 20)]
+        );
+        // 其他格式没有附加列，多出一列仍是列数不对。
+        for format in ["standard", "windows"] {
+            assert_eq!(
+                parse(ImportKind::Wubi, format, "工\ta\t1\taa", MAX_ENTRIES),
+                Err(ImportError::NoUsableRows)
+            );
+        }
     }
 
     #[test]
