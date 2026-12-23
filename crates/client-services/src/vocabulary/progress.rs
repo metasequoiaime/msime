@@ -11,7 +11,7 @@
 use super::schedule::{self, CardState, ReviewGrade};
 use super::wordbook::{self, Wordbook};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 /// The largest progress document that will be read or written.
@@ -141,9 +141,33 @@ pub struct VocabularyProgress {
     /// How the user wants their sessions to run.
     #[serde(default)]
     pub settings: VocabularyReviewSettings,
+    /// 词书 id → 最近一天答错、还没答对的词，按答错的先后排列。[`build_queue`] 据此把它们排到队尾；旧文件没有这一项。
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub relearning: BTreeMap<String, Vec<String>>,
 }
 
 impl VocabularyProgress {
+    /// 记下 `word` 刚答过：答错的排到这本书的最后，答对的移出。不是 `today` 答错的旧记录一并清掉。
+    fn note_relearning(&mut self, wordbook: &str, word: &str, grade: ReviewGrade, today: &str) {
+        let cards = &self.cards;
+        self.relearning.retain(|book, words| {
+            words.retain(|failed| {
+                !(book == wordbook && failed == word)
+                    && cards
+                        .get(book)
+                        .and_then(|cards| cards.get(failed))
+                        .is_some_and(|card| card.last_reviewed == today)
+            });
+            !words.is_empty()
+        });
+        if grade == ReviewGrade::Unknown {
+            self.relearning
+                .entry(wordbook.to_owned())
+                .or_default()
+                .push(word.to_owned());
+        }
+    }
+
     /// The schedule for one word, if it has been answered.
     pub fn card(&self, wordbook: &str, word: &str) -> Option<&CardState> {
         self.cards.get(wordbook)?.get(word)
@@ -170,6 +194,14 @@ impl VocabularyProgress {
                 if !wordbook::word_is_valid(word) || !state.is_valid() {
                     return Err(VocabularyProgressError::InvalidDocument);
                 }
+            }
+        }
+        for (id, words) in &self.relearning {
+            if !wordbook::id_is_well_formed(id)
+                || words.len() > wordbook::MAX_ENTRIES
+                || !words.iter().all(|word| wordbook::word_is_valid(word))
+            {
+                return Err(VocabularyProgressError::InvalidDocument);
             }
         }
         for (day, counts) in &self.daily {
@@ -212,7 +244,7 @@ impl VocabularyProgress {
 /// What a session should show next.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ReviewQueue {
-    /// The words to show, due cards before new ones.
+    /// The words to show: due cards, then new ones, then the cards failed today.
     pub words: Vec<String>,
     /// 已经在等的卡片，不含新卡额度。会话上限把其中一部分挤出 `words` 时，这里仍按全数报告。
     pub due: usize,
@@ -228,6 +260,8 @@ pub struct ReviewQueue {
 /// being forgotten, so it is not left behind a batch of new words. New words follow in the book's
 /// own order, capped at `new_per_day`, and the whole queue is capped at `session_limit` so a user
 /// returning after a month is not handed nine hundred cards.
+///
+/// 今天刚答错的卡片排在最后，先答错的在前：各宿主只出队首那一张，留在前面的话，点了「不认识」同一张会马上再出一次。
 ///
 /// `None` when `today` is not a day or `wordbook` is not one this code could have stored.
 pub fn build_queue(
@@ -253,10 +287,24 @@ pub fn build_queue(
         }
     }
 
-    // Longest overdue first, then by word so the order is total and a rebuild is stable.
+    let failed_today: HashMap<&str, usize> = progress
+        .relearning
+        .get(&book.id)
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .map(|(index, word)| (word.as_str(), index))
+        .collect();
+    let failed_order = |word: &str, state: &CardState| {
+        (state.last_reviewed == today)
+            .then(|| failed_today.get(word).copied())
+            .flatten()
+    };
+    // 今天没答错过的在前（`None` 小于 `Some`），答错的按先后。Longest overdue first, then by word so the order is total and a rebuild is stable.
     due.sort_by(|(left_word, left), (right_word, right)| {
-        left.due
-            .cmp(&right.due)
+        failed_order(left_word, left)
+            .cmp(&failed_order(right_word, right))
+            .then_with(|| left.due.cmp(&right.due))
             .then_with(|| left_word.cmp(right_word))
     });
 
@@ -271,16 +319,22 @@ pub fn build_queue(
     let room = session_limit - due_take;
     let introducing = fresh.len().min(allowance).min(room);
     let mut words = Vec::with_capacity(due_take + introducing);
-    words.extend(
-        due.into_iter()
-            .map(|(word, _)| word.to_owned())
-            .take(due_take),
-    );
+    let waiting = due
+        .iter()
+        .take(due_take)
+        .take_while(|(word, state)| failed_order(word, state).is_none())
+        .count();
+    words.extend(due[..waiting].iter().map(|(word, _)| (*word).to_owned()));
     words.extend(
         fresh
             .iter()
             .take(introducing)
             .map(|word| (*word).to_owned()),
+    );
+    words.extend(
+        due[waiting..due_take]
+            .iter()
+            .map(|(word, _)| (*word).to_owned()),
     );
 
     Some(ReviewQueue {
@@ -431,6 +485,8 @@ impl VocabularyProgressStore {
             .ok_or(VocabularyProgressError::InvalidDay)?;
         words.insert(word.to_owned(), next.clone());
 
+        document.note_relearning(&book.id, word, grade, today);
+
         if document.cards.len() > MAX_WORDBOOKS {
             return Err(VocabularyProgressError::InvalidDocument);
         }
@@ -503,6 +559,7 @@ impl VocabularyProgressStore {
         let lock = self.lock()?;
         let mut document = self.read_locked(&lock)?;
         document.cards.remove(wordbook);
+        document.relearning.remove(wordbook);
         self.write_locked(&lock, &document)?;
         Ok(document)
     }
@@ -520,6 +577,7 @@ impl VocabularyProgressStore {
         let lock = self.lock()?;
         let mut document = self.read_locked(&lock)?;
         document.cards.remove(wordbook);
+        document.relearning.remove(wordbook);
         if document.settings.wordbook == wordbook {
             document.settings.wordbook.clear();
         }
@@ -743,6 +801,7 @@ mod tests {
             )]),
             daily: BTreeMap::new(),
             settings: VocabularyReviewSettings::default(),
+            relearning: BTreeMap::new(),
         };
         fs::write(&path, serde_json::to_vec(&document).unwrap()).unwrap();
         assert!(matches!(
@@ -1010,6 +1069,7 @@ mod tests {
             )]),
             daily: BTreeMap::new(),
             settings: VocabularyReviewSettings::default(),
+            relearning: BTreeMap::new(),
         };
 
         let queue = build_queue(&progress, &book, TODAY, 20, DEFAULT_SESSION_LIMIT).unwrap();
@@ -1039,6 +1099,7 @@ mod tests {
             )]),
             daily: BTreeMap::new(),
             settings: VocabularyReviewSettings::default(),
+            relearning: BTreeMap::new(),
         };
         let queue = build_queue(&progress, &book, TODAY, 20, DEFAULT_SESSION_LIMIT).unwrap();
         assert_eq!(queue.due, 0);
@@ -1076,6 +1137,7 @@ mod tests {
                 },
             )]),
             settings: VocabularyReviewSettings::default(),
+            relearning: BTreeMap::new(),
         };
 
         let queue = build_queue(&progress, &book, TODAY, 3, DEFAULT_SESSION_LIMIT).unwrap();
@@ -1099,6 +1161,7 @@ mod tests {
                 },
             )]),
             settings: VocabularyReviewSettings::default(),
+            relearning: BTreeMap::new(),
         };
         let queue = build_queue(&progress, &book, TODAY, 20, DEFAULT_SESSION_LIMIT).unwrap();
         assert_eq!(queue.introducing, 2);
@@ -1125,6 +1188,7 @@ mod tests {
             cards: BTreeMap::from([("cet-4".to_owned(), cards)]),
             daily: BTreeMap::new(),
             settings: VocabularyReviewSettings::default(),
+            relearning: BTreeMap::new(),
         };
 
         let queue = build_queue(&progress, &book, TODAY, 20, DEFAULT_SESSION_LIMIT).unwrap();
