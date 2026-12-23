@@ -150,6 +150,8 @@ public final class AndroidLocalSettings {
     public static final String TOOLBAR_PINNED = "platform.android.toolbar_pinned";
     /** 空闲工具栏独立尺寸；未写入时仍跟随候选栏高度。 */
     public static final String TOOLBAR_SIZE_PERCENT = "platform.android.toolbar_size_percent";
+    /** 「候选栏高度」：只加高候选行和跟随它的工具栏那一行，字号不变（{@link PanelGeometry.LineRaise}）。 */
+    public static final String CANDIDATE_BAR_HEIGHT_PERCENT = "platform.android.candidate_bar_height_percent";
     /** 符号面板分类的稳定 ID 排列，只在本机保存。 */
     public static final String SYMBOL_CATEGORY_ORDER = "platform.android.symbol_category_order";
     /** 中文工具栏上的「随」入口，默认不显示；这里只保存入口可见性，运行时随机开关不持久化。 */
@@ -353,6 +355,9 @@ public final class AndroidLocalSettings {
         bool(TOOLBAR_DISMISS, false, false);
         integer(TOOLBAR_SIZE_PERCENT, ToolbarSizePolicy.DEFAULT_PERCENT, false,
             ToolbarSizePolicy.MIN_PERCENT, ToolbarSizePolicy.MAX_PERCENT, 10);
+        integer(CANDIDATE_BAR_HEIGHT_PERCENT, CandidateStripHeightPolicy.RAISE_DEFAULT_PERCENT, false,
+            CandidateStripHeightPolicy.RAISE_DEFAULT_PERCENT, CandidateStripHeightPolicy.RAISE_MAX_PERCENT,
+            CandidateStripHeightPolicy.RAISE_STEP_PERCENT);
         text(SYMBOL_CATEGORY_ORDER, SymbolCategoryOrderPolicy.format(SymbolCategoryOrderPolicy.DEFAULT_ORDER), false,
             SymbolCategoryOrderPolicy::normalize);
         bool(BOTTOM_BAR, true, false);

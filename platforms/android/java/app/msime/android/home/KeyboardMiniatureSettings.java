@@ -52,6 +52,7 @@ import org.json.JSONObject;
  */
 public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTenths, int heightAdjustmentDp, int liftDp,
         int glossRows, int candidateScalePercent, int candidateFontSp, int preeditFontSize, String candidateFont, int toolbarPercent,
+        int candidateHeightPercent,
         boolean spellingOnCandidateBar, boolean chinesePunctuation, ChineseSymbolFaces.Marks marks, boolean quanpinShift,
         String nineKeyAction, boolean corners, boolean languageCycle, List<KeyboardScheme> visibleSchemes,
         KeyboardScheme selected, int engineScheme, int shuangpinHintScheme, Map<String, String> shuangpinHints,
@@ -107,7 +108,8 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
         return new KeyboardMiniatureSettings(
             KeyboardSpacingPolicy.keySpacing(NumberPolicy.strictInt(prefs, "touch_key_spacing_tenths", -1)),
             KeyboardSpacingPolicy.rowSpacing(NumberPolicy.strictInt(prefs, "touch_row_spacing_tenths", -1)),
-            adjustment, lift, gloss, scale, fontSp, preeditSize, font, toolbar, candidateBar, chinese, marks(prefs),
+            adjustment, lift, gloss, scale, fontSp, preeditSize, font, toolbar,
+            local.integer(AndroidLocalSettings.CANDIDATE_BAR_HEIGHT_PERCENT), candidateBar, chinese, marks(prefs),
             prefs.optBoolean(QuanpinSeparatorPolicy.PREFERENCE_KEY, true),
             local.choice(AndroidLocalSettings.NINE_KEY_COMPOSITION_ACTION), local.bool(AndroidLocalSettings.LETTER_CORNER_HINTS),
             local.bool(AndroidLocalSettings.LANGUAGE_KEY_CYCLE), visible, selected, engine, scheme.shuangpinHintScheme(), hints,
@@ -241,7 +243,7 @@ public record KeyboardMiniatureSettings(int keySpacingTenths, int rowSpacingTent
         KeyboardMiniature.Band band = new KeyboardMiniature.Band(glossRows, candidateScalePercent,
             candidateFontSp * density * fontScale, typeface, 0,
             readingRow ? ReadingRowSizing.heightPx(density, density * fontScale, preeditFontSize, typeface, monospaced) : 0,
-            toolbarPercent);
+            toolbarPercent, candidateHeightPercent, screenHeightDp);
         return new Frame(density, fontScale, touchLayout, band, new KeyboardMiniatureLayout.Metrics(density, width,
             KeyboardHeightPolicy.windowHeightAdjustment(heightAdjustmentDp, screenHeightDp),
             KeyboardSpacingPolicy.layoutKeySpacing(keySpacingTenths, touchLayout), rowSpacingTenths,

@@ -10,10 +10,16 @@ final class CandidateTouchRow extends LinearLayout {
     private final int limit;
     private float dx;
     private float dy;
+    private boolean everyButton;
 
     CandidateTouchRow(Context context) {
         super(context);
         limit = DimensionPolicy.pixels(context, 9);
+    }
+
+    /** 候选行加高后，英文建议和邮箱后缀这类按钮的上下空白也算它们的。 */
+    void reachWholeRow(boolean enabled) {
+        everyButton = enabled;
     }
 
     @Override public boolean dispatchTouchEvent(MotionEvent event) {
@@ -53,7 +59,8 @@ final class CandidateTouchRow extends LinearLayout {
         dy = CandidateHitArea.edgeOffset(y, nearest.getTop(), nearest.getBottom());
     }
 
-    private static boolean candidate(View view) {
-        return view instanceof ContactCandidateButton && view.isEnabled() && view.isClickable();
+    private boolean candidate(View view) {
+        return (view instanceof ContactCandidateButton || everyButton && view instanceof KeyboardPressButton)
+            && view.isEnabled() && view.isClickable();
     }
 }

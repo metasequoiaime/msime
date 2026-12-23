@@ -122,6 +122,14 @@ public final class AndroidLocalSettingsSmoke {
         check(sizedToolbar.has(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT)
             && sizedToolbar.integer(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT) == 130, "explicit toolbar size survives a snapshot");
         check(!sizedToolbar.synced().containsKey(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT), "toolbar size is not sent to sync");
+        String barHeight = AndroidLocalSettings.CANDIDATE_BAR_HEIGHT_PERCENT;
+        check(AndroidLocalSettings.defaults().integer(barHeight) == 100, "candidate bar height fallback");
+        check(!AndroidLocalSettings.spec(barHeight).synced, "candidate bar height stays local");
+        check(AndroidLocalSettings.spec(barHeight).accept(100).equals(100), "default bar height accepted");
+        check(AndroidLocalSettings.spec(barHeight).accept(200).equals(200), "tallest bar accepted");
+        for (Object invalid : new Object[] {95, 205, 102, "150"})
+            check(AndroidLocalSettings.spec(barHeight).accept(invalid) == null, "bad bar height dropped: " + invalid);
+        check(LocalBackupPolicy.backsUpLocalSetting(barHeight), "candidate bar height is backed up");
         check("overlap".equals(settings.choice(AndroidLocalSettings.HANDWRITING_MODE)), "handwriting mode default matches HandwritingPreferences");
         check(settings.integer(AndroidLocalSettings.HANDWRITING_DELAY_MS) == HandwritingPreferences.DELAY_DEFAULT, "handwriting delay default");
         check(settings.integer(AndroidLocalSettings.HANDWRITING_STROKE_WIDTH) == HandwritingPreferences.WIDTH_DEFAULT, "stroke width matches HandwritingPreferences");

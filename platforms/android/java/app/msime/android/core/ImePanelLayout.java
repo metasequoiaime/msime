@@ -44,26 +44,37 @@ final class ImePanelLayout {
         if (s.candidateLine == null) return;
         boolean customSize = s.localSettings != null && s.localSettings.has(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT);
         int sizePercent = customSize ? s.localSettings.integer(AndroidLocalSettings.TOOLBAR_SIZE_PERCENT) : 100;
+        int heightPercent = s.localSettings == null ? CandidateStripHeightPolicy.RAISE_DEFAULT_PERCENT
+            : s.localSettings.integer(AndroidLocalSettings.CANDIDATE_BAR_HEIGHT_PERCENT);
         boolean idleRowVisible = ViewPolicy.isVisible(s.shortcutToolbar)
             || ViewPolicy.isVisible(s.recentClipRow)
             || inlineAutofill != null && inlineAutofill.visible();
+        int stripPx = s.pixels(s.imeCandidates.stripHeightDp(reservedRows));
         PanelGeometry.TopBand band = PanelGeometry.topBand(new PanelGeometry.TopBandInputs(
             readingRowPx(readingRowReserved), ViewPolicy.isVisible(s.candidateHeader),
-            s.pixels(s.imeCandidates.stripHeightDp(reservedRows)),
+            stripPx,
             // 同一状态下「候选栏大小」为 100% 时的设计行高：读音行可见时只取候选行，按钮和图标不因标题出现而改变比例。
             s.pixels(CandidateStripHeightPolicy.designHeightDp(reservedRows)),
             customSize ? s.pixels(ToolbarSizePolicy.heightDp(sizePercent)) : 0,
             idleRowVisible, ViewPolicy.isVisible(s.candidateLine)),
             PanelGeometry.BandFloor.of(s.candidateScalePercent, DimensionPolicy.density(s),
-                entryReadingRow ? readingRowPx(true) : 0));
+                entryReadingRow ? readingRowPx(true) : 0),
+            PanelGeometry.LineRaise.of(heightPercent, s.getResources().getConfiguration().screenHeightDp,
+                DimensionPolicy.density(s)));
         ViewPolicy.setFixedHeight(s.candidateLine, band.candidateLine());
+        if (s.candidates != null)
+            s.candidates.reachWholeRow(heightPercent > CandidateStripHeightPolicy.RAISE_DEFAULT_PERCENT);
+        int button = PanelGeometry.lineButtonPx(heightPercent, stripPx, s.pixels(CandidateChevronButton.BUTTON_DP),
+            band.candidateLine());
+        if (s.expandCandidates != null) ViewPolicy.setFixedHeight(s.expandCandidates, button);
+        if (s.closePrediction != null) ViewPolicy.setFixedHeight(s.closePrediction, button);
         if (s.candidateHeader != null) ViewPolicy.setFixedHeight(s.candidateHeader, band.readingRow());
         if (s.shortcutToolbar != null) ViewPolicy.setFixedHeight(s.shortcutToolbar, band.idleRow());
         if (inlineAutofill != null) inlineAutofill.setHeight(band.idleRow());
         // 「最近复制」占的是工具栏那一行的位置，同高，出现和消失时键盘不跳。
         if (s.recentClipRow != null) ViewPolicy.setFixedHeight(s.recentClipRow, band.idleRow());
         if (s.candidateHeightSpacer != null) ViewPolicy.setFixedHeight(s.candidateHeightSpacer, band.spacer());
-        s.imeToolbar.applyShortcutSize(sizePercent, customSize, band.idleRow(), band.designRow());
+        s.imeToolbar.applyShortcutSize(sizePercent, customSize, band.iconRow(), band.designRow());
     }
 
     /**

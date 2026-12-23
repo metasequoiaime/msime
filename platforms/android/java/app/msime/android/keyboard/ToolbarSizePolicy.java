@@ -59,6 +59,10 @@ public final class ToolbarSizePolicy {
             CandidateStripHeightPolicy.PLAIN_LINE_DP, CandidateScalePolicy.percent(candidateScalePercent));
     }
 
+    public static int previewRaiseDp(int toolbar, int row, int extra) {
+        return stableHeight(toolbar, row + extra) - stableHeight(toolbar, row);
+    }
+
     public static int idleSpacerPx(int idleHeight, int composingHeight) {
         return Math.max(0, composingHeight - idleHeight);
     }
