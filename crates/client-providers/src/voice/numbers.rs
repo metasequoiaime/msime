@@ -4,7 +4,7 @@
 //!
 //! 原则是宁可少改：汉字数字大量出现在不表示数量的词里（一个、十分、万一、一点儿），改错一个比漏改一个难受得多。所以只在下面这些读起来确定是数的场合改写，其余一律保留汉字：
 //!
-//! - 百分数：百分之十二 → 12%，百分之三点五 → 3.5%。
+//! - 百分数：百分之十二 → 12%，百分之三点五 → 3.5%；省掉后一个「百分之」的范围两头都写（百分之五到十 → 5%到10%）。
 //! - 年份：两到四个数字字后接「年」（二零二四年、九八年），两个数字字后接「后」或「年代」（八零后）。
 //! - 完整日期：某月某日（号）。
 //! - 时刻：小时后接「点」，再接「X分」、「半」或「整」，或接省掉「分」的两位分钟（十点十五）；只有小时时，前面要有星期或时段词，或者是一段时间的一头（八点到十点）。
@@ -292,9 +292,41 @@ fn percent(text: &Text, start: usize) -> Option<Match> {
         || value.to_string(),
         |fraction| format!("{value}.{fraction}"),
     );
+    if let Some(upper) = percent_range_end(text, end, value) {
+        return Some(Match {
+            end: upper.end,
+            written: format!("{written}%{}{}%", text.chars[end], upper.written),
+        });
+    }
     Some(Match {
         end,
         written: format!("{written}%"),
+    })
+}
+
+/// 「百分之五到十」省掉了后一个「百分之」：`end` 处是「到」或「至」，后面的数比前一头大、不超过一百，也没有自己的量词时，它也是百分数。返回的 `written` 不带 `%`。
+fn percent_range_end(text: &Text, end: usize, lower: u64) -> Option<Match> {
+    if !matches!(text.at(end), Some('到' | '至')) {
+        return None;
+    }
+    let start = end + 1;
+    let run_end = text.numeral_end(start);
+    let upper = cardinal_value(text.slice(start, run_end)).filter(|v| (lower..=100).contains(v))?;
+    let (upper_end, written) = if text.at(run_end) == Some('点') {
+        let fraction_end = text.numeral_end(run_end + 1);
+        let fraction =
+            digit_string(text.slice(run_end + 1, fraction_end)).filter(|f| !f.is_empty())?;
+        (fraction_end, format!("{upper}.{fraction}"))
+    } else {
+        (run_end, upper.to_string())
+    };
+    // 「百分之五到十个人」「百分之十到二十几」「降百分之五到十分之一」里的后一个数另有所属。
+    let counted = text.has_any(upper_end, MEASURES).is_some()
+        || text.has_any(upper_end, DECIMAL_UNITS).is_some()
+        || matches!(text.at(upper_end), Some('几' | '多' | '来' | '余' | '点'));
+    (!counted).then_some(Match {
+        end: upper_end,
+        written,
     })
 }
 
@@ -1001,6 +1033,20 @@ mod tests {
         stays("百分之百确定");
         stays("百分之二十几");
         stays("百分之三四十");
+    }
+
+    #[test]
+    fn both_ends_of_a_percentage_range_are_written() {
+        becomes("涨百分之五到十", "涨5%到10%");
+        becomes("占百分之二十至三十左右", "占20%至30%左右");
+        becomes("百分之三点五到四点五之间", "3.5%到4.5%之间");
+        becomes("百分之五到百分之十", "5%到10%");
+        // 后一个数有自己的量词，或者比前一头小、超过一百，就不是范围的另一头。
+        becomes("占百分之五到十个人", "占5%到10个人");
+        becomes("降百分之五到九月", "降5%到九月");
+        becomes("从百分之五十到三", "从50%到三");
+        becomes("百分之五到两百", "5%到200");
+        becomes("百分之五到家", "5%到家");
     }
 
     #[test]
