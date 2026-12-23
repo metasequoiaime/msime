@@ -412,6 +412,7 @@ impl QuanpinDictionary {
             {
                 self.append_corrected_fuzzy_words(fuzzy, &mut rows);
             }
+            drop_corrected_sentences_with_fuzzy_words(&mut result, &rows, raw);
             // 同词的字面前缀不能遮住覆盖更多输入的模糊整词。
             merge_series_by_coverage(&mut result, rows);
             promote_learned_fuzzy_rows(&mut result, &self.paths.user(USER_JOURNAL));
@@ -2881,6 +2882,24 @@ fn yield_stand_in_sentence_to_fuzzy_rows(result: &mut [WordItem]) {
     }
     // 稳定排序：只把覆盖全输入的模糊词库行挪到替补整句前面，不把低分模糊整句提到高分字面整句前面。
     result[..bucket].sort_by_key(|item| !(item.fuzzy && item.source.is_dictionary()));
+}
+
+/// 同一个词既能由纠错整句拼出（`xinqisan` 当作漏打 g 的 `xingqisan`），又是用户开启的模糊音读得到的词库整词时，留词库整词。合并按词去重、先到先留，纠错整句会顶掉整词，再连同纠错标记一起被 [`defer_corrected_rows`] 推到后面（#12303）。
+fn drop_corrected_sentences_with_fuzzy_words(
+    result: &mut Vec<WordItem>,
+    fuzzy_rows: &[WordItem],
+    raw: &str,
+) {
+    let letters = matched_letters(raw);
+    result.retain(|item| {
+        !(item.sentence_association
+            && !item.corrected_from.is_empty()
+            && fuzzy_rows.iter().any(|row| {
+                row.source.is_dictionary()
+                    && row.word == item.word
+                    && matched_letters(&row.pinyin) == letters
+            }))
+    });
 }
 
 /// 带纠错标记的行整组从第二页开头接上（字面行不够一页时接在全部字面行后面），两组内部先后不变。只在输入是合法全拼、纠错读法被延后时调用（#11772）：首页和首选归字面读法，打错了的用户翻一页仍看得到改正。
