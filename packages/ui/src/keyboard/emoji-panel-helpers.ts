@@ -99,3 +99,16 @@ export function symbolCategoryTitle(title: string): string {
   };
   return titles[title] ?? title;
 }
+
+/** 内置符号组带上分类的中文显示名作搜索词；插件组只用它自己的搜索词。 */
+export function searchableSymbolGroup(group: EmojiCatalogGroup): EmojiCatalogGroup {
+  if (group.pack) return group;
+  return {
+    ...group,
+    keywords: [
+      group.keywords,
+      symbolCategoryTitle(group.title),
+      symbolCategoryTitle(group.parent ?? ""),
+    ].join(" "),
+  };
+}

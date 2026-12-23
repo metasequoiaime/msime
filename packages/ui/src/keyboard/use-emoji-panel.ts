@@ -24,6 +24,7 @@ import {
   flattenGroups,
   matchesEmojiItem,
   matchingGroupItems,
+  searchableSymbolGroup,
   symbolCategoryTitle,
 } from "./emoji-panel-helpers";
 import { usePanelAction } from "./use-panel-action";
@@ -330,23 +331,13 @@ export function useEmojiPanel(
     .map((group) => ({
       ...group,
       flow: page === "kaomoji",
-      items: matchingGroupItems(
-        page === "symbols" && !group.pack
-          ? {
-              ...group,
-              keywords: [
-                group.keywords,
-                symbolCategoryTitle(group.title),
-                symbolCategoryTitle(group.parent ?? ""),
-              ].join(" "),
-            }
-          : group,
-        query,
-      ),
+      items: matchingGroupItems(page === "symbols" ? searchableSymbolGroup(group) : group, query),
     }))
     .filter((group) => group.items.length);
   const symbolPreview = query
-    ? catalog.symbols.flatMap((group) => matchingGroupItems(group, query)).slice(0, 18)
+    ? catalog.symbols
+        .flatMap((group) => matchingGroupItems(searchableSymbolGroup(group), query))
+        .slice(0, 18)
     : catalog.symbols
         .flatMap((group) => group.items.map((item, index) => ({ item, index })))
         .sort((left, right) => left.index - right.index)
