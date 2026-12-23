@@ -734,24 +734,57 @@ CandidateReadings candidate_readings(const std::string &query_bytes,
 TranslationWorker::TranslationWorker(Completed completed)
     : TranslationWorker(std::move(completed), Translator{}) {}
 
-TranslationWorker::TranslationWorker(Completed completed, Translator translator)
-    : completed_(std::move(completed)), translate_(std::move(translator)) {
+TranslationWorker::TranslationWorker(Completed completed, Translator translator,
+                                     Translator preview)
+    : completed_(std::move(completed)), translate_(std::move(translator)),
+      preview_(std::move(preview)) {
   if (!completed_)
     throw std::invalid_argument("Missing translation completion");
-  if (!translate_)
+  if (!translate_) {
+    preview_ = [this](const FocusLease &lease, const std::string &query,
+                      const std::function<bool()> &cancelled) {
+      auto result = offline_glosses(lease, query, cancelled);
+      if (result)
+        present(query, *result, cancelled);
+      return result;
+    };
     translate_ = [this](const FocusLease &lease, const std::string &query,
                         const std::function<bool()> &cancelled) {
       auto result = translate(lease, query, cancelled);
-      if (result) {
-        flatten_single_target(query, *result);
-        result->readings = candidate_readings(query, result->translations, cancelled);
-      }
+      if (result)
+        present(query, *result, cancelled);
       return result;
     };
+  }
   worker_ = std::thread([this] { run(); });
 }
 
 TranslationWorker::~TranslationWorker() { stop(); }
+
+void TranslationWorker::present(const std::string &query, Result &result,
+                                const std::function<bool()> &cancelled) {
+  flatten_single_target(query, result);
+  result.readings = candidate_readings(query, result.translations, cancelled);
+}
+
+std::optional<TranslationWorker::Result>
+TranslationWorker::offline_glosses(const FocusLease &lease, const std::string &query_bytes,
+                                   const std::function<bool()> &cancelled) {
+  auto document = query_document(query_bytes);
+  if (!document)
+    return std::nullopt;
+  const auto offline = msime::windows::offline_gloss_query(std::move(*document));
+  if (!offline)
+    return std::nullopt;
+  auto result = translate(lease, offline->query.dump(), cancelled);
+  if (!result || !offline->gloss)
+    return result;
+  auto marked = msime::windows::merge_gloss_answers(std::nullopt, result->translations);
+  if (!marked)
+    return std::nullopt;
+  result->translations = std::move(*marked);
+  return result;
+}
 
 void TranslationWorker::set_account_directory(std::string directory, std::string client_agent) {
   std::lock_guard lock(account_directory_mutex());
@@ -871,6 +904,21 @@ TranslationWorker::translate(const FocusLease &lease, const std::string &query_b
     if (query.contains("gloss_query")) {
       auto primary = query;
       if (auto gloss = msime::windows::take_gloss_query(primary)) {
+        // 词典释义已经由 offline_glosses 先画出来了。本地模型一条要零点几秒到几秒，这里再查一次词典（很快），只问词典没答上的；模型没答上时留着已经画出的释义。
+        if (primary.value("provider", std::string{}) == "local") {
+          const auto offline = translate(lease, gloss->dump(), cancelled);
+          const auto glosses =
+              offline ? std::optional<std::string>(offline->translations) : std::nullopt;
+          if (cancelled() || !msime::windows::leave_unanswered_candidates(primary, glosses))
+            return std::nullopt;
+          const auto answered = translate(lease, primary.dump(), cancelled);
+          if (!answered || cancelled())
+            return std::nullopt;
+          auto merged = msime::windows::merge_gloss_answers(answered->translations, glosses);
+          if (!merged)
+            return std::nullopt;
+          return Result{lease, generation, std::move(*merged)};
+        }
         const auto scoped = translate(lease, primary.dump(), cancelled);
         if (cancelled())
           return std::nullopt;
@@ -1321,24 +1369,29 @@ void TranslationWorker::run() noexcept {
         continue;
       request = std::move(*pending_);
       pending_.reset();
-      for (;;) {
-        const auto deadline = std::chrono::steady_clock::now() + kDebounce;
-        if (!wake_.wait_until(lock, deadline, [&] {
-              return stopping_.load(std::memory_order_acquire) ||
-                     pending_.has_value();
-            }))
-          break;
-        if (stopping_.load(std::memory_order_acquire))
-          return;
-        request = std::move(*pending_);
-        pending_.reset();
-      }
     }
     try {
       const auto serial = request.serial;
       const auto cancel = [this, serial] { return cancelled(serial); };
+      const auto deadline = std::chrono::steady_clock::now() + kDebounce;
+      // 防抖是为了少打扰在线服务和本地模型。只读本机词典的释义不用等，也不等服务返回（#12550）。
+      std::string shown;
+      if (preview_)
+        if (auto preview = preview_(request.lease, request.query, cancel); preview && !cancel()) {
+          shown = preview->translations;
+          completed_(std::move(*preview));
+        }
+      {
+        std::unique_lock lock(mutex_);
+        // 又来了新请求：这一个作废，回到开头处理新的，防抖重新计时。
+        if (wake_.wait_until(lock, deadline, [&] {
+              return stopping_.load(std::memory_order_acquire) || pending_.has_value();
+            }))
+          continue;
+      }
       auto result = translate_(request.lease, request.query, cancel);
-      if (result && !cancel())
+      // 服务没有添上什么时，画着的已经是这一份。
+      if (result && !cancel() && result->translations != shown)
         completed_(std::move(*result));
     } catch (...) {
       // Translation is optional and must never stop input.
