@@ -312,6 +312,34 @@ fn rejects_days_whose_sum_exceeds_total() {
 }
 
 #[test]
+fn a_corrected_clock_resumes_active_time_and_runs() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = TypingStatisticsStore::new(directory.path());
+    store.set_enabled(true).unwrap();
+    let year = 365 * 24 * 60 * 60 * 1000;
+    let sane = 1_000_000;
+    // 系统时间超前一年时上屏一次，随后改正。
+    store
+        .record_at("a", TypingSource::Quanpin, "2027-07-20", None, sane + year)
+        .unwrap();
+    for (index, day) in ["2026-07-20"; 3].into_iter().enumerate() {
+        store
+            .record_at(
+                "b",
+                TypingSource::Quanpin,
+                day,
+                None,
+                sane + index as u64 * 2_000,
+            )
+            .unwrap();
+    }
+    let value = store.load().unwrap();
+    assert_eq!(value.last_commit_ms, sane + 4_000);
+    assert_eq!(value.active_ms("2026-07-20"), Some(4_000));
+    assert_eq!(value.current_run.characters, 3);
+}
+
+#[test]
 fn active_time_counts_only_the_gaps_that_are_still_typing() {
     let directory = tempfile::tempdir().unwrap();
     let store = TypingStatisticsStore::new(directory.path());
