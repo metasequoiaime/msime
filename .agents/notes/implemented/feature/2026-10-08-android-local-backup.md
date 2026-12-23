@@ -12,7 +12,8 @@ Status: implemented
 - 帮助页「遇到问题」提供「更新后仍有旧问题」的处理说明（#8994）：先切换输入法重试，仍有问题时可在备份后尝试重装。说明明确卸载会删除本机数据，须先把备份导出到应用外并确认成功；相邻入口直接打开 `PageId.BACKUP`，由备份页说明包含和排除的内容。此入口只导航，不代用户导出、卸载或恢复。
 - 包复用云同步的设置和词库导出与应用，另收录本机内容（`LocalBackup`，格式规则在纯 Java 的 `LocalBackupPolicy`）：
   - `manifest.json`：`format = "msime-android-backup"`、`version = 1`、应用名、版本名、产品版本、导出时间和各部分的条数；
-  - `settings.json`：`msime_client_account_settings_export` 导出的设置文档（与云同步上传的同一份，凭据和诊断日志永远不在里面），不含皮肤库；
+  - `settings.json`：`msime_client_account_settings_export` 导出的设置文档（与云同步上传的同一份，凭据和诊断日志永远不在里面），不含皮肤库；它只有账号服务端收的键，其余共享偏好在下一项；
+  - `preferences.json`：全部共享偏好的设置文件，见[备份带全部共享偏好](../bug-fix/2026-12-23-android-backup-all-preferences.md)；
   - `android-local.json`：Android 本地设置文件里显式写过的值（含不随云同步的键盘高度、滑行输入、隐私模式等），但不含语音数据贡献（`platform.android.voice_contribute_audio`）和开发者选项（`platform.android.developer.*`），恢复时即使包里有也跳过（`LocalBackupPolicy.backsUpLocalSetting`）：语音数据贡献是在本机看过说明、点了确认才开的上传授权，开发者选项里有输入日志和 MCP 可访问的日志范围，从备份恢复会绕过确认，在另一台设备上悄悄开始上传语音或记录输入日志；
   - `skins.json`：自定义键盘皮肤的设计参数（`CustomSkinLibrary.exportDesigns`，不含照片）；
   - `phrases.json`：自己添加的常用语（本机预置、没被认领的示例除外）；正文仍是 `phrases` 数组，独立备注在可选的 `notes` 对象中按完整正文索引，旧备份缺少时按空备注恢复。本机已有的正文仍跳过，保留本机说明；格式版本不变，旧客户端恢复新备份时忽略备注，见[常用语备注](./2026-10-23-android-common-phrase-notes.md)；

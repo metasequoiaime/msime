@@ -56,6 +56,41 @@ fn transposed_syllable_and_fuzzy_initial_can_match_one_word() {
     }
 }
 
+/// #12303：漏字纠错也能把 `xinqisan` 拼成「星期三」，不能用这条纠错整句顶掉模糊音读到的词库整词。
+#[test]
+fn a_fuzzy_word_is_not_replaced_by_the_same_corrected_sentence() {
+    let fixture = Fixture::new();
+    fixture
+        .insert("xing'qi'san", "星期三", 9000)
+        .insert("xing'qi", "星期", 10_000)
+        .insert("xin'qi", "新奇", 500)
+        .insert("san", "三", 10_000);
+    let mut dictionary = QuanpinDictionary::new(&fixture.paths);
+    let rules = fuzzy_rule::IN_ING;
+    for types in [
+        0,
+        autocorrect_type::DELETION,
+        autocorrect_type::TRANSPOSITION | autocorrect_type::MISSING_OR_EXTRA,
+        autocorrect_type::NEIGHBOR | autocorrect_type::MISSING_OR_EXTRA,
+    ] {
+        let rows = dictionary.query("xinqisan", "", types, FuzzyPinyinOptions { rules });
+        let hits: Vec<_> = rows.iter().filter(|row| row.word == "星期三").collect();
+        assert_eq!(hits.len(), 1, "{types}");
+        assert!(hits[0].fuzzy && hits[0].source.is_dictionary(), "{types}");
+        assert_eq!(hits[0].corrected_from, "", "{types}");
+        assert_eq!(rows[0].word, "星期三", "{types}");
+    }
+    // 没开模糊音时纠错整句照旧给出，带着纠错标记。
+    let rows = dictionary.query(
+        "xinqisan",
+        "",
+        autocorrect_type::DELETION,
+        FuzzyPinyinOptions { rules: 0 },
+    );
+    let row = rows.iter().find(|row| row.word == "星期三").unwrap();
+    assert_eq!(row.corrected_from, "xinqisan");
+}
+
 #[test]
 fn fuzzy_phrase_in_a_longer_sentence_survives_cold_queries_and_rule_changes() {
     let fixture = Fixture::new();

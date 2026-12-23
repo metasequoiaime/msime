@@ -38,7 +38,8 @@ public:
       const FocusLease &, const std::string &, const std::function<bool()> &)>;
 
   explicit TranslationWorker(Completed completed);
-  TranslationWorker(Completed completed, Translator translator);
+  // `preview` 只查本机词典：每个新请求不等防抖就先算它、先交出去，`translator` 仍在防抖之后运行。
+  TranslationWorker(Completed completed, Translator translator, Translator preview = {});
   // 「水杉账号」候选释义用的账号目录（UTF-8 绝对路径）：设置应用登录的 account-session.json 和本机匿名账号都在这里，见 server_main.cpp 的 anonymous_account_directory。整个进程一份，Server 启动时设一次；没有设时选了水杉账号也不联网。client_agent 是补注册匿名账号时自报的 User-Agent（server_main.cpp 的 windows_client_agent），为空时不带。
   static void set_account_directory(std::string directory, std::string client_agent);
   ~TranslationWorker();
@@ -67,9 +68,17 @@ private:
   std::optional<Result> translate(const FocusLease &lease,
                                   const std::string &query,
                                   const std::function<bool()> &cancelled);
+  std::optional<Result> offline_glosses(const FocusLease &lease,
+                                        const std::string &query,
+                                        const std::function<bool()> &cancelled);
+
+  // 展平释义行、补上读音，之后就能交给 completed_。同一代次可以先后交两次：共享运行时把同代次的回答合并。
+  void present(const std::string &query, Result &result,
+               const std::function<bool()> &cancelled);
 
   Completed completed_;
   Translator translate_;
+  Translator preview_;
   mutable std::mutex mutex_;
   std::condition_variable wake_;
   std::optional<Request> pending_;

@@ -32,10 +32,7 @@ impl Request {
                 .to_str()
                 .is_none_or(|path| !msime_client_core::is_bounded_text(path, 4096))
             || !valid_id(&self.request_id)
-            || self.text.trim().is_empty()
-            || self.text.chars().count() > 256
-            || self.text.chars().any(char::is_control)
-            || self.text.contains("<|plamo:")
+            || !valid_text(&self.text)
             || msime_client_core::local_translation::language_name(&self.target_language).is_none()
             || !(1..=120_000).contains(&self.timeout_ms)
         {
@@ -43,6 +40,14 @@ impl Request {
         }
         Ok(())
     }
+}
+
+/// 与 `msime_local_translation::validate_text` 同一条规则；没有编译推理后端的宿主也要能判断。
+fn valid_text(text: &str) -> bool {
+    !text.trim().is_empty()
+        && text.chars().count() <= 256
+        && !text.chars().any(char::is_control)
+        && !text.contains("<|plamo:")
 }
 
 fn valid_id(id: &str) -> bool {
@@ -262,6 +267,7 @@ pub unsafe extern "C" fn msime_client_local_translation_cancel(
 ) {
     if request_id.is_null() && length == 0 {
         tasks().cancel(None);
+        batch::finished().clear();
         inference::unload();
         return;
     }
