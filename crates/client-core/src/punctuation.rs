@@ -362,6 +362,8 @@ pub struct SpaceConvertSnapshot {
 /// An auto-closed pair is refused: the caret sits between the two marks, so the character before
 /// it is the opening one and rewriting that would break the pair. A commit of more than one scalar
 /// is refused too - the mark has to be the last thing typed for the space to be about it.
+///
+/// 花括号键（外接键盘的 `{` `}`）出的「」也不武装：花括号不在空格转换的名单里（Linux 的 `is_space_conversion_key`、Windows 的 `PunctuationKeyArmsSpaceConversion` 同此），而「」的反查是引号样式的 `'`，会写出用户没按过的键。
 pub fn arm_space_convert(
     committed: &str,
     auto_closed_pair: bool,
@@ -371,7 +373,7 @@ pub fn arm_space_convert(
     source: u8,
     marks: &PunctuationMarks,
 ) -> Option<SpaceConvertSnapshot> {
-    if !smart_punctuation || !space_convert || auto_closed_pair {
+    if !smart_punctuation || !space_convert || auto_closed_pair || matches!(source, b'{' | b'}') {
         return None;
     }
     let mut characters = committed.chars();
@@ -760,6 +762,20 @@ mod tests {
         for other in ['中', 'a', '.', '…', '—'] {
             assert_eq!(ascii_for_chinese_mark(other, 0, &marks), None, "{other}");
         }
+    }
+
+    #[test]
+    fn brace_keys_do_not_arm_the_space_conversion() {
+        let marks = PunctuationMarks::default();
+        let arm = |committed: &str, source: u8| {
+            arm_space_convert(committed, false, true, true, 1, source, &marks)
+                .map(|armed| armed.ascii)
+        };
+        assert_eq!(arm("「", b'{'), None);
+        assert_eq!(arm("」", b'}'), None);
+        // 直角引号样式下由 `'` 出的同一个字照旧转回 `'`。
+        assert_eq!(arm("「", b'\''), Some(b'\''));
+        assert_eq!(arm("」", b'\''), Some(b'\''));
     }
 
     /// 顿号空格反查随当前开着的键判：按下的键开着时转回它，否则 `\` 优先、`/` 其次；关掉 `/` 后 `/` 不再被当成顿号来源。

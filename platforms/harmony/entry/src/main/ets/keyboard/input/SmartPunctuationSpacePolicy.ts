@@ -119,6 +119,9 @@ export class SmartPunctuationSpacePolicy {
    * so the character before it is the opening one and rewriting it would break the pair. A commit
    * of more than one scalar is refused too — the mark has to be the last thing typed for the space
    * to be about it.
+   *
+   * 花括号键（外接键盘的 `{` `}`）出的「」也不武装，与共享层 `arm_space_convert` 一致：「」的反查是
+   * 引号样式的 `'`，会写出用户没按过的键。
    */
   static arm(
     committed: string | null | undefined,
@@ -130,7 +133,7 @@ export class SmartPunctuationSpacePolicy {
     enumerationCommaBackslash: boolean = true,
     enumerationCommaSlash: boolean = false,
   ): SmartPunctuationSpaceSnapshot | null {
-    if (!smartPunctuation || !spaceConvert || autoClosedPair) {
+    if (!smartPunctuation || !spaceConvert || autoClosedPair || key === 0x7b || key === 0x7d) {
       return null;
     }
     if (committed === null || committed === undefined) {

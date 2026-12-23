@@ -31,7 +31,7 @@ Linux 两个宿主在成对补全路线上保留了花括号补全：引擎写 A
 
 ## 空格转换
 
-Windows 与 Linux 的空格转换都不认 `{` `}` 出的「」：Linux 的 `is_space_conversion_key('{')` 本来就是假（[宿主表笔记](2026-10-22-punctuation-host-tables-enum-comma-space.md) 决定花括号不进空格转换名单），Windows 的 `SmartPunctuationAsciiFor` 会把「」按引号样式转回 `'`，所以在武装处按键排除。macOS 宿主把 `{` 出的「转回 `{`（#9062 带来的宿主扩展），`}` 出的」仍转回 `'`，普通中文方案的空格转换行为不变；日文方案不武装空格转换（`HostSmartPunctuation` 不含日文），不受影响。`crates/client-core/src/punctuation.rs::ascii_for_chinese_mark` 也不动：移动端触屏的 `{` 在 `#+=` 层按字面插入（见下文「移动端」），不会以 `{` 的身份送来「。
+Windows 与 Linux 的空格转换都不认 `{` `}` 出的「」：Linux 的 `is_space_conversion_key('{')` 本来就是假（[宿主表笔记](2026-10-22-punctuation-host-tables-enum-comma-space.md) 决定花括号不进空格转换名单），Windows 的 `SmartPunctuationAsciiFor` 会把「」按引号样式转回 `'`，所以在武装处按键排除。macOS 宿主把 `{` 出的「转回 `{`（#9062 带来的宿主扩展），`}` 出的」仍转回 `'`，普通中文方案的空格转换行为不变；日文方案不武装空格转换（`HostSmartPunctuation` 不含日文），不受影响。移动端触屏的 `{` 在 `#+=` 层按字面插入（见下文「移动端」），不会以 `{` 的身份送来「；但 Android 和 HarmonyOS 的外接键盘会把 `{` `}` 交给引擎，拿到「」，所以共享层的 `arm_space_convert` 和 HarmonyOS 的 `SmartPunctuationSpacePolicy.arm` 也按键排除花括号，规则与 Windows、Linux 相同。`ascii_for_chinese_mark` 的反查表不动。
 
 ## 不做的部分
 
