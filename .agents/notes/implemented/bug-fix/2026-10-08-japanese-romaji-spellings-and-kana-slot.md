@@ -16,6 +16,7 @@ Status: implemented
 
 - `ROMAJI_TABLE` 补上 `xtu`、`ltu`、`zya`、`zyu`、`zyo`、`dya`、`dyu`、`dyo`。反查 `hiragana_to_romaji` 仍按「最长拼法、再字母序」取一个：っ 还是 `xtsu`，じゃ 还是 `jya`，金样里记录的拼法不变。
 - 外来音的 `tha`/`thu`/`the`/`tho`（てゃ行）、`dha`/`dhu`/`dhe`/`dho`（でゃ行）、`fya`/`fyu`/`fyo`（ふゃ行）和 `ye`（いぇ）同样补上：Google 日文输入法（Mozc 的 `romanji-hiragana.tsv`）和 macOS 日文输入法的罗马字表都有，缺了它们プロデューサー（`purodhu-sa-`）、フュージョン（`fyu-jon`）整段停在待定字母里。它们拼出的假名表里原本没有，不是已有假名的别名，反查直接得到这些拼法（いぇ 由 `ixe` 变成 `ye`）。
+- 其余外来音按 Mozc 的 `romanji-hiragana.tsv` 补齐：うぁ、うぉ（`wha`、`who`），くぃ至くぉ、ぐぃ至ぐぉ，ゔゃ行，きぇ、にぇ等い段加小写ぃぇ，とぁ行、どぁ行、すぁ行、ずぁ行，以及ゐ、ゑ。原来只有 `kwa`、`gwa` 和 `twu`、`dwu`，ウォーター（`who-ta-`）、クォーター（`kwo-ta-`）、デジャヴュ（`dejavyu`）停在待定字母里。同样只收表里没有的假名；`ca`、`sye`、`zye`、`whi` 这类已有假名的别名会按「最长、再字母序」改掉反查结果，不收；`qi`、`qe`、`qo` 与 `kwi`、`kwe`、`kwo` 同音，也不收，`q` 仍不是任何拼法的开头。
 - `convert_romaji` 里 `nn` 一律是一个ん，和微软、Google、Rime 相同：`sinnyou` 得しんよう，`kinnenn` 得きんえん；んな要打 `nnna`，こんにちは要打 `konnnichiha`。反查 `hiragana_to_romaji` 依据后续实际拼法的首字母选择 `n` 或 `nn`，后续为元音、`y` 或 `n` 时用 `nn` 分隔，反查结果再转换回去仍是同一个读音（`cycle_last_kana_variant` 靠这一点）。
 - 促音只在后一个假名不是っ、且首辅音不是 `n` 时使用重复辅音；な行、ん或另一个っ之前显式写成 `xtsu`，与正向扫描中 `current != b'n'` 的条件一致。`っな` 反查为 `xtsuna`，`っん` 反查为 `xtsun`，`っっか` 反查为 `xtsukka`；片假名先折为平假名，沿用同一规则。
 - `sokuon_spelling` 同时用于实际写入促音和预测拨音之后的首字母：`んっや` 的っ输出 `y`，前面的ん必须用 `nn` 分隔。连续促音显式隔开，判断最多前看两个假名，不递归扫描整段促音，避免长串输入反复遍历后缀。

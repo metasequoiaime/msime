@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
-/// 以 `romaji_converter.cpp:11-44` 为底，补上微软和 Google 日文输入法都认、C++ 表里缺的拼法：促音 `xtu`/`ltu`，拗音 `zya`/`zyu`/`zyo`（じゃ行）和 `dya`/`dyu`/`dyo`（ぢゃ行）。缺 `xtu` 时它整段停在待定字母里，用户打不出っ。外来音另补 Google 日文输入法（Mozc 的 `romanji-hiragana.tsv`）和 macOS 日文输入法的罗马字表都有的 `tha`/`thu`/`the`/`tho`（てゃ行）、`dha`/`dhu`/`dhe`/`dho`（でゃ行）、`fya`/`fyu`/`fyo`（ふゃ行）和 `ye`（いぇ），不然プロデューサー（`purodhu-sa-`）、フュージョン（`fyu-jon`）也会停在待定字母里；它们拼出的假名表里原本没有，不给已有假名添别名。反查（[`hiragana_to_romaji`]）先取最长拼法、再按字母序，っ 仍是 `xtsu`，じゃ 仍是 `jya`。
+/// 以 `romaji_converter.cpp:11-44` 为底，补上微软和 Google 日文输入法都认、C++ 表里缺的拼法：促音 `xtu`/`ltu`，拗音 `zya`/`zyu`/`zyo`（じゃ行）和 `dya`/`dyu`/`dyo`（ぢゃ行）。缺 `xtu` 时它整段停在待定字母里，用户打不出っ。外来音另补 Google 日文输入法（Mozc 的 `romanji-hiragana.tsv`）和 macOS 日文输入法的罗马字表都有的 `tha`/`thu`/`the`/`tho`（てゃ行）、`dha`/`dhu`/`dhe`/`dho`（でゃ行）、`fya`/`fyu`/`fyo`（ふゃ行）和 `ye`（いぇ），不然プロデューサー（`purodhu-sa-`）、フュージョン（`fyu-jon`）也会停在待定字母里；其余外来音按 Mozc 的表补齐：うぉ（`who`）、くぉ（`kwo`）、ゔゅ（`vyu`）、きぇ（`kye`）等，不然ウォーター（`who-ta-`）、クォーター（`kwo-ta-`）照样停在待定字母里。它们拼出的假名表里原本没有，不给已有假名添别名。反查（[`hiragana_to_romaji`]）先取最长拼法、再按字母序，っ 仍是 `xtsu`，じゃ 仍是 `jya`。
 const ROMAJI_TABLE: &[(&str, &str)] = &[
     ("a", "あ"),
     ("i", "い"),
@@ -172,6 +172,62 @@ const ROMAJI_TABLE: &[(&str, &str)] = &[
     ("dwu", "どぅ"),
     ("kwa", "くぁ"),
     ("gwa", "ぐぁ"),
+    ("vya", "ゔゃ"),
+    ("vyu", "ゔゅ"),
+    ("vyo", "ゔょ"),
+    ("kyi", "きぃ"),
+    ("kye", "きぇ"),
+    ("gyi", "ぎぃ"),
+    ("gye", "ぎぇ"),
+    ("syi", "しぃ"),
+    ("zyi", "じぃ"),
+    ("tyi", "ちぃ"),
+    ("cyi", "ちぃ"),
+    ("dyi", "ぢぃ"),
+    ("dye", "ぢぇ"),
+    ("twa", "とぁ"),
+    ("twi", "とぃ"),
+    ("twe", "とぇ"),
+    ("two", "とぉ"),
+    ("dwa", "どぁ"),
+    ("dwi", "どぃ"),
+    ("dwe", "どぇ"),
+    ("dwo", "どぉ"),
+    ("nyi", "にぃ"),
+    ("nye", "にぇ"),
+    ("hyi", "ひぃ"),
+    ("hye", "ひぇ"),
+    ("byi", "びぃ"),
+    ("bye", "びぇ"),
+    ("pyi", "ぴぃ"),
+    ("pye", "ぴぇ"),
+    ("myi", "みぃ"),
+    ("mye", "みぇ"),
+    ("ryi", "りぃ"),
+    ("rye", "りぇ"),
+    ("kwi", "くぃ"),
+    ("kwu", "くぅ"),
+    ("kwe", "くぇ"),
+    ("kwo", "くぉ"),
+    ("gwi", "ぐぃ"),
+    ("gwu", "ぐぅ"),
+    ("gwe", "ぐぇ"),
+    ("gwo", "ぐぉ"),
+    ("swa", "すぁ"),
+    ("swi", "すぃ"),
+    ("swu", "すぅ"),
+    ("swe", "すぇ"),
+    ("swo", "すぉ"),
+    ("zwa", "ずぁ"),
+    ("zwi", "ずぃ"),
+    ("zwu", "ずぅ"),
+    ("zwe", "ずぇ"),
+    ("zwo", "ずぉ"),
+    ("jyi", "じぃ"),
+    ("wyi", "ゐ"),
+    ("wye", "ゑ"),
+    ("wha", "うぁ"),
+    ("who", "うぉ"),
     ("xa", "ぁ"),
     ("xi", "ぃ"),
     ("xu", "ぅ"),
@@ -930,6 +986,45 @@ mod tests {
         // ん、っ在いぇ前面，反查后转回去还是原来的读音。
         for kana in ["こんいぇ", "いっいぇ"] {
             assert_eq!(convert_romaji(&hiragana_to_romaji(kana)).hiragana, kana);
+        }
+    }
+
+    /// Mozc 罗马字表里其余的外来音：每个假名打得出，反查以后转回去还是它，夹在ん、っ后面也一样。
+    #[test]
+    fn remaining_loanword_spellings() {
+        for (romaji, kana) in [
+            ("who-ta-", "うぉーたー"),
+            ("kwo-ta-", "くぉーたー"),
+            ("kwi-n", "くぃーん"),
+            ("dejavyu", "でじゃゔゅ"),
+            ("kyerukego-ru", "きぇるけごーる"),
+            ("twu", "とぅ"),
+            ("swi-to", "すぃーと"),
+        ] {
+            require_conversion(romaji, kana, "", true);
+        }
+        for kana in [
+            "うぁ", "うぉ", "くぃ", "くぅ", "くぇ", "くぉ", "ぐぃ", "ぐぇ", "ぐぉ", "ゔゃ", "ゔゅ",
+            "ゔょ", "きぇ", "ぎぇ", "ぢぇ", "にぇ", "ひぇ", "びぇ", "ぴぇ", "みぇ", "りぇ", "とぁ",
+            "どぉ", "すぃ", "ずぃ", "ゐ", "ゑ",
+        ] {
+            for prefix in ["", "こん", "いっ"] {
+                let reading = format!("{prefix}{kana}");
+                let back = convert_romaji(&hiragana_to_romaji(&reading));
+                assert_eq!(
+                    (back.hiragana.as_str(), back.complete),
+                    (reading.as_str(), true)
+                );
+            }
+        }
+        // 已有假名的反查不变。
+        for (kana, romaji) in [
+            ("くぁ", "kwa"),
+            ("うぃ", "wi"),
+            ("しぇ", "she"),
+            ("か", "ka"),
+        ] {
+            assert_eq!(hiragana_to_romaji(kana), romaji);
         }
     }
 
