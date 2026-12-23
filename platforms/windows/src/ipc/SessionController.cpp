@@ -629,6 +629,11 @@ bool SessionController::mode_active() {
     return false;
   return modes_.active();
 }
+std::optional<FocusLease> SessionController::focused_lease() {
+  if (stopping_)
+    return std::nullopt;
+  return modes_.focused_lease(focus_);
+}
 std::optional<ModePresentation> SessionController::mode_view() {
   if (input_.on_worker_thread() || active_controller == this)
     throw std::logic_error("Mode read cannot reenter controller callbacks");

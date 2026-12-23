@@ -235,7 +235,7 @@ Direct2D 的成像工厂是 COM 服务器，这些窗口各自进入套间（`S_
 
 ## 候选与模式展示接口
 
-WindowsServer::mode_view() 提供独立于组合的当前宿主模式视图，包含精确焦点 lease、中英、标点和全半角可选状态。激活未报告的字段保持 unknown；StatusSnapshot/FocusRestored 填充全部字段，单项通知仅更新对应项。新焦点不继承旧状态，断开/停机清空；读取尝试获取锁并校验连接，忙碌返回空，不等待管道。request_mode 的 Sent 不更新该视图，必须等宿主通知；悬浮工具条按钮的状态就取自这个视图。
+WindowsServer::mode_view() 提供独立于组合的当前宿主模式视图，包含精确焦点 lease、中英、标点和全半角可选状态。激活未报告的字段保持 unknown；StatusSnapshot/FocusRestored 填充全部字段，单项通知仅更新对应项。新焦点不继承旧状态，断开/停机清空；读取尝试获取锁并校验连接，忙碌返回空，不等待管道。需要分清忙碌和失焦时用 focused_lease()：同样不等管道，返回空只表示焦点不在，语音开始录音和语音键盘钩子用它。request_mode 的 Sent 不更新该视图，必须等宿主通知；悬浮工具条按钮的状态就取自这个视图。
 
 windows-server-smoke 将真实隔离 Named Pipe、KeyHandler、确认候选快照、原生窗口合成鼠标消息及单任务后台选词连在同一测试中，检查 worker 提交帧、内部确认、提交后隐藏和前台窗口不变；空格键提交测试一并保留。该程序在 Windows 与 Wine 下运行（`run-tests-wine.sh`）；合成鼠标消息覆盖的是窗口消息路径，真实鼠标与编辑器交互由 `experiments/tsf-edit-control/` 的受控编辑器承担。
 

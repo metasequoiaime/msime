@@ -48,6 +48,7 @@ public:
   }
   std::optional<ModePresentation> mode_view() { return controller_->mode_view(); }
   bool mode_active() { return controller_->mode_active(); }
+  std::optional<FocusLease> focused_lease() { return controller_->focused_lease(); }
   bool focus_current(const FocusLease &lease) {
     return controller_->focus_current(lease);
   }

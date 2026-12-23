@@ -68,6 +68,13 @@ public:
     });
     return result;
   }
+  // 当前焦点的租约，任何线程都可以问。snapshot() 锁忙时也返回空，不能据此判断焦点还在不在；这里只短暂持有 mutex_，焦点是否仍有效用 still_current() 无锁核对，不会等正在写管道的焦点事务。
+  std::optional<FocusLease> focused_lease(const FocusGate &gate) {
+    std::lock_guard lock(mutex_);
+    if (!latest_ || !gate.still_current(latest_->lease))
+      return std::nullopt;
+    return latest_->lease;
+  }
   // Whether a focused client's mode is on file at all, which snapshot() cannot
   // say: it try-locks this mutex and the focus gate, so it reports contention
   // with the input queue as "nothing" and a UI cannot tell that apart from a

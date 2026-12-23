@@ -96,8 +96,9 @@ void candidate_mailbox_tests() {
   {
     ModeMailbox modes;
     ModeTransport transport;
-    require(!modes.snapshot(gate, transport));
+    require(!modes.snapshot(gate, transport) && !modes.focused_lease(gate));
     const auto lease = activate(a, 9);
+    require(!modes.focused_lease(gate)); // 激活后还没有收到模式事件。
     FanyImeNamedpipeData packet{};
     packet.client_id = a.client;
     packet.event_type = FanyImePipeEventType::StatusSnapshot;
@@ -108,6 +109,35 @@ void candidate_mailbox_tests() {
     auto value = modes.snapshot(gate, transport);
     require(value && value->chinese == true && value->fullwidth == true &&
             value->chinese_punctuation == true);
+    {
+      // 焦点事务正忙：快照读空，租约仍要立即答出来，不等事务结束。
+      std::promise<void> held, release;
+      auto holding = held.get_future();
+      auto resume = release.get_future();
+      auto writer = std::async(std::launch::async, [&] {
+        return gate.with_active(lease, [&] {
+          held.set_value();
+          require(resume.wait_for(std::chrono::seconds(10)) ==
+                  std::future_status::ready);
+        });
+      });
+      require(holding.wait_for(std::chrono::seconds(10)) ==
+              std::future_status::ready);
+      auto reader = std::async(std::launch::async,
+                               [&] { return modes.focused_lease(gate); });
+      const bool ready =
+          reader.wait_for(std::chrono::seconds(1)) == std::future_status::ready;
+      const bool snapshot_empty = !modes.snapshot(gate, transport);
+      release.set_value();
+      require(writer.get());
+      const auto focused = reader.get();
+      require(ready && snapshot_empty && focused &&
+              focused->epoch == lease.epoch && focused->token == lease.token &&
+              same_ticket(focused->transport, a));
+    }
+    // 临时失焦只停用焦点闸门，模式仍在册；这时租约不能再算有效。
+    require(gate.deactivate(lease));
+    require(modes.active() && !modes.focused_lease(gate));
     modes.disconnected(a);
     require(!modes.snapshot(gate, transport));
     auto replacement = a;
@@ -115,6 +145,7 @@ void candidate_mailbox_tests() {
     const auto next = activate(replacement, 10);
     packet.event_type = FanyImePipeEventType::ClientActivated;
     gate.with_active(next, [&] { modes.event(next, packet); });
+    require(modes.focused_lease(gate)->epoch == next.epoch);
     modes.disconnected(a); // Late old-stream cleanup cannot erase replacement.
     value = modes.snapshot(gate, transport);
     require(value && same_ticket(value->lease.transport, replacement) &&
@@ -125,6 +156,7 @@ void candidate_mailbox_tests() {
     transport.open = true;
     require(modes.snapshot(gate, transport).has_value());
     modes.stop();
+    require(!modes.focused_lease(gate));
     packet.event_type = FanyImePipeEventType::StatusSnapshot;
     gate.with_active(next, [&] { modes.event(next, packet); });
     require(!modes.snapshot(gate, transport));
