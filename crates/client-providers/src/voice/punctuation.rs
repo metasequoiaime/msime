@@ -2,7 +2,7 @@
 //!
 //! 标点是识别器自己加的：本地模型、系统识别、豆包和整句上传的模型都会出标点，AI 润色的提示词也要求补标点。这里不改识别过程，只在最终文本上按用户选的方式处理，所以对每一种识别服务、润色前后都一样生效。中间结果不经过这里。
 //!
-//! 只处理识别器会写出的句读：`，。、；：？！…～`、它们的全角写法，以及半角的 `, . ; : ? !`。引号、括号、书名号、连字符、撇号、`%`、`@` 不在其中，原样保留。数字和网址里的半角点（3.5、v1.2、example.com）、数字之间的冒号和逗号（10:30、10：30、1,000）不算标点。
+//! 只处理识别器会写出的句读：`，。、；：？！…～`、它们的全角写法，以及半角的 `, . ; : ? !`。引号、括号、书名号、连字符、撇号、`%`、`@` 不在其中，原样保留。数字和网址里的半角点（3.5、v1.2、example.com）、网址协议后的冒号（https://）、数字之间的冒号和逗号（10:30、10：30、1,000）不算标点。
 
 /// 用户选的语音标点处理方式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -91,6 +91,12 @@ fn is_removable(chars: &[char], index: usize) -> bool {
         }
         // 3.5、v1.2、example.com：两边紧挨着字母或数字的半角点不是句号。
         '.' => !between(char::is_ascii_alphanumeric),
+        // https://example.com：协议后面的冒号是网址的一部分。
+        ':' if before.is_some_and(|b| b.is_ascii_alphanumeric())
+            && chars.get(index + 1..index + 3) == Some(&['/', '/'][..]) =>
+        {
+            false
+        }
         // 10:30、10：30、1,000。
         ':' | '：' | ',' => !between(char::is_ascii_digit),
         _ => true,
@@ -187,6 +193,24 @@ mod tests {
             apply(text, PunctuationMode::OmitAll),
             apply(text, PunctuationMode::Space),
         ]
+    }
+
+    #[test]
+    fn the_colon_of_a_url_scheme_is_kept() {
+        for (mode, expected) in [
+            (PunctuationMode::OmitAll, "打开https://example.com看看"),
+            (PunctuationMode::Space, "打开 https://example.com 看看"),
+            (
+                PunctuationMode::OmitTrailing,
+                "打开：https://example.com，看看",
+            ),
+        ] {
+            assert_eq!(apply("打开：https://example.com，看看。", mode), expected);
+        }
+        assert_eq!(
+            apply("注意: // 后面是注释", PunctuationMode::OmitAll),
+            "注意 // 后面是注释"
+        );
     }
 
     #[test]
