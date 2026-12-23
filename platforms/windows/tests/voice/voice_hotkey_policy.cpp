@@ -186,6 +186,14 @@ int main() {
     REQUIRE(voice_hold_may_activate(voice_key_ralt, false));
     REQUIRE(voice_hold_may_activate(voice_key_lwin, true));
 
+    // 按下全被吞掉时松开照吞；有自动重复漏进系统时，松开必须放行，否则修饰键一直按着（#12580）。
+    REQUIRE(voice_key_is_swallowed(true, false, false));
+    REQUIRE(voice_key_is_swallowed(true, false, true));
+    REQUIRE(voice_key_is_swallowed(true, true, false));
+    REQUIRE(!voice_key_is_swallowed(true, true, true));
+    REQUIRE(!voice_key_is_swallowed(false, true, true));
+    REQUIRE(!voice_key_is_swallowed(false, false, false));
+
     // 自定义切换键精确匹配全部修饰键；默认不额外绑定，别的主键与多按修饰键均不触发。
     VoiceToggleStrokes strokes;
     REQUIRE(!strokes.observe(0x77, true, false).repeat);

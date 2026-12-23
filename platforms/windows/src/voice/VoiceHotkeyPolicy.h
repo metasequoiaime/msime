@@ -172,6 +172,11 @@ constexpr bool voice_key_is_suppressed(unsigned key, bool ralt_latched,
   return false;
 }
 
+// 被快捷键吞掉的键，松开是否也要吞。按下全被吞掉时，系统不知道它按着，松开照吞；但钩子超时那段时间里，长按产生的自动重复按下会漏进系统，这时再吞掉松开，系统里的这个键就一直按着，之后每个键都成了组合键，再按一次它也恢复不了（#12580）。`system_down` 取自 GetAsyncKeyState：低级钩子回调时它还没算上当前这个事件，被吞掉的按下也不会计入。
+constexpr bool voice_key_is_swallowed(bool suppressed, bool up, bool system_down) {
+  return suppressed && !(up && system_down);
+}
+
 // The key-up that clears a latch is the same key that set it.
 constexpr bool voice_key_clears_ralt_latch(unsigned key, bool up) {
   return up && key == voice_key_ralt;

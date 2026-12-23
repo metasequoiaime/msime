@@ -305,13 +305,17 @@ LRESULT CALLBACK VoiceHotkeyController::keyboard_proc(int code, WPARAM wparam,
     self.ralt_chord_until_up_ = false;
 
   const auto toggle_stroke = self.toggle_strokes_.observe(key->vkCode, down, up);
+  const auto swallowed = [&] {
+    return voice_key_is_swallowed(
+        voice_key_is_suppressed(key->vkCode, self.suppress_ralt_until_up_.load(),
+                                self.suppress_win_until_up_.load()),
+        up, (GetAsyncKeyState(static_cast<int>(key->vkCode)) & 0x8000) != 0);
+  };
   if (!config.enabled || !active) {
     self.active_hold_ = VoiceHoldShortcut::None;
     if (self.voice_.recording() && !self.cancel_posted_.exchange(true))
       PostMessageW(self.window_, kCancelMessage, 0, 0);
-    const bool suppressed =
-        voice_key_is_suppressed(key->vkCode, self.suppress_ralt_until_up_.load(),
-                                self.suppress_win_until_up_.load());
+    const bool suppressed = swallowed();
     if (voice_key_clears_ralt_latch(key->vkCode, up))
       self.suppress_ralt_until_up_ = false;
     if (voice_key_clears_win_latch(key->vkCode, up))
@@ -363,9 +367,7 @@ LRESULT CALLBACK VoiceHotkeyController::keyboard_proc(int code, WPARAM wparam,
     return 1;
   }
 
-  const bool suppressed =
-      voice_key_is_suppressed(key->vkCode, self.suppress_ralt_until_up_.load(),
-                              self.suppress_win_until_up_.load());
+  const bool suppressed = swallowed();
   if (voice_key_clears_ralt_latch(key->vkCode, up))
     self.suppress_ralt_until_up_ = false;
   if (voice_key_clears_win_latch(key->vkCode, up))
