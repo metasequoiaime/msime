@@ -322,6 +322,9 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
                                    int count);
     // Is the document still arranged the way it was when the rewrite armed?
     bool _SmartPunctuationFingerprintMatches(TfEditCookie ec, _In_ ITfContext *pContext, WCHAR beforeChar);
+    // 转换补了空格后反悔：光标前是「指纹字、ascii、空格」。
+    bool _SmartPunctuationTrailingSpaceMatches(TfEditCookie ec, _In_ ITfContext *pContext, WCHAR ascii,
+                                               WCHAR beforeChar);
     WCHAR _GetFollowingDocumentChar(TfEditCookie ec, _In_ ITfContext *pContext);
     // Shadow first, document read as the fallback. See _smartPunctuationShadowChar.
     WCHAR _GetPrecedingCharForSmartPunctuation(TfEditCookie ec, _In_ ITfContext *pContext);
@@ -351,7 +354,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     // keep no committed text: they accept an in-place rewrite and report
     // success without changing anything. SendInput goes through the system
     // queue, which is why it works regardless of how the host is built.
-    bool _QueueSmartPunctuationRewrite(WCHAR replacement);
+    // 删掉光标前 `deletes` 个字，再打出 `replacement`（`trailing` 非 0 时跟着打它）。
+    bool _QueueSmartPunctuationRewrite(WCHAR replacement, WCHAR trailing = 0, int deletes = 1);
     bool _QueueRepeatedSmartPunctuationReplacement(WCHAR wch);
     void _NoteKeyForSmartPunctuation(UINT code, WCHAR wch, bool isEaten);
     void _NotePassthroughStatistics(UINT virtualKey, WCHAR wch, bool keyboardKnownEnabled);
@@ -367,7 +371,7 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     bool _CanRevertSmartPunctuation(WCHAR wch) const;
     void _ArmSmartPunctuationSpace(WCHAR chinese, bool autoClosedPair, WCHAR beforeChar);
     void _ClearSmartPunctuationSpace();
-    void _ArmSmartPunctuationRevert(WCHAR ascii, WCHAR chinese, WCHAR beforeChar);
+    void _ArmSmartPunctuationRevert(WCHAR ascii, WCHAR chinese, WCHAR beforeChar, bool trailingSpace = false);
     void _ClearSmartPunctuationRevert();
     void _UpdateSmartPunctuationShadow(UINT code, WCHAR wch, bool isEaten);
     // 一个字符由 TIP 自己写进了文档（排队等回放的应用文本）：它就是用户刚打的字，记进前文影子。
@@ -798,6 +802,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     uint64_t _smartPunctuationFocusToken = 0;
     HWND _smartPunctuationForegroundWindow = nullptr;
     WCHAR _pendingSmartPunctuationReplacement = 0;
+    WCHAR _pendingSmartPunctuationTrailing = 0;
+    int _pendingSmartPunctuationDeletes = 1;
     uint64_t _pendingSmartPunctuationFocusToken = 0;
     HWND _pendingSmartPunctuationForegroundWindow = nullptr;
     ULONGLONG _pendingSmartPunctuationDeadline = 0;
@@ -819,6 +825,8 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
     WCHAR _smartPunctuationRevertAscii = 0;
     WCHAR _smartPunctuationRevertChinese = 0;
     WCHAR _smartPunctuationRevertBeforeChar = 0;
+    // 转换时在 ASCII 标点后补了空格，反悔要连空格一起删。
+    bool _smartPunctuationRevertTrailing = false;
     uint64_t _smartPunctuationRevertFocusToken = 0;
     HWND _smartPunctuationRevertForegroundWindow = nullptr;
     ULONGLONG _smartPunctuationRevertDeadline = 0;

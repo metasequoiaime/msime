@@ -5816,7 +5816,9 @@ public final class MSIMEInputService extends InputMethodService {
             int ascii = InputViewValuePolicy.integer(spaceDecision, "space_ascii", 0);
             if (ascii >= 32 && ascii <= 126 && deleteBeforeCursor(1)) {
                 smartSpaceSnapshot = null;
-                commitText(String.valueOf((char) ascii));
+                // 共享层给出写回的文字：分句、句末标点后带一个空格。
+                commitText(spaceDecision.isNull("space_text")
+                        ? String.valueOf((char) ascii) : spaceDecision.optString("space_text"));
                 return;
             }
         }

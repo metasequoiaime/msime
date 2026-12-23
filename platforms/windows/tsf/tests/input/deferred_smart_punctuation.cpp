@@ -96,7 +96,8 @@ int main(int argc, char **argv)
     check(composition.find("_ClearSmartPunctuationSpace();") != std::string::npos, "作废时清掉武装");
     check(composition.find("if (preceding == 0 && interrupted)") != std::string::npos,
           "读不回文档又被打断时只插入普通空格");
-    check(composition.find("if (preceding == 0 && _QueueSmartPunctuationRewrite(ascii))") != std::string::npos,
+    check(composition.find("if (preceding == 0 && _QueueSmartPunctuationRewrite(ascii, trailing ? L' ' : 0))") !=
+              std::string::npos,
           "读不回文档且没被打断时才盲删一个字符");
     // 过期之后的结果（和普通标点路径一致、前文影子更新）由 scripts/test-windows-smart-punctuation-revert.py 编译真实函数执行。
     check(composition.find("return _HandleCompositionPunctuation(ec, pContext, code, wch, FANY_IME_NO_REQUEST_ID,") !=

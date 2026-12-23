@@ -97,15 +97,17 @@
 // The posted rewrite is recorded instead of reaching the window server; `permitted` plays the Accessibility permission.
 @interface ShadowController : MSIMEInputController
 @property(nonatomic) BOOL permitted;
-@property(nonatomic, strong) NSMutableArray<NSNumber *> *posted;
+@property(nonatomic, strong) NSMutableArray<NSString *> *posted;
+@property(nonatomic, strong) NSMutableArray<NSNumber *> *deleted;
 @end
 @implementation ShadowController
 - (void)ensureAppearance {}
 - (void)prepareSession {}
-- (BOOL)postSmartPunctuationRewrite:(unichar)replacement client:(id)client {
+- (BOOL)postSmartPunctuationRewrite:(NSString *)replacement deleting:(NSUInteger)deletes client:(id)client {
     (void)client;
     if (!self.permitted) return NO;
-    [self.posted addObject:@(replacement)];
+    [self.posted addObject:replacement];
+    [self.deleted addObject:@(deletes)];
     return YES;
 }
 @end
@@ -166,6 +168,25 @@ static void TestRewriteRoute() {
     }
     posted.clear();
 
+    // 删两个字、打两个字：两对 Delete，再一次 Unicode 按键带出「, 」。
+    const unichar pair[] = {',', ' '};
+    assert(route.deliver(pair, 2, 2, io));
+    assert(posted.size() == 6);
+    for (size_t i = 0; i < posted.size(); ++i) {
+        CGEventRef event = posted[i];
+        UniChar units[4] = {};
+        UniCharCount length = 0;
+        CGEventKeyboardGetUnicodeString(event, 4, &length, units);
+        if (i < 4) {
+            assert(CGEventGetIntegerValueField(event, kCGKeyboardEventKeycode) == MSIMESmartPunctuationRewriteDeleteKey);
+        } else {
+            assert(length == 2 && units[0] == ',' && units[1] == ' ');
+        }
+        CFRelease(event);
+    }
+    posted.clear();
+    assert(!route.deliver(pair, 2, 0, io) && posted.empty());
+
     // No Accessibility permission: nothing is posted, and nothing asks for it.
     MSIMESmartPunctuationRewriteIO denied = io;
     denied.permitted = [] { return false; };
@@ -206,6 +227,7 @@ int main() {
         ShadowSession *session = [ShadowSession new];
         ShadowController *controller = [ShadowController alloc];
         controller.posted = [NSMutableArray array];
+        controller.deleted = [NSMutableArray array];
         controller.permitted = YES;
         [controller setValue:appearance forKey:@"appearance"];
         [controller setValue:session forKey:@"session"];
@@ -218,6 +240,7 @@ int main() {
             [controller clearSmartPunctuationSpaceRevert];
             [controller invalidateSmartPunctuationShadow];
             [controller.posted removeAllObjects];
+            [controller.deleted removeAllObjects];
         };
         NSEvent *period = Key(47, @".", 0);
 
@@ -235,7 +258,7 @@ int main() {
         // The same key again within the window: the host cannot be rewritten in place, so a Delete and the Chinese mark are posted.
         const NSUInteger inserted = terminal.insertions.count;
         assert([controller handleSmartPunctuation:period client:terminal]);
-        assert([controller.posted isEqual:@[ @(0x3002) ]]);
+        assert([controller.posted isEqual:@[ @"\u3002" ]] && [controller.deleted isEqual:@[ @1 ]]);
         assert(terminal.insertions.count == inserted);
         assert(ShadowValid(controller) && Shadow(controller) == 0x3002);
 
@@ -299,11 +322,25 @@ int main() {
         [controller apply:@{@"handled" : @YES, @"commit" : @"你好，", @"view" : @{@"editing_text" : @"", @"candidates" : @[]}}];
         [controller noteCommittedChinesePunctuation:@{@"commit" : @"你好，"} key:',' client:terminal];
         assert([controller convertSmartPunctuationSpace:Key(49, @" ", 0) client:terminal]);
-        assert([controller.posted isEqual:@[ @',' ]]);
-        assert(Shadow(controller) == ',');
+        // 逗号后补了空格，影子停在空格上；反悔连空格一起删掉两个字。
+        assert([controller.posted isEqual:@[ @", " ]] && [controller.deleted isEqual:@[ @1 ]]);
+        assert(Shadow(controller) == ' ');
         assert([controller revertSmartPunctuationSpace:Key(43, @",", 0) client:terminal]);
-        assert([controller.posted isEqual:(@[ @',', @(0xFF0C) ])]);
+        assert([controller.posted isEqual:(@[ @", ", @"\uFF0C" ])]);
+        assert([controller.deleted isEqual:(@[ @1, @2 ])]);
         assert(Shadow(controller) == 0xFF0C);
+
+        // 括号后不补空格，反悔照旧只删一个字。
+        Focus(terminal);
+        [controller apply:@{@"handled" : @YES, @"commit" : @"（", @"view" : @{@"editing_text" : @"", @"candidates" : @[]}}];
+        [controller noteCommittedChinesePunctuation:@{@"commit" : @"（"} key:'(' client:terminal];
+        assert([controller convertSmartPunctuationSpace:Key(49, @" ", 0) client:terminal]);
+        assert([controller.posted isEqual:@[ @"(" ]] && Shadow(controller) == '(');
+        assert([controller revertSmartPunctuationSpace:Key(25, @"(", NSEventModifierFlagShift) client:terminal]);
+        assert([controller.posted isEqual:(@[ @"(", @"\uFF08" ])]);
+        assert([controller.deleted isEqual:(@[ @1, @1 ])]);
+        [controller.posted removeAllObjects];
+        [controller.deleted removeAllObjects];
 
         // Without the permission the space is handed back and nothing is posted.
         Focus(terminal);
@@ -334,7 +371,7 @@ int main() {
         [controller apply:@{@"handled" : @YES, @"commit" : @"，", @"view" : @{@"editing_text" : @"", @"candidates" : @[]}}];
         [controller noteCommittedChinesePunctuation:@{@"commit" : @"，"} key:',' client:editor];
         assert([controller convertSmartPunctuationSpace:Key(49, @" ", 0) client:editor]);
-        assert([editor.document isEqual:@"1。,"] && controller.posted.count == 0);
+        assert([editor.document isEqual:@"1。, "] && controller.posted.count == 0);
 
         // A readable document that disagrees with what was armed is left alone rather than rewritten by posting.
         ReadableClient *movedEditor = [ReadableClient new];

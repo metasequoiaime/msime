@@ -280,6 +280,14 @@ bool CMetasequoiaIME::_SmartPunctuationFingerprintMatches(TfEditCookie ec, _In_ 
     return Global::SmartPunctuationFingerprintMatches(readCount, buffer[0], beforeChar);
 }
 
+bool CMetasequoiaIME::_SmartPunctuationTrailingSpaceMatches(TfEditCookie ec, _In_ ITfContext *pContext, WCHAR ascii,
+                                                            WCHAR beforeChar)
+{
+    WCHAR buffer[3] = {};
+    const int readCount = _GetPrecedingDocumentChars(ec, pContext, buffer, beforeChar == 0 ? 2 : 3);
+    return Global::SmartPunctuationTrailingSpaceMatches(readCount, buffer, ascii, beforeChar);
+}
+
 WCHAR CMetasequoiaIME::_GetFollowingDocumentChar(TfEditCookie ec, _In_ ITfContext *pContext)
 {
     if (pContext == nullptr)
@@ -369,12 +377,13 @@ void CMetasequoiaIME::_ClearSmartPunctuationRevert()
     _smartPunctuationRevertAscii = 0;
     _smartPunctuationRevertChinese = 0;
     _smartPunctuationRevertBeforeChar = 0;
+    _smartPunctuationRevertTrailing = false;
     _smartPunctuationRevertFocusToken = 0;
     _smartPunctuationRevertForegroundWindow = nullptr;
     _smartPunctuationRevertDeadline = 0;
 }
 
-void CMetasequoiaIME::_ArmSmartPunctuationRevert(WCHAR ascii, WCHAR chinese, WCHAR beforeChar)
+void CMetasequoiaIME::_ArmSmartPunctuationRevert(WCHAR ascii, WCHAR chinese, WCHAR beforeChar, bool trailingSpace)
 {
     _ClearSmartPunctuationRevert();
     if (ascii == 0 || chinese == 0 ||
@@ -386,6 +395,7 @@ void CMetasequoiaIME::_ArmSmartPunctuationRevert(WCHAR ascii, WCHAR chinese, WCH
     _smartPunctuationRevertAscii = ascii;
     _smartPunctuationRevertChinese = chinese;
     _smartPunctuationRevertBeforeChar = beforeChar;
+    _smartPunctuationRevertTrailing = trailingSpace;
     _smartPunctuationRevertFocusToken = _CaptureFocusSessionToken();
     _smartPunctuationRevertForegroundWindow = GetForegroundWindow();
     _smartPunctuationRevertDeadline = GetTickCount64() + SMART_PUNCTUATION_REPEAT_INTERVAL_MS;
@@ -415,6 +425,9 @@ HRESULT CMetasequoiaIME::_HandleSmartPunctuationConvert(TfEditCookie ec, _In_ IT
     const WCHAR beforeChar = _smartPunctuationSpaceBeforeChar;
     const bool interrupted = _smartPunctuationSpaceInterrupted;
     const WCHAR ascii = SmartPunctuationAsciiFor(chinese);
+    // 分句、句末标点后随 ASCII 一起写回一个空格；按下的空格本身不另插入。
+    const bool trailing = Global::SmartPunctuationSpaceTrailsSpace(ascii);
+    const WCHAR shadow = trailing ? L' ' : ascii;
     _ClearSmartPunctuationSpace();
     if (ascii == 0)
     {
@@ -446,11 +459,11 @@ HRESULT CMetasequoiaIME::_HandleSmartPunctuationConvert(TfEditCookie ec, _In_ IT
     // accepts ShiftStart and SetText and reports success while changing
     // nothing on screen. Rewriting in place there silently does nothing. Go
     // through the input queue instead, which is what the host cannot fake.
-    if (preceding == 0 && _QueueSmartPunctuationRewrite(ascii))
+    if (preceding == 0 && _QueueSmartPunctuationRewrite(ascii, trailing ? L' ' : 0))
     {
-        _smartPunctuationShadowChar = ascii;
+        _smartPunctuationShadowChar = shadow;
         _smartPunctuationShadowValid = true;
-        _ArmSmartPunctuationRevert(ascii, chinese, beforeChar);
+        _ArmSmartPunctuationRevert(ascii, chinese, beforeChar, trailing);
         return S_OK;
     }
 
@@ -476,18 +489,18 @@ HRESULT CMetasequoiaIME::_HandleSmartPunctuationConvert(TfEditCookie ec, _In_ IT
     }
     if (SUCCEEDED(hr))
     {
-        const WCHAR replacement[] = {ascii};
-        hr = SafeRangeSetText(selection.range, ec, 0, replacement, 1);
+        const WCHAR replacement[] = {ascii, L' '};
+        hr = SafeRangeSetText(selection.range, ec, 0, replacement, trailing ? 2 : 1);
     }
     if (SUCCEEDED(hr))
     {
         selection.range->Collapse(ec, TF_ANCHOR_END);
         pContext->SetSelection(ec, 1, &selection);
-        _smartPunctuationShadowChar = ascii;
+        _smartPunctuationShadowChar = shadow;
         _smartPunctuationShadowValid = true;
         // The rewrite replaced the punctuation in place, so whatever sat before
         // it still does; the fingerprint carries over to the revert window.
-        _ArmSmartPunctuationRevert(ascii, chinese, beforeChar);
+        _ArmSmartPunctuationRevert(ascii, chinese, beforeChar, trailing);
     }
     selection.range->Release();
     if (FAILED(hr))
@@ -504,6 +517,7 @@ HRESULT CMetasequoiaIME::_HandleSmartPunctuationRevert(TfEditCookie ec, _In_ ITf
     const WCHAR ascii = _smartPunctuationRevertAscii;
     const WCHAR chinese = _smartPunctuationRevertChinese;
     const WCHAR beforeChar = _smartPunctuationRevertBeforeChar;
+    const bool trailing = _smartPunctuationRevertTrailing;
     _ClearSmartPunctuationRevert();
     const bool sameKey = wch == ascii || (ascii == L'/' && wch == L'\\');
     if (ascii == 0 || chinese == 0 || !sameKey)
@@ -537,8 +551,12 @@ HRESULT CMetasequoiaIME::_HandleSmartPunctuationRevert(TfEditCookie ec, _In_ ITf
         return hr;
     }
 
+    // 转换补了空格时，光标前是「ASCII 标点 + 空格」两个字，连空格一起换回中文标点。
+    const LONG replaced = trailing ? 2 : 1;
     const WCHAR preceding = _GetPrecedingDocumentChar(ec, pContext);
-    if ((preceding != 0 && preceding != ascii) || !_SmartPunctuationFingerprintMatches(ec, pContext, beforeChar))
+    const bool documentMatches = trailing ? _SmartPunctuationTrailingSpaceMatches(ec, pContext, ascii, beforeChar)
+                                          : _SmartPunctuationFingerprintMatches(ec, pContext, beforeChar);
+    if ((preceding != 0 && preceding != (trailing ? L' ' : ascii)) || !documentMatches)
     {
         CStringRange fallback;
         fallback.Set(&chinese, 1);
@@ -547,7 +565,7 @@ HRESULT CMetasequoiaIME::_HandleSmartPunctuationRevert(TfEditCookie ec, _In_ ITf
     // Same as the convert above: a store that gives nothing back cannot be
     // rewritten in place, and appending the Chinese form instead would leave
     // the ASCII one in front of it.
-    if (preceding == 0 && _QueueSmartPunctuationRewrite(chinese))
+    if (preceding == 0 && _QueueSmartPunctuationRewrite(chinese, 0, static_cast<int>(replaced)))
     {
         _smartPunctuationShadowChar = chinese;
         _smartPunctuationShadowValid = true;
@@ -568,8 +586,8 @@ HRESULT CMetasequoiaIME::_HandleSmartPunctuationRevert(TfEditCookie ec, _In_ ITf
     hr = selection.range->Collapse(ec, TF_ANCHOR_START);
     if (SUCCEEDED(hr))
     {
-        hr = SafeRangeShiftStart(selection.range, ec, -1, &shifted);
-        if (SUCCEEDED(hr) && shifted != -1)
+        hr = SafeRangeShiftStart(selection.range, ec, -replaced, &shifted);
+        if (SUCCEEDED(hr) && shifted != -replaced)
         {
             hr = E_FAIL;
         }
@@ -853,9 +871,9 @@ void CMetasequoiaIME::_ClearSmartPunctuationAction()
     _pendingSmartPunctuationDeadline = 0;
 }
 
-bool CMetasequoiaIME::_QueueSmartPunctuationRewrite(WCHAR replacement)
+bool CMetasequoiaIME::_QueueSmartPunctuationRewrite(WCHAR replacement, WCHAR trailing, int deletes)
 {
-    if (replacement == 0 || _msgWndHandle == nullptr)
+    if (replacement == 0 || deletes < 1 || deletes > 2 || _msgWndHandle == nullptr)
     {
         return false;
     }
@@ -866,6 +884,8 @@ bool CMetasequoiaIME::_QueueSmartPunctuationRewrite(WCHAR replacement)
     }
 
     _pendingSmartPunctuationReplacement = replacement;
+    _pendingSmartPunctuationTrailing = trailing;
+    _pendingSmartPunctuationDeletes = deletes;
     _pendingSmartPunctuationFocusToken = focusToken;
     _pendingSmartPunctuationForegroundWindow = GetForegroundWindow();
     _pendingSmartPunctuationDeadline = GetTickCount64() + SMART_PUNCTUATION_REWRITE_DEADLINE_MS;
@@ -912,6 +932,8 @@ bool CMetasequoiaIME::_QueueRepeatedSmartPunctuationReplacement(WCHAR wch)
     }
 
     _pendingSmartPunctuationReplacement = chinese[0];
+    _pendingSmartPunctuationTrailing = 0;
+    _pendingSmartPunctuationDeletes = 1;
     _pendingSmartPunctuationFocusToken = _smartPunctuationFocusToken;
     _pendingSmartPunctuationForegroundWindow = _smartPunctuationForegroundWindow;
     _pendingSmartPunctuationDeadline = _smartPunctuationCommitTick + SMART_PUNCTUATION_REPEAT_INTERVAL_MS;

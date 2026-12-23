@@ -1423,6 +1423,11 @@ static NSString *MSIMEChinesePunctuationForSmart(unichar character) {
     default: return nil;
     }
 }
+// 空格转换在分句、句末标点后补一个空格，与共享层 `space_convert_trails_space` 同一张表（`crates/client-core/src/punctuation.rs`）。
+static BOOL MSIMESpaceConvertTrailsSpace(unichar ascii) {
+    return ascii == ',' || ascii == '.' || ascii == '!' || ascii == '?' || ascii == ';' || ascii == ':';
+}
+
 static unichar MSIMEASCIIForSmartChinesePunctuation(unichar character,
                                                     const msime::input::PunctuationMarks &marks) {
     switch (character) {
@@ -2001,6 +2006,8 @@ static NSImage *MSIMECandidateLogoImage() {
     // After a space has turned a Chinese mark into ASCII, the same key within the repeat window writes the Chinese mark back (Windows Kind::AsciiConverted). The key, the mark that was actually replaced, when, and in which client; anything else disarms.
     unichar _spaceRevertKey;
     unichar _spaceRevertChinese;
+    // 转换时在 ASCII 标点后补了空格：反悔要连这个空格一起删。
+    BOOL _spaceRevertTrailing;
     NSTimeInterval _spaceRevertTime;
     __weak id _spaceRevertClient;
     msime::mac::PairedPunctuationTracker _pairedPunctuation;
@@ -2169,6 +2176,7 @@ static NSImage *MSIMECandidateLogoImage() {
 - (void)clearSmartPunctuationSpaceRevert {
     _spaceRevertKey = 0;
     _spaceRevertChinese = 0;
+    _spaceRevertTrailing = NO;
     _spaceRevertTime = 0;
     _spaceRevertClient = nil;
 }
@@ -2223,9 +2231,12 @@ static NSImage *MSIMECandidateLogoImage() {
 }
 
 // The posted fallback for a host whose document read returned nothing, so the shadow is the only evidence of what is on screen (the reference's _SmartPunctuationFingerprintMatches trusts the state when it reads nothing back). Overridden in tests.
-- (BOOL)postSmartPunctuationRewrite:(unichar)replacement client:(id)client {
+- (BOOL)postSmartPunctuationRewrite:(NSString *)replacement deleting:(NSUInteger)deletes client:(id)client {
     const NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
-    return MSIMECaptureSmartPunctuationRewrite(client, now).deliver(replacement);
+    unichar units[4] = {};
+    if (!replacement.length || replacement.length > 4) return NO;
+    [replacement getCharacters:units range:NSMakeRange(0, replacement.length)];
+    return MSIMECaptureSmartPunctuationRewrite(client, now).deliver(units, replacement.length, deletes);
 }
 
 // Whether the host truly exposes no text, rather than a preceding-character read that came back empty for another reason. MSIMETextClientPrecedingUnicodeScalar also returns 0 for a real selection (a mouse drag the shadow never saw) and for a caret at the start of the document; a posted Delete there would erase the selection or insert the mark at the start, so both count as readable. Terminal-like hosts hand back nothing even for the first character, and only they keep the posted route, as the reference only sends input when a collapsed caret's document read comes back empty.
@@ -2242,10 +2253,21 @@ static NSImage *MSIMECandidateLogoImage() {
 
 // Replaces the character left of the caret when the host exposes no text there and the shadow says it is `expected`. Returns NO, having posted nothing, when the document is readable (including a selection or a caret at its start), the shadow disagrees or is unknown, or the posted rewrite is not available.
 - (BOOL)rewriteUnreadablePreceding:(unichar)expected with:(unichar)replacement client:(id<MSIMETextClient>)client {
-    if (!_smartPunctuationShadowValid || _smartPunctuationShadow != expected) return NO;
+    return [self rewriteUnreadablePreceding:expected
+                                       with:[NSString stringWithCharacters:&replacement length:1]
+                                   deleting:1
+                                     client:client];
+}
+
+// 同上，删掉光标左边 `deletes` 个字换成 `replacement`；影子只记得最后一个字，所以 `expected` 是被删的最后那个字。
+- (BOOL)rewriteUnreadablePreceding:(unichar)expected
+                              with:(NSString *)replacement
+                          deleting:(NSUInteger)deletes
+                            client:(id<MSIMETextClient>)client {
+    if (!_smartPunctuationShadowValid || _smartPunctuationShadow != expected || !replacement.length) return NO;
     if (![self textClientExposesNoText:client]) return NO;
-    if (![self postSmartPunctuationRewrite:replacement client:client]) return NO;
-    [self noteSmartPunctuationShadow:replacement];
+    if (![self postSmartPunctuationRewrite:replacement deleting:deletes client:client]) return NO;
+    [self noteSmartPunctuationShadow:[replacement characterAtIndex:replacement.length - 1]];
     return YES;
 }
 
@@ -2300,13 +2322,15 @@ static NSImage *MSIMECandidateLogoImage() {
     if ([_view[@"editing_text"] length] ||
         MSIMEViewHasCompositionCandidates(_view))
         return NO;
+    const BOOL trailing = MSIMESpaceConvertTrailsSpace(mark);
+    NSString *ascii = trailing ? [NSString stringWithFormat:@"%C ", mark] : [NSString stringWithCharacters:&mark length:1];
     uint32_t preceding = MSIMETextClientPrecedingUnicodeScalar(client);
     if (!preceding) {
         // Terminals and proxy stores expose no document text; the shadow is the only evidence of what is on screen, and the rewrite has to be posted.
         const unichar shadow = _smartPunctuationShadowValid ? _smartPunctuationShadow : 0;
         const auto marks = MSIMEViewPunctuationMarks(_view);
         if (!shadow || !MSIMESmartPunctuationAsciiMatches(shadow, mark, marks) ||
-            ![self rewriteUnreadablePreceding:shadow with:mark client:client])
+            ![self rewriteUnreadablePreceding:shadow with:ascii deleting:1 client:client])
             return NO;
         preceding = shadow;
     } else {
@@ -2315,20 +2339,18 @@ static NSImage *MSIMECandidateLogoImage() {
         const NSRange selected =
             [client respondsToSelector:@selector(selectedRange)] ? [client selectedRange] : NSMakeRange(NSNotFound, 0);
         if (selected.location == NSNotFound || selected.location < 1) return NO;
-        NSString *ascii = [NSString stringWithCharacters:&mark length:1];
         [client insertText:ascii replacementRange:NSMakeRange(selected.location - 1, 1)];
-        [self noteSmartPunctuationShadow:mark];
+        [self noteSmartPunctuationShadow:[ascii characterAtIndex:ascii.length - 1]];
     }
     // Windows records chineseLeft as the mark actually read back, so a right quote comes back as a right quote.
     if (_appearance.smartPunctuationRepeatToChinese) {
         _spaceRevertKey = mark;
         _spaceRevertChinese = (unichar)preceding;
+        _spaceRevertTrailing = trailing;
         _spaceRevertTime = NSProcessInfo.processInfo.systemUptime;
         _spaceRevertClient = client;
     }
-    // This space is the conversion gesture, not document content. Matching the
-    // reference also avoids leaving a surprising trailing blank after the user
-    // has just corrected the punctuation form.
+    // 这个空格本身不插入：分句、句末标点后的空格已经随 ASCII 一起写回，括号和引号后面本来就不该有空格。
     return YES;
 }
 
@@ -2337,6 +2359,7 @@ static NSImage *MSIMECandidateLogoImage() {
     if (!_spaceRevertKey) return NO;
     const unichar key = _spaceRevertKey;
     const unichar chinese = _spaceRevertChinese;
+    const BOOL trailing = _spaceRevertTrailing;
     const NSTimeInterval armedAt = _spaceRevertTime;
     id armed = _spaceRevertClient;
     [self clearSmartPunctuationSpaceRevert];
@@ -2351,14 +2374,21 @@ static NSImage *MSIMECandidateLogoImage() {
         MSIMEViewHasCompositionCandidates(_view))
         return NO;
     const uint32_t preceding = MSIMETextClientPrecedingUnicodeScalar(client);
+    NSString *replacement = [NSString stringWithCharacters:&chinese length:1];
+    // 转换时补了空格，光标前是「, 」两个字，连空格一起换回中文标点。
+    const NSUInteger replaced = trailing ? 2 : 1;
     // A host that reads back nothing is rewritten with posted events on the shadow's word, as the conversion was.
-    if (!preceding) return [self rewriteUnreadablePreceding:key with:chinese client:client];
-    if (preceding != key) return NO;
+    if (!preceding)
+        return [self rewriteUnreadablePreceding:trailing ? ' ' : key with:replacement deleting:replaced client:client];
+    if (preceding != (trailing ? ' ' : key)) return NO;
     const NSRange selected =
         [client respondsToSelector:@selector(selectedRange)] ? [client selectedRange] : NSMakeRange(NSNotFound, 0);
-    if (selected.location == NSNotFound || selected.location < 1) return NO;
-    [client insertText:[NSString stringWithCharacters:&chinese length:1]
-      replacementRange:NSMakeRange(selected.location - 1, 1)];
+    if (selected.location == NSNotFound || selected.location < replaced) return NO;
+    if (trailing) {
+        NSString *before = [client attributedSubstringFromRange:NSMakeRange(selected.location - 2, 1)].string;
+        if (before.length != 1 || [before characterAtIndex:0] != key) return NO;
+    }
+    [client insertText:replacement replacementRange:NSMakeRange(selected.location - replaced, replaced)];
     [self noteSmartPunctuationShadow:chinese];
     return YES;
 }

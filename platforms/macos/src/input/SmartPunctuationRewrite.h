@@ -24,6 +24,7 @@ struct MSIMESmartPunctuationRewriteIO {
 };
 
 struct MSIMESmartPunctuationRewrite {
+    // 删一个字、打一个字时的事件数。
     static constexpr std::size_t kEventCount = 4;
     pid_t pid = 0;
     NSTimeInterval deadline = 0;
@@ -32,18 +33,27 @@ struct MSIMESmartPunctuationRewrite {
 
     // Returns true only when the whole burst was posted; nothing is posted otherwise.
     bool deliver(unichar replacement, const MSIMESmartPunctuationRewriteIO &io = {}) const {
-        if (!replacement || pid <= 0 || !current) return false;
+        return deliver(&replacement, 1, 1, io);
+    }
+
+    // 删掉光标左边 `deletes` 个字，再用一次 Unicode 按键打出 `replacement`：空格转换写回「, 」、反悔时删掉「, 」两个字都走这里。
+    bool deliver(const unichar *replacement, UniCharCount length, std::size_t deletes,
+                 const MSIMESmartPunctuationRewriteIO &io = {}) const {
+        if (!replacement || !length || !deletes || pid <= 0 || !current) return false;
+        for (UniCharCount i = 0; i < length; ++i)
+            if (!replacement[i]) return false;
         if (!io.permitted() || !current() || io.now() > deadline) return false;
         using Event = std::unique_ptr<__CGEvent, decltype(&CFRelease)>;
         std::vector<Event> events;
-        events.reserve(kEventCount);
-        for (const bool unicode : {false, true}) {
+        events.reserve(2 * deletes + 2);
+        for (std::size_t index = 0; index <= deletes; ++index) {
+            const bool unicode = index == deletes;
             for (const bool down : {true, false}) {
                 Event event(io.create(unicode ? 0 : MSIMESmartPunctuationRewriteDeleteKey, down), CFRelease);
                 if (!event) return false;
                 CGEventSetFlags(event.get(), 0);
                 CGEventSetIntegerValueField(event.get(), kCGEventSourceUserData, MSIMEVoiceCommitEventTag);
-                if (unicode) CGEventKeyboardSetUnicodeString(event.get(), 1, &replacement);
+                if (unicode) CGEventKeyboardSetUnicodeString(event.get(), length, replacement);
                 events.push_back(std::move(event));
             }
         }
