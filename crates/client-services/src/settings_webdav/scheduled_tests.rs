@@ -211,3 +211,94 @@ fn a_new_edit_during_upload_remains_pending_instead_of_becoming_the_acknowledged
     assert_eq!(settings.load().unwrap().preferences.candidate_page_size, 9);
     assert_eq!(result.next_check_ms, 60_000);
 }
+
+/// 在日志末尾追加 `count` 次真实的设置修改，返回最后的候选个数。
+fn append_edits(service: &SettingsWebDav, settings: &PreferencesStore, count: usize) -> usize {
+    let mut size = 0;
+    for step in 0..count {
+        // 避开出厂值 6，末次修改一定与新设备的默认值不同。
+        size = 7 + step % 3;
+        edit(settings, |value| value.candidate_page_size = size as _);
+        assert!(service.run(settings).unwrap().uploaded);
+    }
+    size
+}
+
+fn page_size(settings: &PreferencesStore) -> usize {
+    settings.load().unwrap().preferences.candidate_page_size as usize
+}
+
+#[test]
+fn a_history_longer_than_one_budget_window_is_joined_over_several_rounds() {
+    let root = tempfile::tempdir().unwrap();
+    let drive = Arc::new(Drive::default());
+    let clock = TestClock::new();
+    let laptop = service(root.path(), &drive, "laptop");
+    let laptop_settings = preferences(root.path(), "laptop");
+    laptop.run(&laptop_settings).unwrap();
+    let expected = append_edits(&laptop, &laptop_settings, 80);
+
+    let mut phone = service(root.path(), &drive, "phone");
+    phone.clock = clock.clone();
+    let phone_settings = preferences(root.path(), "phone");
+    laptop.approve(&phone.devices().unwrap().device_id).unwrap();
+    let mut rounds = 0;
+    loop {
+        rounds += 1;
+        assert!(rounds <= 5, "加入一直没有完成");
+        let run = phone
+            .run_scheduled(&phone_settings, SettingsSyncTrigger::Manual)
+            .unwrap();
+        match run.report.unwrap() {
+            Ok(report) => {
+                assert!(report.downloaded && !report.uploaded);
+                break;
+            }
+            Err(code) => assert_eq!(code, "webdav_rate_limited"),
+        }
+        clock.advance(30 * 60 * 1000);
+    }
+    assert!(rounds > 1);
+    assert_eq!(page_size(&phone_settings), expected);
+    assert!(!phone.directory.join("settings-sync-checkpoint").exists());
+}
+
+#[test]
+fn a_checkpoint_does_not_hide_a_replaced_or_removed_history() {
+    let root = tempfile::tempdir().unwrap();
+    let drive = Arc::new(Drive::default());
+    let clock = TestClock::new();
+    let (laptop, mut phone, laptop_settings, phone_settings) = paired(root.path(), &drive);
+    phone.clock = clock.clone();
+    append_edits(&laptop, &laptop_settings, 80);
+    let interrupted = phone
+        .run_scheduled(&phone_settings, SettingsSyncTrigger::Manual)
+        .unwrap();
+    assert!(interrupted.report.unwrap().is_err());
+    assert!(phone.directory.join("settings-sync-checkpoint").exists());
+    let before = phone_settings.load().unwrap();
+
+    // 整条历史被清空：断点不能代替已确认的链头放行。
+    drive
+        .0
+        .lock()
+        .unwrap()
+        .files
+        .retain(|path, _| !path.starts_with("msime-settings/v1/e-"));
+    assert_eq!(
+        phone.run(&phone_settings).unwrap_err(),
+        SettingsWebDavError::Relay(RelayError::Rollback)
+    );
+    assert_eq!(phone_settings.load().unwrap(), before);
+}
+
+#[test]
+fn an_unreadable_checkpoint_only_costs_a_full_pull() {
+    let root = tempfile::tempdir().unwrap();
+    let drive = Arc::new(Drive::default());
+    let (laptop, phone, laptop_settings, phone_settings) = paired(root.path(), &drive);
+    let expected = append_edits(&laptop, &laptop_settings, 4);
+    std::fs::write(phone.directory.join("settings-sync-checkpoint"), b"{").unwrap();
+    assert!(phone.run(&phone_settings).unwrap().downloaded);
+    assert_eq!(page_size(&phone_settings), expected);
+}
