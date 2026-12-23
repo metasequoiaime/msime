@@ -10,9 +10,9 @@ import java.util.Map;
 /**
  * 本地备份包（#5659）的格式规则：文件名、包里的条目和各自的大小上限、能不能恢复、设置文档的字段类型，以及恢复完给用户看的那句话。读写文件和调用原生库的一半在 {@code home/LocalBackup}，这里不依赖 Android。
  *
- * <p>备份包是一个 zip：`manifest.json` 说明格式与来源版本；`settings.json` 是与云同步相同的设置文档（{@code msime_client_account_settings_export}，不含凭据与诊断日志）；`android-local.json` 是 Android 本地设置文件里显式写过的值；`skins.json` 是自定义键盘皮肤的设计参数；`phrases.json` 是自己添加的常用语；`dictionary.ndjson` 是个人词库，格式与云端词库快照相同，从 #5659 起还带输入记录（学习调权、删除记录、固定位置和选词计数，都是这个快照格式第 1 版本来就有的记录，所以 {@link #VERSION} 不变，旧版本恢复时照样认得）；`habits.ndjson` 是快照格式装不下的输入习惯（整句联想、连续选词、拼写纠错、自动纠错抑制和置顶的候选，格式见 host-api 的 `dictionary_snapshot::habits`），旧版本按固定条目名读包，不认识它就不读。各条目都可以缺，恢复时有哪项恢复哪项。
+ * <p>备份包是一个 zip：`manifest.json` 说明格式与来源版本；`settings.json` 是与云同步相同的设置文档（{@code msime_client_account_settings_export}，不含凭据与诊断日志），只有账号服务端收的那些键；`preferences.json` 是全部共享偏好的设置文件（#12584，与桌面「导出设置」同一格式，不含凭据和只属于本机的开关）；`android-local.json` 是 Android 本地设置文件里显式写过的值；`skins.json` 是自定义键盘皮肤的设计参数；`phrases.json` 是自己添加的常用语；`dictionary.ndjson` 是个人词库，格式与云端词库快照相同，从 #5659 起还带输入记录（学习调权、删除记录、固定位置和选词计数，都是这个快照格式第 1 版本来就有的记录，所以 {@link #VERSION} 不变，旧版本恢复时照样认得）；`habits.ndjson` 是快照格式装不下的输入习惯（整句联想、连续选词、拼写纠错、自动纠错抑制和置顶的候选，格式见 host-api 的 `dictionary_snapshot::habits`），旧版本按固定条目名读包，不认识它就不读。各条目都可以缺，恢复时有哪项恢复哪项。
  *
- * <p>manifest 的 `checksums` 记着其余每个条目的 SHA-256（{@link #checksumsMatch}）；恢复前先核对它，再逐项解析和校验，全部通过才动本机（旧版本导出的包没有 `checksums`，只做解析和校验）。新增 `checksums` 和 `habits.ndjson` 都不改 {@link #VERSION}：旧版本只读它认识的键和条目。
+ * <p>manifest 的 `checksums` 记着其余每个条目的 SHA-256（{@link #checksumsMatch}）；恢复前先核对它，再逐项解析和校验，全部通过才动本机（旧版本导出的包没有 `checksums`，只做解析和校验）。新增 `checksums`、`habits.ndjson` 和 `preferences.json` 都不改 {@link #VERSION}：旧版本只读它认识的键和条目。
  */
 public final class LocalBackupPolicy {
     public static final String FORMAT = "msime-android-backup";
@@ -20,6 +20,7 @@ public final class LocalBackupPolicy {
 
     public static final String MANIFEST = "manifest.json";
     public static final String SETTINGS = "settings.json";
+    public static final String PREFERENCES = "preferences.json";
     public static final String ANDROID_LOCAL = "android-local.json";
     public static final String SKINS = "skins.json";
     public static final String PHRASES = "phrases.json";
@@ -28,13 +29,15 @@ public final class LocalBackupPolicy {
     /** manifest 里记各条目 SHA-256 的键。 */
     public static final String CHECKSUMS = "checksums";
     /** manifest 之外的全部条目，按写进包的顺序；校验和只对这些条目核对。 */
-    public static final List<String> ENTRIES = List.of(SETTINGS, ANDROID_LOCAL, SKINS, PHRASES, DICTIONARY, HABITS);
+    public static final List<String> ENTRIES = List.of(SETTINGS, PREFERENCES, ANDROID_LOCAL, SKINS, PHRASES, DICTIONARY, HABITS);
 
     /** 选中的备份文件最多这么大；个人词库快照本身最多 512 MiB，压缩后远小于它。 */
     public static final long MAX_ARCHIVE_BYTES = 600L * 1024 * 1024;
     public static final int MAX_MANIFEST_BYTES = 64 * 1024;
     /** 与 {@code msime_client_account_settings_apply} 的请求上限相同。 */
     public static final int MAX_SETTINGS_BYTES = 4 * 1024 * 1024;
+    /** 与 client-core 的 `settings_document::MAX_DOCUMENT_BYTES` 相同。 */
+    public static final int MAX_PREFERENCES_BYTES = 1024 * 1024;
     public static final int MAX_ANDROID_LOCAL_BYTES = 64 * 1024;
     public static final int MAX_SKINS_BYTES = 16 * 1024 * 1024;
     /** 最多 200 条正文及备注，各 1000 个 UTF-16 单元；正文还用于备注键和分类成员，按四份 UTF-8 内容预留。 */
@@ -126,6 +129,7 @@ public final class LocalBackupPolicy {
         return switch (name) {
             case MANIFEST -> MAX_MANIFEST_BYTES;
             case SETTINGS -> MAX_SETTINGS_BYTES;
+            case PREFERENCES -> MAX_PREFERENCES_BYTES;
             case ANDROID_LOCAL -> MAX_ANDROID_LOCAL_BYTES;
             case SKINS -> MAX_SKINS_BYTES;
             case PHRASES -> MAX_PHRASES_BYTES;
