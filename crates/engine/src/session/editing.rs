@@ -198,7 +198,9 @@ impl InputSession {
                     }
                 }
                 LocalInputMode::Emoji | LocalInputMode::Kaomoji => {
-                    accepted = accepted || value == b'\'';
+                    accepted = accepted
+                        || value == b'\''
+                        || (value == b';' && self.mode_takes_semicolon_final(caret));
                 }
                 LocalInputMode::TemporaryJapanese => {
                     accepted = accepted || matches!(value, b'\'' | b'-');

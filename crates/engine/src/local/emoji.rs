@@ -84,6 +84,15 @@ impl<'a> QueryPrefixes<'a> {
     }
 }
 
+/// 查得动的输入码：字母和 `'`，双拼方案使用分号键时还有作为 `ing` 韵母的 `;`。
+fn spells_code(code: &str, scheme: SchemeType, profile: &ShuangpinProfile) -> bool {
+    code.bytes().all(|byte| {
+        byte.is_ascii_alphabetic()
+            || byte == b'\''
+            || (byte == b';' && scheme == SchemeType::Shuangpin && profile.uses_semicolon_key())
+    })
+}
+
 pub fn query_emoji(
     code: &str,
     scheme: SchemeType,
@@ -131,13 +140,7 @@ fn query_mixed(
     others_db: &Path,
     profile: &ShuangpinProfile,
 ) -> Vec<ExpressiveRow> {
-    if code.is_empty()
-        || !code.bytes().all(|byte| {
-            byte.is_ascii_alphabetic()
-                || byte == b'\''
-                || (byte == b';' && scheme == SchemeType::Shuangpin && profile.uses_semicolon_key())
-        })
-    {
+    if code.is_empty() || !spells_code(code, scheme, profile) {
         return Vec::new();
     }
     let lower = if code
@@ -286,12 +289,7 @@ fn query(
     limit: usize,
     profile: &ShuangpinProfile,
 ) -> LocalQueryResult {
-    if code.is_empty()
-        || limit == 0
-        || !code
-            .bytes()
-            .all(|byte| byte.is_ascii_alphabetic() || byte == b'\'')
-    {
+    if code.is_empty() || limit == 0 || !spells_code(code, scheme, profile) {
         return LocalQueryResult::default();
     }
     let lower = code.to_ascii_lowercase();

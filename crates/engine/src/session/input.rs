@@ -621,7 +621,12 @@ impl InputSession {
                         && self.local_preedit.len() == 1
                         && matches!(self.scheme(), SchemeType::Quanpin | SchemeType::Shuangpin))
             }
-            LocalInputMode::Emoji | LocalInputMode::Kaomoji => letter || value == b'\'',
+            // `;` 只在微软双拼里收，它是韵母 ing，规则和拆字相同。
+            LocalInputMode::Emoji | LocalInputMode::Kaomoji => {
+                letter
+                    || value == b'\''
+                    || (value == b';' && self.mode_takes_semicolon_final(self.local_preedit.len()))
+            }
             // 符号模式只收字母：分组码与符号名都是字母，撇号、数字和 `;` 交还宿主。
             LocalInputMode::Symbol => letter,
             LocalInputMode::QuickPhrase | LocalInputMode::DateTime => value.is_ascii_lowercase(),
@@ -1281,11 +1286,8 @@ impl InputSession {
         if value == b'\'' && self.takes_local_separator() {
             return self.handle_character(value, false);
         }
-        // 拆字里微软双拼的韵母 `;` 同样是输入，宿主按组字原文数奇偶时会把它当标点送来。
-        if value == b';'
-            && self.local_mode == LocalInputMode::Chaizi
-            && self.chaizi_takes_symbol(value, self.caret_position())
-        {
+        // 拆字、表情和颜文字里微软双拼的韵母 `;` 同样是输入，宿主按组字原文数奇偶时会把它当标点送来。
+        if value == b';' && self.mode_takes_semicolon_final(self.caret_position()) {
             return self.handle_character(value, false);
         }
         // A spelling symbol of the active mode is part of the input, not a mark that ends it.
@@ -1418,7 +1420,7 @@ impl InputSession {
         }
     }
 
-    /// 拆字在预编辑的 `caret` 处收不收这个非字母键。`'` 分隔部件：只跟在部件的字母（或韵母 `;`）后面，不能紧跟入口字母 `C`，也不能和另一个 `'` 相邻。`;` 只在双拼方案用得到这个键时（微软双拼的 ing）收，和普通组字一样只补完一个奇数长度的片段；片段从上一个 `'` 或入口字母之后算起，所以宿主按整段组字原文数奇偶会差一位，要靠 `spelling_symbols` 告诉宿主。
+    /// 拆字在预编辑的 `caret` 处收不收这个非字母键。`'` 分隔部件：只跟在部件的字母（或韵母 `;`）后面，不能紧跟入口字母 `C`，也不能和另一个 `'` 相邻。`;` 见 `mode_takes_semicolon_final`。
     pub(super) fn chaizi_takes_symbol(&self, value: u8, caret: usize) -> bool {
         let text = self.local_preedit.as_bytes();
         let caret = caret.min(text.len());
@@ -1428,18 +1430,28 @@ impl InputSession {
                     && (text[caret - 1].is_ascii_alphabetic() || text[caret - 1] == b';')
                     && text.get(caret) != Some(&b'\'')
             }
-            b';' => {
-                if self.scheme() != SchemeType::Shuangpin || !self.profile.uses_semicolon_key() {
-                    return false;
-                }
-                let start = text[..caret]
-                    .iter()
-                    .rposition(|&byte| byte == b'\'')
-                    .map_or(1, |at| at + 1);
-                caret > start && (caret - start) % 2 == 1
-            }
+            b';' => self.mode_takes_semicolon_final(caret),
             _ => false,
         }
+    }
+
+    /// 拆字、表情和颜文字模式在预编辑的 `caret` 处收不收 `;`。只在双拼方案用得到这个键时（微软双拼的 ing）收，和普通组字一样只补完一个奇数长度的片段；片段从上一个 `'` 或入口字母之后算起，所以宿主按整段组字原文数奇偶会差一位，要靠 `spelling_symbols` 告诉宿主。
+    pub(super) fn mode_takes_semicolon_final(&self, caret: usize) -> bool {
+        if !matches!(
+            self.local_mode,
+            LocalInputMode::Chaizi | LocalInputMode::Emoji | LocalInputMode::Kaomoji
+        ) || self.scheme() != SchemeType::Shuangpin
+            || !self.profile.uses_semicolon_key()
+        {
+            return false;
+        }
+        let text = self.local_preedit.as_bytes();
+        let caret = caret.min(text.len());
+        let start = text[..caret]
+            .iter()
+            .rposition(|&byte| byte == b'\'')
+            .map_or(1, |at| at + 1);
+        caret > start && (caret - start) % 2 == 1
     }
 
     /// 翻译命令只在光标前已有触发词和单词字母时接受分词撇号。
@@ -1531,6 +1543,10 @@ impl InputSession {
                 .filter(|&key| self.chaizi_takes_symbol(key, caret))
                 .map(char::from)
                 .collect();
+        }
+        // 表情和颜文字模式同样列出收得下的 `;`。
+        if self.mode_takes_semicolon_final(self.caret_position()) {
+            return ";".to_owned();
         }
         // `extended` 的插件指令打完触发词之后，数字和运算符号是参数：列出来，宿主才把数字当输入、不当选词键（和计算模式一样）。
         if self.command_argument_symbols_at(self.caret_position()) {
