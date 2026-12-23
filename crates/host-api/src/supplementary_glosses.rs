@@ -20,19 +20,17 @@ use std::path::{Path, PathBuf};
 const CHARACTER_TABLE: &str = "character-glosses";
 const WORD_TABLE: &str = "word-glosses";
 
-/// `<directory>/zh-en.db` beside the resource directory, when it is installed.
+/// 已安装的 `<directory>/zh-en.db`，查找顺序见 [`crate::bundle_companions`]。
 pub(crate) fn database_beside(
     resources: &Path,
     supplementary_resources: Option<&Path>,
     directory: &str,
 ) -> Option<PathBuf> {
-    let candidates = [
-        resources
-            .parent()
-            .map(|parent| parent.join(directory).join("zh-en.db")),
-        supplementary_resources.map(|root| root.join(directory).join("zh-en.db")),
-    ];
-    candidates.into_iter().flatten().find(|path| path.is_file())
+    crate::bundle_companions::find(
+        resources,
+        supplementary_resources,
+        &Path::new(directory).join("zh-en.db"),
+    )
 }
 
 /// Replace glosses with the tables' entries in place; `glosses` and `learned` are parallel to `candidates`, and a
