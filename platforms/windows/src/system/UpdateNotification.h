@@ -79,6 +79,8 @@ struct UpdateNotice {
   std::optional<std::uint64_t> build_run;
   // 发布页，打不开设置窗口时用浏览器打开它；不在本仓库的 tag 页下时为空。
   std::wstring release_url;
+  // 偏好 `update_auto_download` 开着、Server 已经把安装包下载并核对好：通知改说「已下载」，点它到「关于」页安装。
+  bool downloaded = false;
 };
 
 enum class UpdateCheckStatus {
@@ -94,6 +96,8 @@ enum class UpdateCheckStatus {
 struct UpdateBackgroundResult {
   UpdateCheckStatus status = UpdateCheckStatus::failed;
   std::optional<UpdateNotice> notice;
+  // 有 notice 时是回答里 `notify` 的原文（形状同 `msime_client_update_check` 的 update），自动下载时原样交给 `msime_client_update_download`。
+  nlohmann::json update;
 };
 
 namespace detail {
@@ -109,7 +113,42 @@ inline bool ascii_in(std::string_view value, std::string_view extra) {
 inline std::wstring widen_ascii(std::string_view value) { return std::wstring(value.begin(), value.end()); }
 } // namespace detail
 
-// 读 `msime_client_update_background_check` 的回答（标准的 {ok, value|error}）。`notify` 是共享层这次让提醒、而且已经记成提醒过的构建；版本号不合形状（只允许字母、数字和 `.+-`）或通道认不出时不提醒，免得弹一条说不清是什么的通知。
+// 回答里的一个构建（后台检查的 `notify`、`msime_client_update_pending` 的 `update`）读成通知里要写的内容。版本号不合形状（只允许字母、数字和 `.+-`）或通道认不出时没有，免得弹一条说不清是什么的通知。
+inline std::optional<UpdateNotice> parse_update_notice(const nlohmann::json &notify) {
+  if (!notify.is_object())
+    return std::nullopt;
+  const auto version = notify.find("version");
+  if (version == notify.end() || !version->is_object())
+    return std::nullopt;
+  const auto display = version->find("display");
+  if (display == version->end() || !display->is_string() ||
+      !detail::ascii_in(display->get_ref<const std::string &>(), ".+-"))
+    return std::nullopt;
+  UpdateNotice notice;
+  notice.version = detail::widen_ascii(display->get_ref<const std::string &>());
+  // 以前的共享层不报通道，那时只有正式发布。
+  std::string channel = "stable";
+  if (const auto field = notify.find("channel"); field != notify.end()) {
+    if (!field->is_string())
+      return std::nullopt;
+    channel = field->get<std::string>();
+  }
+  if (channel != "stable" && channel != "beta" && channel != "nightly")
+    return std::nullopt;
+  notice.channel = detail::widen_ascii(channel);
+  if (const auto run = notify.find("build_run"); run != notify.end() && run->is_number_unsigned())
+    notice.build_run = run->get<std::uint64_t>();
+  constexpr std::string_view releases = "https://github.com/metasequoiaime/msime/releases/tag/";
+  if (const auto url = notify.find("release_url"); url != notify.end() && url->is_string()) {
+    const auto &text = url->get_ref<const std::string &>();
+    if (text.size() > releases.size() && text.compare(0, releases.size(), releases) == 0 &&
+        detail::ascii_in(std::string_view(text).substr(releases.size()), "._+-"))
+      notice.release_url = detail::widen_ascii(text);
+  }
+  return notice;
+}
+
+// 读 `msime_client_update_background_check` 的回答（标准的 {ok, value|error}）。`notify` 是共享层这次让提醒、而且已经记成提醒过的构建，读法见 parse_update_notice。
 inline UpdateBackgroundResult parse_update_background_response(std::string_view response) {
   UpdateBackgroundResult result;
   const auto document = nlohmann::json::parse(response, nullptr, false);
@@ -135,41 +174,99 @@ inline UpdateBackgroundResult parse_update_background_response(std::string_view 
   else
     return result;
   const auto notify = value->find("notify");
-  if (notify == value->end() || !notify->is_object())
+  if (notify == value->end())
     return result;
-  const auto version = notify->find("version");
-  if (version == notify->end() || !version->is_object())
-    return result;
-  const auto display = version->find("display");
-  if (display == version->end() || !display->is_string() ||
-      !detail::ascii_in(display->get_ref<const std::string &>(), ".+-"))
-    return result;
-  UpdateNotice notice;
-  notice.version = detail::widen_ascii(display->get_ref<const std::string &>());
-  // 以前的共享层不报通道，那时只有正式发布。
-  std::string channel = "stable";
-  if (const auto field = notify->find("channel"); field != notify->end()) {
-    if (!field->is_string())
-      return result;
-    channel = field->get<std::string>();
-  }
-  if (channel != "stable" && channel != "beta" && channel != "nightly")
-    return result;
-  notice.channel = detail::widen_ascii(channel);
-  if (const auto run = notify->find("build_run"); run != notify->end() && run->is_number_unsigned())
-    notice.build_run = run->get<std::uint64_t>();
-  constexpr std::string_view releases = "https://github.com/metasequoiaime/msime/releases/tag/";
-  if (const auto url = notify->find("release_url"); url != notify->end() && url->is_string()) {
-    const auto &text = url->get_ref<const std::string &>();
-    if (text.size() > releases.size() && text.compare(0, releases.size(), releases) == 0 &&
-        detail::ascii_in(std::string_view(text).substr(releases.size()), "._+-"))
-      notice.release_url = detail::widen_ascii(text);
-  }
-  result.notice = std::move(notice);
+  result.notice = parse_update_notice(*notify);
+  if (result.notice)
+    result.update = *notify;
   return result;
 }
 
-// 托盘气泡的标题、正文和图标的提示。标题是「<产品名>有新版本 vX」，产品名按版本取（Server 传 MSIME_EDITION_DISPLAY_NAME，如「水杉输入法」「水杉五笔」），几个版本同时安装时分得清是哪个；正文写明是哪个通道的哪个构建，再说点这里打开设置的「关于」页。Windows 10/11 把它显示成通知，Windows 7 显示成气泡；标题最多 63 个字符、正文最多 255 个，版本号再长也装得下。气泡收起后图标还留着，提示在标题下面再说一句点它查看、右键移除。
+// 偏好 `update_auto_download`：只有存着 true 才算开（出厂关闭，#11681）。
+inline bool update_auto_download_preference(const nlohmann::json &preferences) {
+  if (!preferences.is_object())
+    return false;
+  const auto value = preferences.find("update_auto_download");
+  return value != preferences.end() && value->is_boolean() && value->get<bool>();
+}
+
+// 用户在语音页填的下载镜像前缀（偏好 `voice_input.asr_model_mirror`）。设置窗口下载模型、词库和更新都先试它，Server 自动下载也一样；没填时为空。
+inline std::string update_download_mirror(const nlohmann::json &preferences) {
+  if (!preferences.is_object())
+    return {};
+  const auto voice = preferences.find("voice_input");
+  if (voice == preferences.end() || !voice->is_object())
+    return {};
+  const auto mirror = voice->find("asr_model_mirror");
+  return mirror != voice->end() && mirror->is_string() ? mirror->get<std::string>() : std::string();
+}
+
+// 这个构建能不能由 Server 在后台下载：没有标明未签名（`signed` 为 false 的是每日构建，照设置窗口只给手动下载），有 `.exe` 安装包名、64 位小写十六进制的 SHA-256 和正的字节数。名字和地址的完整检查在共享层，这里只挡住明显不该下的，不为它们联网。
+inline bool update_auto_downloadable(const nlohmann::json &update) {
+  if (!update.is_object())
+    return false;
+  if (const auto is_signed = update.find("signed");
+      is_signed != update.end() && is_signed->is_boolean() && !is_signed->get<bool>())
+    return false;
+  const auto name = update.find("installer_name");
+  if (name == update.end() || !name->is_string())
+    return false;
+  const auto &file = name->get_ref<const std::string &>();
+  constexpr std::string_view suffix = ".exe";
+  if (file.size() <= suffix.size() || file.compare(file.size() - suffix.size(), suffix.size(), suffix) != 0 ||
+      !detail::ascii_in(file, ".+~-_") || !detail::ascii_in(std::string_view(file).substr(0, 1), ""))
+    return false;
+  const auto sha256 = update.find("installer_sha256");
+  if (sha256 == update.end() || !sha256->is_string() || sha256->get_ref<const std::string &>().size() != 64)
+    return false;
+  for (const char c : sha256->get_ref<const std::string &>())
+    if (!((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')))
+      return false;
+  const auto size = update.find("installer_size");
+  return size != update.end() && size->is_number_unsigned() && size->get<std::uint64_t>() > 0;
+}
+
+// `msime_client_update_download` 的请求：下到与后台检查记录同一个目录（设置窗口的「下载更新」也下到这里，下好的文件两边共用），镜像排在项目镜像和 GitHub 前面。
+inline nlohmann::json update_download_request(const std::string &directory, const nlohmann::json &update,
+                                              const std::string &mirror) {
+  nlohmann::json request{{"directory", directory}, {"update", update}};
+  if (!mirror.empty())
+    request["sources"] = nlohmann::json::array({mirror});
+  return request;
+}
+
+// `msime_client_update_pending` 的回答里仍比本版本新的构建（{status:"available", update}）；没有、读不出来时为空。后台下载上次没成功时，靠它在下一轮接着下。
+inline nlohmann::json parse_update_pending_response(std::string_view response) {
+  const auto document = nlohmann::json::parse(response, nullptr, false);
+  if (document.is_discarded() || !document.is_object())
+    return {};
+  const auto ok = document.find("ok");
+  const auto value = document.find("value");
+  if (ok == document.end() || !ok->is_boolean() || !ok->get<bool>() || value == document.end() ||
+      !value->is_object())
+    return {};
+  const auto status = value->find("status");
+  const auto update = value->find("update");
+  if (status == value->end() || *status != "available" || update == value->end() || !update->is_object())
+    return {};
+  return *update;
+}
+
+// `msime_client_update_download` 有没有下好：回答是 {ok:true, value:{path}}。
+inline bool parse_update_download_response(std::string_view response) {
+  const auto document = nlohmann::json::parse(response, nullptr, false);
+  if (document.is_discarded() || !document.is_object())
+    return false;
+  const auto ok = document.find("ok");
+  const auto value = document.find("value");
+  if (ok == document.end() || !ok->is_boolean() || !ok->get<bool>() || value == document.end() ||
+      !value->is_object())
+    return false;
+  const auto path = value->find("path");
+  return path != value->end() && path->is_string() && !path->get_ref<const std::string &>().empty();
+}
+
+// 托盘气泡的标题、正文和图标的提示。标题是「<产品名>有新版本 vX」（Server 已经自动下载好时是「<产品名>新版本 vX 已下载」，正文说已下载并核对、点这里去「关于」页安装），产品名按版本取（Server 传 MSIME_EDITION_DISPLAY_NAME，如「水杉输入法」「水杉五笔」），几个版本同时安装时分得清是哪个；正文写明是哪个通道的哪个构建，再说点这里打开设置的「关于」页。Windows 10/11 把它显示成通知，Windows 7 显示成气泡；标题最多 63 个字符、正文最多 255 个，版本号再长也装得下。气泡收起后图标还留着，提示在标题下面再说一句点它查看、右键移除。
 struct UpdateNotificationText {
   std::wstring title;
   std::wstring body;
@@ -179,13 +276,17 @@ struct UpdateNotificationText {
 inline UpdateNotificationText update_notification_text(const UpdateNotice &notice,
                                                        std::wstring_view product_name) {
   UpdateNotificationText text;
-  text.title = std::wstring(product_name) + L"有新版本 v" + notice.version;
+  text.title = std::wstring(product_name) + (notice.downloaded ? L"新版本 v" : L"有新版本 v") + notice.version;
+  if (notice.downloaded)
+    text.title.append(L" 已下载");
   text.tip = text.title + L"\n点击查看，右键移除此提醒";
   text.body = update_channel::build_label(notice.channel, notice.version, notice.build_run);
   // 西文和汉字之间留一个空格，全角括号后面不留。
   if (text.body.back() != L'）')
     text.body.append(L" ");
-  text.body.append(L"已发布。点这里打开设置的「关于」页查看并下载。");
+  // 已下载时安装仍由用户在「关于」页点「立即安装」，经过 UAC；这里不自动安装。
+  text.body.append(notice.downloaded ? L"已下载并核对。点这里打开设置的「关于」页安装。"
+                                     : L"已发布。点这里打开设置的「关于」页查看并下载。");
   return text;
 }
 

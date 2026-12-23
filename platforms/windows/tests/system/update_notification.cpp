@@ -146,6 +146,95 @@ int main() {
     require(update_notification_text(*negative_run.notice, L"水杉输入法").body ==
             L"每日构建 v1.4.0 已发布。点这里打开设置的「关于」页查看并下载。");
 
+    // 自动下载：开关只认存着的 true；镜像取语音页填的前缀。
+    require(!update_auto_download_preference(nlohmann::json::object()));
+    require(update_auto_download_preference(nlohmann::json{{"update_auto_download", true}}));
+    require(!update_auto_download_preference(nlohmann::json{{"update_auto_download", false}}));
+    require(!update_auto_download_preference(nlohmann::json{{"update_auto_download", "true"}}));
+    require(!update_auto_download_preference(nlohmann::json()));
+    require(update_download_mirror(nlohmann::json::object()).empty());
+    require(update_download_mirror(nlohmann::json{{"voice_input", {{"asr_model_mirror", "https://m.example/"}}}}) ==
+            "https://m.example/");
+    require(update_download_mirror(nlohmann::json{{"voice_input", {{"asr_model_mirror", 1}}}}).empty());
+
+    // 能不能在后台下载：要有 .exe 安装包名、SHA-256 和大小；明确未签名的（每日构建）不下。签名状态不知道时下，安装前设置窗口会核对 Authenticode。
+    const auto stable_update = nlohmann::json::parse(
+        R"({"version":{"display":"1.4.0","parts":[1,4,0]},"channel":"stable",)"
+        R"("release_url":"https://github.com/metasequoiaime/msime/releases/tag/windows-v1.4.0",)"
+        R"("installer_name":"MetasequoiaIME-Full_Setup_v1.4.0.exe",)"
+        R"("installer_sha256":"87d660e6b42e7a727cb1efeff1a7799931cd050939aa275ae64aee1c0c60c18e",)"
+        R"("installer_size":243269632,"build_run":null})");
+    require(update_auto_downloadable(stable_update));
+    {
+      auto signed_update = stable_update;
+      signed_update["signed"] = true;
+      require(update_auto_downloadable(signed_update));
+      auto unsigned_update = stable_update;
+      unsigned_update["signed"] = false;
+      require(!update_auto_downloadable(unsigned_update));
+      for (const auto *field : {"installer_name", "installer_sha256", "installer_size"}) {
+        auto missing = stable_update;
+        missing.erase(field);
+        require(!update_auto_downloadable(missing));
+        missing[field] = nullptr;
+        require(!update_auto_downloadable(missing));
+      }
+      for (const auto *name : {"MetasequoiaIME-Full_Setup_v1.4.0.zip", "..\\setup.exe", ".exe", "-x.exe",
+                               "a b.exe", "msime-linux_1.4.0_amd64.deb"}) {
+        auto odd = stable_update;
+        odd["installer_name"] = name;
+        require(!update_auto_downloadable(odd));
+      }
+      auto upper = stable_update;
+      upper["installer_sha256"] = "87D660E6B42E7A727CB1EFEFF1A7799931CD050939AA275AE64AEE1C0C60C18E";
+      require(!update_auto_downloadable(upper));
+      auto empty = stable_update;
+      empty["installer_size"] = 0;
+      require(!update_auto_downloadable(empty));
+      empty["installer_size"] = -5;
+      require(!update_auto_downloadable(empty));
+      require(!update_auto_downloadable(nlohmann::json()));
+    }
+
+    // 下载请求：update 原样交给共享层；没填镜像时不带 sources。
+    require(update_download_request("C:\\s", stable_update, "") ==
+            nlohmann::json{{"directory", "C:\\s"}, {"update", stable_update}});
+    require(update_download_request("C:\\s", stable_update, "https://m.example/").at("sources") ==
+            nlohmann::json::array({"https://m.example/"}));
+
+    // 后台检查的回答：有提醒时留着 notify 原文，供自动下载使用。
+    const auto with_update = parse_update_background_response(
+        response(R"({"status":"checked","notify":)" + stable_update.dump() + "}"));
+    require(with_update.notice && with_update.update == stable_update);
+    require(parse_update_background_response(response(R"({"status":"checked","notify":null})")).update.is_null());
+
+    // 记录里的构建：上一轮没下成时靠它接着下。
+    require(parse_update_pending_response(response(R"({"status":"available","update":)" + stable_update.dump() +
+                                                   "}")) == stable_update);
+    require(parse_update_pending_response(R"({"ok":true,"value":null})").is_null());
+    require(parse_update_pending_response(response(R"({"status":"later","update":{}})")).is_null());
+    require(parse_update_pending_response("").is_null());
+    require(parse_update_pending_response(R"({"ok":false,"error":"x"})").is_null());
+
+    // 下载结果：只有带路径的成功回答算下好了。
+    require(parse_update_download_response(R"({"ok":true,"value":{"path":"C:\\s\\installers\\a.exe"}})"));
+    require(!parse_update_download_response(R"({"ok":true,"value":{"path":""}})"));
+    require(!parse_update_download_response(R"({"ok":false,"error":"update_download_cancelled"})"));
+    require(!parse_update_download_response(""));
+
+    // 已下载的通知：说下好了，点它去安装；仍不说会自动安装。
+    {
+      auto downloaded = *parse_update_notice(stable_update);
+      downloaded.downloaded = true;
+      const auto text = update_notification_text(downloaded, L"水杉输入法");
+      require(text.title == L"水杉输入法新版本 v1.4.0 已下载");
+      require(text.body == L"稳定版 v1.4.0 已下载并核对。点这里打开设置的「关于」页安装。");
+      require(text.tip == L"水杉输入法新版本 v1.4.0 已下载\n点击查看，右键移除此提醒");
+      require(text.title.size() < 64 && text.tip.size() < 128);
+    }
+    require(!parse_update_notice(nlohmann::json()));
+    require(!parse_update_notice(nlohmann::json{{"version", {{"display", "1.4.0"}}}, {"channel", "canary"}}));
+
     // 节奏：首查晚于启动，之后每小时，通道每分钟看一次；换了通道至少等一个检查间隔，不在用户刚在「关于」页换完通道、看着结果时又弹一条同样的通知。
     require(update_first_check_delay >= std::chrono::minutes(1));
     require(update_check_interval == std::chrono::minutes(60));
