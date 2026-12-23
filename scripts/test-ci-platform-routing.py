@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS = ROOT / ".github/workflows"
 NATIVE_OUTPUTS = (
     "android", "linux", "harmonyos", "windows", "web", "engine",
-    "engine_capi", "ui", "plugins", "android_device",
+    "engine_capi", "ui", "plugins", "client_providers", "android_device",
 )
 PLATFORM_ROUTES = {
     "android": ({"android"}, False, False),
@@ -70,10 +70,34 @@ class CIPlatformRouting(unittest.TestCase):
     def test_shared_engine_reaches_all_hosts(self):
         self.assert_native_route(
             "crates/engine/src/lib.rs",
-            {"android", "linux", "harmonyos", "windows", "web", "engine", "plugins", "engine_capi"},
+            {"android", "linux", "harmonyos", "windows", "web", "engine", "plugins", "client_providers", "engine_capi"},
         )
         self.assertEqual("true", route("ci-macos.yml", "crates/engine/src/lib.rs")["build"])
         self.assertEqual("true", route("ci-ios.yml", "crates/engine/src/lib.rs")["build"])
+
+    def test_voice_and_update_inputs_reach_their_unit_tests(self):
+        sources = [
+            "crates/client-providers/src/voice/numbers.rs",
+            "crates/client-providers/src/update_download.rs",
+            "crates/client-services/src/update_check.rs",
+            "crates/client-base/src/lib.rs",
+            "crates/client-core/src/lib.rs",
+            "shared/contracts/ai-endpoint/cases.json",
+            "Cargo.lock",
+            ".github/workflows/ci-platforms.yml",
+        ]
+        # client-providers 编译期内嵌的资源从源码里取，新内嵌一份时自动核对它也会触发测试。
+        crate = ROOT / "crates/client-providers"
+        embedded = set()
+        for source in crate.rglob("*.rs"):
+            for name in re.findall(r'include_(?:str|bytes)!\(\s*"([^"]+)"', source.read_text(encoding="utf-8")):
+                target = (source.parent / name).resolve()
+                if not target.is_relative_to(crate):
+                    embedded.add(target.relative_to(ROOT).as_posix())
+        self.assertIn("resources/voice-runtime.lock.json", embedded)
+        for path in sources + sorted(embedded):
+            with self.subTest(path=path):
+                self.assertEqual("true", route("ci-platforms.yml", path)["client_providers"])
 
     def test_ios_toolchain_installers_reach_simulator(self):
         for path in ("platforms/ios/scripts/ci-rustup.sh", "scripts/rustup-install.sh"):
@@ -92,10 +116,10 @@ class CIPlatformRouting(unittest.TestCase):
         cases = (
             ("LICENSE", {"web"}, True, False),
             ("THIRD_PARTY_NOTICES.txt", set(), True, False),
-            ("resources/opencc.lock.json", {"android", "linux", "harmonyos", "windows", "web", "engine", "plugins"}, True, True),
-            ("resources/onnxruntime-minimal.lock.json", {"android", "linux"}, True, True),
-            ("scripts/fetch_opencc.py", {"android", "linux", "harmonyos", "windows", "web", "engine", "plugins"}, True, True),
-            ("scripts/fetch_onnxruntime.py", {"android", "linux", "harmonyos", "windows", "web", "engine", "plugins"}, True, True),
+            ("resources/opencc.lock.json", {"android", "linux", "harmonyos", "windows", "web", "engine", "plugins", "client_providers"}, True, True),
+            ("resources/onnxruntime-minimal.lock.json", {"android", "linux", "client_providers"}, True, True),
+            ("scripts/fetch_opencc.py", {"android", "linux", "harmonyos", "windows", "web", "engine", "plugins", "client_providers"}, True, True),
+            ("scripts/fetch_onnxruntime.py", {"android", "linux", "harmonyos", "windows", "web", "engine", "plugins", "client_providers"}, True, True),
         )
         for path, active, macos, ios in cases:
             with self.subTest(path=path):

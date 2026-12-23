@@ -33,6 +33,7 @@ jobs:
       engine_capi: ${{ steps.decide.outputs.engine_capi }}
       ui: ${{ steps.decide.outputs.ui }}
       plugins: ${{ steps.decide.outputs.plugins }}
+      client_providers: ${{ steps.decide.outputs.client_providers }}
       android_device: ${{ steps.decide.outputs.android_device }}
       android_device_matrix: ${{ steps.decide.outputs.android_device_matrix }}
     steps:
@@ -48,12 +49,12 @@ jobs:
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" != push && "$GITHUB_EVENT_NAME" != pull_request ]] ||
              [[ ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || ! git cat-file -e "$BASE_SHA" 2>/dev/null || ! git cat-file -e "$HEAD_SHA" 2>/dev/null; then
-            printf 'android=true\nlinux=true\nharmonyos=true\nwindows=true\nweb=true\nengine=true\nengine_capi=true\nui=true\nplugins=true\nandroid_device=true\nandroid_device_matrix=[{"api":28,"smoke":"--risk"},{"api":35,"smoke":"--risk"}]\n' >> "$GITHUB_OUTPUT"
+            printf 'android=true\nlinux=true\nharmonyos=true\nwindows=true\nweb=true\nengine=true\nengine_capi=true\nui=true\nplugins=true\nclient_providers=true\nandroid_device=true\nandroid_device_matrix=[{"api":28,"smoke":"--risk"},{"api":35,"smoke":"--risk"}]\n' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           # PR 合并或关闭后合并引用被删，签出拿不到 head 提交，下面三个点的 diff 会直接报错（2026-10-02 #3118 合并 13 秒后才开跑的 iOS CI 就红在这里）。PR 已经不在了，不必构建。
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && ! git cat-file -e "$HEAD_SHA^{commit}" 2>/dev/null; then
-            printf 'android=false\nlinux=false\nharmonyos=false\nwindows=false\nweb=false\nengine=false\nengine_capi=false\nui=false\nplugins=false\nandroid_device=false\nandroid_device_matrix=[]\n' >> "$GITHUB_OUTPUT"; echo "PR 的 head 提交已取不到（PR 已关闭），跳过。"; exit 0
+            printf 'android=false\nlinux=false\nharmonyos=false\nwindows=false\nweb=false\nengine=false\nengine_capi=false\nui=false\nplugins=false\nclient_providers=false\nandroid_device=false\nandroid_device_matrix=[]\n' >> "$GITHUB_OUTPUT"; echo "PR 的 head 提交已取不到（PR 已关闭），跳过。"; exit 0
           fi
           # PR 要比的是它自己从分叉点起改了什么（三个点）。base.sha 是事件发生时目标分支的最新提交，PR 分支往往从更早的 main 切出；两个点的 diff 比的是两棵树，会把分叉之后 main 合进来的改动也算成本 PR 的，于是只改一个 workflow 的 PR 也被判成要编译全部平台（2026-10-02 #2902）。push 的 BASE_SHA 是推送前的提交，两个点正好是这次推送带来的改动。
           if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
@@ -61,7 +62,7 @@ jobs:
           else
             changed=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA")
           fi
-          shared=false; ui=false; plugins=false; android_device=false; android_device_api28=false; android_device_api35=false; engine_capi=false
+          shared=false; ui=false; plugins=false; client_providers=false; android_device=false; android_device_api28=false; android_device_api35=false; engine_capi=false
           android=false; linux=false; harmonyos=false; windows=false; web=false
           while IFS= read -r path; do
             [[ -z "$path" ]] && continue
@@ -87,6 +88,10 @@ jobs:
             case "$path" in
               crates/engine*|crates/path-trust/*|Cargo.toml|Cargo.lock|rust-toolchain.toml|.cargo/*|platforms/linux/collect-notices.py|.github/workflows/ci-platforms.yml)
                 engine_capi=true ;;
+            esac
+            # client-providers 在编译期内嵌 resources/ 下的语音运行时锁、本机识别模型目录和词库锁，测试按它们断言；只改这些文件时下面多半不算共享路径，所以整个目录都触发语音与更新单测。其余共享路径在循环后面带上。
+            case "$path" in
+              resources/*) client_providers=true ;;
             esac
             case "$path" in
               platforms/android/*) android=true; android_device_api28=true; android_device_api35=true ;;
@@ -123,7 +128,7 @@ jobs:
             esac
           done <<< "$changed"
           if [[ "$shared" == true ]]; then
-            android=true; linux=true; harmonyos=true; windows=true; web=true; plugins=true
+            android=true; linux=true; harmonyos=true; windows=true; web=true; plugins=true; client_providers=true
           fi
           # 引擎作业跟着共享路径走（crates/、工作区清单、工具链等），只改平台目录时不跑。
           android_device_matrix='[]'
@@ -132,8 +137,8 @@ jobs:
           elif [[ "$android_device_api35" == true ]]; then
             android_device_matrix='[{"api":35,"smoke":"--pr"}]'
           fi
-          printf 'android=%s\nlinux=%s\nharmonyos=%s\nwindows=%s\nweb=%s\nengine=%s\nengine_capi=%s\nui=%s\nplugins=%s\nandroid_device=%s\nandroid_device_matrix=%s\n' \
-            "$android" "$linux" "$harmonyos" "$windows" "$web" "$shared" "$engine_capi" "$ui" "$plugins" "$android_device" "$android_device_matrix" >> "$GITHUB_OUTPUT"
+          printf 'android=%s\nlinux=%s\nharmonyos=%s\nwindows=%s\nweb=%s\nengine=%s\nengine_capi=%s\nui=%s\nplugins=%s\nclient_providers=%s\nandroid_device=%s\nandroid_device_matrix=%s\n' \
+            "$android" "$linux" "$harmonyos" "$windows" "$web" "$shared" "$engine_capi" "$ui" "$plugins" "$client_providers" "$android_device" "$android_device_matrix" >> "$GITHUB_OUTPUT"
 
   android:
     needs: changes
@@ -449,6 +454,52 @@ jobs:
       - name: Engine unchanged
         if: ${{ needs.changes.outputs.engine != 'true' }}
         run: echo 'No engine or shared changes; engine tests skipped.'
+
+  # 语音（数字规整、识别会话、本机模型）和更新（安装包下载校验、版本检查、词库更新）的单测此前只在合并后的 Android 设备作业里整套运行：Linux 资源集成作业设了 MSIME_SKIP_RUST_TESTS，Windows 作业只挑了 voice::local_models，改语音或更新的 PR 全绿也不代表这些测试跑过。它们只用临时目录和本机回环连接，不需要设备，所以在这里直接跑；单独成一个作业，与其他作业并行，不拉长 Rust engine。见 .agents/notes/implemented/testing/2026-12-23-voice-update-tests-on-pr.md。
+  client-providers:
+    needs: changes
+    name: Voice and update tests
+    runs-on: depot-ubuntu-24.04-8
+    timeout-minutes: 20
+    env:
+      SCCACHE_IGNORE_SERVER_IO_ERROR: '1'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install sccache
+        id: sccache
+        if: ${{ needs.changes.outputs.client_providers == 'true' }}
+        continue-on-error: true
+        uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
+      - name: Enable sccache
+        if: ${{ needs.changes.outputs.client_providers == 'true' && steps.sccache.outcome == 'success' }}
+        shell: bash
+        run: |
+          if sccache --start-server; then
+            echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+          else
+            echo "::warning::sccache did not start; the Rust build runs without the compile cache"
+          fi
+      # --tests 同时跑 lib 单测和 tests/ 下的集成测试；后者连设备作业也不跑（那里只有 --lib）。
+      - name: Unit and integration tests for msime-client-providers
+        if: ${{ needs.changes.outputs.client_providers == 'true' }}
+        run: |
+          set -euo pipefail
+          # 安装 rust-toolchain.toml 钉住的工具链。
+          rustup toolchain install
+          cargo test --locked -p msime-client-providers --tests
+      - name: Update check tests for msime-client-services
+        if: ${{ needs.changes.outputs.client_providers == 'true' }}
+        run: |
+          set -euo pipefail
+          cargo test --locked -p msime-client-services --lib 'update_check::' | tee "$RUNNER_TEMP/update-check.log"
+          # 模块改名后过滤器一条都不匹配时 cargo test 也以 0 退出，所以要求至少跑了一条。
+          grep -Eq 'test result: ok\. [1-9][0-9]* passed' "$RUNNER_TEMP/update-check.log"
+      - name: Voice and update code unchanged
+        if: ${{ needs.changes.outputs.client_providers != 'true' }}
+        run: echo 'No shared or resource changes; voice and update tests skipped.'
 
   # 引擎的 C 接口（crates/engine-capi）：在三个桌面平台上跑 ABI 测试，用 cargo-c 装出库、头文件和 .pc，核对提交的头文件没有漂移、共享库按 ABI 主版本命名、第三方声明按它的依赖图生成得出来，再把 C 示例按动态库和静态库各编一遍、在夹具词库上打字选词上屏（`crates/engine-capi/tests/c-example.sh`，README 的「构建」一节）。这个检查不是必需检查，所以按路径在作业级跳过：macOS runner 只有几台，不为不相干的改动占一台。
   engine-capi:

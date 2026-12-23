@@ -76,4 +76,26 @@ inline bool paired_closing_should_skip(PairedPunctuationTracker &tracker,
                          paired_closing_modifiers_allowed(flags, control, option, command));
 }
 
+// 补出的后半个还以标记文字留在光标后面时，应用自己处理一个键之前先怎么收尾。
+enum class PendingClosingKeyAction {
+  None,             // 不动：普通字符照旧写在这一对中间
+  Drop,             // 去掉后半个，键交给应用（退格接着删掉前半个，空的一对一起消失）
+  DropAndConsume,   // 去掉后半个，键到此为止（向前删除删的就是它）
+  Commit,           // 后半个上屏，键交给应用
+  CommitAndConsume  // 后半个上屏，键到此为止（右方向键跨过它，光标正好落在它后面）
+};
+
+// 只有输入法没有接下的按键才来问。应用在标记文字还没结束时收到编辑键、换行或导航键，行为由它自己定：Word 会把退格当成 U+007F 写进正文（#12545）。所以这些键交出去之前标记文字必须已经结束。带修饰键的退格、向前删除和右方向键按词或按行走，不是只针对这一个字，一律先上屏。
+inline PendingClosingKeyAction pending_closing_key_action(unsigned short keyCode, char32_t character,
+                                                          bool modified) {
+  constexpr unsigned short kBackspace = 51, kForwardDelete = 117, kRightArrow = 124;
+  if (!modified && keyCode == kBackspace) return PendingClosingKeyAction::Drop;
+  if (!modified && keyCode == kForwardDelete) return PendingClosingKeyAction::DropAndConsume;
+  if (!modified && keyCode == kRightArrow) return PendingClosingKeyAction::CommitAndConsume;
+  // 控制字符，以及 AppKit 给方向键、翻页键和 F 键的私有区字符（NSUpArrowFunctionKey 起）。
+  const bool control = character != 0 && (character < 0x20 || character == 0x7F);
+  const bool function = character >= 0xF700 && character <= 0xF8FF;
+  return control || function ? PendingClosingKeyAction::Commit : PendingClosingKeyAction::None;
+}
+
 }  // namespace msime::mac

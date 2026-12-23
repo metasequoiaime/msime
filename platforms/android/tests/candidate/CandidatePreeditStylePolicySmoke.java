@@ -103,6 +103,25 @@ public final class CandidatePreeditStylePolicySmoke {
         check("nihao".equals(CandidatePreeditStylePolicy.inlineSpelling(false, "ni'hao", "nihao", "nihao")),
             "outside a key grid the nine-key reading is not used");
 
+        // 候选栏画的是同一段 preedit：双拼的「显示原始按键」「按音节分隔」两个开关在这里也要看得见（#12585）。
+        check("ni'hc".equals(CandidatePreeditStylePolicy.barSpelling(InputSchemeTraits.SHUANGPIN, true, "", "ni'hc", "nihc")),
+            "separated shuangpin keys are separated on the strip");
+        check("ni'hao".equals(CandidatePreeditStylePolicy.barSpelling(InputSchemeTraits.SHUANGPIN, true, "", "ni'hao", "nihc")),
+            "expanded shuangpin is expanded on the strip");
+        check("nihc".equals(CandidatePreeditStylePolicy.barSpelling(InputSchemeTraits.SHUANGPIN, true, "", "nihc", "nihc")),
+            "raw shuangpin keys stay raw on the strip");
+        check("ni'hao".equals(CandidatePreeditStylePolicy.barSpelling(InputSchemeTraits.QUANPIN, true, "", "ni'hao", "nihao")),
+            "quanpin keeps its separator on the strip");
+        check("nihc".equals(CandidatePreeditStylePolicy.barSpelling(InputSchemeTraits.SHUANGPIN, true, "", "", "nihc")),
+            "a missing preedit falls back to the keys");
+        // 网格、本地模式、专用英文和有读音的方案照旧。
+        check("nihc".equals(CandidatePreeditStylePolicy.barSpelling(InputSchemeTraits.SHUANGPIN, false, "", "ni'hao", "nihc")),
+            "a grid or local mode does not take the preedit");
+        check("かn".equals(CandidatePreeditStylePolicy.barSpelling(InputSchemeTraits.JAPANESE, true, "かn", "kan", "kan")),
+            "a scheme with a reading draws the reading");
+        check(CandidatePreeditStylePolicy.barSpelling(-1, true, null, null, null).isEmpty(),
+            "no view draws nothing");
+
         // 九键：输入框里写拼音读音，绝不写按下的数字（产品在设备上看到过 64426 出现在输入框里）。
         String nineKey = CandidatePreeditStylePolicy.inlineSpelling(true, "ni'hao", "64426", "64426");
         check("ni'hao".equals(nineKey), "nine-key writes the engine's pinyin reading: " + nineKey);
