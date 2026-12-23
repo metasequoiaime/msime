@@ -4,7 +4,7 @@
 //!
 //! 法、日、西、俄、德、韩：`scripts/build_target_pronunciations.py` 从维基词典（与离线释义同一来源）构建 `target-pronunciations/<语言>-phonetic.db`。释义行只读第一个词条，整条查表，查不到就不显示：这几种语言逐词拼读会出错（法语的联诵、俄语的重音随词形变化），所以不像英文那样逐词拼起来。日文给赫本式罗马字，韩文给文化观光部式罗马字（Revised Romanization，生成器按规范从谚文生成），其余给维基词典写的 IPA，连同它的斜线或方括号（德语优先取方括号的语音标音）。
 //!
-//! 两种表都优先读取资源目录旁的，缺失时使用宿主显式传入的补充目录（资源包的根）。
+//! 两种表都优先读取资源目录旁的（词库更新后是安装包资源旁的），缺失时使用宿主显式传入的补充目录（资源包的根），见 [`crate::bundle_companions`]。
 
 use std::path::{Path, PathBuf};
 
@@ -17,15 +17,11 @@ pub(crate) fn english_database_beside(
     resources: &Path,
     supplementary_resources: Option<&Path>,
 ) -> Option<PathBuf> {
-    [
-        resources
-            .parent()
-            .map(|root| root.join("pronunciations").join("en-phonetic.db")),
-        supplementary_resources.map(|root| root.join("pronunciations").join("en-phonetic.db")),
-    ]
-    .into_iter()
-    .flatten()
-    .find(|path| path.is_file())
+    crate::bundle_companions::find(
+        resources,
+        supplementary_resources,
+        Path::new("pronunciations/en-phonetic.db"),
+    )
 }
 
 /// 非英文读音表所在的目录名：随包时在资源目录旁，下载时是资源包 `target-pronunciations` 的安装目录。
@@ -39,16 +35,11 @@ pub(crate) fn target_database_beside(
     supplementary_resources: Option<&Path>,
     language: &str,
 ) -> Option<PathBuf> {
-    let name = format!("{language}-phonetic.db");
-    [
-        resources
-            .parent()
-            .map(|root| root.join(TARGET_DIRECTORY).join(&name)),
-        supplementary_resources.map(|root| root.join(TARGET_DIRECTORY).join(&name)),
-    ]
-    .into_iter()
-    .flatten()
-    .find(|path| path.is_file())
+    crate::bundle_companions::find(
+        resources,
+        supplementary_resources,
+        &Path::new(TARGET_DIRECTORY).join(format!("{language}-phonetic.db")),
+    )
 }
 
 /// 一行非英文释义所教的词条：第一个分隔符前的部分，去掉括号里的注释，去掉首尾空白并把连续空白合成一个空格。什么也不剩或长得不像一个词时为 `None`。

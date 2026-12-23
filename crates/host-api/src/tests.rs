@@ -20375,6 +20375,55 @@ fn pronunciation_request_reads_the_table_beside_resources() {
     assert_eq!(refused["ok"], false);
 }
 
+/// 词库在线更新后会话的资源目录在状态目录里，旁边没有音标表，读音要从安装包旁边的表里来（#12552）。
+#[test]
+fn pronunciation_request_reads_the_installed_tables_after_a_dictionary_update() {
+    let root = tempfile::tempdir().unwrap();
+    let state = root.path().join("state");
+    let resources = state.join("dictionary-updates/generations/generation");
+    std::fs::create_dir_all(&resources).unwrap();
+    let server = root.path().join("server");
+    install_target_phonetics(
+        &server.join("pronunciations"),
+        "en",
+        &[("dictionary", "ˈdɪkʃənəri")],
+    );
+    install_target_phonetics(
+        &server.join("target-pronunciations"),
+        "fr",
+        &[("chat", "/ʃa/")],
+    );
+    msime_client_core::file_lock::replace_private_file(
+        state.join("dictionary-updates/installed.json"),
+        &serde_json::to_vec(
+            &json!({"active": {"bundled_resources": server.join("resources")}, "previous": null}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let request = serde_json::to_vec(&json!({"generation": 3, "items": [
+        {"text": "dictionary", "language": "en"},
+        {"text": "chat", "language": "fr"}
+    ]}))
+    .unwrap();
+    let resources = resources.to_str().unwrap();
+    let result = read(unsafe {
+        msime_client_pronunciation_request(
+            request.as_ptr(),
+            request.len(),
+            resources.as_ptr(),
+            resources.len(),
+        )
+    });
+    assert_eq!(
+        result["value"],
+        json!({"generation": 3, "pronunciations": [
+            {"text": "dictionary", "language": "en", "pronunciation": "/ˈdɪkʃənəri/"},
+            {"text": "chat", "language": "fr", "pronunciation": "/ʃa/"}
+        ]})
+    );
+}
+
 /// 一张 `<language>-phonetic.db` 读音表，和 scripts/build_target_pronunciations.py 写的一样。
 fn install_target_phonetics(directory: &std::path::Path, language: &str, rows: &[(&str, &str)]) {
     std::fs::create_dir_all(directory).unwrap();
