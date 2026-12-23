@@ -5882,6 +5882,12 @@ group("sizes desktop candidate windows from bounded display estimates", () => {
     CandidateWidthPolicy.textWidthVp("😀", 18) === 18,
     "emoji surrogate pairs count as one wide glyph",
   );
+  for (const wide of ["𠮷", "𰻞", "￥", "🀄", "🆗"]) {
+    check(
+      CandidateWidthPolicy.textWidthVp(wide, 18) === CandidateWidthPolicy.textWidthVp("吉", 18),
+      `${wide} takes a whole em like any other Han character`,
+    );
+  }
   assertThrows(
     () => CandidateWidthPolicy.textWidthVp("x", 0),
     /font size/,
