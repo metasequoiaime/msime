@@ -304,6 +304,44 @@ fn collection_engine_scope_applies_a_bounded_batch_and_keeps_failures_in_the_per
 }
 
 #[test]
+fn collection_request_ids_survive_a_retry_and_change_when_queued_again() {
+    let collection = Uuid::new_v4();
+    let word = english("alpha");
+    let id = |outbox: &Outbox| stable_collection_request_id(outbox.get(&word.identity()).unwrap());
+    let mut outbox = Outbox::default();
+    outbox.queue(OutboxKind::Add, collection, word.clone());
+    let first = id(&outbox);
+    // 同一次操作落盘重读、内容不变地再排一次，请求号都不变，Engine 才认得出这是重试。
+    let bytes = serde_json::to_vec(&OutboxFileRef {
+        operations: OutboxOperations(&outbox),
+    })
+    .unwrap();
+    let mut outbox = Outbox::from_file(serde_json::from_slice(&bytes).unwrap()).unwrap();
+    assert_eq!(id(&outbox), first);
+    outbox.queue(OutboxKind::Add, collection, word.clone());
+    assert_eq!(id(&outbox), first);
+    // 送出以后重新排队是新的操作。
+    outbox.take(&word.identity());
+    outbox.queue(OutboxKind::Add, collection, word.clone());
+    assert_ne!(id(&outbox), first);
+}
+
+#[test]
+fn collection_outbox_from_an_older_version_keeps_its_request_id() {
+    let collection = Uuid::from_u128(7);
+    let word = english("alpha");
+    let file = serde_json::from_value(serde_json::json!({
+        "operations": [{"op": "add", "collection": collection, "word": word}]
+    }))
+    .unwrap();
+    let outbox = Outbox::from_file(file).unwrap();
+    assert_eq!(
+        stable_collection_request_id(outbox.get(&word.identity()).unwrap()),
+        "collections-v2-c81c9478aa0e4a13ba388124a44a6ec6fd396d5e1958bad464f9cec61ea94806"
+    );
+}
+
+#[test]
 fn collections_load_lists_import_formats_and_starts_empty() {
     let fixture = Fixture::new();
     let view = fixture.store.load().unwrap();

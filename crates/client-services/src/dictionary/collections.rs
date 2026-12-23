@@ -107,6 +107,9 @@ struct OutboxOperation {
     op: OutboxKind,
     collection: Uuid,
     word: PersonalWord,
+    /// 这一次排队的标识，进 [`stable_collection_request_id`]。Engine 的回执永久保留，同一个词停用后再启用是内容相同的新操作，只按内容算请求号会命中上一次的回执而什么都不写。旧版本写下的待发项没有它，沿用当时的请求号，升级前后的重试仍对得上。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    queued: Option<Uuid>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -1639,10 +1642,16 @@ impl Outbox {
             if cancels {
                 self.take(&identity);
             } else {
+                // 内容没变就还是同一次操作：它可能已经写进 Engine、只差从队列里拿掉，换了请求号会把自己写的词当成用户原有的词。
+                let queued = self.operations[index]
+                    .as_ref()
+                    .filter(|existing| existing.collection == collection && existing.word == word)
+                    .map_or_else(|| Some(Uuid::new_v4()), |existing| existing.queued);
                 self.operations[index] = Some(OutboxOperation {
                     op,
                     collection,
                     word,
+                    queued,
                 });
             }
             return;
@@ -1652,6 +1661,7 @@ impl Outbox {
             op,
             collection,
             word,
+            queued: Some(Uuid::new_v4()),
         }));
     }
 
@@ -1690,6 +1700,9 @@ fn stable_collection_request_id(operation: &OutboxOperation) -> String {
         digest.update(text.as_bytes());
     }
     digest.update(operation.word.weight.to_le_bytes());
+    if let Some(queued) = operation.queued {
+        digest.update(queued.as_bytes());
+    }
     format!("collections-v2-{}", hex::encode(digest.finalize()))
 }
 
