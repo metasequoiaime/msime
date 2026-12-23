@@ -454,9 +454,9 @@ fn date_candidates(now: &LocalDateTime) -> Vec<String> {
         ),
         format!(
             "{}年{}月{}日",
-            financial_digits(year.unsigned_abs(), 1),
-            financial_digits(month, 1),
-            financial_digits(day, 2)
+            financial_digits(year.unsigned_abs()),
+            financial_number(month, matches!(month, 1 | 2 | 10)),
+            financial_number(day, day < 10 || day.is_multiple_of(10))
         ),
     ];
     // A date the calendar cannot convert drops the row rather than showing a blank one that commits nothing (date_time_query.cpp:262-267).
@@ -609,11 +609,30 @@ pub(crate) fn chinese_number(value: u32) -> String {
     }
 }
 
-fn financial_digits(value: u32, minimum_digits: usize) -> String {
-    format!("{value:0minimum_digits$}")
+/// 年份逐位写：贰零贰陆。
+fn financial_digits(value: u32) -> String {
+    value
+        .to_string()
         .bytes()
         .map(|digit| FINANCIAL_DIGITS[usize::from(digit - b'0')])
         .collect()
+}
+
+/// 月、日按数位写出「拾」，拾前的「壹」不省略（壹拾贰，不是壹贰或拾贰）。`leading_zero` 是票据上为防止在前面添字而加的「零」（零壹拾月、零玖日）。
+fn financial_number(value: u32, leading_zero: bool) -> String {
+    let digit = |index: u32| FINANCIAL_DIGITS[index as usize];
+    let mut text = String::new();
+    if leading_zero {
+        text.push_str(digit(0));
+    }
+    if value >= 10 {
+        text.push_str(digit(value / 10 % 10));
+        text.push('拾');
+    }
+    if value < 10 || !value.is_multiple_of(10) {
+        text.push_str(digit(value % 10));
+    }
+    text
 }
 
 /// `<stem><branch>年[闰]<month>月<day>日` of the lunar year, or `None` outside what the calendar covers (lunar years 1850..=2150) or for an impossible date such as the zero clock.
@@ -1012,7 +1031,7 @@ mod tests {
         assert_generated(&query_date_time("date", &at(1800, 1, 1, 3)), 19);
         let far_future = query_date_time("riqi", &at(2200, 6, 15, 0));
         assert_generated(&far_future, 19);
-        assert_eq!(far_future[15].word, "贰贰零零年陆月壹伍日");
+        assert_eq!(far_future[15].word, "贰贰零零年陆月壹拾伍日");
         assert_eq!(far_future.last().unwrap().weight, 1);
 
         assert_generated(&query_date_time("rq", &at(2023, 2, 30, 0)), 16);
@@ -1030,6 +1049,26 @@ mod tests {
         assert_eq!(dates[1].word, "0000-00-00");
         assert_eq!(dates[14].word, "〇年月日");
         assert_eq!(dates[15].word, "零年零月零零日");
+    }
+
+    /// 《支付结算办法》附一：壹月、贰月、壹拾月，以及壹至玖日、壹拾日、贰拾日、叁拾日前面加「零」，其余按数位写出「拾」。
+    #[test]
+    fn capital_dates_follow_the_bill_rules() {
+        for (month, day, expected) in [
+            (1, 15, "贰零贰陆年零壹月壹拾伍日"),
+            (2, 12, "贰零贰陆年零贰月壹拾贰日"),
+            (3, 1, "贰零贰陆年叁月零壹日"),
+            (9, 21, "贰零贰陆年玖月贰拾壹日"),
+            (10, 20, "贰零贰陆年零壹拾月零贰拾日"),
+            (11, 30, "贰零贰陆年壹拾壹月零叁拾日"),
+            (12, 10, "贰零贰陆年壹拾贰月零壹拾日"),
+            (12, 31, "贰零贰陆年壹拾贰月叁拾壹日"),
+        ] {
+            assert_eq!(
+                query_date_time("rq", &at(2026, month, day, 0))[15].word,
+                expected
+            );
+        }
     }
 
     #[test]
@@ -1067,8 +1106,9 @@ mod tests {
         for (value, expected) in cases {
             assert_eq!(chinese_number(value), expected, "{value}");
         }
-        assert_eq!(financial_digits(7, 2), "零柒");
-        assert_eq!(financial_digits(12, 2), "壹贰");
+        assert_eq!(financial_digits(2006), "贰零零陆");
+        assert_eq!(financial_number(7, true), "零柒");
+        assert_eq!(financial_number(12, false), "壹拾贰");
         assert_eq!(year_digits(2006), "二〇〇六");
     }
 
