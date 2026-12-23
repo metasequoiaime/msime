@@ -22,6 +22,8 @@ pub const RESULT_LIMIT: usize = 9;
 const CHINESE_NUMERAL_LIMIT: u64 = 1_000_000_000_000_000;
 /// Fractional results are shown to this many significant digits, the most an f64 always carries, which hides binary rounding: 0.1+0.2 reads 0.3.
 const SIGNIFICANT_DIGITS: usize = 15;
+/// 从 10^16 起改用指数形式。
+const PLAIN_INTEGER_LIMIT: u64 = 10_000_000_000_000_000;
 /// 2^53: integers below it are exact in an f64 and are shown in full.
 const EXACT_INTEGER_LIMIT: f64 = 9_007_199_254_740_992.0;
 
@@ -92,6 +94,22 @@ impl Exact {
         } else {
             Self(Numeric::Float(float(self.to_f64(), other.to_f64())))
         }
+    }
+
+    /// 最多两位小数的精确结果逐位写出。这类结果多是金额，经过 `f64` 和 15 位有效数字会改掉末几位（`98765432101234.55+1`），大写金额也跟着错。超出按位显示的范围、小数更长或已经退回 `f64` 的结果没有，交给 `format_number`。
+    fn exact_text(&self) -> Option<String> {
+        let hundredths = (&self.0 * &Numeric::from(100)).as_bigint()?.as_int()?;
+        let magnitude = hundredths.unsigned_abs();
+        if magnitude >= PLAIN_INTEGER_LIMIT * 100 {
+            return None;
+        }
+        let sign = if hundredths < 0 { "-" } else { "" };
+        let (integer, fraction) = (magnitude / 100, magnitude % 100);
+        Some(match (fraction / 10, fraction % 10) {
+            (0, 0) => format!("{sign}{integer}"),
+            (tenths, 0) => format!("{sign}{integer}.{tenths}"),
+            _ => format!("{sign}{integer}.{fraction:02}"),
+        })
     }
 
     /// 除数为零时交给 `f64`，得到的无穷或 NaN 由 `evaluate` 滤掉；有理数除以零会 panic。
@@ -241,7 +259,7 @@ fn expression_rows(code: &str) -> Vec<String> {
     let Some(value) = evaluate(code) else {
         return Vec::new();
     };
-    let Some(result) = format_number(value) else {
+    let Some(result) = value.exact_text().or_else(|| format_number(value.to_f64())) else {
         return Vec::new();
     };
     let mut rows = vec![result.clone(), format!("{code}={result}")];
@@ -293,7 +311,7 @@ fn power_is_disputed(code: &str) -> bool {
     })
 }
 
-fn evaluate(code: &str) -> Option<f64> {
+fn evaluate(code: &str) -> Option<Exact> {
     let expression = FlatEx::<Exact, ArithmeticOps>::parse(code).ok()?;
     // The mode cannot spell a name, but a variable would make `eval` fail rather than answer anyway.
     if !expression.var_names().is_empty() {
@@ -302,8 +320,7 @@ fn evaluate(code: &str) -> Option<f64> {
     expression
         .eval(&[])
         .ok()
-        .map(|value| value.to_f64())
-        .filter(|value| value.is_finite())
+        .filter(|value| value.to_f64().is_finite())
 }
 
 /// An exact integer in full and anything else to `SIGNIFICANT_DIGITS` significant digits, positional between one millionth and 10^16 and in exponent form outside it; `None` for infinity and NaN.
@@ -660,6 +677,30 @@ mod tests {
             );
         }
         assert!(words("(2^1023)*2").is_empty());
+    }
+
+    #[test]
+    fn exact_results_past_fifteen_digits_are_not_rounded() {
+        for (code, expected) in [
+            ("99999999*99999999", "9999999800000001"),
+            ("9007199254740992+1", "9007199254740993"),
+            ("1-9007199254740994", "-9007199254740993"),
+            ("9999999999999999+0", "9999999999999999"),
+            ("98765432101234.55+1", "98765432101235.55"),
+            ("0.5-98765432101234.55", "-98765432101234.05"),
+            ("0.1+0.2", "0.3"),
+            ("0.05-0.1", "-0.05"),
+            ("1-1", "0"),
+            ("1.10+1", "2.1"),
+            // 按位显示的范围之外仍是指数形式。
+            ("9999999999999999+1", "1e16"),
+        ] {
+            assert_eq!(words(code)[0], expected, "{code}");
+        }
+        assert_eq!(
+            words("98765432101234.55+1").last().map(String::as_str),
+            amount_in_capitals("98765432101235.55").as_deref()
+        );
     }
 
     #[test]
