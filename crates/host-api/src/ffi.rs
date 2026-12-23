@@ -1364,6 +1364,7 @@ pub mod skin_image;
 pub mod spacing;
 pub mod touch_shuangpin_settings;
 pub mod translation;
+pub mod update_download;
 pub mod user_words;
 pub mod voice;
 #[cfg(windows)]

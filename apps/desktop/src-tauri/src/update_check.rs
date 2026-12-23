@@ -399,6 +399,7 @@ mod tests {
             release_url: "https://github.com/metasequoiaime/msime/releases/tag/linux-v9.9.9".into(),
             installer_name: None,
             installer_sha256: None,
+            installer_size: None,
             signed: Some(false),
             channel,
             build_run,

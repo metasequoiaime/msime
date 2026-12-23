@@ -14,6 +14,7 @@ fn release(display: &str, run: Option<u64>, channel: UpdateChannel) -> ReleaseUp
         release_url: "https://github.com/metasequoiaime/msime/releases/tag/linux-v9.9.9".into(),
         installer_name: None,
         installer_sha256: None,
+        installer_size: None,
         signed: Some(false),
         channel,
         build_run: run,
