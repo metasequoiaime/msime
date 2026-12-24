@@ -419,6 +419,8 @@ struct MetasequoiaInputSnapshot: Equatable, Sendable {
   let scriptConversion: Bool
   let preedit: String
   let reading: String
+  /// Engine 给宿主画的读音：日文罗马字组字时末尾单个 `n` 还没定成ん，这里留作字母，`reading` 里已经是ん；其他情况与 `reading` 相同。九键删除靠它判断假名删完没有。
+  let displayReading: String
   /// 已经选中的那一段，运行时替这个宿主留在组字里而不是立刻上屏。
   ///
   /// 候选只吃掉部分输入时，引擎会继续组字并把选中的那一段交回来。留住它的宿主必须画出来：请求了
@@ -486,7 +488,7 @@ struct MetasequoiaInputSnapshot: Equatable, Sendable {
 
   init(isHandled: Bool = false, commitText: String? = nil, commitCursorSuffix: String? = nil,
        scriptConversion: Bool = true, preedit: String = "", reading: String = "",
-       phrasePrefix: String = "",
+       displayReading: String = "", phrasePrefix: String = "",
        candidates: [String] = [], candidateCodes: [String] = [],
        candidateIdentities: [MetasequoiaCandidateIdentity?] = [], generation: UInt64? = nil,
        candidateGlosses: [String] = [],
@@ -506,6 +508,7 @@ struct MetasequoiaInputSnapshot: Equatable, Sendable {
     self.scriptConversion = scriptConversion
     self.preedit = preedit
     self.reading = reading
+    self.displayReading = displayReading
     self.phrasePrefix = phrasePrefix
     self.candidates = candidates
     self.candidateCodes = candidateCodes
@@ -2561,6 +2564,7 @@ final class MetasequoiaInputSessionBridge: @unchecked Sendable {
       scriptConversion: scriptConversion,
       preedit: view["preedit"] as? String ?? "",
       reading: view["reading"] as? String ?? "",
+      displayReading: view["display_reading"] as? String ?? "",
       phrasePrefix: view["phrase_prefix"] as? String ?? "",
       candidates: rows.compactMap { $0["text"] as? String },
       candidateCodes: rows.map { $0["code"] as? String ?? "" },

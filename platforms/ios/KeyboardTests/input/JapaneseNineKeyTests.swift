@@ -226,6 +226,64 @@ final class JapaneseNineKeyTests: XCTestCase {
     XCTAssertEqual(symbols.last, "。")
   }
 
+  /// 每个假名键打出的假名，前面垫一个か，删一次只剩か；小假名っ背后是四个字母。
+  func testDeletingRemovesOneWholeKana() {
+    let bridge = MetasequoiaInputSessionBridge()
+    _ = bridge.switchToJapanese()
+    let strokes = JapaneseNineKeyView.keys.flatMap(\.strokes).filter { !$0.isEmpty } + ["xtsu"]
+    for input in strokes {
+      _ = bridge.cancel()
+      for letter in "ka" + input { _ = bridge.handleCharacter(String(letter)) }
+      let left = bridge.deleteKana()
+      XCTAssertTrue(left.isHandled, input)
+      XCTAssertEqual(left.editingText, "ka", input)
+      XCTAssertEqual(left.displayReading, "か", input)
+      XCTAssertEqual(bridge.deleteKana().editingText, "", input)
+    }
+    XCTAssertFalse(bridge.deleteKana().isHandled, "没有组字时交回键盘删文档里的字")
+  }
+
+  /// 键盘上的删除键走的就是上面那条：打ち再删一次，组字清空，空格键变回「空白」。
+  func testDeleteKeyClearsTheKanaInOnePress() throws {
+    let previous = InputSchemePreference.scheme
+    defer { InputSchemePreference.scheme = previous }
+    InputSchemePreference.scheme = .japaneseNineKey
+    let controller = KeyboardViewController()
+    controller.loadViewIfNeeded()
+    controller.view.frame = CGRect(x: 0, y: 0, width: 414,
+                                   height: KeyboardViewController.defaultKeyboardHeight)
+    controller.viewWillAppear(false)
+    controller.view.layoutIfNeeded()
+    let panel = try XCTUnwrap(nodes(controller.view).compactMap { $0 as? JapaneseNineKeyView }.first)
+    let space = try XCTUnwrap(nodes(controller.view).first { $0.accessibilityIdentifier == "japaneseSpace" } as? UIButton)
+    panel.select(3, direction: 1) // ち
+    XCTAssertEqual(space.configuration?.title, "変換")
+    let delete = try XCTUnwrap(panel.onDelete)
+    delete()
+    XCTAssertEqual(space.configuration?.title, "空白")
+  }
+
+  /// 罗马字 26 键上用户打的就是字母，照旧一次删一个。
+  func testRomajiBackspaceStillRemovesOneLetter() {
+    let bridge = MetasequoiaInputSessionBridge()
+    _ = bridge.switchToJapanese()
+    for letter in "chi" { _ = bridge.handleCharacter(String(letter)) }
+    XCTAssertEqual(bridge.handleBackspace().editingText, "ch")
+  }
+
+  /// 光标移到组字中间后，末尾挂着的字母不是这次要删的假名。
+  func testKanaDeletionStopsAwayFromTheEnd() {
+    func snapshot(_ reading: String, caret: Int, mode: String = "none") -> MetasequoiaInputSnapshot {
+      MetasequoiaInputSnapshot(isHandled: true, displayReading: reading, localMode: mode,
+                               editingText: "kach", caretPosition: caret)
+    }
+    XCTAssertTrue(JapaneseKanaDeletion.continues(after: snapshot("かch", caret: 4)))
+    XCTAssertFalse(JapaneseKanaDeletion.continues(after: snapshot("かch", caret: 2)))
+    XCTAssertFalse(JapaneseKanaDeletion.continues(after: snapshot("かch", caret: 4, mode: "url")))
+    XCTAssertFalse(JapaneseKanaDeletion.continues(after: snapshot("か", caret: 4)))
+    XCTAssertFalse(JapaneseKanaDeletion.continues(after: snapshot("", caret: 4)))
+  }
+
   func testKanaVariantButtonDelegatesToEngineOnlyWhileComposing() throws {
     var variantActivations = 0
     let panel = JapaneseNineKeyView { title, _, action in
