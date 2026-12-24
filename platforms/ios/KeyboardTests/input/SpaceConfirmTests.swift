@@ -427,6 +427,7 @@ final class SpaceConfirmTests: XCTestCase {
       button.sendActions(for: .primaryActionTriggered)
     }
     RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    XCTAssertTrue(controller.hasComposition)
     let secondNineKeyWord = try candidateTitle(at: 2, in: controller)
     XCTAssertFalse(secondNineKeyWord.isEmpty)
     try tapSpace(in: controller)
@@ -536,6 +537,9 @@ final class SpaceConfirmTests: XCTestCase {
     controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: KeyboardViewController.defaultKeyboardHeight)
     controller.viewWillAppear(false)
     controller.view.layoutIfNeeded()
+    addTeardownBlock {
+      MainActor.assumeIsolated { controller.viewWillDisappear(false) }
+    }
     return controller
   }
 
@@ -568,9 +572,19 @@ final class SpaceConfirmTests: XCTestCase {
   }
 
   private func candidateButton(at position: Int, in controller: KeyboardViewController) throws -> UIButton {
-    try XCTUnwrap(
+    let visible = descendants(controller.view).compactMap { view -> String? in
+      guard let button = view as? UIButton,
+            let id = button.accessibilityIdentifier,
+            id.hasPrefix("candidate-"),
+            !button.isHidden else { return nil }
+      let title = button.configuration?.title
+        ?? button.configuration?.attributedTitle.map { String($0.characters) }
+        ?? ""
+      return "\(id)=\(title)"
+    }
+    return try XCTUnwrap(
       descendants(controller.view).first { $0.accessibilityIdentifier == "candidate-\(position)" && !$0.isHidden } as? UIButton,
-      "找不到可见候选 candidate-\(position)")
+      "找不到可见候选 candidate-\(position)（hasComposition=\(controller.hasComposition), isChinese=\(controller.isChineseMode), visible=\(visible)）")
   }
 
   private func candidateTitle(at position: Int, in controller: KeyboardViewController) throws -> String {
