@@ -68,12 +68,10 @@ export class VoiceResponsePolicy {
    * megabyte of JSON is not one to hand to a parser first and judge afterwards.
    */
   static batchResult(responseCode: number, body: string | null): VoiceOutcome {
-    if (
-      responseCode < 200 ||
-      responseCode >= 300 ||
-      body === null ||
-      utf8Length(body) > MAX_RESPONSE_BYTES
-    ) {
+    if (responseCode < 200 || responseCode >= 300) {
+      return { text: "", failure: VoiceResponsePolicy.rejected(responseCode), last: true };
+    }
+    if (body === null || utf8Length(body) > MAX_RESPONSE_BYTES) {
       return { text: "", failure: "语音服务未返回有效识别结果。", last: true };
     }
     let text: string = "";
@@ -97,6 +95,21 @@ export class VoiceResponsePolicy {
     return text.length === 0
       ? { text: "", failure: "语音服务未识别到文字。", last: true }
       : { text: text, failure: "", last: true };
+  }
+
+  /** 整句上传被拒时的原因，分类同设置页的 `CredentialStatusPolicy`，另分出超时和录音过大；聆听面板只有一两行，所以句子要短。不带服务端正文。 */
+  private static rejected(status: number): string {
+    if (status === 401 || status === 403) {
+      return `语音服务认证失败（HTTP ${status}），请检查 API Key。`;
+    }
+    if (status === 402) return "语音服务账户余额不足（HTTP 402）。";
+    if (status === 408 || status === 504) return "语音服务请求超时，请稍后重试。";
+    if (status === 413) return "录音超过语音服务的限制，请缩短录音。";
+    if (status === 429) return "语音服务限流或额度不足（HTTP 429），请稍后重试。";
+    if (status >= 500 && status <= 599) {
+      return `语音服务暂时不可用（HTTP ${status}），请稍后重试。`;
+    }
+    return `语音服务拒绝了请求（HTTP ${status}），请检查接口和模型。`;
   }
 
   /** chat_audio 回答里的文字：`choices[0].message.content`；没有时为 undefined。 */
