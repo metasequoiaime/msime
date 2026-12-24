@@ -14,8 +14,23 @@ export const HTTP_ASR_MULTIPART: string = "multipart";
 export const HTTP_ASR_CHAT_AUDIO: string = "chat_audio";
 export const HTTP_ASR_CHAT_AUDIO_WAV: string = "chat_audio_wav";
 
+/** 整句上传时限的底线：留给服务端识别的时间。 */
+const UPLOAD_TIMEOUT_FLOOR_MS: number = 60000;
+/** 估算上传用时按的最慢上行，与 Android 的 `HttpAsrPolicy` 相同。 */
+const ASSUMED_UPLINK_BYTES_PER_SECOND: number = 16 * 1024;
+/** 封顶值，盖得住录满 120 秒的 Base64 请求体（约 5.1 MB，按上面的上行约 313 秒传完）。 */
+const UPLOAD_TIMEOUT_CEILING_MS: number = 390000;
+
 /** 解析并校验所有整句识别预设。 */
 export class HttpAsrConfigurationPolicy {
+  /**
+   * 整句上传给系统 http 模块的 `readTimeout`。它对应 libcurl 的 `CURLOPT_TIMEOUT_MS`，限的是整个请求（见 `OnlineCandidatePolicy.CLOUD_TIMEOUT_MS`），上传录音也算在里面，所以按请求体每 16 KiB 加 1 秒。
+   */
+  static uploadTimeoutMs(bodyBytes: number): number {
+    const uploadMs: number = Math.ceil(Math.max(0, bodyBytes) * 1000 / ASSUMED_UPLINK_BYTES_PER_SECOND);
+    return Math.min(UPLOAD_TIMEOUT_CEILING_MS, UPLOAD_TIMEOUT_FLOOR_MS + uploadMs);
+  }
+
   static supported(provider: string): boolean {
     return HttpAsrConfigurationPolicy.requestFormat(provider).length > 0;
   }

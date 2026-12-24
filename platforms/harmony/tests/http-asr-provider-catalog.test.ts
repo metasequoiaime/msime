@@ -106,6 +106,18 @@ for (const preset of presets) {
     `HTTP 识别默认值不会被调用方污染 ${preset.id}`,
   );
 }
+// 请求时限盖住「按 16 KiB/s 传完整段录音，再给服务端 60 秒」；录音上限是 120 秒的 16 kHz 单声道 16 位 PCM。
+const wavBytes = (seconds: number): number => 44 + seconds * 32000;
+const chatBytes = (seconds: number): number =>
+  HttpAsrConfigurationPolicy.chatAudioBody("fixture", "A".repeat(Math.ceil(wavBytes(seconds) / 3) * 4), "chat_audio_wav")
+    .length;
+for (const bytes of [wavBytes(5), wavBytes(60), wavBytes(120), chatBytes(60), chatBytes(120)]) {
+  const timeout = HttpAsrConfigurationPolicy.uploadTimeoutMs(bytes);
+  check(timeout >= 60000 + (bytes / 16384) * 1000, `上传时限盖住 ${bytes} 字节：${timeout}`);
+}
+check(HttpAsrConfigurationPolicy.uploadTimeoutMs(0) === 60000, "空请求体取底线");
+check(HttpAsrConfigurationPolicy.uploadTimeoutMs(wavBytes(5)) <= 70000, "短句只多等几秒");
+check(HttpAsrConfigurationPolicy.uploadTimeoutMs(64 * 1024 * 1024) === 390000, "时限封顶");
 // 流式、本地、系统与不规范 id 不得进入 HTTP 上传路径。
 const unsupported: string[] = [
   "doubao",
