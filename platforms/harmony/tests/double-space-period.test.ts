@@ -4,7 +4,8 @@ function equal(actual: string, expected: string): void {
   if (actual !== expected) throw new Error(`预期 ${JSON.stringify(expected)}，得到 ${JSON.stringify(actual)}`);
 }
 
-function fixture(initial: string, english: boolean = false) {
+/** `queued` 为真时照 ArkUI 文本框：上屏和删除排队，`layout` 之后才落地。 */
+function fixture(initial: string, english: boolean = false, queued: boolean = false) {
   const gesture = new DoubleSpacePeriod();
   let text = initial;
   let cursor = text.length;
@@ -13,10 +14,17 @@ function fixture(initial: string, english: boolean = false) {
   let swallowSpace = false;
   let rejectReplacement = false;
   let correction = "";
+  const queue: (() => void)[] = [];
+  const edit = (change: () => void): void => {
+    if (queued) queue.push(change);
+    else change();
+  };
   const insert = (value: string): void => {
     if (rejectReplacement && value !== " ") throw new Error("synthetic_insert_failure");
-    text = text.slice(0, cursor) + value + text.slice(cursor);
-    cursor += value.length;
+    edit(() => {
+      text = text.slice(0, cursor) + value + text.slice(cursor);
+      cursor += value.length;
+    });
   };
   const editor: SpaceTapEditor = {
     read: () => selected ? null : {
@@ -35,24 +43,30 @@ function fixture(initial: string, english: boolean = false) {
       if (correction.length > 0) {
         const removed = cursor;
         const inserted = correction + " ";
-        text = text.slice(cursor);
-        cursor = 0;
         correction = "";
+        edit(() => {
+          text = text.slice(cursor);
+          cursor = 0;
+        });
         insert(inserted);
         return { removed, inserted };
       }
       insert(" ");
       return { removed: 0, inserted: " " };
     },
-    deleteSpace: () => {
+    deleteSpace: () => edit(() => {
       text = text.slice(0, cursor - 1) + text.slice(cursor);
       cursor--;
-    },
+    }),
     decide: (elapsed, preceding, latin) =>
       elapsed <= 500 && !/\s/u.test(String.fromCodePoint(preceding)) ? latin ? ". " : "。" : null,
   };
   return {
-    press: (time: number) => gesture.press(editor, time),
+    press: (time: number) => {
+      const output = gesture.press(editor, time);
+      for (const change of queue.splice(0)) change();
+      return output;
+    },
     text: () => text,
     switchEditor: () => editorId++,
     move: (position: number) => { cursor = position; },
@@ -141,4 +155,35 @@ for (const interrupt of [
   equal(f.text(), "the. ");
 }
 
-console.log("鸿蒙双击空格：中英文、编辑器身份、光标、选区、纠错及写入失败通过");
+// 编辑器到下一次布局才落地：照样换成句号，写入失败时空格还在。
+for (const [initial, english, result] of [
+  ["你好", false, "你好。"],
+  ["hello", true, "hello. "],
+  ["今天天气非常不错", false, "今天天气非常不错。"],
+] as const) {
+  const f = fixture(initial, english, true);
+  f.press(100);
+  equal(f.text(), initial + " ");
+  f.press(600);
+  equal(f.text(), result);
+  f.press(700);
+  equal(f.text(), result + " ");
+}
+
+{
+  const f = fixture("teh", true, true);
+  f.correct("the");
+  f.press(100);
+  f.press(110);
+  equal(f.text(), "the. ");
+}
+
+{
+  const f = fixture("你好", false, true);
+  f.press(100);
+  f.rejectReplacement();
+  f.press(110);
+  equal(f.text(), "你好 ");
+}
+
+console.log("鸿蒙双击空格：中英文、编辑器身份、光标、选区、纠错、排队落地及写入失败通过");
