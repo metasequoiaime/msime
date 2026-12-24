@@ -412,6 +412,8 @@ export const doubaoEncodeFrame: (
   payload: ArrayBuffer,
 ) => ArrayBuffer;
 export const doubaoDecodeFrame: (frame: ArrayBuffer) => DoubaoFrameResult | null;
+/** `doubaoDecodeFrame` 返回 null 时用它读错误帧；返回共享解帧的 JSON 应答，由 DoubaoErrorPolicy 解读。 */
+export const doubaoDecodeError: (frame: ArrayBuffer) => string;
 
 /** 自定义双拼编辑、导入和选择的共享事务。 */
 export const customShuangpinSettings: (request: string) => string;
