@@ -97,6 +97,10 @@ static NSString *const ShuangpinPreeditKey = @"MSIMEClientShuangpinPreeditUsesRa
 static NSString *const WubiProfileKey = @"MSIMEClientWubiProfile";
 /// 认识的五笔版本原样返回，其余（缺省、未知字符串、非字符串）返回 nil。
 static NSString *MSIMEKnownWubiProfile(id value) { return [value isKindOfClass:NSString.class] && msime::mac::IsWubiProfile([value UTF8String] ?: "") ? value : nil; }
+/// Engine 认识的双拼方案原样返回，其余返回 nil。比设置窗口的可选列表多出移动端才能选的四套和自定义表：账号同步会把它们写进共享文档，不认的话会话按小鹤建，保存任一偏好还会把文档改回小鹤。
+static NSString *MSIMEKnownShuangpinProfile(id value) {
+    return [@[@"xiaohe", @"ziranma", @"shoudao", @"microsoft", @"smart_abc", @"sogou", @"jiajia", @"ziguang", @"guobiao", @"custom"] containsObject:value] ? value : nil;
+}
 static NSString *const LocalModesKey = @"MSIMEClientLocalModes";
 /// 「Shift+字母进入快捷模式」总开关和各模式开关存在同一张表里（共享文档的 `local_modes.shift_letter_entry`），缺省同样是开；设置窗口把它单独放在模式网格上方。
 static NSString *const ShiftLetterEntryMode = @"shift_letter_entry";
@@ -2221,8 +2225,8 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
 }
 - (NSString *)lastSyncedInputScheme { return [_defaults stringForKey:LastSyncedSchemeKey]; }
 - (void)setLastSyncedInputScheme:(NSString *)value { [_defaults setObject:value forKey:LastSyncedSchemeKey]; }
-- (NSString *)shuangpinProfile { NSString *value = _sharedShuangpinProfile ?: [_defaults stringForKey:ShuangpinProfileKey]; return [@[@"xiaohe", @"ziranma", @"shoudao", @"microsoft", @"smart_abc", @"custom"] containsObject:value] ? value : @"xiaohe"; }
-- (void)setShuangpinProfile:(NSString *)value { if (![@[@"xiaohe", @"ziranma", @"shoudao", @"microsoft", @"smart_abc", @"custom"] containsObject:value]) value = @"xiaohe"; _sharedShuangpinProfile = nil; [_defaults setObject:value forKey:ShuangpinProfileKey]; [self preferencesChanged]; }
+- (NSString *)shuangpinProfile { return MSIMEKnownShuangpinProfile(_sharedShuangpinProfile ?: [_defaults stringForKey:ShuangpinProfileKey]) ?: @"xiaohe"; }
+- (void)setShuangpinProfile:(NSString *)value { value = MSIMEKnownShuangpinProfile(value) ?: @"xiaohe"; _sharedShuangpinProfile = nil; [_defaults setObject:value forKey:ShuangpinProfileKey]; [self preferencesChanged]; }
 - (NSString *)wubiProfile { return MSIMEKnownWubiProfile(_sharedWubiProfile ?: [_defaults stringForKey:WubiProfileKey]) ?: @"wubi86"; }
 - (void)setWubiProfile:(NSString *)value { value = MSIMEKnownWubiProfile(value) ?: @"wubi86"; _sharedWubiProfile = nil; [_defaults setObject:value forKey:WubiProfileKey]; [self preferencesChanged]; }
 - (BOOL)shuangpinPreeditUsesRaw { if (_sharedShuangpinPreeditUsesRaw) return _sharedShuangpinPreeditUsesRaw.boolValue; return [_defaults objectForKey:ShuangpinPreeditKey] == nil ? YES : [_defaults boolForKey:ShuangpinPreeditKey]; }
@@ -2432,8 +2436,8 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
     if (MSIMEEditionOffersScheme(scheme)) _sharedInputScheme = [scheme copy];
     id lastChinese = preferences[@"last_chinese_scheme"];
     if ([@[@"quanpin", @"shuangpin", @"wubi", @"cantonese", @"zhuyin", @"stroke"] containsObject:lastChinese] && MSIMEEditionOffersScheme(lastChinese)) _lastChineseScheme = [lastChinese copy];
-    // 自定义表由共享偏好管理；原生设置暂不编辑它，但保存其它选项时必须保留这个方案名。
-    if ([@[@"xiaohe", @"ziranma", @"shoudao", @"microsoft", @"smart_abc", @"custom"] containsObject:profile]) _sharedShuangpinProfile = [profile copy];
+    // 自定义表由共享偏好管理，搜狗等四套只能在移动端选；原生设置不提供它们，但保存其它选项时必须保留这个方案名。
+    if (MSIMEKnownShuangpinProfile(profile)) _sharedShuangpinProfile = [profile copy];
     if (LocalModeBoolean(raw)) _sharedShuangpinPreeditUsesRaw = raw;
     // 文档没有这一项时回到 nil，getter 读 defaults：从没在共享设置里选过，就沿用本机升级前的选择。文档一旦带着这一项载入，那个选择已经发布过（或者文档里有更新的选择），文档从此是唯一来源：删掉本机旧键，之后文档再缺这一项（共享设置页恢复默认设置、导入不带这一项的设置文件）就是关，旧选择不会复活。与 AppInputModeRulesKey 迁移完成后删除旧键是同一个做法。
     id keymap = preferences[@"shuangpin_keymap_hint"];
@@ -3680,7 +3684,9 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
     _pinyinMatchingSchemeLabel.stringValue = pinyinMatching ? @"" : [NSString stringWithFormat:@"当前方案为%@，模糊音与全拼纠错只作用于拼音查询，在%@下不生效。", schemeName, schemeName];
     _pinyinMatchingSchemeLabel.hidden = pinyinMatching;
     NSDictionary *profileIndexes = @{@"xiaohe": @0, @"ziranma": @1, @"shoudao": @2, @"microsoft": @3, @"smart_abc": @4};
-    [_profileButton selectItemAtIndex:[profileIndexes[self.shuangpinProfile] integerValue]];
+    // 列表里没有的方案（自定义、移动端才能选的四套）不选中任何一项，不能显示成小鹤。
+    NSNumber *profileIndex = profileIndexes[self.shuangpinProfile];
+    [_profileButton selectItemAtIndex:profileIndex ? profileIndex.integerValue : -1];
     const std::size_t wubiProfile = msime::mac::WubiProfileIndex(self.wubiProfile.UTF8String);
     [_wubiSchemeButton selectItemAtIndex:(NSInteger)wubiProfile];
     _wubiProfileLabel.stringValue = @(msime::mac::kWubiProfileNames[wubiProfile].profileTitle);
