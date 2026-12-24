@@ -973,6 +973,7 @@ trap - EXIT
 node "$here/candidate-identity-adapter.test.cjs"
 node "$here/cloud-clipboard-receive-adapter.test.cjs"
 node "$here/nine-key-flick-panel-adapter.test.cjs"
+node "$here/backspace-flick-undo-adapter.test.cjs"
 node "$here/custom-shuangpin-panel-adapter.test.cjs"
 node "$here/shuangpin-separator-adapter.test.cjs"
 node "$here/webdav-settings-sync-adapter.test.cjs"

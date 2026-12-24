@@ -5233,6 +5233,23 @@ export class KeyboardSession implements HardwareKeyTarget {
     return BackspaceFlickTextPolicy.context(value, preceding, KeyboardSession.FLICK_CONTEXT_UNITS);
   }
 
+  /** 光标前的全部文本。`deleteForwardSync` 排队到下一次布局才生效，边删边读会反复读到同一段，所以先读全再删。 */
+  private flickTextBeforeCursor(inputClient: inputMethodEngine.InputClient): string {
+    let request: number = KeyboardSession.FLICK_READ_CHUNK;
+    let before: string = inputClient.getForwardSync(request);
+    while (before.length >= request && request < KeyboardSession.FLICK_MAX_UNITS) {
+      request = Math.min(request * 4, KeyboardSession.FLICK_MAX_UNITS);
+      try {
+        before = inputClient.getForwardSync(request);
+      } catch (error) {
+        // 一次取不了这么长：只清读到的这一段。
+        KeyboardLog.error(`backspace flick long read unavailable: ${describeError(error)}`);
+        break;
+      }
+    }
+    return before;
+  }
+
   private flickClearBeforeCursor(): void {
     const inputClient: inputMethodEngine.InputClient | undefined = this.inputClient;
     if (inputClient === undefined) return;
@@ -5242,27 +5259,15 @@ export class KeyboardSession implements HardwareKeyTarget {
       this.discardComposition();
       return;
     }
-    const removed: string[] = [];
-    let units: number = 0;
     try {
-      while (units < KeyboardSession.FLICK_MAX_UNITS) {
-        const before: string = inputClient.getForwardSync(
-          Math.min(KeyboardSession.FLICK_READ_CHUNK, KeyboardSession.FLICK_MAX_UNITS - units));
-        if (before.length === 0) break;
-        const count: number = TextPolicy.characters(before).length;
-        if (count === 0) break;
-        this.editEditorSync((): void => inputClient.deleteForwardSync(count));
-        removed.unshift(before);
-        units += count;
-      }
-      if (removed.length === 0) return;
-      this.backspaceFlickUndo = {
-        text: removed.join(''),
-        cursor: inputClient.getTextIndexAtCursorSync(),
-        before: this.flickContext(inputClient.getForwardSync(KeyboardSession.FLICK_CONTEXT_UNITS), true),
-        after: this.flickContext(inputClient.getBackwardSync(KeyboardSession.FLICK_CONTEXT_UNITS), false),
-        generation: this.editorGeneration,
-      };
+      const before: string = this.flickTextBeforeCursor(inputClient);
+      const snapshot: BackspaceFlickUndo = this.flickSnapshot(inputClient, before, true);
+      // 选中了文字时第一次删除只去掉选区。
+      if (!this.spaceTapSelectionCollapsed) this.deleteEditorBackwardSync(1);
+      if (before.length === 0) return;
+      // 编辑器按整个表情计数，码点数只会偏多，多出的部分到开头为止。
+      this.deleteEditorBackwardSync(TextPolicy.characters(before).length);
+      this.backspaceFlickUndo = snapshot;
     } catch (error) {
       this.backspaceFlickUndo = null;
       KeyboardLog.error(`backspace flick clear unavailable: ${describeError(error)}`);
@@ -5278,37 +5283,38 @@ export class KeyboardSession implements HardwareKeyTarget {
       return;
     }
     try {
-      const before: string = inputClient.getForwardSync(1);
-      const deletion = BackspaceFlickTextPolicy.deleteBeforeCursor(
-        before, TextPolicy.characters(before).length);
-      if (deletion.deleted.length === 0) return;
-      const after: string = this.flickContext(inputClient.getBackwardSync(KeyboardSession.FLICK_CONTEXT_UNITS), false);
-      this.editEditorSync((): void => inputClient.deleteForwardSync(
-        TextPolicy.characters(deletion.deleted).length));
-      this.backspaceFlickOneUndo = {
-        text: deletion.deleted,
-        cursor: inputClient.getTextIndexAtCursorSync(),
-        before: this.flickContext(inputClient.getForwardSync(KeyboardSession.FLICK_CONTEXT_UNITS), true),
-        after,
-        generation: this.editorGeneration,
-      };
+      const before: string = this.flickContext(inputClient.getForwardSync(KeyboardSession.FLICK_CONTEXT_UNITS), true);
+      if (before.length === 0 && this.spaceTapSelectionCollapsed) return;
+      const snapshot: BackspaceFlickUndo = this.flickSnapshot(inputClient, before, false);
+      this.deleteEditorBackwardSync(1);
+      if (before.length > 0) this.backspaceFlickOneUndo = snapshot;
     } catch (error) {
       this.backspaceFlickOneUndo = null;
       KeyboardLog.error(`backspace flick delete unavailable: ${describeError(error)}`);
     }
   }
 
+  private flickSnapshot(inputClient: inputMethodEngine.InputClient, before: string,
+    cleared: boolean): BackspaceFlickUndo {
+    return {
+      before,
+      after: this.flickContext(inputClient.getBackwardSync(KeyboardSession.FLICK_CONTEXT_UNITS), false),
+      cursor: inputClient.getTextIndexAtCursorSync(),
+      generation: this.editorGeneration,
+      cleared,
+    };
+  }
+
   private flickRestore(snapshot: BackspaceFlickUndo | null): void {
     const inputClient: inputMethodEngine.InputClient | undefined = this.inputClient;
     if (snapshot === null || inputClient === undefined || snapshot.generation !== this.editorGeneration) return;
     try {
-      const cursor: number = inputClient.getTextIndexAtCursorSync();
-      const before: string = this.flickContext(inputClient.getForwardSync(KeyboardSession.FLICK_CONTEXT_UNITS), true);
-      const after: string = this.flickContext(inputClient.getBackwardSync(KeyboardSession.FLICK_CONTEXT_UNITS), false);
-      if (!BackspaceFlickTextPolicy.canRestore(snapshot, cursor, before, after, this.editorGeneration)) {
-        return;
-      }
-      this.editEditorSync((): void => inputClient.insertTextSync(snapshot.text));
+      const text: string = BackspaceFlickTextPolicy.restorable(snapshot, inputClient.getTextIndexAtCursorSync(),
+        this.flickContext(inputClient.getForwardSync(KeyboardSession.FLICK_CONTEXT_UNITS), true),
+        this.flickContext(inputClient.getBackwardSync(KeyboardSession.FLICK_CONTEXT_UNITS), false),
+        this.editorGeneration);
+      if (text.length === 0) return;
+      this.editEditorSync((): void => inputClient.insertTextSync(text));
     } catch (error) {
       KeyboardLog.error(`backspace flick restore unavailable: ${describeError(error)}`);
       return;

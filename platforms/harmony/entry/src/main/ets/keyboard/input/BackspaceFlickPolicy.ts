@@ -76,15 +76,21 @@ export class BackspaceFlickGesture {
   }
 }
 
+/** 删除之前的编辑器状态；实际删掉了什么，撤回时才由 `BackspaceFlickTextPolicy` 比出来。 */
 export interface BackspaceFlickTextSnapshot {
-  readonly text: string;
-  readonly cursor: number;
+  /** 光标前的文本。清空时是读到的全部，删一个时只有最后一小段。 */
   readonly before: string;
   readonly after: string;
+  readonly cursor: number;
   readonly generation: number;
+  readonly cleared: boolean;
 }
 
-/** 供宿主行为测试复用的编辑器快照规则；游标按用户可见字符计数。 */
+/**
+ * 供宿主行为测试复用的撤回规则。
+ *
+ * ArkUI 的 `deleteForwardSync` 排队到下一次布局才生效，刚删完就读，读到的还是旧文本；它按整个表情删除，而 `getForwardSync` 按 UTF-16 单元截取，读一个单元会把表情切成两半。所以删除前只记下原文，撤回时再和编辑器现在的文本比，少了什么就补回什么。
+ */
 export class BackspaceFlickTextPolicy {
   static context(value: string, preceding: boolean, limit: number = 64): string {
     const characters: string[] = TextPolicy.characters(value);
@@ -94,38 +100,52 @@ export class BackspaceFlickTextPolicy {
       : characters.slice(0, length).join("");
   }
 
-  static deleteBeforeCursor(
-    value: string,
-    cursor: number,
-    count: number = 1,
-  ): {
-    readonly value: string;
-    readonly deleted: string;
-    readonly cursor: number;
-  } {
-    const characters: string[] = TextPolicy.characters(value);
-    const end: number = Math.max(0, Math.min(cursor, characters.length));
-    const start: number = Math.max(0, end - Math.max(0, count));
-    return {
-      value: characters.slice(0, start).concat(characters.slice(end)).join(""),
-      deleted: characters.slice(start, end).join(""),
-      cursor: start,
-    };
-  }
-
-  static canRestore(
+  /** 要补回的文本；光标、前后文或会话对不上，说明中间有过别的改动，返回空串。 */
+  static restorable(
     snapshot: BackspaceFlickTextSnapshot,
     cursor: number,
     before: string,
     after: string,
     generation: number,
-  ): boolean {
-    return (
-      snapshot.generation === generation &&
-      snapshot.cursor === cursor &&
-      snapshot.before === before &&
-      snapshot.after === after
-    );
+  ): string {
+    if (snapshot.generation !== generation || snapshot.after !== after || cursor >= snapshot.cursor) {
+      return "";
+    }
+    if (snapshot.cleared) return before.length === 0 ? snapshot.before : "";
+    const characters: string[] = TextPolicy.characters(snapshot.before);
+    for (let count: number = 1; count <= characters.length; count++) {
+      const kept: string = characters.slice(0, characters.length - count).join("");
+      if (kept.length === 0 ? before.length > 0 : !before.endsWith(kept)) continue;
+      const removed: string[] = characters.slice(characters.length - count);
+      return BackspaceFlickTextPolicy.oneVisibleCharacter(removed) ? removed.join("") : "";
+    }
+    return "";
+  }
+
+  /** 几个码点合起来是不是用户看到的一个字：肤色、旗帜、键帽和用零宽连接符连起来的表情。 */
+  private static oneVisibleCharacter(characters: string[]): boolean {
+    for (let index: number = 1; index < characters.length; index++) {
+      const code: number = characters[index].codePointAt(0) as number;
+      const extending: boolean =
+        code === 0x200d ||
+        code === 0xfe0e ||
+        code === 0xfe0f ||
+        code === 0x20e3 ||
+        (code >= 0x1f3fb && code <= 0x1f3ff) ||
+        (code >= 0xe0020 && code <= 0xe007f);
+      const joined: boolean = characters[index - 1] === "\u200d";
+      const flag: boolean =
+        characters.length === 2 &&
+        BackspaceFlickTextPolicy.regional(characters[0]) &&
+        BackspaceFlickTextPolicy.regional(characters[1]);
+      if (!extending && !joined && !flag) return false;
+    }
+    return true;
+  }
+
+  private static regional(character: string): boolean {
+    const code: number = character.codePointAt(0) as number;
+    return code >= 0x1f1e6 && code <= 0x1f1ff;
   }
 }
 import { TextPolicy } from "../TextPolicy";
