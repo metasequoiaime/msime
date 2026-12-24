@@ -1747,6 +1747,31 @@ group("a held Delete never crosses from composition into committed text", () => 
   );
 });
 
+group("粤语按语言键切英文先上屏汉字，其余入口不变", () => {
+  const act = (cantonese: boolean, hasCandidates: boolean, composing: boolean = true) =>
+    CompositionBoundaryPolicy.action(
+      composing,
+      false,
+      CompositionBoundaryPolicy.languageKey(cantonese, hasCandidates),
+    );
+  check(
+    act(true, true) === CompositionBoundaryAction.FINISH_COMPOSITION,
+    "粤语有候选时按语言键完成转换",
+  );
+  check(
+    act(true, false) === CompositionBoundaryAction.COMMIT_RAW,
+    "粤语没有候选时按语言键保留键入的内容",
+  );
+  check(
+    act(false, true) === CompositionBoundaryAction.COMMIT_RAW,
+    "其余拼写方案按语言键仍原样上屏",
+  );
+  check(
+    act(true, true, false) === CompositionBoundaryAction.NONE,
+    "没有组字时不发命令",
+  );
+});
+
 group("composition boundaries preserve Japanese as kana", () => {
   check(
     CompositionBoundaryPolicy.action(false, true, CompositionBoundary.DEACTIVATE) ===

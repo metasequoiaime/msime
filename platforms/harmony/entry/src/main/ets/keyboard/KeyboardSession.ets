@@ -3852,12 +3852,15 @@ export class KeyboardSession implements HardwareKeyTarget {
     this.applyView(client.setKeyGrid(this.handle, wanted));
   }
 
-  /** Flips the composing language and reports the mode now in force. */
-  toggleLanguage(): boolean {
+  /** Flips the composing language and reports the mode now in force. 键盘上的语言键传 `languageKey`，其余入口用默认值。 */
+  toggleLanguage(languageKey: boolean = false): boolean {
     if (this.handle === 0) {
       return this.englishMode;
     }
-    this.finishCompositionBoundary(CompositionBoundary.MODE_SWITCH);
+    this.finishCompositionBoundary(languageKey
+      ? CompositionBoundaryPolicy.languageKey(
+        this.rulesScheme() === SchemeTraits.CANTONESE, this.currentCandidates.length > 0)
+      : CompositionBoundary.MODE_SWITCH);
     this.englishMode = !this.englishMode;
     // The Shift tap and the toolbar button go between Chinese and direct English; out of the Ctrl+Shift+E mode they go back to Chinese.
     this.englishCandidates = false;
