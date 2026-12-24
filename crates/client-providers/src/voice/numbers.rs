@@ -10,6 +10,7 @@
 //! - 时刻：小时后接「点」，再接「X分」、「半」或「整」，或接省掉「分」的两位分钟（十点十五）；只有小时时，前面要有星期或时段词，或者是一段时间的一头（八点到十点）。
 //! - 小数：后面跟着单位（元、公斤、万、亿……），或整数部分是零（零点五）。
 //! - 版本号和 IP 地址：「版本」后面用「点」连起来的三段以上（版本二点零点三 → 版本2.0.3），或四段都不超过 255 的数（一九二点一六八点一点一）。其他两个以上「点」连起来的数整段保留。
+//! - 口算的式子：三乘以二十等于六十 → 3乘以20等于60；全是单个数字字的保留。
 //! - 带位的整数：含十、百、千、万、亿并且读得通的数（三百二十、一千四百万、两万五）。只有一个「十」时，要后接量词或前有「第」。
 //! - 三个及以上的数字字连写（电话、编号）：一三八零零 → 13800，其中的「一」可以读成「幺」。
 //!
@@ -577,6 +578,40 @@ fn digit_run(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     })
 }
 
+/// 口算的式子：三乘以二十等于六十 → 3乘以20等于60。带位的数会改写、单个数字字不会，混在一个式子里就只改了一半，所以整个式子一起判断；全是单个数字字的（一加一等于二）照旧保留。
+///
+/// 要读到「乘以」「除以」或「等于」才当作式子：「加」「减」「乘」单独出现时，后面常是别的数目（再加二十个）。
+fn equation(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    const SIGNS: [&str; 6] = ["等于", "乘以", "除以", "加", "减", "乘"];
+    let mut written = String::new();
+    let mut operand = (start, run_end);
+    let mut certain = false;
+    let mut large = false;
+    loop {
+        let (from, to) = operand;
+        let run = text.slice(from, to);
+        // 小数、约数和带单位的数不在这里处理。
+        written.push_str(&cardinal_written(run)?);
+        large |= run.len() > 1 && run[0] != '十';
+        let sign = text.has_any(to, &SIGNS);
+        certain |= sign.is_some_and(|sign| sign.chars().count() == 2);
+        let next = sign.map(|sign| to + sign.chars().count());
+        let next_end = next.map(|next| text.numeral_end(next));
+        match (sign, next, next_end) {
+            (Some(sign), Some(next), Some(next_end)) if next_end > next => {
+                if matches!(text.at(next_end), Some('点' | '分' | '几' | '多' | '来')) {
+                    return None;
+                }
+                written.push_str(sign);
+                operand = (next, next_end);
+            }
+            _ => {
+                return (from != start && certain && large).then_some(Match { end: to, written });
+            }
+        }
+    }
+}
+
 /// 带「幺」的号码：电话、房间号里的「一」常读成「幺」，连着三个以上数字字才算（幺幺零、一三八幺二三……）。「幺」不当作普通数字字，「老幺三岁」「幺儿」不受影响。
 fn spelled_number(text: &Text, start: usize) -> Option<Match> {
     let digit = |c: char| if c == '幺' { Some(1) } else { digit_of(c) };
@@ -692,6 +727,7 @@ pub fn convert(text: &str) -> String {
         }
         let run_end = text.numeral_end(index);
         let found = fraction(&text, index, run_end)
+            .or_else(|| equation(&text, index, run_end))
             .or_else(|| year(&text, index, run_end))
             .or_else(|| date(&text, index, run_end))
             .or_else(|| clock(&text, index, run_end))
@@ -902,6 +938,20 @@ mod tests {
         stays("幺儿和幺妹");
         stays("幺蛾子");
         stays("老幺二百五");
+    }
+
+    #[test]
+    fn every_number_of_a_spoken_equation_is_written_alike() {
+        becomes("三乘以二十等于六十", "3乘以20等于60");
+        becomes("五加二十等于二十五", "5加20等于25");
+        becomes("一百除以五等于二十", "100除以5等于20");
+        becomes("二十加三等于多少", "20加3等于多少");
+        becomes("三十减五乘二等于二十", "30减5乘2等于20");
+        stays("一加一等于二");
+        stays("十减五等于五");
+        // 没有「乘以」「除以」「等于」时，不当作式子。
+        becomes("三加二十个", "三加20个");
+        becomes("二十减三分之一等于几", "20减三分之一等于几");
     }
 
     #[test]
