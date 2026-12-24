@@ -4023,6 +4023,50 @@ fn shuangpin_end_trigger_backtick_and_uppercase() {
     assert!(off.input.engine.request().end_helpcodes.is_empty());
 }
 
+/// #12684：末尾段帮忙选中第一个字之后，剩余输入不再带着它，第二个字可以接着打自己的辅码。
+#[test]
+fn choosing_a_part_by_its_end_helpcode_drops_the_helpcode() {
+    let manual = crate::types::ShuangpinHelpcodeModes {
+        manual_tab: true,
+        ..crate::types::ShuangpinHelpcodeModes::default()
+    };
+    for (modes, trigger, first, second) in [
+        (end_trigger_modes(true, false, false), ";", "hf", "cz"),
+        (end_trigger_modes(false, true, false), "`", "hf", "cz"),
+        (end_trigger_modes(false, false, true), "", "Hf", "Cz"),
+        (manual, "\t", "hf", "cz"),
+    ] {
+        // 每种触发方式用自己的词库：选词会调频，影响下一轮的顺序。
+        let fixture = Fixture::new(
+            "CREATE TABLE tbl_1_f(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_1_f VALUES('fang','f','放',100),('fang','f','房',90);\
+         CREATE TABLE tbl_1_c(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+         INSERT INTO tbl_1_c VALUES('cao','c','操',100),('cao','c','草',90);",
+        );
+        let mut session = fixture.session_with(|options| {
+            options.scheme = SchemeType::Shuangpin;
+            options.shuangpin_profile = ShuangpinProfileKind::Ziranma;
+            options.shuangpin_helpcode_modes = modes;
+            options.helpcode_table = Some(Arc::new(crate::helpcode::HelpcodeKeymap::from_codes(
+                [("放", "fw"), ("房", "hf"), ("操", "ff"), ("草", "cz")]
+                    .map(|(word, code)| (word.to_owned(), code.to_owned()))
+                    .into_iter()
+                    .collect(),
+            )));
+        });
+        type_text(&mut session, &format!("fhck{trigger}{first}"));
+        assert_eq!(session.input.engine.request().end_helpcodes, "hf");
+        let index = index_of(&session, "房");
+        assert_eq!(session.select(index).commit.as_deref(), Some("房"));
+        assert_eq!(session.snapshot().editing_text, "ck", "{trigger:?}");
+        assert_eq!(words(&session), ["操", "草"], "{trigger:?}");
+        type_text(&mut session, &format!("{trigger}{second}"));
+        assert_eq!(words(&session), ["草"], "{trigger:?}");
+        assert_eq!(session.select(0).commit.as_deref(), Some("草"));
+        assert!(session.snapshot().preedit.is_empty());
+    }
+}
+
 /// 微软双拼的 `;` 是 `ing` 韵母：片段是奇数键时它仍是韵母，完整音节后才是触发键
 /// （`accepts_semicolon_final_at`）。
 #[test]
