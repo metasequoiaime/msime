@@ -106,6 +106,29 @@ int main() {
   assert(split_translation_query(gloss_document).main == gloss_document);
   assert(split_translation_query(Json()).main.is_null());
 
+  // 不等停键就查的本机词典释义：带 gloss_query 时就是它；否则是去掉全部服务的查询本身，因此到不了 provider。
+  using msime::linux_host::local_gloss_query;
+  const auto page_glosses = local_gloss_query(scoped);
+  assert(page_glosses && page_glosses->gloss && page_glosses->query == gloss_document);
+  auto dictionary_page = whole;
+  dictionary_page["english_gloss"] = true;
+  dictionary_page["translation_account"] = true;
+  dictionary_page["tencent_tmt"] = Json{{"secret_id", "synthetic"}};
+  const auto stripped = local_gloss_query(dictionary_page);
+  assert(stripped && !stripped->gloss && stripped->query.at("candidates") == whole.at("candidates"));
+  assert(!msime::linux_host::translation_query_reaches_service(stripped->query));
+  assert(stripped->query.at("tencent_tmt").is_null());
+  dictionary_page["english_gloss"] = false;
+  assert(!local_gloss_query(dictionary_page));
+  dictionary_page["offline_gloss_languages"] = Json::array({"ja"});
+  assert(local_gloss_query(dictionary_page));
+  // 本地模型译成别的语言时没有 gloss_query，不能先画词典的那种语言；/fy 从不查词典。
+  dictionary_page["provider"] = "local";
+  assert(!local_gloss_query(dictionary_page));
+  dictionary_page["provider"] = "none";
+  dictionary_page["sentence"] = true;
+  assert(!local_gloss_query(dictionary_page) && !local_gloss_query(Json()));
+
   // 只有点名了一家服务（或问账号）的查询才连 provider：gloss_query 和只剩离线释义的那份文档都不连，非高亮候选因此到不了 provider。缺 provider 字段时照旧发，由 provider 按格式错误拒绝。
   using msime::linux_host::translation_query_reaches_service;
   assert(translation_query_reaches_service(parts.main));

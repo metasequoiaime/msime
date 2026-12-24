@@ -1908,6 +1908,8 @@ public:
     // epoch. Drop the old handle so a slow provider cannot block the next
     // session from starting a fresh translation request.
     translation_job_ = {};
+    gloss_query_.clear();
+    gloss_job_ = {};
   }
   void clearCandidateTranslations() {
     if (session_ && view_.contains("generation")) {
@@ -2505,14 +2507,20 @@ public:
       result.push_back({{"text", text}, {"translation", translation}});
     return result;
   }
-  // 算一份查询文档：整句翻译、/fy、候选词翻译的主查询，或「仅当前高亮」时的 gloss_query（整页离线释义）。identity 是它所属的那份共享查询，refreshTranslations 拿它比对过期和去重，空时就是 query 本身；glossStage 为真时这份是 gloss_query：走同一条路径，但不连 provider，回答交给 Rust 时标 "gloss": true。
+  // 算一份查询文档：整句翻译、/fy、候选词翻译的主查询，或「仅当前高亮」时的 gloss_query（整页离线释义）。identity 是它所属的那份共享查询，refreshTranslations 拿它比对过期和去重，空时就是 query 本身；glossStage 为真时这份是 gloss_query：走同一条路径，但不连 provider，回答交给 Rust 时标 "gloss": true。immediate 为真时是不等停键就查的本机词典释义（refreshLocalGlosses），另占一个任务，不动问服务那条的状态。
   void startTranslation(const Json &query, bool offline, Json local = Json::array(),
-                        bool manual_sentence = false, std::string identity = {}, bool glossStage = false) {
+                        bool manual_sentence = false, std::string identity = {}, bool glossStage = false,
+                        bool immediate = false) {
     const auto encoded = identity.empty() ? query.dump() : std::move(identity);
-    translation_query_ = encoded;
-    translation_manual_sentence_ = manual_sentence;
-    translation_session_ = session_;
-    translation_job_epoch_ = translation_epoch_;
+    if (immediate) {
+      gloss_session_ = session_;
+      gloss_job_epoch_ = translation_epoch_;
+    } else {
+      translation_query_ = encoded;
+      translation_manual_sentence_ = manual_sentence;
+      translation_session_ = session_;
+      translation_job_epoch_ = translation_epoch_;
+    }
     if (!glossStage && query.value("provider", std::string{}) == "local") {
       auto token = embedded_translation_.begin(std::to_string(query.at("generation").get<uint64_t>()));
       translation_job_ = detachedJob([query, encoded, token, fence = translation_socket_] {
@@ -2551,7 +2559,7 @@ public:
     const auto fence = translation_socket_;
     // 打开「显示读音」时，这一段做完后在同一个工作线程上为它的回答查读音（CandidatePronunciation.h）；整句翻译和 /fy 的回答不是释义，不查。
     const bool pronounce = !manual_sentence && !commandTranslation(query) && pronunciationTargets().size() > 0;
-    translation_job_ = detachedJob(
+    (immediate ? gloss_job_ : translation_job_) = detachedJob(
         [query, encoded, gloss, offline, local, socket, fence, dictionary, providerAllowed, glossStage, pronounce,
          targets = pronunciationTargets(),
          pronunciationRoot = msime::linux_host::pronunciation_supplementary_root(options_path_),
@@ -2666,12 +2674,43 @@ public:
       startTranslation(query, false, Json::array(), true);
     } catch (...) {}
   }
+  // 新的一页先查本机词典并画出释义，不等停键的 500 ms，也不等上一页还没答完的翻译服务；要问的服务仍由 refreshTranslations 发。
+  void refreshLocalGlosses(const Json &query, const std::string &encodedQuery) {
+    if (gloss_job_.valid()) {
+      if (gloss_job_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+      const auto job = std::exchange(gloss_job_, {});
+      const auto result = job.get();
+      // 问服务的那条已经开始查同一页时，它自己先查词典；晚到的这一份不能盖掉服务的译文。
+      if (query.is_object() && result.is_object() && gloss_session_ == session_ &&
+          gloss_job_epoch_ == translation_epoch_ && result.value("query", std::string{}) == encodedQuery &&
+          encodedQuery != translation_query_) {
+        const auto translations = result.value("translations", Json::array());
+        if (!translations.empty()) {
+          if (!pronunciationTargets().empty()) pronunciations_.store(result.value("pronunciations", Json::object()));
+          const auto answers = (result.value("gloss", false)
+                                    ? msime::linux_host::mark_gloss_answers(translations)
+                                    : translations).dump();
+          view_ = response(msime_client_apply_translations(
+              session_, msime::linux_host::strict_json_required_integer<uint64_t>(query.at("generation")),
+              reinterpret_cast<const uint8_t *>(answers.data()), answers.size())).at("view");
+          render();
+        }
+      }
+    }
+    if (!query.is_object() || encodedQuery == gloss_query_) return;
+    gloss_query_ = encodedQuery;
+    if (encodedQuery == translation_query_) return;
+    const auto local = msime::linux_host::local_gloss_query(query);
+    if (local && translationOffline(local->query))
+      startTranslation(local->query, true, Json::array(), false, encodedQuery, local->gloss, true);
+  }
   void refreshTranslations() {
     try {
       const bool allowed = session_ && ic_.hasFocus() && !restricted() && !privateInput();
       const auto query = allowed ? response(msime_client_translation_query(session_)) : Json();
       const auto encodedQuery = query.is_object() ? query.dump() : std::string{};
       embedded_translation_.observe(query.is_object() ? std::to_string(query.value("generation", uint64_t{0})) : std::string{});
+      refreshLocalGlosses(query, encodedQuery);
       if (translation_job_.valid()) {
         if (translation_job_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) {
           scheduleAsyncPoll();
@@ -4648,6 +4687,11 @@ public:
   uint64_t translation_epoch_ = 0;
   uint64_t translation_job_epoch_ = 0;
   std::shared_future<Json> translation_job_;
+  // 不等停键就查的本机词典释义（refreshLocalGlosses）：最近一次查的共享查询、它的任务和任务所属的会话。
+  std::string gloss_query_;
+  std::shared_future<Json> gloss_job_;
+  uint64_t gloss_session_ = 0;
+  uint64_t gloss_job_epoch_ = 0;
   msime::translation::EmbeddedState embedded_translation_;
   std::string clipboard_path_;
   Json clipboard_items_ = Json::array();
@@ -8756,6 +8800,7 @@ bool FcitxState::hasActiveAsyncPollWork() const {
          online_slots_[0].job.valid() ||
          online_slots_[1].job.valid() ||
          translation_job_.valid() ||
+         gloss_job_.valid() ||
          (!translation_pending_.empty() && translation_pending_ != translation_query_) ||
          clipboard_job_.valid() ||
          clipboard_mutation_job_.valid() ||
@@ -8770,10 +8815,12 @@ bool FcitxState::hasActiveAsyncPollWork() const {
 void FcitxState::scheduleAsyncPoll() {
   if (!loop_) return;
   constexpr uint64_t kAsyncPollIntervalUs = 250'000;
+  // 本机词典几毫秒就查完，不必再等一整拍才画。
+  constexpr uint64_t kLocalGlossPollIntervalUs = 20'000;
   std::optional<uint64_t> delay_us;
   const uint64_t now_us = fcitx::now(CLOCK_MONOTONIC);
   if (hasActiveAsyncPollWork()) {
-    delay_us = kAsyncPollIntervalUs;
+    delay_us = gloss_job_.valid() ? kLocalGlossPollIntervalUs : kAsyncPollIntervalUs;
   } else if (session_ && ic_.hasFocus() && !restricted()) {
     if (const auto flush_delay = key_presses_.flush_delay_microseconds(static_cast<int64_t>(now_us))) {
       delay_us = std::max<uint64_t>(1000, *flush_delay);
