@@ -601,8 +601,52 @@ fn spelled_number(text: &Text, start: usize) -> Option<Match> {
     })
 }
 
+/// 两头带着同一个量词的范围：三天到十五天 → 3天到15天，第一页到第二十页 → 第1页到第20页。单个数字字不会改写、带位的会，分开判断就只改了一头；两头都是单个数字字的（三天到五天）照旧保留。
+fn unit_range(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    // 「点」「月」各有自己的规则。
+    let unit = text
+        .has_any(run_end, MEASURES)
+        .filter(|unit| !matches!(*unit, "点" | "月"))?;
+    // 几十人、数百人是约数。
+    let before = start.checked_sub(1).and_then(|index| text.at(index));
+    if matches!(before, Some('几' | '数')) {
+        return None;
+    }
+    let joiner_at = run_end + unit.chars().count();
+    let joiner = text.at(joiner_at).filter(|c| matches!(c, '到' | '至'))?;
+    let ordinal = if text.has(joiner_at + 1, "第") {
+        "第"
+    } else {
+        ""
+    };
+    let last_start = joiner_at + 1 + ordinal.chars().count();
+    let last_end = text.numeral_end(last_start);
+    let end = last_end + unit.chars().count();
+    // 「五块到十五块五」的后一头还没说完。
+    if !text.has(last_end, unit) || text.at(end).is_some_and(is_numeral) {
+        return None;
+    }
+    let (first, last) = (text.slice(start, run_end), text.slice(last_start, last_end));
+    let has_place = |run: &[char]| run.iter().any(|c| place_of(*c).is_some());
+    if !has_place(first) && !has_place(last) {
+        return None;
+    }
+    let (low, high) = (cardinal_value(first)?, cardinal_value(last)?);
+    (low < high).then_some(Match {
+        end,
+        written: format!(
+            "{}{unit}{joiner}{ordinal}{}{unit}",
+            cardinal_written(first)?,
+            cardinal_written(last)?
+        ),
+    })
+}
+
 /// 带位的整数。
 fn cardinal(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    if let Some(range) = unit_range(text, start, run_end) {
+        return Some(range);
+    }
     let run = text.slice(start, run_end);
     if !run
         .iter()
@@ -948,6 +992,21 @@ mod tests {
         becomes("十点二十分钟后", "10点20分钟后");
         stays("第三点十五");
         stays("三点二十几");
+    }
+
+    #[test]
+    fn both_ends_of_a_range_with_units_are_written_alike() {
+        becomes("三天到十五天", "3天到15天");
+        becomes("五分钟到十分钟", "5分钟到10分钟");
+        becomes("八岁至十二岁", "8岁至12岁");
+        becomes("第一页到第二十页", "第1页到第20页");
+        becomes("三号到十五号", "3号到15号");
+        becomes("一万元到两万元", "1万元到2万元");
+        stays("三天到五天");
+        stays("五块到十五块五");
+        becomes("一天到二十号", "一天到20号");
+        stays("一天到晚");
+        becomes("几十人到二十人", "几十人到20人");
     }
 
     #[test]
