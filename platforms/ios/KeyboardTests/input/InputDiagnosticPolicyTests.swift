@@ -1,6 +1,7 @@
 import UIKit
 import XCTest
 
+@MainActor
 final class InputDiagnosticPolicyTests: XCTestCase {
   func testFailedLearningStaysOffTheCandidateStrip() {
     XCTAssertNil(InputDiagnosticPolicy.displayText(nil))
