@@ -72,6 +72,7 @@ import app.msime.android.keyboard.EnglishSuggestionPolicy;
 import app.msime.android.policy.CompositionStopPolicy;
 import app.msime.android.policy.DoubleSpacePeriodPolicy;
 import app.msime.android.policy.HostOptionsPolicy;
+import app.msime.android.policy.LanguageKeyCommitPolicy;
 import app.msime.android.policy.QuickPhrasePreferencePolicy;
 import app.msime.android.core.InputViewValuePolicy;
 import java.io.File;
@@ -6574,7 +6575,18 @@ public final class MSIMEInputService extends InputMethodService {
         LanguageKeyCyclePolicy.Target target = nextLanguageTarget();
         if (target.kind() == LanguageKeyCyclePolicy.Kind.BUSY) return;
         if (target.kind() == LanguageKeyCyclePolicy.Kind.SCHEME) selectKeyboardScheme(target.scheme());
-        else toggleInputLanguage();
+        else {
+            temporaryEnglishShift = false;
+            toggleInputLanguage(true, true, languageKeyCommand());
+        }
+    }
+
+    /** 屏幕中英键结束组字的命令：粤语有候选时先上屏汉字，见 {@link LanguageKeyCommitPolicy}。 */
+    private int languageKeyCommand() {
+        JSONArray entries = view == null ? null : view.optJSONArray("candidates");
+        return LanguageKeyCommitPolicy.languageKey(dedicatedEnglish, InputViewValuePolicy.scheme(view, -1),
+            InputViewValuePolicy.textOr(view, "local_mode", "none"), hasEngineComposition(),
+            entries == null ? 0 : entries.length());
     }
 
     String japaneseLanguageKeyDescription() {
@@ -6603,17 +6615,22 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** 临时大写只改变当前会话，不覆盖用户主动选择的中英模式。 */
     private void toggleInputLanguage(boolean shouldRender, boolean rememberMode) {
+        toggleInputLanguage(shouldRender, rememberMode, LanguageKeyCommitPolicy.toggle(dedicatedEnglish));
+    }
+
+    /** {@code endCommand} 是切换前结束当前组字的共享宿主命令。 */
+    private void toggleInputLanguage(boolean shouldRender, boolean rememberMode, int endCommand) {
         if (session == 0) return;
         boolean nextEnglish = !dedicatedEnglish;
         boolean previousSuppressed = renderingSuppressed;
-        // command(2/3) 结束当前组字时会先经 apply() 更新 view。若让它立刻重画，
+        // endCommand 结束当前组字时会先经 apply() 更新 view。若让它立刻重画，
         // dedicatedEnglish 还是旧值，候选栏和工具栏会按一半旧状态、一半新状态测量，
         // 中英文键切换时就会让输入法窗口短暂变高或变矮。把结束组字、切换语言和
         // 自动大写合成一次重画；shouldRender=false 的调用仍保持原来的不重画语义。
         renderingSuppressed = renderingSuppressed || !shouldRender;
         beginRenderBatch();
         try {
-            if (dedicatedEnglish) command(3); else command(2);
+            command(endCommand);
             if (session == 0) return;
             JSONObject nextView = value(NativeClient.setEnglishMode(session, nextEnglish));
             dedicatedEnglish = nextEnglish;
