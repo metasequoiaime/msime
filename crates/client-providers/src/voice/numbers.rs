@@ -14,6 +14,8 @@
 //! - 三个及以上的数字字连写（电话、编号）：一三八零零 → 13800，其中的「一」可以读成「幺」。
 //!
 //! 约数（几十、二十几、十来个）、百分数以外的分数（二十分之一）、并列的两个数（三四个）、叠词（三三两两）和几个固定说法（二百五、一五一十）保留汉字。
+//!
+//! 大小单位连说的量（十二年零三个月、三公里五百米）两段一起判断，见 [`compound_amount`]。
 
 /// 这种模型的最终文本是否要经过 [`convert`]。按清单里的 `kind` 判断，所以在这一规则出现之前装好的模型同样适用，不必重装。
 pub fn applies_to_kind(kind: &str) -> bool {
@@ -252,6 +254,51 @@ fn cardinal_written(chars: &[char]) -> Option<String> {
 struct Match {
     end: usize,
     written: String,
+}
+
+/// 大小单位连说的量：大单位，和它后面可以接的小单位。
+const COMPOUND_UNITS: &[(&str, &[&str])] = &[
+    ("年", &["个月", "天"]),
+    ("岁", &["个月", "天"]),
+    ("个月", &["天"]),
+    ("天", &["个小时", "小时"]),
+    ("公里", &["米"]),
+    ("米", &["厘米", "公分"]),
+    ("吨", &["公斤"]),
+    ("公斤", &["克"]),
+    ("斤", &["克"]),
+];
+
+/// 大小单位连说的量：十二年零三个月 → 12年零3个月，三公里五百米 → 3公里500米。带位的数会改写、单个数字字不会，两段分开判断就只改了一半。两段都是单个数字字的（三年零两个月）照旧保留。
+fn compound_amount(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    let (unit, smaller) = COMPOUND_UNITS
+        .iter()
+        .find(|(unit, _)| text.has(run_end, unit))?;
+    let unit_end = run_end + unit.chars().count();
+    let small_run_end = text.numeral_end(unit_end);
+    let small_unit = text.has_any(small_run_end, smaller)?;
+    let (large, small) = (
+        text.slice(start, run_end),
+        text.slice(unit_end, small_run_end),
+    );
+    let (zero, small) = match small {
+        ['零', rest @ ..] if !rest.is_empty() => ("零", rest),
+        _ => ("", small),
+    };
+    // 「第三天」是次序；「一天二十四小时」「一年三百六十五天」说的是一天、一年有多少。
+    let before = start.checked_sub(1).and_then(|index| text.at(index));
+    let per_period = large == ['一'] && zero.is_empty() && matches!(*unit, "年" | "个月" | "天");
+    if before == Some('第') || per_period || (large.len() < 2 && small.len() < 2) {
+        return None;
+    }
+    Some(Match {
+        end: small_run_end + small_unit.chars().count(),
+        written: format!(
+            "{}{unit}{zero}{}{small_unit}",
+            cardinal_written(large)?,
+            cardinal_written(small)?
+        ),
+    })
 }
 
 /// 百分之 + 数（可带小数）。
@@ -691,6 +738,11 @@ pub fn convert(text: &str) -> String {
             continue;
         }
         let run_end = text.numeral_end(index);
+        if let Some(found) = compound_amount(&text, index, run_end) {
+            out.push_str(&found.written);
+            index = found.end;
+            continue;
+        }
         let found = fraction(&text, index, run_end)
             .or_else(|| year(&text, index, run_end))
             .or_else(|| date(&text, index, run_end))
@@ -935,6 +987,24 @@ mod tests {
         // 与版本号、带「幺」的号码在同一句里时各按各的规则。
         becomes("版本二点零点三占二十分之一", "版本2.0.3占二十分之一");
         becomes("拨打幺幺零的占万分之二十五", "拨打110的占万分之二十五");
+    }
+
+    #[test]
+    fn amounts_in_two_units_are_written_alike() {
+        becomes("等了十二年零三个月", "等了12年零3个月");
+        becomes("二十五岁零三个月", "25岁零3个月");
+        becomes("两天二十个小时", "2天20个小时");
+        becomes("三公里五百米", "3公里500米");
+        becomes("一米七十五厘米", "1米75厘米");
+        becomes("三斤二十克", "3斤20克");
+        // 两段都是单个数字字的本来就不改。
+        stays("三年零两个月");
+        stays("两公斤五克");
+        // 「一天二十四小时」说的是一天有多少小时，不是一天多二十四小时。
+        becomes("一天二十四小时", "一天24小时");
+        becomes("一年三百六十五天", "一年365天");
+        becomes("第三天二十小时", "第三天20小时");
+        becomes("每三天二十个人", "每三天20个人");
     }
 
     #[test]
