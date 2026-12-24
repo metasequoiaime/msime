@@ -4579,16 +4579,20 @@ export class KeyboardSession implements HardwareKeyTarget {
     // 用户点到别处、拖了选区，或应用自己移了光标：旧位置的联想不再适用。
     this.refocusAfterExternalEdit(ownEcho);
     // 编辑器在每次 insertTextSync 之后也回报一次选区变化，这里只按光标前的当前词重新核对：词没变就保留建议，光标移开或词变了才重新查询或收起。直接清空会让手机纠错模式下每一键刚出的建议马上消失，用户看不到候选，也无法点原文拒绝纠错。选中了一段文字时没有可替换的当前词，照旧收起。
-    if (collapsed) {
-      this.refreshEnglishSuggestions();
-    } else {
-      this.clearEnglishSuggestions();
-    }
     // 与 Android 在 `onUpdateSelection` 里重新匹配相同：无论 `@` 从哪里上屏（字母键、符号层、符面板、九键常用标点、引擎上屏），编辑器随后都会回报一次选区变化。
-    // 这次回报只是输入法自己同步上屏的回声、上屏后已经按新的上文匹配过时不再读：直接英文里每个字母都会走到这里，每读一次就是一次等宿主 UI 线程作答的同步跨进程调用。
-    const current: boolean = this.caretContextEcho.selectionChanged(this.ownEdits.pending(Date.now()) === 0);
-    if (!current || !this.emailSuffixesReadContext()) {
-      this.refreshEmailSuffixes();
+    // 回声到齐之后已经按现在的上文匹配过时，邮箱后缀不再读。
+    const current: boolean = this.caretContextEcho.selectionChanged(this.ownEdits.pending(Date.now()) === 0)
+      && this.emailSuffixesReadContext();
+    if (collapsed && !current) {
+      // 英文补全和邮箱后缀都要上文时合起来只读一次：每读一次就是一次等宿主 UI 线程作答的同步跨进程调用。
+      this.refreshCaretSuggestions();
+    } else {
+      if (collapsed) {
+        this.refreshEnglishSuggestions();
+      } else {
+        this.clearEnglishSuggestions();
+      }
+      if (!current) this.refreshEmailSuffixes();
     }
     if (this.onEditorChanged !== undefined) {
       this.onEditorChanged();
@@ -4639,7 +4643,8 @@ export class KeyboardSession implements HardwareKeyTarget {
     this.doubleSpacePeriod.clear();
     if (!this.phraseCursorEditing) this.cancelPhraseCursor();
     this.ownEdits.reserve(Date.now());
-    this.caretContextEcho.edited(false);
+    // 同步调用返回只表示编辑器收到了；ArkUI 文本框把上屏和删除排队到下一次布局，马上去读仍是旧上文。
+    this.caretContextEcho.edited(true);
     try {
       edit();
     } catch (error) {
