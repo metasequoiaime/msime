@@ -196,7 +196,12 @@ fn normalize_syllable(syllable: &str) -> String {
             _ => {}
         }
     }
-    out
+    // 略、虐按 `lue`、`nue` 也打得出来，词库里两种写法都有；字表给的读音是 `lüe`、`nüe`。
+    match out.as_str() {
+        "lue" => "lve".to_owned(),
+        "nue" => "nve".to_owned(),
+        _ => out,
+    }
 }
 
 /// Split stored pinyin into normalized syllables on apostrophes, whitespace, hyphens and tone digits. `None` if anything is left that is not a syllable.
@@ -343,6 +348,17 @@ mod tests {
         // 长 reads chang and zhang.
         let hotwords = [hotword("张江", "zhang jiang")];
         assert_eq!(correct("长江", &hotwords), "张江");
+    }
+
+    #[test]
+    fn both_spellings_of_lve_and_nve_match() {
+        for stored in ["ce'lue", "ce'lve", "ce'lüe"] {
+            let hotwords = hotwords_from_entries([("策略", stored)], 1);
+            assert_eq!(hotwords, vec![hotword("策略", "ce lve")], "{stored}");
+        }
+        // 直接按 `lue` 存下来的热词同样对得上。
+        assert_eq!(correct("侧掠", &[hotword("策略", "ce lue")]), "策略");
+        assert_eq!(correct("疟杀", &[hotword("虐杀", "nue sha")]), "虐杀");
     }
 
     #[test]
