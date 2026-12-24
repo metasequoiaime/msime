@@ -3922,6 +3922,26 @@ group("九键 1 键放进候选条的是逗号长按的那一组常用标点", (
   );
 });
 
+group("常用标点按方案给键：注音不发大千注音键，越南语和藏文画半角标点", () => {
+  const zhuyin: PunctuationEntry[] = QuickPunctuationPolicy.entries(false, SchemeTraits.ZHUYIN, "none", ",.");
+  check(
+    zhuyin.map((entry: PunctuationEntry) => entry.face).join(" ") === "， 。 ？ ！ ： 「 」",
+    "注音的常用标点与 Android 相同，也不受「保留英文」影响",
+  );
+  check(
+    zhuyin.every((entry: PunctuationEntry) => !ZhuyinLayout.claimsSymbol(entry.input)),
+    "每一项发的键都不是注音键或声调键，不会接着组字",
+  );
+  for (const scheme of [SchemeTraits.KOREAN, SchemeTraits.VIETNAMESE, SchemeTraits.TIBETAN]) {
+    check(
+      QuickPunctuationPolicy.entries(false, scheme, "none").every(
+        (entry: PunctuationEntry) => entry.face === entry.input,
+      ),
+      `方案 ${scheme} 画的就是上屏的半角标点`,
+    );
+  }
+});
+
 function actionKinds(row: NineKeyAction[]): string {
   return row.map((action: NineKeyAction) => action.kind).join(" ");
 }
