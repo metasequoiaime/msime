@@ -62,6 +62,11 @@ void hint_follows_the_view() {
   require(shuangpin_keymap_hint(other)->profile == "xiaohe");
   other["shuangpin_profile"] = "smart_abc";
   require(shuangpin_keymap_hint(other)->profile == "smart_abc");
+  // 手机上选的、随设置同步过来的方案照它自己的表画，不按小鹤画。
+  for (const char *profile : {"sogou", "jiajia", "ziguang", "guobiao"}) {
+    other["shuangpin_profile"] = profile;
+    require(shuangpin_keymap_hint(other)->profile == profile);
+  }
   // 自定义方案没有按名字取得到的键位表，不显示，免得按小鹤标错键。
   other = view("ni");
   other["shuangpin_profile"] = "custom";

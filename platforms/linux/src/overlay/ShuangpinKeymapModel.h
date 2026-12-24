@@ -34,9 +34,10 @@ inline bool shuangpin_keymap_preference(const nlohmann::json &preferences) {
   return value != preferences.end() && value->is_boolean() && value->get<bool>();
 }
 
-// 五个内置方案的名字，与 Engine 的 profile.name() 相同；不认识的名字按小鹤处理，和 macOS 的 NormalizeShuangpinSchema 一致。
+// 内置方案的名字，与 Engine 的 profile.name() 相同；不认识的名字按小鹤处理，和 macOS 的 NormalizeShuangpinSchema 一致。搜狗、加加、紫光、国标在桌面不能选，但会随设置同步过来。
 inline std::string_view normalize_shuangpin_keymap_profile(std::string_view name) {
-  for (const std::string_view known : {"xiaohe", "ziranma", "shoudao", "microsoft", "smart_abc"})
+  for (const std::string_view known : {"xiaohe", "ziranma", "shoudao", "microsoft", "smart_abc",
+                                       "sogou", "jiajia", "ziguang", "guobiao"})
     if (name == known) return known;
   return "xiaohe";
 }
@@ -105,7 +106,7 @@ inline std::string shuangpin_keymap_codes_text(std::string_view hint) {
   return result;
 }
 
-// 三排键帽，键序与 macOS 的 MSIMEShuangpinKeymapRows 相同。`hints` 是 msime_client_shuangpin_key_hints 的 value：大写键名到「声母 / 韵母」的对象。中排的分号只在这个方案给它分了韵母时出现（微软双拼）。
+// 三排键帽，键序与 macOS 的 MSIMEShuangpinKeymapRows 相同。`hints` 是 msime_client_shuangpin_key_hints 的 value：大写键名到「声母 / 韵母」的对象。中排的分号只在这个方案给它分了韵母时出现（微软、搜狗、紫光双拼）。
 inline ShuangpinKeymapRows shuangpin_keymap_rows(const nlohmann::json &hints) {
   const auto hint = [&](const std::string &key) -> std::string {
     if (!hints.is_object()) return {};
@@ -146,6 +147,10 @@ inline std::string shuangpin_keymap_title(std::string_view profile) {
   if (profile == "shoudao") return "首道双拼键位";
   if (profile == "microsoft") return "微软双拼键位";
   if (profile == "smart_abc") return "智能 ABC 双拼键位";
+  if (profile == "sogou") return "搜狗双拼键位";
+  if (profile == "jiajia") return "加加双拼键位";
+  if (profile == "ziguang") return "紫光双拼键位";
+  if (profile == "guobiao") return "国标双拼键位";
   return "小鹤双拼键位";
 }
 inline constexpr const char *kShuangpinKeymapSubtitle = "当前按键会高亮 · 上屏后自动隐藏";

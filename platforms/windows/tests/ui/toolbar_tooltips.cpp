@@ -25,6 +25,11 @@ int main() {
     require(toolbar_scheme_title("shuangpin", "shoudao", "wubi86") == L"首道双拼");
     require(toolbar_scheme_title("shuangpin", "microsoft", "wubi86") == L"微软双拼");
     require(toolbar_scheme_title("shuangpin", "smart_abc", "wubi86") == L"智能 ABC 双拼");
+    // 桌面不能选、但会随设置同步过来的方案。
+    require(toolbar_scheme_title("shuangpin", "sogou", "wubi86") == L"搜狗双拼");
+    require(toolbar_scheme_title("shuangpin", "jiajia", "wubi86") == L"加加双拼");
+    require(toolbar_scheme_title("shuangpin", "ziguang", "wubi86") == L"紫光双拼");
+    require(toolbar_scheme_title("shuangpin", "guobiao", "wubi86") == L"国标双拼");
     // 用户自己定义的键位不说成小鹤双拼。
     require(toolbar_scheme_title("shuangpin", "custom", "wubi86") == L"自定义双拼");
     // 不认识的键位按 macOS 的规范化落到小鹤。

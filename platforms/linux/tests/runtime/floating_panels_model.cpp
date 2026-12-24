@@ -17,6 +17,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace host = msime::linux_host;
@@ -71,6 +72,14 @@ void keymap_rules() {
          "零声母  a=aa · ang=ah · üe=vt");
   assert(host::shuangpin_keymap_title("shoudao") == "首道双拼键位");
   assert(host::shuangpin_keymap_title("anything") == "小鹤双拼键位");
+  // 手机上选的、随设置同步过来的方案照它自己的表画，不按小鹤画。
+  for (const auto &[profile, title] : {std::pair{"sogou", "搜狗双拼键位"}, std::pair{"jiajia", "加加双拼键位"},
+                                       std::pair{"ziguang", "紫光双拼键位"}, std::pair{"guobiao", "国标双拼键位"}}) {
+    auto synced = shuangpin_view("ni");
+    synced["shuangpin_profile"] = profile;
+    assert(host::shuangpin_keymap_hint(synced)->profile == profile);
+    assert(host::shuangpin_keymap_title(profile) == title);
+  }
 
   // 键帽：620 宽的卡片，十个键的排两边各留 14，九个 31，七个 58，键间距 5。
   const auto first = host::shuangpin_keymap_key_rect(0, 0, 10);
