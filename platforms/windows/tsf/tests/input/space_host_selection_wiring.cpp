@@ -127,5 +127,18 @@ int main(int argc, char **argv) {
                   "a word off the host page is selected from the full list by its own generation");
     expect(lookup, "if (matched) return HostSelectionOutcome::Refused;", true,
            "an ambiguous match in the full list refuses instead of guessing");
+    // 只移拼音光标的键（左右键、分段移动、第二下 Home）也让宿主会话换一代候选：TIP 那份列表要在同一次按键里跟上，否则上面的代次检查把下一次选词当成过期；部分选词没有写 Server 文字的退路，同一个键会被反复重放后断开重连（#12664）。
+    const std::string keys = read(root + "/Key/KeyHandler.cpp");
+    const std::string arrow = between(keys, "HRESULT CMetasequoiaIME::_HandleCompositionArrowKey(", "\n}\n");
+    expect_before(arrow, "HostCompositionNeedsRedraw(before.view, result.view)", "_SyncHostCandidateList();",
+                  "a plain arrow that only moves the caret still refreshes the candidate identities");
+    expect_before(arrow, "_SyncHostCandidateList();", "SetCompositionCaret(caretRange, pContext, ec, displayCaret)",
+                  "the candidates are refreshed before the caret-only path can return");
+    const std::string moved = between(keys, "HRESULT CMetasequoiaIME::_MoveCompositionCaretToHost(", "\n}\n");
+    expect_before(moved, "_SyncHostCandidateList();", "if (_pComposition == nullptr)",
+                  "segment moves and Home refresh the candidate identities with the caret");
+    const std::string sync = between(keys, "void CMetasequoiaIME::_SyncHostCandidateList(", "\n}\n");
+    expect_before(sync, "GetCandidateList(&candidateList", "_SetText(&candidateList, TRUE)",
+                  "the refreshed list comes from the host session's current view");
     return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

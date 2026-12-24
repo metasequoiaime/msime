@@ -88,7 +88,7 @@ inline std::optional<std::size_t> HighlightedCandidateIndex(const EngineView &vi
     return std::nullopt;
 }
 
-// 宿主会话执行一条光标或候选命令之后，行内组字和候选窗要不要按引擎视图整个重画：高亮换了一个候选（左右键被换成移动候选，或者 Home 回到首选），或者整句改字在进行、刚开始或刚结束（预编辑在拼音和改好的句子之间换，候选也换）。都不是时只有拼音光标动了，只移预编辑里的光标就够了。
+// 宿主会话执行一条光标或候选命令之后，行内组字和候选窗要不要按引擎视图整个重画：高亮换了一个候选（左右键被换成移动候选，或者 Home 回到首选），或者整句改字在进行、刚开始或刚结束（预编辑在拼音和改好的句子之间换，候选也换）。都不是时只有拼音光标动了，组字文字不用重画，只移预编辑里的光标；候选仍然换了一代，由 _SyncHostCandidateList 跟上。
 inline bool HostCompositionNeedsRedraw(const EngineView &before, const EngineView &after) {
     return HighlightedCandidateIndex(before) != HighlightedCandidateIndex(after) || !before.conversion.empty() ||
            !after.conversion.empty();

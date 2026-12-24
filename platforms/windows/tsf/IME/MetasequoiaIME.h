@@ -304,9 +304,11 @@ class CMetasequoiaIME : public ITfTextInputProcessorEx,
                                        uint64_t requestId = FANY_IME_NO_REQUEST_ID);
     HRESULT _HandleCompositionSegmentEdit(TfEditCookie ec, _In_ ITfContext *pContext,
                                            KEYSTROKE_FUNCTION keyFunction, uint64_t requestId);
-    // 宿主会话只移了拼音光标（候选和高亮都没变）时，把行内组字的光标放到宿主视图的光标处，不重画。编辑串不是 ASCII、光标对不上已画的预编辑时返回 S_FALSE，由调用方决定怎么办。
+    // 宿主会话只移了拼音光标（高亮下标没变）时，把行内组字的光标放到宿主视图的光标处，不重画组字文字；候选列表照样同步（_SyncHostCandidateList）。编辑串不是 ASCII、光标对不上已画的预编辑时返回 S_FALSE，由调用方决定怎么办。
     HRESULT _MoveCompositionCaretToHost(TfEditCookie ec, _In_ ITfContext *pContext,
                                         const msime::tsf::EngineResult &result);
+    // 把 TIP 自己那份候选列表换成宿主会话当前这一代，不动组字文字。只移拼音光标也会让宿主会话换一代候选（光标停在中间时还会换成光标前那段的候选），列表留在旧的一代时，下一次选词会被 _SelectHighlightedHostCandidate 当成过期拒绝（#12664）。
+    void _SyncHostCandidateList();
     // Home 键（FUNCTION_MOVE_PAGE_TOP）交给宿主会话：候选窗显示时发 MSIME_FIRST_CANDIDATE_OR_HOME，高亮不在首选时回到首选并重画，已在首选时把光标移到输入串开头、只移光标；没有候选时发 MSIME_FIRST_CANDIDATE，什么也不动（HostHomeCommand，Server 的会话同样只在有候选时接 Home）。宿主会话没接这个键时返回 false，`outcome` 是接了之后的结果。
     bool _HandleHostHomeKey(TfEditCookie ec, _In_ ITfContext *pContext, uint64_t requestId, _Out_ HRESULT *outcome);
     HRESULT _HandleCompositionPunctuation(TfEditCookie ec, _In_ ITfContext *pContext, UINT code, WCHAR wch,
