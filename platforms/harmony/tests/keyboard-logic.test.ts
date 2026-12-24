@@ -7318,6 +7318,44 @@ group("diagnostics are trimmed, bounded and elided", () => {
   check(InputDiagnosticPolicy.visible("   ") === false, "an empty one does not");
 });
 
+group("引擎的英文诊断按 Android 的表静默或译成中文", () => {
+  check(
+    !InputDiagnosticPolicy.visible("English word could not be learned."),
+    "回车上屏的原文进不了英文词库时不占候选条",
+  );
+  check(
+    InputDiagnosticPolicy.normalize(" Emoji database is unavailable. ") === "表情数据不可用",
+    "本地模式数据不可用时显示中文",
+  );
+  check(
+    InputDiagnosticPolicy.normalize("一次最多输入 48 个按键，请先选择候选") ===
+      "一次最多输入 48 个按键，请先选择候选",
+    "本来就是中文的诊断照原样显示",
+  );
+  // 以 Android 的源码为准逐条比较：那边增删一条，这里跟着失败。
+  const java: string = require("fs").readFileSync(
+    `${__dirname}/../../../platforms/android/java/app/msime/android/policy/InputDiagnosticPolicy.java`,
+    "utf8",
+  );
+  const table = (name: string, end: string): string[] => {
+    const start = java.indexOf(`${name} = `);
+    const body = java.slice(start, java.indexOf(end, start));
+    return Array.from(body.matchAll(/"([^"]+)"/g), (match) => match[1]);
+  };
+  const silent = table("SILENT", ");");
+  const chinese = table("CHINESE", ");");
+  check(silent.length > 0 && chinese.length > 0, "读得到 Android 的两张表");
+  for (const text of silent) {
+    check(!InputDiagnosticPolicy.visible(text), `不显示：${text}`);
+  }
+  for (let index = 0; index < chinese.length; index += 2) {
+    check(
+      InputDiagnosticPolicy.normalize(chinese[index]) === chinese[index + 1],
+      `译成中文：${chinese[index]}`,
+    );
+  }
+});
+
 group("粤拼下的简繁开关只切粤拼自己的字形", () => {
   check(ChineseOutputPolicy.switchFollowsCantonese("cantonese", false), "粤拼跟随粤拼开关");
   check(!ChineseOutputPolicy.switchFollowsCantonese("cantonese", true), "英文模式照旧看全局开关");
