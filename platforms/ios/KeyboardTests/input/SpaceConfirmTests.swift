@@ -119,6 +119,132 @@ final class SpaceConfirmTests: XCTestCase {
       "旧聚焦下标越界时回退到有效高亮")
   }
 
+  func testAutoCommitCandidateIndexPolicy() {
+    XCTAssertNil(
+      SpaceConfirmPolicy.autoCommitCandidateIndex(
+        spaceConfirmEnabled: true,
+        focusedIndex: 0,
+        candidateCount: 3),
+      "开关开启时不走空格高亮自动提交")
+
+    XCTAssertNil(
+      SpaceConfirmPolicy.autoCommitCandidateIndex(
+        spaceConfirmEnabled: false,
+        focusedIndex: nil,
+        candidateCount: 3),
+      "尚未用空格高亮候选时不自动提交")
+
+    XCTAssertNil(
+      SpaceConfirmPolicy.autoCommitCandidateIndex(
+        spaceConfirmEnabled: false,
+        focusedIndex: 3,
+        candidateCount: 3),
+      "越界高亮下标不自动提交")
+
+    XCTAssertEqual(
+      SpaceConfirmPolicy.autoCommitCandidateIndex(
+        spaceConfirmEnabled: false,
+        focusedIndex: 1,
+        candidateCount: 3),
+      1,
+      "关闭开关且已有有效空格高亮时，返回该候选下标供继续输入前自动提交")
+  }
+
+  func testQuanpinTypingNewPinyinAutoCommitsSpaceSelectedCandidate() throws {
+    let document = SpyDocument()
+    try attach(document)
+    SpaceConfirmPreference.isEnabled = false
+
+    let controller = makeController()
+    try tapLetters("nihao", in: controller)
+    XCTAssertTrue(controller.hasComposition)
+    let secondWord = try candidateTitle(at: 2, in: controller)
+    XCTAssertFalse(secondWord.isEmpty)
+
+    // 连续按两次空格高亮第 2 个候选词，此时尚未上屏。
+    try tapSpace(in: controller)
+    try tapSpace(in: controller)
+    XCTAssertEqual(document.insertions, [])
+    let secondChip = try candidateButton(at: 2, in: controller)
+    XCTAssertTrue(secondChip.accessibilityTraits.contains(.selected))
+
+    // 直接打新的拼音：第 2 个候选词自动上屏，新拼音开启全新一段组字。
+    try tapLetters("ma", in: controller)
+    XCTAssertEqual(document.insertions, [secondWord], "空格选中候选后直接打新拼音应自动上屏该候选词")
+    XCTAssertTrue(controller.hasComposition, "新拼音应开始新的组字")
+    let newFirstChip = try candidateButton(at: 1, in: controller)
+    XCTAssertFalse(newFirstChip.accessibilityTraits.contains(.selected), "新组字开始后空格高亮应清零")
+
+    // 再按空格高亮新组字的首选并用回车提交，确认新组字不是拼在旧拼音后面。
+    let nextWord = try candidateTitle(at: 1, in: controller)
+    XCTAssertFalse(nextWord.isEmpty)
+    XCTAssertFalse(nextWord.hasPrefix(secondWord), "新候选应属于新拼音而非拼接旧拼音")
+    try tapSpace(in: controller)
+    let returnButton = try XCTUnwrap(
+      descendants(controller.view).first { $0.accessibilityIdentifier == "returnKey" && !$0.isHidden } as? UIButton)
+    returnButton.sendActions(for: .primaryActionTriggered)
+    XCTAssertEqual(document.insertions, [secondWord, nextWord])
+    XCTAssertFalse(controller.hasComposition)
+  }
+
+  func testSpaceSelectedCandidateAutoCommitsBeforePunctuation() throws {
+    let document = SpyDocument()
+    try attach(document)
+    SpaceConfirmPreference.isEnabled = false
+
+    let controller = makeController()
+    try tapLetters("nihao", in: controller)
+    let secondWord = try candidateTitle(at: 2, in: controller)
+    XCTAssertFalse(secondWord.isEmpty)
+
+    try tapSpace(in: controller)
+    try tapSpace(in: controller)
+    XCTAssertEqual(document.insertions, [])
+
+    let periodButton = try XCTUnwrap(
+      descendants(controller.view).first { $0.accessibilityIdentifier == "bottomPeriodKey" && !$0.isHidden } as? UIButton)
+    periodButton.sendActions(for: .primaryActionTriggered)
+    XCTAssertEqual(document.editor.text, secondWord + "。", "按标点前应先提交空格高亮选中的候选词再输出标点")
+    XCTAssertFalse(controller.hasComposition)
+  }
+
+  func testPredictionAutoCommitsSpaceSelectedCandidateOnNewPinyin() throws {
+    let keys = ["next_word_prediction", "default_ime_mode"]
+    let prior = MetasequoiaInputSessionBridge.loadSharedPreferences()
+    defer {
+      XCTAssertTrue(MetasequoiaInputSessionBridge.updateSharedPreferences { preferences in
+        for key in keys { preferences[key] = prior?[key] }
+      })
+    }
+    XCTAssertTrue(MetasequoiaInputSessionBridge.updateSharedPreferences {
+      $0["next_word_prediction"] = true
+      $0["default_ime_mode"] = "chinese"
+    })
+
+    let document = SpyDocument()
+    try attach(document)
+    SpaceConfirmPreference.isEnabled = false
+
+    let controller = makeController()
+    defer { controller.viewWillDisappear(false) }
+
+    try tapLetters("ni", in: controller)
+    let firstChip = try candidateButton(at: 1, in: controller)
+    let committed = try candidateTitle(at: 1, in: controller)
+    firstChip.sendActions(for: .primaryActionTriggered)
+    XCTAssertEqual(document.editor.text, committed)
+    XCTAssertTrue(controller.enginePrediction, "上屏后应进入联想词状态")
+
+    let predictedWord = try candidateTitle(at: 1, in: controller)
+    XCTAssertFalse(predictedWord.isEmpty)
+    try tapSpace(in: controller)
+    XCTAssertEqual(document.editor.text, committed, "关闭空格确认时按空格仅高亮联想词，不立即上屏")
+
+    try tapLetters("hao", in: controller)
+    XCTAssertEqual(document.insertions, [committed, predictedWord], "高亮联想词后打新拼音应自动上屏该联想词")
+    XCTAssertTrue(controller.hasComposition)
+  }
+
   func testQuanpinSpaceConfirmOnCommitsAndOffHighlightsWithoutInserting() throws {
     let document = SpyDocument()
     try attach(document)
@@ -206,7 +332,7 @@ final class SpaceConfirmTests: XCTestCase {
     XCTAssertTrue(controller.hasComposition)
     XCTAssertTrue(firstChip.accessibilityTraits.contains(.selected))
 
-    // 继续编辑（输入字母 / 退格）正常更新组字并清除旧的空格高亮。
+    // 退格继续编辑正常更新组字并清除旧的空格高亮，不自动上屏。
     try tapBackspace(in: controller)
     XCTAssertTrue(controller.hasComposition)
     XCTAssertEqual(document.insertions, [])
@@ -217,6 +343,20 @@ final class SpaceConfirmTests: XCTestCase {
     firstChip.sendActions(for: .primaryActionTriggered)
     XCTAssertEqual(document.insertions, [updatedWord])
     XCTAssertFalse(controller.hasComposition)
+
+    // 小鹤双拼空格选中第 2 个候选后，直接打新双拼码应先自动上屏第 2 个候选再组新字。
+    document.reset()
+    try tapLetters("nihc", in: controller)
+    let secondShuangpinWord = try candidateTitle(at: 2, in: controller)
+    XCTAssertFalse(secondShuangpinWord.isEmpty)
+    try tapSpace(in: controller)
+    try tapSpace(in: controller)
+    XCTAssertEqual(document.insertions, [])
+    try tapLetters("ui", in: controller)
+    XCTAssertEqual(document.insertions, [secondShuangpinWord], "小鹤双拼高亮候选后打新拼音应自动上屏")
+    XCTAssertTrue(controller.hasComposition)
+    try tapBackspace(in: controller)
+    try tapBackspace(in: controller)
 
     // 重新开启开关后，小鹤双拼恢复空格直接上屏。
     document.reset()
@@ -278,6 +418,28 @@ final class SpaceConfirmTests: XCTestCase {
     firstChip.sendActions(for: .primaryActionTriggered)
     XCTAssertEqual(document.insertions, [expectedWord], "九键点选候选词仍正常上屏")
     XCTAssertFalse(controller.hasComposition)
+
+    // 九键空格高亮第 2 个候选后，继续按九键数字应先自动上屏第 2 个候选再开始新组字。
+    document.reset()
+    for key in ["6", "4"] {
+      let button = try XCTUnwrap(
+        descendants(controller.view).first { $0.accessibilityIdentifier == "nineKey\(key)" && !$0.isHidden } as? UIButton)
+      button.sendActions(for: .primaryActionTriggered)
+    }
+    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    let secondNineKeyWord = try candidateTitle(at: 2, in: controller)
+    XCTAssertFalse(secondNineKeyWord.isEmpty)
+    try tapSpace(in: controller)
+    try tapSpace(in: controller)
+    XCTAssertEqual(document.insertions, [])
+    for key in ["4", "2", "6"] {
+      let button = try XCTUnwrap(
+        descendants(controller.view).first { $0.accessibilityIdentifier == "nineKey\(key)" && !$0.isHidden } as? UIButton)
+      button.sendActions(for: .primaryActionTriggered)
+    }
+    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    XCTAssertEqual(document.insertions, [secondNineKeyWord], "九键高亮候选后继续输入新编码应自动上屏")
+    XCTAssertTrue(controller.hasComposition)
   }
 
   func testJapaneseConversionStillCyclesAndCommitsWithReturnWhenSpaceConfirmOff() throws {

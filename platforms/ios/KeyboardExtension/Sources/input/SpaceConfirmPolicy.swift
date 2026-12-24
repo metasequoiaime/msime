@@ -42,6 +42,22 @@ enum SpaceConfirmPolicy {
     return 0
   }
 
+  /// 「空格确认」关闭且用户已通过空格高亮选中某个候选词时，继续输入新编码或标点前应先自动提交该候选词。
+  static func autoCommitCandidateIndex(
+    spaceConfirmEnabled: Bool,
+    focusedIndex: Int?,
+    candidateCount: Int
+  ) -> Int? {
+    guard !spaceConfirmEnabled,
+          let focusedIndex,
+          focusedIndex >= 0,
+          focusedIndex < candidateCount
+    else {
+      return nil
+    }
+    return focusedIndex
+  }
+
   /// 根据「空格确认」开关和当前候选状态决定空格键动作。
   static func action(
     spaceConfirmEnabled: Bool,
