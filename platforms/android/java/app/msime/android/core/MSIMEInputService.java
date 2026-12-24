@@ -73,6 +73,7 @@ import app.msime.android.policy.CompositionStopPolicy;
 import app.msime.android.policy.DoubleSpacePeriodPolicy;
 import app.msime.android.policy.HostOptionsPolicy;
 import app.msime.android.policy.QuickPhrasePreferencePolicy;
+import app.msime.android.policy.ModeSwitchCommitPolicy;
 import app.msime.android.core.InputViewValuePolicy;
 import java.io.File;
 import java.io.IOException;
@@ -6612,6 +6613,7 @@ public final class MSIMEInputService extends InputMethodService {
         // 自动大写合成一次重画；shouldRender=false 的调用仍保持原来的不重画语义。
         renderingSuppressed = renderingSuppressed || !shouldRender;
         beginRenderBatch();
+        finishBeforeModeSwitch();
         try {
             if (dedicatedEnglish) command(3); else command(2);
             if (session == 0) return;
@@ -6638,6 +6640,14 @@ public final class MSIMEInputService extends InputMethodService {
         } finally {
             endRenderBatch();
             renderingSuppressed = previousSuppressed;
+        }
+    }
+
+    /** 切换模式之前先完成日语和九键的转换，后面照常发的原样上屏因此写不出罗马字和数字，见 {@link ModeSwitchCommitPolicy}。 */
+    private void finishBeforeModeSwitch() {
+        if (view != null && ModeSwitchCommitPolicy.converts(dedicatedEnglish, InputViewValuePolicy.scheme(view, -1),
+                InputViewValuePolicy.textOr(view, "local_mode", "none"), InputViewValuePolicy.editingText(view))) {
+            command(ModeSwitchCommitPolicy.FINISH);
         }
     }
 
@@ -8337,6 +8347,7 @@ public final class MSIMEInputService extends InputMethodService {
 
     /** Finish the Engine composition before handing the input connection to another IME. */
     void switchToNextInputMethodAfterCommit() {
+        finishBeforeModeSwitch();
         if (session != 0) command(2);
         switchToNextInputMethod(false);
     }
