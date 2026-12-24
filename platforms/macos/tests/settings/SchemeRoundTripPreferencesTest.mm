@@ -87,7 +87,7 @@ int main(void)
         preferences.shuangpinProfile = @"microsoft";
         merged = [preferences sharedPreferencesByMerging:@{@"shuangpin_profile": @"custom"}];
         assert([merged[@"shuangpin_profile"] isEqual:@"microsoft"]);
-        // 移动端才能选的四套经账号同步写进共享文档后，本机要照着用，保存其它字段也不能改回小鹤。
+        // 移动端才能选的四套经网盘设置同步或导入设置文件写进共享文档后，本机要照着用，保存其它字段也不能改回小鹤。
         for (NSString *profile in @[@"sogou", @"jiajia", @"ziguang", @"guobiao"]) {
             preferences.shuangpinProfile = @"ziranma";
             [preferences applySharedInputPreferences:@{@"shuangpin_profile": profile}];

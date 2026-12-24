@@ -97,7 +97,7 @@ static NSString *const ShuangpinPreeditKey = @"MSIMEClientShuangpinPreeditUsesRa
 static NSString *const WubiProfileKey = @"MSIMEClientWubiProfile";
 /// 认识的五笔版本原样返回，其余（缺省、未知字符串、非字符串）返回 nil。
 static NSString *MSIMEKnownWubiProfile(id value) { return [value isKindOfClass:NSString.class] && msime::mac::IsWubiProfile([value UTF8String] ?: "") ? value : nil; }
-/// Engine 认识的双拼方案原样返回，其余返回 nil。比设置窗口的可选列表多出移动端才能选的四套和自定义表：账号同步会把它们写进共享文档，不认的话会话按小鹤建，保存任一偏好还会把文档改回小鹤。
+/// Engine 认识的双拼方案原样返回，其余返回 nil。比设置窗口的可选列表多出移动端才能选的四套和自定义表：网盘设置同步或导入设置文件会把它们写进共享文档（账号同步不上传那四套），不认的话会话按小鹤建，保存任一偏好还会把文档改回小鹤。
 static NSString *MSIMEKnownShuangpinProfile(id value) {
     return [@[@"xiaohe", @"ziranma", @"shoudao", @"microsoft", @"smart_abc", @"sogou", @"jiajia", @"ziguang", @"guobiao", @"custom"] containsObject:value] ? value : nil;
 }
