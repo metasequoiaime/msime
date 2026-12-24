@@ -64,6 +64,7 @@ import { EditorPolicy, EditorTraits } from './input/EditorPolicy';
 import { EditEchoLedger } from './input/EditEchoLedger';
 import { CaretContextEcho } from './input/CaretContextEcho';
 import { QuickPhraseCursor, QuickPhraseEditor } from './input/QuickPhraseCursor';
+import { JapaneseNineKeyLayout } from './input/JapaneseNineKeyLayout';
 import { JapaneseSpacePolicy } from './input/JapaneseSpacePolicy';
 import { KoreanCompositionPolicy } from './input/KoreanCompositionPolicy';
 import { SchemeCompositionPolicy } from './input/SchemeCompositionPolicy';
@@ -268,6 +269,8 @@ interface EngineView extends EngineViewNumericFields {
   phrase_prefix?: string;
   /** 辅助码前导键在等辅助码时它在 `editing_text` 里的位置（#10731），其余时候 JSON 里没有这个键；画原文的地方经 HelpcodeTriggerPolicy 插回去。 */
   helpcode_trigger?: HelpcodeTriggerView;
+  /** 行内画的读音，日文末尾单个 `n` 在这里还是字母；九键按它判断一个假名删完了没有。旧的原生库不带这个字段。 */
+  display_reading?: string;
   /** Byte offset into `editing_text`, which for this ASCII text is also the character index. */
   caret_position: number;
   /** The candidate page on screen, from zero, and how many pages the whole list makes. */
@@ -5195,7 +5198,12 @@ export class KeyboardSession implements HardwareKeyTarget {
     this.insertWithSource(translations[0], 'translation');
   }
 
-  backspace(): void {
+  /** `kana` 为真表示从日语九键的假名键面按下：组字里一次删掉一整个假名，而不是它的最后一个罗马字母。 */
+  backspace(kana: boolean = false): void {
+    if (kana && this.composing()) {
+      JapaneseNineKeyLayout.deleteKana((): string | null => this.backspaceReading());
+      return;
+    }
     const handled: boolean = this.command(InputCommand.BACKSPACE);
     if (!BackspaceHoldPolicy.deletesEditor(handled) || this.inputClient === undefined) {
       return;
@@ -5208,8 +5216,17 @@ export class KeyboardSession implements HardwareKeyTarget {
     }
   }
 
-  /** 删除键上滑清空光标前文本，并保留本会话内可验证的撤回快照。 */
-  flickBackspace(action: BackspaceFlickAction): void {
+  /** 组字里退格一次，返回之后画出来的读音；引擎没有处理时为 null。光标不在末尾（读音末尾不是刚删的那个假名）或在本地模式里（读音本来就是字母）时返回空串，只删一次。 */
+  private backspaceReading(): string | null {
+    if (!this.command(InputCommand.BACKSPACE)) return null;
+    const view: EngineView | undefined = this.lastView;
+    if (view === undefined || view.local_mode !== 'none'
+      || view.caret_position !== view.editing_text.length) return '';
+    return view.display_reading ?? '';
+  }
+
+  /** 删除键上滑清空光标前文本，并保留本会话内可验证的撤回快照。`kana` 同 `backspace`。 */
+  flickBackspace(action: BackspaceFlickAction, kana: boolean = false): void {
     switch (action) {
       case BackspaceFlickAction.CLEAR:
         this.flickClearBeforeCursor();
@@ -5218,7 +5235,7 @@ export class KeyboardSession implements HardwareKeyTarget {
         this.flickRestore(this.backspaceFlickUndo);
         break;
       case BackspaceFlickAction.DELETE_ONE:
-        this.flickDeleteOne();
+        this.flickDeleteOne(kana);
         break;
       case BackspaceFlickAction.RESTORE_ONE:
         this.flickRestore(this.backspaceFlickOneUndo);
@@ -5269,12 +5286,12 @@ export class KeyboardSession implements HardwareKeyTarget {
     }
   }
 
-  private flickDeleteOne(): void {
+  private flickDeleteOne(kana: boolean): void {
     const inputClient: inputMethodEngine.InputClient | undefined = this.inputClient;
     if (inputClient === undefined) return;
     this.backspaceFlickOneUndo = null;
     if (this.composing()) {
-      this.backspace();
+      this.backspace(kana);
       return;
     }
     try {

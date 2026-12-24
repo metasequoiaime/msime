@@ -138,6 +138,9 @@ const VARIANTS: VariantGroup[] = [
   group("半浊音", ["ぱ", "ぴ", "ぷ", "ぺ", "ぽ"], ["pa", "pi", "pu", "pe", "po"]),
 ];
 
+/** 一个假名最长的罗马字（小假名面板的 っ 是 `xtsu`），删一个假名最多退格这么多次。 */
+export const LONGEST_STROKE: number = 4;
+
 export class JapaneseNineKeyLayout {
   static keys(): JapaneseKey[] {
     return KEYS;
@@ -153,6 +156,25 @@ export class JapaneseNineKeyLayout {
 
   static variants(): VariantGroup[] {
     return VARIANTS;
+  }
+
+  /**
+   * 删除组字里最后一个假名，对应 Android 的 `deleteJapaneseKana`。九键的一个假名背后是一串罗马字（ち 是 chi），引擎的退格一次只删一个字母；接着删到读音末尾不再挂着半截罗马字，按一次就删掉一整个假名。
+   *
+   * `step` 退格一次并返回画出来的读音 `display_reading`，引擎没有处理时返回 null。要看 `display_reading`：な（`na`）删掉 `a` 剩下的 `n` 在那里还是字母，`reading` 已把它当成ん。
+   */
+  static deleteKana(step: () => string | null): void {
+    for (let count: number = 0; count < LONGEST_STROKE; count++) {
+      const reading: string | null = step();
+      if (reading === null || !JapaneseNineKeyLayout.endsWithPendingRomaji(reading)) {
+        return;
+      }
+    }
+  }
+
+  /** 读音末尾是否还挂着没转成假名的罗马字（`こんch`、`こn`）。 */
+  static endsWithPendingRomaji(reading: string): boolean {
+    return /[A-Za-z']$/.test(reading);
   }
 
   /**
