@@ -42,7 +42,7 @@ struct ShuangpinProfile {
   std::wstring_view title;
 };
 
-// Windows 设置里不能选、但文档里可能已经有的双拼方案（移动端选的四套经账号同步而来，自定义双拼在 Windows 上还没有编辑页）。与共享页 `shuangpinProfileOptions` 一样只在当前值就是它时列出、不能选，否则下拉框找不到当前值，显示成空白。
+// Windows 设置里不能选、但文档里可能已经有的双拼方案（移动端选的四套经网盘设置同步或导入设置文件而来，自定义双拼在 Windows 上还没有编辑页）。与共享页 `shuangpinProfileOptions` 一样只在当前值就是它时列出、不能选，否则下拉框找不到当前值，显示成空白。
 inline constexpr std::array<ShuangpinProfile, 5> display_only_shuangpin_profiles{{
     {L"sogou", L"搜狗双拼"},
     {L"jiajia", L"加加双拼"},
