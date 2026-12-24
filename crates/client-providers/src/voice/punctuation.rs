@@ -89,6 +89,12 @@ fn is_removable(chars: &[char], index: usize) -> bool {
         {
             false
         }
+        // `.NET`、`.env`：名字以点开头，前面隔着空白或左括号，不是上一句的句号。
+        '.' if after.is_some_and(|a| a.is_ascii_alphabetic())
+            && before.is_none_or(|b| b.is_whitespace() || is_opening(b)) =>
+        {
+            false
+        }
         // 3.5、v1.2、example.com：两边紧挨着字母或数字的半角点不是句号。
         '.' => !between(char::is_ascii_alphanumeric),
         // 10:30、10：30、1,000。
@@ -303,6 +309,24 @@ mod tests {
             ["好了. 5 点见", "好了 5 点见", "好了 5 点见"]
         );
         assert_eq!(apply("等一下...5秒", PunctuationMode::Space), "等一下 5秒");
+    }
+
+    #[test]
+    fn a_name_may_start_with_a_dot() {
+        assert_eq!(
+            all("用 .NET 写的，改一下（.env）。"),
+            [
+                "用 .NET 写的，改一下（.env）",
+                "用 .NET 写的改一下（.env）",
+                "用 .NET 写的 改一下（.env）",
+            ]
+            .map(String::from)
+        );
+        // 句号后面隔着空格的英文单词不是这种名字。
+        assert_eq!(
+            apply("Done. Next...Then", PunctuationMode::OmitAll),
+            "Done Next Then"
+        );
     }
 
     #[test]
