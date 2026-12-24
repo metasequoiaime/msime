@@ -399,6 +399,9 @@ fn year(text: &Text, start: usize, run_end: usize) -> Option<Match> {
 
 /// 月和日都在的日期：十月一日、三月十五号。
 fn date(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    if let Some(range) = month_range(text, start, run_end) {
+        return Some(range);
+    }
     let month = cardinal_value(text.slice(start, run_end))?;
     if text.at(run_end) != Some('月') || !(1..=12).contains(&month) {
         return None;
@@ -458,6 +461,27 @@ fn stands_alone(text: &Text, start: usize) -> bool {
         .checked_sub(1)
         .and_then(|index| text.at(index))
         .is_none_or(|c| c == '从' || !c.is_alphanumeric())
+}
+
+/// 月份的范围：三月到十二月 → 3月到12月。只有十以上的那一头够得上改写，单独判断会写成「三月到12月」；两头都是单个数字字的（三月到五月）照旧保留。
+fn month_range(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    if text.at(run_end) != Some('月') {
+        return None;
+    }
+    let joiner = text.at(run_end + 1).filter(|c| matches!(c, '到' | '至'))?;
+    let last_start = run_end + 2;
+    let last_end = text.numeral_end(last_start);
+    // 「十月到十二月五号」的后一头是完整日期，交给日期规则。
+    if text.at(last_end) != Some('月') || text.numeral_end(last_end + 1) > last_end + 1 {
+        return None;
+    }
+    let month =
+        |from, to| cardinal_value(text.slice(from, to)).filter(|value| (1..=12).contains(value));
+    let (first, last) = (month(start, run_end)?, month(last_start, last_end)?);
+    (first >= 10 || last >= 10).then(|| Match {
+        end: last_end + 1,
+        written: format!("{first}月{joiner}{last}月"),
+    })
 }
 
 /// 「八点到十点」「十点半到两点」里的钟点：没有时段词也确定是时刻。否则十以上的那一头按「X点」的量词规则改了，另一头还是汉字。
@@ -914,6 +938,15 @@ mod tests {
             "版本二点零点三，电话一三八幺二三四五六七八",
             "版本2.0.3，电话13812345678",
         );
+    }
+
+    #[test]
+    fn both_months_of_a_range_are_written_alike() {
+        becomes("三月到十二月", "3月到12月");
+        becomes("二零二四年十月至三月", "2024年10月至3月");
+        becomes("十月到十二月", "10月到12月");
+        stays("三月到五月");
+        becomes("三月到十二月五号", "三月到12月5号");
     }
 
     #[test]
