@@ -9,6 +9,7 @@ declare function require(name: "fs"): { readFileSync(path: string, encoding: "ut
 declare function require(name: "module"): { stripTypeScriptTypes(source: string): string };
 
 interface Session {
+  candidatesReleased(): Promise<void>;
   handle: number;
   translationSignature: string;
   translationEpoch: number;
@@ -106,6 +107,7 @@ function fixture(online: boolean): {
   session.translationEpoch = 0;
   session.translationSignature = "";
   session.translationTimer = -1;
+  session.candidatesReleased = async (): Promise<void> => {};
   session.invalidateTranslationProviders = (): void => {
     session.translationEpoch++;
     session.translationSignature = "";
@@ -267,6 +269,7 @@ function scopedFixture(): {
   session.translationEpoch = 0;
   session.translationSignature = "";
   session.translationTimer = -1;
+  session.candidatesReleased = async (): Promise<void> => {};
   session.translationCache = new Map<string, string>();
   session.translationNegativeCache = new Map<string, number>();
   session.invalidateTranslationProviders = (): void => {

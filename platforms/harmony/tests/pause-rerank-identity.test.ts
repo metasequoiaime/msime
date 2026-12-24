@@ -1,4 +1,5 @@
 import { PauseRerankDiscard } from "../entry/src/main/ets/keyboard/PauseRerankDiscard";
+import { CandidatePressHold } from "../entry/src/main/ets/keyboard/candidate/CandidatePressHold";
 import { NativeReplyPolicy } from "../entry/src/main/ets/keyboard/NativeReplyPolicy";
 
 declare function require(name: "fs"): { readFileSync(path: string, encoding: "utf8"): string };
@@ -60,6 +61,7 @@ function create(
     "setTimeout",
     "clearTimeout",
     "PauseRerankDiscard",
+    "CandidatePressHold",
     `${compiled}; return KeyboardSession;`,
   )(
     {
@@ -79,11 +81,13 @@ function create(
     (callback: () => void, delay: number): number => clock.set(callback, delay),
     (id: number): void => clock.clear(id),
     PauseRerankDiscard,
+    CandidatePressHold,
   );
   const session = new Constructor();
   session.handle = 7;
   session.pauseRerankEpoch = 3;
   session.translationPage = null;
+  session.candidatePress = new CandidatePressHold();
   session.render = (view: { generation: number }): void => {
     shown.push(view.generation);
     session.schedulePauseRerank({ editing_text: "synthetic", candidates: [{}, {}] });
@@ -191,4 +195,26 @@ check(
   continued.shown.join() === "21,22" && continued.clock.timers.length === 0,
   "continue和done都接收文字不变的新候选身份，渲染不再启动新停顿",
 );
+
+let heldStarts = 0;
+const pressed = create(
+  (): RerankReply => ({
+    status: ++heldStarts === 1 ? "continue" : "done",
+    moved: false,
+    current: true,
+    view: { generation: 30 + heldStarts },
+  }),
+  (): RerankReply => ({ status: "done" }),
+);
+pressed.session.candidatePress.press(Date.now());
+pressed.session.runPauseRerank(7, 3);
+check(heldStarts === 0 && pressed.shown.length === 0, "按着候选时不开始重解，也不换代");
+const recheck = pressed.clock.take();
+check(recheck.delay > 0, "按着时不能零延时忙等");
+pressed.session.candidatePress = new CandidatePressHold();
+recheck.callback();
+check(pressed.shown.join() === "31", "松手后接着重解");
+pressed.session.candidatePress.press(Date.now());
+pressed.clock.take().callback();
+check(heldStarts === 1 && pressed.shown.join() === "31", "两片之间按下时下一片也要等");
 console.log("PASS 停顿重排候选身份、后台接受与取消隔离");

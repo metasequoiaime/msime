@@ -3453,6 +3453,15 @@ struct KeyboardView {
     this.geometryPositionX = feedback.positionX;
   }
 
+  /** 候选条、候选窗和展开面板的触摸：按着时会话不换候选，松手的点击才落在画出来的那一个上。 */
+  private trackCandidatePress(event: TouchEvent): void {
+    if (event.type === TouchType.Down) {
+      KeyboardSession.shared.holdCandidates(true);
+    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+      KeyboardSession.shared.holdCandidates(false);
+    }
+  }
+
   /**
    * 遮罩上一个柄或「移动」键的触摸：按下记下起点、四项和面板宽度，移动时按相对起点的屏幕位移换算（`KeyboardAdjustPolicy`）并预览，抬起或取消时结束。不在这里保存，离开键盘调整时才存。
    */
@@ -4674,6 +4683,7 @@ struct KeyboardView {
       // is not one. Each branch states its own height, and the condition already decided which.
       .height(this.candidateRowHeight() * KeyboardMetrics.visibleCandidateRows(this.candidates.length)
         + this.candidateGap(true) * Math.max(0, KeyboardMetrics.visibleCandidateRows(this.candidates.length) - 1))
+      .onTouch((event: TouchEvent): void => this.trackCandidatePress(event))
       .onAxisEvent((event?: AxisEvent): void => {
         if (!this.settings.navigation.mouseWheel || event === undefined) {
           return;
@@ -4701,6 +4711,7 @@ struct KeyboardView {
       .layoutWeight(1)
       .height(this.candidateRowHeight())
       .align(Alignment.Start)
+      .onTouch((event: TouchEvent): void => this.trackCandidatePress(event))
       // 候选窗显示整页，用按键和滚轮翻页，与 Windows 版一致；触屏候选栏的展开箭头是手机上查看放不下的候选的方式。
       }
       .width('100%')
@@ -5253,6 +5264,7 @@ struct KeyboardView {
           }
           .scrollable(ScrollDirection.Horizontal)
           .scrollBar(BarState.Off)
+          .onTouch((event: TouchEvent): void => this.trackCandidatePress(event))
           .width('100%')
           .height(this.stripSized(CHIP_HEIGHT_VP))
           .align(Alignment.Start)
@@ -10429,6 +10441,7 @@ struct KeyboardView {
     }
     }
     .layoutWeight(1)
+    .onTouch((event: TouchEvent): void => this.trackCandidatePress(event))
   }
 
   /**
