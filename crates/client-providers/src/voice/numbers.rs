@@ -373,6 +373,24 @@ fn fraction(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     })
 }
 
+/// 五块二十、一米七十五、两米二十：省掉了后面的毛、分或厘米，和「三块五」一样是一个量，整段保留。两位数会按带位的整数改写，得到「五块20」「一米75」。后面还有别的字时，那个数可能在数别的东西（两块二十公分的板），不算。
+fn omitted_subunit(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    if run_end != start + 1 || !matches!(text.at(run_end), Some('块' | '米')) {
+        return None;
+    }
+    let tail = run_end + 1;
+    let end = text.numeral_end(tail);
+    let ends_here = text.at(end).is_none_or(|c| {
+        !c.is_alphanumeric() || matches!(c, '的' | '了' | '吧' | '左' | '上' | '高')
+    });
+    let two_digits = text.slice(tail, end).contains(&'十')
+        && cardinal_value(text.slice(tail, end)).is_some_and(|value| value < 100);
+    (two_digits && ends_here).then(|| Match {
+        end,
+        written: text.slice(start, end).iter().collect(),
+    })
+}
+
 /// 年份、年代：二零二四年、九八年、八零后、九零年代。
 fn year(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let run = text.slice(start, run_end);
@@ -697,6 +715,7 @@ pub fn convert(text: &str) -> String {
             .or_else(|| clock(&text, index, run_end))
             .or_else(|| decimal(&text, index, run_end))
             .or_else(|| digit_run(&text, index, run_end))
+            .or_else(|| omitted_subunit(&text, index, run_end))
             .or_else(|| cardinal(&text, index, run_end));
         match found {
             Some(found) => {
@@ -1131,6 +1150,18 @@ mod tests {
         ] {
             stays(said);
         }
+        for said in [
+            "五块二十",
+            "身高一米七十五",
+            "两米二十的床",
+            "一米八十五左右",
+        ] {
+            stays(said);
+        }
+        // 后面在数别的东西，或者前一半自己就会改写时照旧。
+        becomes("两块二十公分的板", "两块20公分的板");
+        becomes("一块二十多平的地", "一块20多平的地");
+        becomes("二十块五十", "20块50");
         becomes("一百元一张", "100元一张");
         becomes("三十块两个", "30块两个");
         becomes("二十块一碗", "20块一碗");
