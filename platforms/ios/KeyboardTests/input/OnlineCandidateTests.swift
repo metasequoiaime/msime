@@ -245,6 +245,59 @@ final class OnlineCandidateTests: XCTestCase {
     provider.cancel()
   }
 
+  /// 手指按着候选时云候选先不进列表，松手后补上：候选格按位置取词，中途插进一行会选到另一个词。
+  func testACloudReplyWaitsUntilTheCandidateIsReleased() throws {
+    CloudCandidatePreference.enabled = true
+    let bridge = MetasequoiaInputSessionBridge(stateRoot: state)
+    let provider = OnlineCandidateProvider(session: bridge, transport: RecordingTransport(body: Self.cloudBody))
+    var held = true
+    let waiting = expectation(description: "the reply arrived while a candidate was held")
+    waiting.assertForOverFulfill = false
+    provider.candidateHeld = {
+      if held { waiting.fulfill() }
+      return held
+    }
+    var applied: [MetasequoiaInputSnapshot] = []
+    let rendered = expectation(description: "rendered after the release")
+    provider.onApplied = {
+      applied.append($0)
+      rendered.fulfill()
+    }
+
+    type(bridge, "nihao")
+    provider.refresh(allowed: true)
+    wait(for: [waiting], timeout: 5)
+    RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+    XCTAssertTrue(applied.isEmpty, "a held candidate must keep its place")
+
+    held = false
+    wait(for: [rendered], timeout: 5)
+    XCTAssertTrue(try XCTUnwrap(applied.first).candidates.contains("泥壕云"))
+    provider.cancel()
+  }
+
+  /// 松手选了词（或又打了字）以后，等着的那份回答作废。
+  func testAReplyHeldBackByAPressIsDroppedOnceTheRequestIsCancelled() {
+    CloudCandidatePreference.enabled = true
+    let bridge = MetasequoiaInputSessionBridge(stateRoot: state)
+    let provider = OnlineCandidateProvider(session: bridge, transport: RecordingTransport(body: Self.cloudBody))
+    var held = true
+    let waiting = expectation(description: "the reply arrived while a candidate was held")
+    waiting.assertForOverFulfill = false
+    provider.candidateHeld = {
+      if held { waiting.fulfill() }
+      return held
+    }
+    provider.onApplied = { _ in XCTFail("a cancelled reply must not be applied") }
+
+    type(bridge, "nihao")
+    provider.refresh(allowed: true)
+    wait(for: [waiting], timeout: 5)
+    provider.cancel()
+    held = false
+    RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+  }
+
   func testNothingIsAskedWithoutTheHostsPermission() {
     CloudCandidatePreference.enabled = true
     let bridge = MetasequoiaInputSessionBridge(stateRoot: state)

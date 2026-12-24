@@ -92,6 +92,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var translationRouteGeneration = 0
   private lazy var onlineCandidates: OnlineCandidateProvider = {
     let provider = OnlineCandidateProvider(session: session)
+    provider.candidateHeld = { [weak self] in
+      guard let self else { return false }
+      return self.candidateStrip.buttons.contains { $0.isTracking } || self.candidatePanel?.isCandidateHeld == true
+    }
     provider.onApplied = { [weak self] in self?.render($0) }
     return provider
   }()
