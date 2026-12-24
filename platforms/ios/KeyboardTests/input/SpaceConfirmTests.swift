@@ -536,6 +536,10 @@ final class SpaceConfirmTests: XCTestCase {
     controller.loadViewIfNeeded()
     controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: KeyboardViewController.defaultKeyboardHeight)
     controller.viewWillAppear(false)
+    let deadline = Date().addingTimeInterval(2.0)
+    while !controller.preferencesReloadCompleted && Date() < deadline {
+      RunLoop.main.run(until: Date().addingTimeInterval(0.01))
+    }
     controller.view.layoutIfNeeded()
     addTeardownBlock {
       MainActor.assumeIsolated { controller.viewWillDisappear(false) }

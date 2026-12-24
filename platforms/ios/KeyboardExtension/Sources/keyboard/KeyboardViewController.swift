@@ -170,6 +170,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var clipboardPanel: KeyboardClipboardView?
   private let cloudClipboardAutoReceive = KeyboardCloudClipboardAutoReceive()
   private var clipboardHistoryPreferencesReady = false
+  /// 本次 `viewWillAppear` 发起的异步 `reloadSharedPreferences` 是否已完成，供单测等待偏好加载落定后再按键。
+  private(set) var preferencesReloadCompleted = false
   private lazy var clipboardHistoryCapture = KeyboardClipboardHistoryCapture(allowed: { [weak self] in
     guard let self, self.isPresented, self.view.window != nil, self.hasFullAccess,
           self.clipboardHistoryPreferencesReady else { return false }
@@ -1318,6 +1320,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
     clipboardHistoryPreferencesReady = false
+    preferencesReloadCompleted = false
     candidateCanvasActive = true
     isPresented = true
     // 不清候选皮肤的请求键：键里已有皮肤 id、明暗、主题和清单的修改时间与大小，皮肤真的换了照样重新加载。以前这里每次出现都清掉它，跟随桌面候选皮肤的用户每次出现都要丢掉快照、在后台把整包图片重新读一遍解一遍，候选条先退回配色再换回皮肤。
@@ -1380,6 +1383,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // the keyboard appears without blocking UIKit's input lifecycle.
     session.reloadSharedPreferences { [weak self] loaded in
       guard let self else { return }
+      defer { self.preferencesReloadCompleted = true }
       self.clipboardHistoryPreferencesReady = loaded
       self.clipboardHistoryCapture.discardIfDisallowed()
       // Not applied also covers a document no newer than the one the session has, which is not a failure.
