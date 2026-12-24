@@ -9,6 +9,7 @@
 //! - 完整日期：某月某日（号）。
 //! - 时刻：小时后接「点」，再接「X分」、「半」或「整」，或接省掉「分」的两位分钟（十点十五）；只有小时时，前面要有星期或时段词，或者是一段时间的一头（八点到十点）。
 //! - 小数：后面跟着单位（元、公斤、万、亿……），或整数部分是零（零点五）。
+//!   没有单位但小数有三位以上的也算（三点一四一五九）。
 //! - 版本号和 IP 地址：「版本」后面用「点」连起来的三段以上（版本二点零点三 → 版本2.0.3），或四段都不超过 255 的数（一九二点一六八点一点一）。其他两个以上「点」连起来的数整段保留。
 //! - 带位的整数：含十、百、千、万、亿并且读得通的数（三百二十、一千四百万、两万五）。只有一个「十」时，要后接量词或前有「第」。
 //! - 三个及以上的数字字连写（电话、编号）：一三八零零 → 13800，其中的「一」可以读成「幺」。
@@ -545,7 +546,7 @@ fn decimal(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let unit = text
         .has_any(fraction_end, DECIMAL_UNITS)
         .filter(|u| *u != "分" || !text.has(fraction_end, "分之"));
-    if unit.is_none() && text.at(start) != Some('零') {
+    if unit.is_none() && text.at(start) != Some('零') && !only_a_decimal(text, start, &fraction) {
         return None;
     }
     // 万、亿并进数里：三点五亿 → 3.5亿。
@@ -559,6 +560,14 @@ fn decimal(text: &Text, start: usize, run_end: usize) -> Option<Match> {
             written: format!("{whole}.{fraction}"),
         },
     })
+}
+
+/// 「点」后面有三个以上数字字时，只能是逐字读的小数（三点一四一五九）；不认它的话，后面的数字会被当成号码单独改写。时段词、星期后面的「点」和「第三点」「这一点」不是小数点。
+fn only_a_decimal(text: &Text, start: usize, fraction: &str) -> bool {
+    fraction.len() >= 3
+        && !refers_to_a_point(text, start, text.numeral_end(start))
+        && !text.ends_with_any(start, TIMES_OF_DAY)
+        && !text.ends_with_any(start, &["第", "周", "星期", "礼拜"])
 }
 
 /// 整个数字字连写的串：三个以上写成数字（电话、编号），叠词和带「两」的不算。
@@ -989,6 +998,20 @@ mod tests {
         stays("平均分一百二十点三七");
         becomes("二十点五公里", "20.5公里");
         becomes("十点一个人来", "10点一个人来");
+    }
+
+    #[test]
+    fn a_decimal_with_three_or_more_places_needs_no_unit() {
+        becomes("圆周率是三点一四一五九", "圆周率是3.14159");
+        becomes("二点七一八", "2.718");
+        becomes("二十点三七五", "20.375");
+        becomes("精确到一百点一二五", "精确到100.125");
+        // 一两位的仍分不清是不是时刻，保留汉字。
+        stays("三点一四");
+        // 「点」不是小数点时照旧。
+        becomes("第三点一二三四", "第三点1234");
+        becomes("下午三点一二三四", "下午三点1234");
+        becomes("这一点一二三四", "这一点1234");
     }
 
     #[test]
