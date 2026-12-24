@@ -533,6 +533,44 @@ fn clock_suffix(
     })
 }
 
+/// 小时和分钟连说的时长：两个小时二十分钟 → 2个小时20分钟。只有一段够得上改写时，另一段会留着汉字，所以两段一起判断；两段都是单个数字字的（两小时五分钟）本来就不改。
+fn hours_and_minutes(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    let unit = text.has_any(run_end, &["个小时", "小时", "个钟头"])?;
+    let minutes_start = run_end + unit.chars().count();
+    let minutes_end = text.numeral_end(minutes_start);
+    let minute_unit = text.has_any(minutes_end, &["分钟", "分"])?;
+    let (hours, said) = (
+        text.slice(start, run_end),
+        text.slice(minutes_start, minutes_end),
+    );
+    // 后面还有秒时，分钟要和秒一起看，这里不拆。
+    let after = minutes_end + minute_unit.chars().count();
+    let seconds_end = text.numeral_end(after);
+    if seconds_end > after && text.at(seconds_end) == Some('秒') {
+        return None;
+    }
+    // 「一小时十分重要」的「十分」是副词。
+    if said == ['十'] && minute_unit == "分" {
+        return None;
+    }
+    // 「两小时三分之一」的「分」属于分数。
+    if text.has(minutes_end, "分之") || (hours.len() < 2 && said.len() < 2 && said != ['十']) {
+        return None;
+    }
+    let padded = said.len() > 1 && said[0] == '零';
+    // 「两小时零五分」两段都是单个数字字，照旧保留。
+    if padded && hours.len() < 2 && said.len() == 2 {
+        return None;
+    }
+    let minute = cardinal_value(if padded { &said[1..] } else { said }).filter(|m| *m < 60)?;
+    let hour = cardinal_value(hours)?;
+    let zero = if padded { "零" } else { "" };
+    Some(Match {
+        end: after,
+        written: format!("{hour}{unit}{zero}{minute}{minute_unit}"),
+    })
+}
+
 /// 小数：整数 + 点 + 数字串，后面跟单位，或整数部分为零。
 fn decimal(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let whole = cardinal_value(text.slice(start, run_end))?;
@@ -694,6 +732,7 @@ pub fn convert(text: &str) -> String {
         let found = fraction(&text, index, run_end)
             .or_else(|| year(&text, index, run_end))
             .or_else(|| date(&text, index, run_end))
+            .or_else(|| hours_and_minutes(&text, index, run_end))
             .or_else(|| clock(&text, index, run_end))
             .or_else(|| decimal(&text, index, run_end))
             .or_else(|| digit_run(&text, index, run_end))
@@ -968,6 +1007,23 @@ mod tests {
         becomes("从一点二十开始", "从1点20开始");
         becomes("两点四十五出发", "2点45出发");
         becomes("晚饭后三点二十见", "晚饭后3点20见");
+    }
+
+    #[test]
+    fn hours_and_minutes_are_written_alike() {
+        becomes("开了两个小时二十分钟", "开了2个小时20分钟");
+        becomes("三小时四十五分", "3小时45分");
+        becomes("一小时十五分钟", "1小时15分钟");
+        becomes("十二小时五分钟", "12小时5分钟");
+        becomes("二十四小时零五分", "24小时零5分");
+        stays("两小时五分钟");
+        stays("一小时零五分");
+        stays("两小时三分之一");
+        becomes("两小时二十公里", "两小时20公里");
+        becomes("两个小时六十分钟", "两个小时60分钟");
+        stays("一小时十分重要");
+        // 带秒的不在这里处理，小时照旧保留。
+        assert!(convert("一小时十二分八秒").starts_with("一小时"));
     }
 
     #[test]
