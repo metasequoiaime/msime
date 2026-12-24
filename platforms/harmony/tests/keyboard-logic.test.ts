@@ -1770,6 +1770,31 @@ group("composition boundaries preserve Japanese as kana", () => {
   );
 });
 
+group("九键组字时切到英文上屏转换结果，不上屏数字", () => {
+  const boundary = (nineKeyGrid: boolean, editing: string): CompositionBoundaryAction =>
+    CompositionBoundaryPolicy.action(
+      true,
+      false,
+      CompositionBoundary.MODE_SWITCH,
+      false,
+      CompositionBoundaryPolicy.composesDigits(nineKeyGrid, editing),
+    );
+  for (const editing of ["64426", "64'426"]) {
+    check(
+      boundary(true, editing) === CompositionBoundaryAction.FINISH_COMPOSITION,
+      `九键的 ${editing} 不是用户想写的字`,
+    );
+  }
+  check(
+    boundary(true, "nihao") === CompositionBoundaryAction.COMMIT_RAW,
+    "九键网格开着时外接键盘打的拼音照旧按原文上屏",
+  );
+  check(
+    boundary(false, "nihao") === CompositionBoundaryAction.COMMIT_RAW,
+    "26 键切换时照旧上屏拼音",
+  );
+});
+
 group("bounds handwriting points and rejects empty recognition requests", () => {
   const point = HandwritingStrokePolicy.point(999, -4);
   check(
