@@ -21,6 +21,12 @@ Status: implemented
     - 直接点选任意候选词照常上屏并清零空格聚焦下标。
   - 英文模式、无候选时的普通空格、注音列表未展开时的一声/开表空格、以及日语转换模式（`japaneseConversionIndex`）不受影响。
 
+## 测试隔离
+
+`SpaceConfirmTests` 用设置页的 `InputSchemePreference.select` 同时写入共享文档和 App Group 镜像，等键盘重载后再核对方案并按键。`enableAllInputSchemes()` 在用例结束时恢复 `schemeMapping` 写过的五个字段，保留文档里其他设置的变化。
+
+只恢复 `touch_keyboard_schemes` 会留下上次切换写入的引擎方案。例如先跑 `PreeditDisplayEntryPointsTests.testThePreviousSchemeSwipeSwitchesBackAndForth`，再跑 `testNineKeyLayoutRespectsSpaceConfirmSwitch`，前者最后切到小鹤双拼，后者只改镜像时仍画九键。键盘重读文档后，调频更新把双拼方案一并送回引擎，方案变化清掉了九键网格，按 `64` 就没有候选。等待重载只能让这次失败提前到第一段输入。
+
 ## Alternatives considered
 
 - **把开关放进共享 `PreferencesStore` 跨平台同步**：桌面端和 Android 已有各自成熟的空格/选词交互，且未同步实现对应设置项；若写入共享文档并在 iOS 外暂不消费，会引入跨平台契约和默认值漂移风险。因此先作为 iOS 本机 App Group 偏好落地，与 `ImeModeMemoryPreference` 一致。

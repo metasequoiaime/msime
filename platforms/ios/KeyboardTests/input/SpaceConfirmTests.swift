@@ -21,7 +21,6 @@ final class SpaceConfirmTests: XCTestCase {
     storedSpaceConfirm = SpaceConfirmPreference.defaults.object(forKey: SpaceConfirmPreference.enabledKey)
     enableAllInputSchemes()
     setCandidateGloss(false)
-    InputSchemePreference.scheme = .quanpin
     SpaceConfirmPreference.defaults.removeObject(forKey: SpaceConfirmPreference.enabledKey)
   }
 
@@ -226,7 +225,6 @@ final class SpaceConfirmTests: XCTestCase {
     SpaceConfirmPreference.isEnabled = false
 
     let controller = makeController()
-    defer { controller.viewWillDisappear(false) }
 
     try tapLetters("ni", in: controller)
     let firstChip = try candidateButton(at: 1, in: controller)
@@ -316,10 +314,9 @@ final class SpaceConfirmTests: XCTestCase {
   func testXiaoheShuangpinRespectsSpaceConfirmSwitch() throws {
     let document = SpyDocument()
     try attach(document)
-    InputSchemePreference.scheme = .shuangpin
     SpaceConfirmPreference.isEnabled = false
 
-    let controller = makeController()
+    let controller = makeController(scheme: .shuangpin)
     // 小鹤双拼：ni + hc (hao) -> 你好
     try tapLetters("nihc", in: controller)
     XCTAssertTrue(controller.hasComposition)
@@ -393,10 +390,9 @@ final class SpaceConfirmTests: XCTestCase {
   func testNineKeyLayoutRespectsSpaceConfirmSwitch() throws {
     let document = SpyDocument()
     try attach(document)
-    InputSchemePreference.scheme = .nineKey
     SpaceConfirmPreference.isEnabled = false
 
-    let controller = makeController()
+    let controller = makeController(scheme: .nineKey)
     // 九键输入 6 4（ni -> 你）
     for key in ["6", "4"] {
       let button = try XCTUnwrap(
@@ -446,10 +442,9 @@ final class SpaceConfirmTests: XCTestCase {
   func testJapaneseConversionStillCyclesAndCommitsWithReturnWhenSpaceConfirmOff() throws {
     let document = SpyDocument()
     try attach(document)
-    InputSchemePreference.scheme = .japaneseNineKey
     SpaceConfirmPreference.isEnabled = false
 
-    let controller = makeController()
+    let controller = makeController(scheme: .japaneseNineKey)
     let panel = try XCTUnwrap(descendants(controller.view).compactMap { $0 as? JapaneseNineKeyView }.first)
     let japaneseSpace = try XCTUnwrap(
       descendants(controller.view).first { $0.accessibilityIdentifier == "japaneseSpace" } as? UIButton)
@@ -482,7 +477,6 @@ final class SpaceConfirmTests: XCTestCase {
     let document = SpyDocument()
     try attach(document)
     let controller = makeController()
-    defer { controller.viewWillDisappear(false) }
 
     try tapLetters("ni", in: controller)
     XCTAssertTrue(controller.hasComposition)
@@ -531,15 +525,20 @@ final class SpaceConfirmTests: XCTestCase {
 
   // MARK: - 辅助方法
 
-  private func makeController() -> KeyboardViewController {
+  private func makeController(scheme: ChineseInputScheme = .quanpin) -> KeyboardViewController {
+    // 键盘重读文档后会把学习设置连同引擎方案一起发给会话。只改镜像可能让九键键面配上双拼引擎。
+    XCTAssertTrue(InputSchemePreference.select(scheme))
     let controller = KeyboardViewController()
     controller.loadViewIfNeeded()
     controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: KeyboardViewController.defaultKeyboardHeight)
     controller.viewWillAppear(false)
-    let deadline = Date().addingTimeInterval(2.0)
+    let deadline = Date().addingTimeInterval(15)
     while !controller.preferencesReloadCompleted && Date() < deadline {
       RunLoop.main.run(until: Date().addingTimeInterval(0.01))
     }
+    XCTAssertTrue(controller.preferencesReloadCompleted, "键盘重载共享偏好超时")
+    XCTAssertEqual(controller.inputScheme, scheme)
+    XCTAssertEqual(InputSchemePreference.selectedScheme(in: controller.session.sharedPreferences), scheme)
     controller.view.layoutIfNeeded()
     addTeardownBlock {
       MainActor.assumeIsolated { controller.viewWillDisappear(false) }
