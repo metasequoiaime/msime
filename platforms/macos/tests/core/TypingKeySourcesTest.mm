@@ -114,11 +114,11 @@ static void SharedStore() {
     assert(![action(invalid)[@"ok"] boolValue]);
     assert([action(@{@"operation": @"load"}) isEqual:loaded]);
     // 所有现有来源经真实共享层分类，不在宿主重复语言规则。
-    for (int raw = 0; raw <= static_cast<int>(TypingSource::SmartAbc); ++raw)
+    for (int raw = 0; raw <= static_cast<int>(TypingSource::Guobiao); ++raw)
         assert(batch.record(day.UTF8String, "KeyZ", static_cast<TypingSource>(raw)).empty());
     auto all = batch.drain();
     assert([Call(KeyPressRequest(directory, *all))[@"value"][@"recorded"] intValue] ==
-        static_cast<int>(TypingSource::SmartAbc) + 1);
+        static_cast<int>(TypingSource::Guobiao) + 1);
     assert([NSFileManager.defaultManager removeItemAtPath:directory error:nil]);
 }
 

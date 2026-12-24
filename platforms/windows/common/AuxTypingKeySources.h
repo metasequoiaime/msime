@@ -67,7 +67,7 @@ parse_aux_typing_key_sources(const std::wstring &text) {
     source += static_cast<char>(unit);
   }
   bool known = false;
-  for (int raw = 0; raw <= static_cast<int>(TypingSource::SmartAbc); ++raw)
+  for (int raw = 0; raw <= static_cast<int>(TypingSource::Guobiao); ++raw)
     known = known || typing_source_id(static_cast<TypingSource>(raw)) == source;
   if (!known)
     return std::nullopt;

@@ -33,6 +33,10 @@ enum class TypingSource {
     Voice,
     Unknown,
     SmartAbc,
+    Sogou,
+    Jiajia,
+    Ziguang,
+    Guobiao,
 };
 
 constexpr std::string_view TypingSourceId(TypingSource source) {
@@ -44,6 +48,10 @@ constexpr std::string_view TypingSourceId(TypingSource source) {
     case TypingSource::Microsoft: return "microsoft";
     case TypingSource::Shoudao: return "shoudao";
     case TypingSource::SmartAbc: return "smart_abc";
+    case TypingSource::Sogou: return "sogou";
+    case TypingSource::Jiajia: return "jiajia";
+    case TypingSource::Ziguang: return "ziguang";
+    case TypingSource::Guobiao: return "guobiao";
     case TypingSource::Wubi: return "wubi";
     case TypingSource::Japanese: return "japanese";
     case TypingSource::Korean: return "korean";
@@ -78,6 +86,10 @@ constexpr TypingSource ResolveTypingSource(int scheme, bool nineKey,
         if (shuangpinProfile == "microsoft") return TypingSource::Microsoft;
         if (shuangpinProfile == "shoudao") return TypingSource::Shoudao;
         if (shuangpinProfile == "smart_abc") return TypingSource::SmartAbc;
+        if (shuangpinProfile == "sogou") return TypingSource::Sogou;
+        if (shuangpinProfile == "jiajia") return TypingSource::Jiajia;
+        if (shuangpinProfile == "ziguang") return TypingSource::Ziguang;
+        if (shuangpinProfile == "guobiao") return TypingSource::Guobiao;
         return TypingSource::Shuangpin;
     case 2: return TypingSource::Wubi;
     case 3: return TypingSource::Japanese;

@@ -26,6 +26,9 @@ int main() {
     assert(ResolveTypingSource(1, false, false, "none", "shoudao") == TypingSource::Shoudao);
     assert(ResolveTypingSource(1, false, false, "none", "smart_abc") == TypingSource::SmartAbc);
     assert(msime::mac::TypingSourceId(TypingSource::SmartAbc) == "smart_abc");
+    // 手机上选的、随设置同步过来的方案记在各自名下。
+    for (const char *profile : {"sogou", "jiajia", "ziguang", "guobiao"})
+        assert(msime::mac::TypingSourceId(ResolveTypingSource(1, false, false, "none", profile)) == profile);
     assert(ResolveTypingSource(2, false, false, "none", "xiaohe") == TypingSource::Wubi);
     assert(ResolveTypingSource(3, false, false, "none", "xiaohe") == TypingSource::Japanese);
     assert(ResolveTypingSource(4, false, false, "none", "xiaohe") == TypingSource::Korean);

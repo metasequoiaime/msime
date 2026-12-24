@@ -182,6 +182,15 @@ int main() {
   check(smart_abc_sources.size() == 1 && smart_abc_sources[0].title == L"智能 ABC 双拼" &&
             smart_abc_sources[0].count == 12, "Smart ABC source counts");
   check(language_slices(smart_abc)[0].count == 12, "Smart ABC counts as Chinese");
+  const std::pair<const char *, const wchar_t *> synced_profiles[] = {
+      {"sogou", L"搜狗双拼"}, {"jiajia", L"加加双拼"}, {"ziguang", L"紫光双拼"}, {"guobiao", L"国标双拼"}};
+  for (const auto &[id, title] : synced_profiles) {
+    Breakdown breakdown;
+    breakdown.sources[id] = 7;
+    const auto slices = ranked_slices(source_slices(breakdown));
+    check(slices.size() == 1 && slices[0].title == title && slices[0].count == 7, "a synced shuangpin profile is named");
+    check(language_slices(breakdown)[0].count == 7, "a synced shuangpin profile counts as Chinese");
+  }
   const auto ranked = ranked_slices(source_slices(whole));
   check(ranked.size() == 3 && ranked[0].id == "quanpin" && ranked[1].id == "unknown" && ranked[2].id == "voice",
         "the ranking is by count");
