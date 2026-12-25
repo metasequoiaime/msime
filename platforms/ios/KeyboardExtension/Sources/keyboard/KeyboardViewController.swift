@@ -9680,7 +9680,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       refreshEnglishSuggestions()
       return
     }
-    let snapshot = session.handleBackspace()
+    let snapshot = inputScheme == .japaneseNineKey ? session.deleteKana() : session.handleBackspace()
     if !snapshot.isHandled {
       deleteOwnBackward()
     }

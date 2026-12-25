@@ -98,7 +98,7 @@ extension MetasequoiaInputSnapshot {
       isHandled: isHandled, commitText: text,
       commitCursorSuffix: unchanged ? commitCursorSuffix : nil,
       scriptConversion: scriptConversion,
-      preedit: preedit, reading: reading, phrasePrefix: phrasePrefix,
+      preedit: preedit, reading: reading, displayReading: displayReading, phrasePrefix: phrasePrefix,
       candidates: candidates, candidateCodes: candidateCodes, candidateGlosses: candidateGlosses,
       candidateAnnotations: candidateAnnotations, candidateCorrected: candidateCorrected, candidateSources: candidateSources,
       candidateFixedPositions: candidateFixedPositions, candidateHighlighted: candidateHighlighted,
