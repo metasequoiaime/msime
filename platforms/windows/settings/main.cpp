@@ -14652,12 +14652,13 @@ private:
     }
 
     if (scheme == L"shuangpin") {
-      // 选项顺序与共享页 shuangpinProfileOptions 相同。Windows 还没有自定义双拼的编辑页，平时不列「自定义双拼」；文档里已经是它（比如在 macOS 上选的、同步过来）时照共享页列出一项灰的，否则下拉框找不到当前值，显示成空白。
+      // 选项顺序与共享页 shuangpinProfileOptions 相同。文档里已经是 Windows 上不能选的方案（自定义双拼、手机上选的搜狗双拼等，同步过来）时照共享页列出一项灰的，见 display_only_shuangpin_profiles。
       std::vector<Option> profiles{{L"xiaohe", L"小鹤双拼"}, {L"ziranma", L"自然码双拼"},
                                    {L"shoudao", L"首道双拼"}, {L"microsoft", L"微软双拼"},
                                    {L"smart_abc", L"智能 ABC 双拼"}};
-      if (document_.String(L"shuangpin_profile", L"xiaohe") == L"custom")
-        profiles.push_back({L"custom", L"自定义双拼", false});
+      if (auto const *current = ism::display_only_shuangpin_profile(
+              document_.String(L"shuangpin_profile", L"xiaohe")))
+        profiles.push_back({std::wstring(current->id), std::wstring(current->title), false});
       select_row(group, 0xE8AB, L"双拼方案", L"", L"shuangpin_profile", std::move(profiles),
                  L"xiaohe");
       // 共享偏好 shuangpin_keymap_hint，与共享设置的同名开关相同；没选过时文档里没有这一项，按关显示。

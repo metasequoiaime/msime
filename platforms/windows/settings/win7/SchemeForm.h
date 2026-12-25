@@ -180,9 +180,14 @@ public:
         : note(scheme));
     if (profile_) {
       auto options = profiles();
-      if (preferences.at("shuangpin_profile") == "custom") options.push_back({"custom", L"自定义双拼（当前值）"});
+      const auto profile = preferences.at("shuangpin_profile").get<std::string>();
+      std::wstring current_title;
+      if (const auto* current = input::display_only_shuangpin_profile(control_text::wide(profile))) {
+        current_title = std::wstring(current->title) + L"（当前值）";
+        options.push_back({profile, current_title.c_str()});
+      }
       fill(profile_, options);
-      select(profile_, options, preferences.at("shuangpin_profile").get<std::string>());
+      select(profile_, options, profile);
       SendMessageW(hint_, BM_SETCHECK, preferences.value("shuangpin_keymap_hint", false) ? BST_CHECKED : BST_UNCHECKED, 0);
       const auto preedit = input::shuangpin_preedit(preferences.at("shuangpin_preedit_uses_raw").get<bool>(),
                                                     preferences.value("shuangpin_preedit_separated", false));
@@ -262,7 +267,7 @@ public:
         else if (chinese(current)) result.changes.push_back({{"last_chinese_scheme"}, current});
       } else if (id == scheme_shuangpin_profile && IsWindowEnabled(profile_)) {
         const auto selected = SendMessageW(profile_, CB_GETCURSEL, 0, 0);
-        // 自定义表只展示已有值，不能从内置选项切入尚无编辑入口的方案。
+        // 列表末尾只展示已有值的一项（自定义双拼、手机上选的搜狗双拼等）选了不写回。
         if (selected >= 0 && static_cast<size_t>(selected) < profiles().size())
           result.changes.push_back({{"shuangpin_profile"}, profiles()[static_cast<size_t>(selected)].value});
       } else if (id == scheme_shuangpin_preedit && IsWindowEnabled(preedit_)) {

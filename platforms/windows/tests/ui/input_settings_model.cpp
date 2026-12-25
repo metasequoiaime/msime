@@ -50,6 +50,17 @@ int main() {
         "each stored profile selects its own entry");
   check(wubi_profile_index(L"wubi06") == 0 && wubi_profile_index(L"") == 0,
         "an unknown stored profile reads as 86");
+  // 文档里已有、Windows 上不能选的双拼方案要有名字可显示；可选的方案不重复列出，不认识的值不编名字。
+  const auto shown = [](std::wstring_view id) {
+    const auto *profile = display_only_shuangpin_profile(id);
+    return profile && profile->id == id ? profile->title : std::wstring_view{};
+  };
+  check(shown(L"sogou") == L"搜狗双拼" && shown(L"jiajia") == L"加加双拼" &&
+            shown(L"ziguang") == L"紫光双拼" && shown(L"guobiao") == L"国标双拼" &&
+            shown(L"custom") == L"自定义双拼",
+        "a synced shuangpin profile Windows cannot pick still has a title");
+  for (const auto *id : {L"xiaohe", L"ziranma", L"shoudao", L"microsoft", L"smart_abc", L"unknown", L""})
+    check(!display_only_shuangpin_profile(id), "a selectable or unknown profile adds no extra entry");
   // 五笔自造词位置：顺序、取值和文字与共享偏好的 WubiPhrasePlacement 相同；缺省和不认识的取值都按「同码词后」（bottom，等于现状），并且只出现在五笔且学习开启时。
   check(wubi_phrase_placements.size() == 2 && wubi_phrase_placements[0].id == L"bottom" &&
             wubi_phrase_placements[0].label == L"同码词后" &&

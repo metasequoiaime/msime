@@ -1317,6 +1317,17 @@ int main() {
     const auto custom_map = store.load().snapshot->preferences().value("shuangpin_custom_profile", Json());
     select_value(scheme_shuangpin_profile, 0);
     assert(store.load().snapshot->preferences().value("shuangpin_custom_profile", Json()) == custom_map);
+    // 手机上选的方案同步过来后同样只展示，不显示成空白，也不因为载入而改写文档。
+    saved = store.load();
+    const auto synced_profile = store.save(*saved.snapshot, {{{"shuangpin_profile"}, "sogou"}});
+    assert(synced_profile.outcome == Outcome::saved);
+    SendMessageW(host, WM_COMMAND, MAKEWPARAM(reload_settings, BN_CLICKED), 0);
+    pump_until([&] { return IsWindowEnabled(language) != FALSE; });
+    assert(find_combo(scheme_shuangpin_profile, L"搜狗双拼（当前值）") == 5);
+    assert(SendMessageW(GetDlgItem(body, scheme_shuangpin_profile), CB_GETCURSEL, 0, 0) == 5);
+    assert(store.load().snapshot->revision() == synced_profile.snapshot->revision());
+    select_value(scheme_shuangpin_profile, 0);
+    assert(store.load().snapshot->preferences().at("shuangpin_profile") == "xiaohe");
   }
   if (offered("wubi")) {
     if (IsWindowEnabled(GetDlgItem(body, scheme_chinese))) select_value(scheme_chinese, find_combo(scheme_chinese, L"五笔"));
