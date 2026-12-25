@@ -12,6 +12,7 @@
 //! - 版本号和 IP 地址：「版本」后面用「点」连起来的三段以上（版本二点零点三 → 版本2.0.3），或四段都不超过 255 的数（一九二点一六八点一点一）。其他两个以上「点」连起来的数整段保留。
 //! - 带位的整数：含十、百、千、万、亿并且读得通的数（三百二十、一千四百万、两万五）。只有一个「十」时，要后接量词或前有「第」。
 //! - 三个及以上的数字字连写（电话、编号）：一三八零零 → 13800，其中的「一」可以读成「幺」。
+//! - 同一个月里的日期范围：一月十五到二十号 → 1月15到20号。
 //!
 //! 约数（几十、二十几、十来个）、百分数以外的分数（二十分之一）、并列的两个数（三四个）、叠词（三三两两）和几个固定说法（二百五、一五一十）保留汉字。
 
@@ -397,6 +398,35 @@ fn year(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     })
 }
 
+/// 同一个月里的日期范围：一月十五到二十号 → 1月15到20号，十月一日到七日 → 10月1日到7日。前一天省掉了「日」，单独看不是完整日期，只有后一天会被整数规则改写。
+fn date_range(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    let month = cardinal_value(text.slice(start, run_end))?;
+    if text.at(run_end) != Some('月') || !(1..=12).contains(&month) {
+        return None;
+    }
+    let first_start = run_end + 1;
+    let first_end = text.numeral_end(first_start);
+    // 前一天自己带着「日」时，后一天也要跟着写（十月一日到七日），否则一位数的那头会留着汉字。
+    let first_mark = text.at(first_end).filter(|c| matches!(c, '日' | '号'));
+    let joiner_at = first_end + usize::from(first_mark.is_some());
+    let joiner = text.at(joiner_at).filter(|c| matches!(c, '到' | '至'))?;
+    let last_start = joiner_at + 1;
+    let last_end = text.numeral_end(last_start);
+    let mark = text.at(last_end).filter(|c| matches!(c, '日' | '号'))?;
+    let first = cardinal_value(text.slice(first_start, first_end))?;
+    let last = cardinal_value(text.slice(last_start, last_end))?;
+    if first == 0 || last > 31 || first >= last {
+        return None;
+    }
+    Some(Match {
+        end: last_end + 1,
+        written: format!(
+            "{month}月{first}{}{joiner}{last}{mark}",
+            first_mark.map(String::from).unwrap_or_default()
+        ),
+    })
+}
+
 /// 月和日都在的日期：十月一日、三月十五号。
 fn date(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let month = cardinal_value(text.slice(start, run_end))?;
@@ -693,6 +723,7 @@ pub fn convert(text: &str) -> String {
         let run_end = text.numeral_end(index);
         let found = fraction(&text, index, run_end)
             .or_else(|| year(&text, index, run_end))
+            .or_else(|| date_range(&text, index, run_end))
             .or_else(|| date(&text, index, run_end))
             .or_else(|| clock(&text, index, run_end))
             .or_else(|| decimal(&text, index, run_end))
@@ -875,6 +906,19 @@ mod tests {
         stays("这一点十分重要");
         stays("这两点十分关键");
         becomes("晚上八点十分到", "晚上8点10分到");
+    }
+
+    #[test]
+    fn both_days_of_a_date_range_are_written_alike() {
+        becomes("一月十五到二十号放假", "1月15到20号放假");
+        becomes("十月一到七号", "10月1到7号");
+        becomes("六月二十至二十五日", "6月20至25日");
+        becomes("一月十五号到二十号", "1月15号到20号");
+        becomes("十月一日到七日", "10月1日到7日");
+        // 后一头是另一个月，或者先后颠倒时不是同一个月里的范围。
+        becomes("十月一号到二月三号", "10月1号到2月3号");
+        stays("三月五到家");
+        stays("八月十五到九月初一");
     }
 
     #[test]
