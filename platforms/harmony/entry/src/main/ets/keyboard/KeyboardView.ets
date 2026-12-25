@@ -1361,7 +1361,7 @@ struct KeyboardView {
     const repeated: boolean = this.backspaceRepeated;
     this.cancelBackspace();
     if (!repeated) {
-      KeyboardSession.shared.backspace();
+      KeyboardSession.shared.backspace(this.japanese);
     }
   }
 
@@ -7604,7 +7604,7 @@ struct KeyboardView {
           KeyboardSession.shared.keyUp(touch.id);
           if (action !== BackspaceFlickAction.NONE) {
             this.cancelBackspace();
-            KeyboardSession.shared.flickBackspace(action);
+            KeyboardSession.shared.flickBackspace(action, this.japanese);
           } else {
             this.finishBackspace();
           }
