@@ -78,6 +78,42 @@ fn scoped_collection_sync_applies_and_reloads_more_than_one_queue() {
     );
 }
 
+/// 超过个人队列容量的词直达 Engine；停用再启用是新的操作，不能命中上一次的回执而漏写。
+#[test]
+fn scoped_collection_sync_applies_every_word_again_after_each_toggle() {
+    let root = tempfile::tempdir().unwrap();
+    let options = host_options_with_main_dictionary(root.path());
+    import_collection(&options, 260);
+    let settle = |expected: u32| {
+        let response = synchronize_collection(&options);
+        assert_eq!(response["value"]["pending_count"], 0, "{response}");
+        assert_eq!(response["value"]["failed_count"], 0, "{response}");
+        let connection =
+            rusqlite::Connection::open(root.path().join("dictionaries/msime-pinyin.db")).unwrap();
+        assert_eq!(
+            connection
+                .query_row("SELECT count(*) FROM tbl_2_n", [], |row| row
+                    .get::<_, u32>(0))
+                .unwrap(),
+            expected
+        );
+    };
+    settle(260);
+    let loaded = call_android_data(
+        msime_client_dictionary_collections,
+        json!({"options":options,"action":{"operation":"load"}}),
+    );
+    let id = loaded["value"]["collections"][0]["id"].clone();
+    for enabled in [false, true, false, true] {
+        let response = call_android_data(
+            msime_client_dictionary_collections,
+            json!({"options":options,"action":{"operation":"set_enabled","id":id,"enabled":enabled}}),
+        );
+        assert_eq!(response["ok"], true, "{response}");
+        settle(if enabled { 260 } else { 0 });
+    }
+}
+
 #[test]
 fn scoped_collection_sync_busy_preserves_both_durable_queues() {
     let root = tempfile::tempdir().unwrap();
