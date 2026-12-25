@@ -464,8 +464,18 @@ fn stands_alone(text: &Text, start: usize) -> bool {
 fn in_time_range(text: &Text, start: usize, after_point: usize) -> bool {
     const TO: [char; 2] = ['到', '至'];
     let previous = |back: usize| start.checked_sub(back).and_then(|index| text.at(index));
-    if previous(1).is_some_and(|c| TO.contains(&c)) && matches!(previous(2), Some('点' | '半')) {
-        return true;
+    if previous(1).is_some_and(|c| TO.contains(&c)) {
+        // 前一头带着分钟（八点二十分到九点、八点二十到九点）时，往前越过分钟找「点」。
+        let mut end = start - 1;
+        if end > 0 && text.at(end - 1) == Some('分') {
+            end -= 1;
+        }
+        while end > 0 && text.at(end - 1).is_some_and(is_numeral) {
+            end -= 1;
+        }
+        if matches!(previous(2), Some('点' | '半')) || text.ends_with_any(end, &["点"]) {
+            return true;
+        }
     }
     if !text.at(after_point).is_some_and(|c| TO.contains(&c)) {
         return false;
@@ -977,6 +987,9 @@ mod tests {
         becomes("九点半到十一点半", "9点半到11点半");
         becomes("从一点至三点", "从1点至3点");
         becomes("八点到八点半", "8点到8点半");
+        becomes("八点二十分到九点", "8点20分到9点");
+        becomes("早上八点二十到九点", "早上8点20到9点");
+        becomes("二十分到九点", "20分到九点");
         stays("早一点到");
         becomes("早一点到十点", "早一点到10点");
         stays("三点到家");
