@@ -372,8 +372,8 @@ impl InputSession {
 
     /// input_session.cpp:88-245: caret insertion, dedicated English, local modes and their Shift entries, the acceptance gate, then the scheme. Handled iff the preedit changed.
     pub fn handle_character(&mut self, value: u8, shift_only: bool) -> KeyResult {
-        // 任何实际字符输入都会使“退格撤销最近引号”失效；否则引号后输入一段拼音再退格，可能误撤销更早的引号。
-        self.punctuation.clear_quote_undo();
+        // 任何实际字符输入都会使“退格撤销最近的引号或书名号”失效；否则引号后输入一段拼音再退格，可能误撤销更早的引号。
+        self.punctuation.clear_mark_undo();
         self.exit_date_time_menu();
         // 辅助码前导键接走的按键不是音节里的键，触点作废。
         let touch = self.pending_touch.take();
@@ -1048,8 +1048,8 @@ impl InputSession {
         self.end_uppercase_run();
         if !self.has_composition() {
             match command {
-                Command::Backspace => self.punctuation.undo_last_quote(),
-                _ => self.punctuation.clear_quote_undo(),
+                Command::Backspace => self.punctuation.undo_last_mark(),
+                _ => self.punctuation.clear_mark_undo(),
             }
             // With nothing composed every command is left to the host, which edits the text, moves the caret or inserts a newline, so the chain no longer ends where the host's text does.
             // 组字已经空了（词刚上屏、宿主随后收尾）也是打开的五笔累积段的关闭点：先关闭计数再重置。退格和向后删除是在删刚上屏的字，这段不是用户要的文字，直接丢弃不计数。
