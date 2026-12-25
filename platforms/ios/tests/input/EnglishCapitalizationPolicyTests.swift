@@ -38,6 +38,11 @@ struct EnglishCapitalizationPolicyTests {
     expect(true, .sentences, "Line\r\n")
     expect(true, .sentences, "   ")
     expect(true, .sentences, "你好。 ")
+    for closing in ["）", "」", "』", "】", "》", "〉", "〗", "〕", "］", "｝"] {
+      expect(true, .sentences, "你好。\(closing) ")
+      expect(false, .sentences, "你好。\(closing)")
+      expect(false, .sentences, "你好\(closing) ")
+    }
     expect(false, .sentences, "Hello.")
     expect(false, .sentences, "Really?")
     expect(false, .sentences, "Done.”")

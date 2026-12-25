@@ -10,7 +10,11 @@ enum EnglishCapitalizationMode {
 enum EnglishCapitalizationPolicy {
   private static let apostrophes: Set<Character> = ["'", "’"]
   private static let sentenceTerminators: Set<Character> = [".", "!", "?", "。", "！", "？"]
-  private static let closingCharacters: Set<Character> = ["'", "\"", "’", "”", ")", "]", "}"]
+  /// 句末标点和空白之间可以隔着的收尾符号；中文标点下打出的 `）」』》` 等与半角的一样跳过。
+  private static let closingCharacters: Set<Character> = [
+    "'", "\"", "’", "”", ")", "]", "}",
+    "）", "」", "』", "】", "》", "〉", "〗", "〕", "］", "｝",
+  ]
 
   static func shouldShift(
     for mode: EnglishCapitalizationMode,

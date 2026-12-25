@@ -46,10 +46,9 @@ public final class EnglishCapitalizationPolicy {
         return true;
     }
 
+    /** 句末标点和空白之间可以隔着的收尾符号；中文标点下打出的 `）」』》` 等与半角的一样跳过。 */
     private static boolean isClosing(int codePoint) {
-        return codePoint == '\'' || codePoint == '"' || codePoint == '\u2019'
-            || codePoint == '\u201d' || codePoint == ')' || codePoint == ']'
-            || codePoint == '}';
+        return "'\")]}\u2019\u201d）」』】》〉〗〕］｝".indexOf(codePoint) >= 0;
     }
 
     private static boolean isSentenceTerminator(int codePoint) {

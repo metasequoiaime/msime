@@ -20,6 +20,7 @@ Android 默认启用自动大写的前提由 [Android 英文默认小写](2026-1
 
 - 句子模式下，句末标点只有在它（连同其后的右引号、右括号）和光标之间至少隔着一个空白字符时，才算开始新句。换行、空输入框、整段只有空白仍然直接大写。
 - 半角和全角句末标点用同一条规则：`你好。 ` 大写，`你好。` 不大写。
+- 句末标点后面跳过的收尾符号，全角和半角也一视同仁：除 `'`、`"`、`’`、`”`、`)`、`]`、`}` 外，还有 `）」』】》〉〗〕］｝`。最初只收了前一组，而中文标点键打出的正是后一组，`（你好。） ` 之后不会大写，`(Hello.) ` 之后却会。
 - 三端一起改，规则逐字一致：Android `platforms/android/java/app/msime/android/policy/EnglishCapitalizationPolicy.java`、iOS `platforms/ios/KeyboardExtension/Sources/input/EnglishCapitalizationPolicy.swift`、HarmonyOS `platforms/harmony/entry/src/main/ets/keyboard/input/EnglishCapitalizationPolicy.ts`。iOS 的 Swift `Character` 会把 `\r\n` 合成一个字符，之前被当成普通空白跳过；现在和另外两端一样算换行。
 - 单词模式（`TYPE_TEXT_FLAG_CAP_WORDS`）不变：人名、标题类输入框里 `J.R.` 之后大写是想要的结果，issue 也没有涉及它。
 
