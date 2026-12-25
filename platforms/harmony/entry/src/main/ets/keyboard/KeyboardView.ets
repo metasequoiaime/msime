@@ -2871,7 +2871,7 @@ struct KeyboardView {
   private toggleTouchLanguage(): void {
     const wasHandwriting: boolean = KeyboardScheme.usesHandwritingFace(
       this.scheme, this.english, this.symbols, this.localMode);
-    this.english = KeyboardSession.shared.toggleLanguage();
+    this.english = KeyboardSession.shared.toggleLanguage(true);
     this.clearHandwritingAfterLeaving(wasHandwriting);
     this.letterCase.reset();
     this.caseMode = this.letterCase.mode();
