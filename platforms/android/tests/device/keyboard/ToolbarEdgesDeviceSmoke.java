@@ -153,6 +153,7 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
                 check(buttons[0].getWidth() == cell && bounds(row, buttons[0]).right == bounds(row, scroll).right,
                     "single visible tool is not one cell at the end: " + bounds(row, buttons[0]).toShortString());
                 checkToolbarHeightStability(type, service, loader, density);
+                checkCandidateBarHeight(type, service, loader);
                 CompactCandidateHeightDeviceChecks.run(type, service, density);
                 checkVoiceTileRetained(type, service);
                 checkLongSpaceGestureAfterRecreation(type, service, loader);
@@ -214,6 +215,56 @@ public final class ToolbarEdgesDeviceSmoke extends Instrumentation {
             }
         } finally {
             settings.set(service, constructor.newInstance(Map.of()));
+            header.setVisibility(View.GONE);
+            line.setVisibility(View.GONE);
+            toolbar.setVisibility(View.VISIBLE);
+            update.invoke(service);
+        }
+    }
+
+    private static void checkCandidateBarHeight(Class<?> type, Object service, ClassLoader loader) throws Exception {
+        Constructor<?> constructor = loader.loadClass("app.msime.android.AndroidLocalSettings$Snapshot")
+            .getDeclaredConstructor(Map.class);
+        constructor.setAccessible(true);
+        Field settings = field(type, "localSettings");
+        Field scale = field(type, "candidateScalePercent");
+        Field reserved = field(type, "spellingHeaderReserved");
+        Object original = settings.get(service);
+        int originalScale = scale.getInt(service);
+        boolean originalReserved = reserved.getBoolean(service);
+        View header = (View) field(type, "candidateHeader").get(service);
+        View line = (View) field(type, "candidateLine").get(service);
+        View toolbar = (View) field(type, "shortcutToolbar").get(service);
+        View expand = (View) field(type, "expandCandidates").get(service);
+        Object shortcuts = field(type, "imeToolbar").get(service);
+        Method drawn = method(shortcuts.getClass(), "edgeDrawPercent");
+        Method update = method(type, "updateCandidateViewportHeight");
+        try {
+            header.setVisibility(View.GONE);
+            line.setVisibility(View.GONE);
+            toolbar.setVisibility(View.VISIBLE);
+            scale.setInt(service, 50);
+            reserved.setBoolean(service, false);
+            settings.set(service, constructor.newInstance(Map.of()));
+            update.invoke(service);
+            int plainLine = line.getLayoutParams().height;
+            int plainToolbar = toolbar.getLayoutParams().height;
+            int plainExpand = expand.getLayoutParams().height;
+            int plainIcons = (int) drawn.invoke(shortcuts);
+            check(plainIcons < 100, "small candidate bar did not shrink the toolbar icons");
+            settings.set(service, constructor.newInstance(Map.of(
+                "platform.android.candidate_bar_height_percent", 200)));
+            update.invoke(service);
+            int raised = line.getLayoutParams().height;
+            check(raised > plainLine, "candidate line did not grow: " + plainLine + " -> " + raised);
+            check(toolbar.getLayoutParams().height > plainToolbar, "idle row did not grow with the candidate line");
+            check((int) drawn.invoke(shortcuts) == plainIcons, "toolbar icons grew with the candidate line");
+            check(expand.getLayoutParams().height == raised && raised > plainExpand,
+                "expand button did not follow the raised line");
+        } finally {
+            settings.set(service, original);
+            scale.setInt(service, originalScale);
+            reserved.setBoolean(service, originalReserved);
             header.setVisibility(View.GONE);
             line.setVisibility(View.GONE);
             toolbar.setVisibility(View.VISIBLE);

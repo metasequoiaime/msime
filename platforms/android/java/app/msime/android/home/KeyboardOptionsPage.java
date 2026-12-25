@@ -7,6 +7,7 @@ import app.msime.android.LetterKeyFacePolicy;
 import app.msime.android.ClipboardHistoryPolicy;
 import app.msime.android.CandidatePageLabelPolicy;
 import app.msime.android.CandidateScalePolicy;
+import app.msime.android.CandidateStripHeightPolicy;
 import app.msime.android.CandidateAppearance;
 import app.msime.android.ReadingRowPolicy;
 import app.msime.android.CandidatePreeditStylePolicy;
@@ -20,6 +21,7 @@ import app.msime.android.FloatingKeyboardAppearance;
 import app.msime.android.ThemeColorPolicy;
 import app.msime.android.ToolbarOrderPolicy;
 import app.msime.android.ToolbarPinnedPolicy;
+import app.msime.android.PanelGeometry;
 import app.msime.android.ToolbarSizePolicy;
 import app.msime.android.KeyboardSpacingPolicy;
 import app.msime.android.KeyboardHeightPolicy;
@@ -440,6 +442,11 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         bar.slider(UiText.label("候选栏大小"), null,
             CandidateScalePolicy.MIN_PERCENT, CandidateScalePolicy.MAX_PERCENT, CandidateScalePolicy.STEP_PERCENT,
             candidateScale, value -> value + "%", this::saveCandidateScale).help(UiText.label("候选字和工具栏一起缩放，按键大小不变"));
+        bar.slider(UiText.label("候选栏高度"), null,
+            CandidateStripHeightPolicy.RAISE_DEFAULT_PERCENT, CandidateStripHeightPolicy.RAISE_MAX_PERCENT,
+            CandidateStripHeightPolicy.RAISE_STEP_PERCENT,
+            settings.integer(AndroidLocalSettings.CANDIDATE_BAR_HEIGHT_PERCENT), value -> value + "%",
+            this::saveCandidateHeight).help(UiText.label("加高候选栏和跟随它的工具栏，方便点选；文字和图标大小不变；横屏等较矮的窗口里加高量有上限"));
         // 共享偏好 `show_candidate_page_number`，与桌面「候选窗口」页的页码开关是同一个字段，缺值按开（#10709）。候选栏读音行右侧的「1/3」跟着它显示或隐藏；工具栏隐藏时候选栏照常显示页码，所以这一行不跟着置灰。
         bar.toggle(UiText.label("显示页码"), null,
             CandidatePageLabelPolicy.shown(preferences.opt(CandidatePageLabelPolicy.PREFERENCE)),
@@ -609,6 +616,8 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
         int designRowDp = ToolbarSizePolicy.followedHeightDp(CandidateScalePolicy.DEFAULT_PERCENT);
         int previewDp = customSize ? buttonDp : ToolbarSizePolicy.followedButtonHeight(rowDp, buttonDp, designRowDp);
         int chipPercent = customSize ? sizePercent : ToolbarSizePolicy.followedPercent(rowDp, buttonDp, designRowDp);
+        int raisedDp = PanelGeometry.LineRaise.of(settings.integer(AndroidLocalSettings.CANDIDATE_BAR_HEIGHT_PERCENT),
+            context.getResources().getConfiguration().screenHeightDp, 1f).extra(rowDp);
         ToolbarOrderPolicy.Item pinned = ToolbarPinnedPolicy.item(settings.choice(AndroidLocalSettings.TOOLBAR_PINNED));
         boolean anyButton = pinned != ToolbarOrderPolicy.Item.DISMISS;
         for (ToolbarOrderPolicy.Item button : ToolbarOrderPolicy.DEFAULT_ORDER)
@@ -628,7 +637,8 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
                 if (button != pinned && toolbarButton(preferences, settings, button.preferenceKey)) addChip(context, plate, button == ToolbarOrderPolicy.Item.RANDOM_DIGITS ? "随" : button.label, icon, chipPercent);
             if (!hidden) addChip(context, plate, "右侧：" + pinned.label, icon, chipPercent);
         }
-        strip.addView(plate, LayoutPolicy.matchWidthHeightDp(context, previewDp));
+        strip.addView(plate, LayoutPolicy.matchWidthHeightDp(context, previewDp + ToolbarSizePolicy.previewRaiseDp(
+            customSize ? ToolbarSizePolicy.heightDp(sizePercent) : 0, rowDp, raisedDp)));
         strip.setContentDescription("工具栏预览");
         return strip;
     }
@@ -956,6 +966,12 @@ public class KeyboardOptionsPage extends ReloadingDetailPage {
             if (percent == CandidateScalePolicy.DEFAULT_PERCENT) preferences.remove("candidate_scale_percent");
             else preferences.put("candidate_scale_percent", percent);
         });
+    }
+
+    private void saveCandidateHeight(int value) {
+        int percent = CandidateStripHeightPolicy.raisePercent(value);
+        KeyboardSheets.saveLocal(this, AndroidLocalSettings.CANDIDATE_BAR_HEIGHT_PERCENT,
+            percent == CandidateStripHeightPolicy.RAISE_DEFAULT_PERCENT ? null : percent, this::reload, this::reload);
     }
 
     private static String animationLabel(String value) {

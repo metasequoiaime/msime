@@ -43,6 +43,34 @@ final class CandidateTouchRowDeviceChecks {
         }
     }
 
+    static void runRaised(LinearLayout row, Button english) throws ReflectiveOperationException {
+        if (row.getChildCount() != 0) throw new AssertionError("测试前候选条应为空");
+        List<Integer> received = new ArrayList<>();
+        java.lang.reflect.Method reach = row.getClass().getDeclaredMethod("reachWholeRow", boolean.class);
+        reach.setAccessible(true);
+        try {
+            english.setClickable(true);
+            english.setOnTouchListener((view, event) -> {
+                received.add(event.getActionMasked());
+                return true;
+            });
+            row.addView(english, new LinearLayout.LayoutParams(40, 24));
+            row.measure(View.MeasureSpec.makeMeasureSpec(92, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(84, View.MeasureSpec.EXACTLY));
+            row.layout(0, 0, 92, 84);
+            reach.invoke(row, false);
+            gesture(row, 20, 70, MotionEvent.ACTION_UP);
+            if (!received.isEmpty()) throw new AssertionError("默认高度下英文按钮的点击区变了：" + received);
+            reach.invoke(row, true);
+            gesture(row, 20, 70, MotionEvent.ACTION_UP);
+            if (!received.equals(List.of(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)))
+                throw new AssertionError("加高后英文按钮下方的空白没有点中：" + received);
+        } finally {
+            reach.invoke(row, false);
+            row.removeAllViews();
+        }
+    }
+
     private static void gesture(LinearLayout row, int x, int y, int end) {
         long start = SystemClock.uptimeMillis();
         for (int action : new int[] {MotionEvent.ACTION_DOWN, end}) {

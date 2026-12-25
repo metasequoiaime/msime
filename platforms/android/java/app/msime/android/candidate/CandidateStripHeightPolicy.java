@@ -3,8 +3,16 @@ package app.msime.android;
 /** 候选条按实际需要的释义行数预留高度；无释义时不再空出一行。 */
 public final class CandidateStripHeightPolicy {
     public static final int PLAIN_LINE_DP = 32;
+    public static final int RAISE_DEFAULT_PERCENT = 100;
+    public static final int RAISE_MAX_PERCENT = 200;
+    public static final int RAISE_STEP_PERCENT = 5;
 
     private CandidateStripHeightPolicy() { }
+
+    public static int raisePercent(int value) {
+        return value >= RAISE_DEFAULT_PERCENT && value <= RAISE_MAX_PERCENT && value % RAISE_STEP_PERCENT == 0
+            ? value : RAISE_DEFAULT_PERCENT;
+    }
 
     public static int designHeightDp(int glossRows) {
         return glossRows <= 0 ? PLAIN_LINE_DP

@@ -27,11 +27,7 @@ final class CandidateStripSizing {
             : Math.max(0, 2 * (int) Math.ceil(Math.min(4, layout.itemExtraHeight / 2)));
         // 主字体的 FontMetrics 不含汉字回退字体；用与候选标签相同的排版规则测量并缓存。
         float content = contentHeight(glossRows, typeface, size) / DimensionPolicy.density(service);
-        int height = CandidateStripHeightPolicy.heightDp(glossRows, service.candidateScalePercent, content, padding);
-        int button = Math.min(service.pixels(height), service.pixels(CandidateChevronButton.BUTTON_DP));
-        if (service.expandCandidates != null) ViewPolicy.setFixedHeight(service.expandCandidates, button);
-        if (service.closePrediction != null) ViewPolicy.setFixedHeight(service.closePrediction, button);
-        return height;
+        return CandidateStripHeightPolicy.heightDp(glossRows, service.candidateScalePercent, content, padding);
     }
 
     private int contentHeight(int glossRows, Typeface typeface, float size) {

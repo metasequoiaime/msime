@@ -15,6 +15,10 @@ final class CompactCandidateHeightDeviceChecks {
         Method make = method(candidates.getClass(), "makeCandidateButton", int.class);
         Method style = method(candidates.getClass(), "styleCandidateButton", Button.class);
         Method label = method(type, "candidateLabel", String.class, String.class, String.class, boolean.class);
+        Method update = method(type, "updateCandidateViewportHeight");
+        Object layout = field(type, "imePanelLayout").get(service);
+        Method band = method(layout.getClass(), "applyTopBand", int.class, boolean.class, boolean.class,
+            type.getClassLoader().loadClass("app.msime.android.ImeInlineAutofill"));
         try {
             for (int percent : new int[] {50, 100, 200}) {
                 for (int font : new int[] {18, 32}) {
@@ -40,6 +44,7 @@ final class CompactCandidateHeightDeviceChecks {
                             throw new AssertionError("候选标签被裁切：scale=" + percent + ";font=" + font
                                 + ";rows=" + rows + ";available=" + available + ";layout="
                                 + (button.getLayout() == null ? -1 : button.getLayout().getHeight()));
+                        band.invoke(layout, rows, false, false, null);
                         for (String member : new String[] {"expandCandidates", "closePrediction"}) {
                             View action = (View) field(type, member).get(service);
                             if (action.getLayoutParams().height > pixels)
@@ -51,6 +56,7 @@ final class CompactCandidateHeightDeviceChecks {
         } finally {
             size.setInt(service, originalSize);
             scale.setInt(service, originalScale);
+            update.invoke(service);
         }
     }
 

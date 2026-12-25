@@ -2,6 +2,7 @@ package app.msime.android.test;
 
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.content.Context;
 import android.os.Bundle;
 import android.view.inputmethod.InputConnection;
 import android.widget.Button;
@@ -83,6 +84,10 @@ public final class StaleCandidateDeviceSmoke extends Instrumentation {
                 stage = "候选条边缘和间隙触摸";
                 CandidateTouchRowDeviceChecks.run((android.widget.LinearLayout) field(type, "candidates").get(service),
                     (Button) newStrip.invoke(candidates), (Button) newStrip.invoke(candidates));
+                CandidateTouchRowDeviceChecks.runRaised(
+                    (android.widget.LinearLayout) field(type, "candidates").get(service),
+                    (Button) loader.loadClass("app.msime.android.KeyboardPressButton")
+                        .getConstructor(Context.class).newInstance(getTargetContext()));
                 Button staleStrip = (Button) newStrip.invoke(candidates);
                 // 实例是 ContactCandidateButton 子类，反射查找必须使用方法声明的 KeyboardPressButton 参数。
                 Method bindStrip = candidates.getClass().getDeclaredMethod("bindStripCandidateButton",

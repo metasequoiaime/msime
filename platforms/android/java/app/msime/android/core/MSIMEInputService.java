@@ -176,7 +176,7 @@ public final class MSIMEInputService extends InputMethodService {
     /** 同一个根容器，交给编辑器的退格确认前按住新开始的触摸（{@link ImeEditorDelete}）。 */
     TouchHoldLayout touchHold;
     FrameLayout keyboardSurface;
-    private LinearLayout candidates;
+    CandidateTouchRow candidates;
     private LinearLayout verticalCandidates;
     FrameLayout candidateViewport;
     CandidateCanvasColumn candidateCanvasRegion;

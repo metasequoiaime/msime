@@ -88,9 +88,10 @@ public final class PanelGeometry {
      * @param designRow 「候选栏大小」为 100% 时工具栏那一行的高度，按钮和图标按它缩放
      * @param composing 组字时顶栏的高度（读音行 + 候选行）
      * @param idle 空闲时顶栏的高度（含读音行显示时的那一截）
+     * @param iconRow 不算「候选栏高度」加高的那一截时工具栏那一行的高度，跟随候选栏的按钮和图标按它缩放
      */
     public record TopBand(int readingRow, int candidateLine, int idleRow, int spacer, int designRow,
-                          int composing, int idle) {
+                          int composing, int idle, int iconRow) {
         /** 此刻顶栏实际占的高度：画着的各行加补齐空白。 */
         public int height(TopBandInputs in) {
             return (in.readingRowShown() ? readingRow : 0)
@@ -101,28 +102,72 @@ public final class PanelGeometry {
     }
 
     /**
+     * 「候选栏高度」：在按其他设置算好的候选行上再加高一截，字号、按键和读音行不变。加的这一截不超过窗口可用高度的 {@link KeyboardHeightPolicy#WINDOW_HEIGHT_ADJUSTMENT_PERCENT}%，只限制加高量，不保证整副键盘放得下。
+     *
+     * @param percent 加高后相对原候选行的百分比
+     * @param maxExtra 加高量的上限，单位与传给 {@link #extra} 的行高相同
+     */
+    public record LineRaise(int percent, int maxExtra) {
+        public static final LineRaise NONE = new LineRaise(CandidateStripHeightPolicy.RAISE_DEFAULT_PERCENT, 0);
+
+        /**
+         * @param windowHeightDp `Configuration.screenHeightDp`；未知（0 或负数）时不设上限
+         * @param density 屏幕密度
+         */
+        public static LineRaise of(int percent, int windowHeightDp, float density) {
+            int cap = windowHeightDp <= 0 ? Integer.MAX_VALUE : DimensionPolicy.pixels(
+                (int) ((long) windowHeightDp * KeyboardHeightPolicy.WINDOW_HEIGHT_ADJUSTMENT_PERCENT / 100), density);
+            return new LineRaise(CandidateStripHeightPolicy.raisePercent(percent), cap);
+        }
+
+        /** 高 {@code line} 的一行要再加高多少。 */
+        public int extra(int line) {
+            return Math.min(maxExtra,
+                Math.round(line * (percent - CandidateStripHeightPolicy.RAISE_DEFAULT_PERCENT) / 100f));
+        }
+    }
+
+    /**
      * 顶栏：组字时是读音行加候选行；没单独设置工具栏高度时，工具栏那一行跟随组字时的高度，两种状态等高。单独设置时按设置的高度，两种状态中较矮的一侧由补齐空白垫到较高的一侧，所以空闲和组字之间面板不跳（{@link ToolbarSizePolicy#stableHeight}）。读音行在空闲时也显示（常驻的模式标签）时，工具栏那一行让出读音行的高度。
      *
      * <p>读音行加候选行不到最低高度时，候选行补足。英文键盘不留读音行，顶栏取进入它的那副中文键盘的高度：那副键盘留读音行（14/18 键）时，候选行再加上这一截，中/英切换时面板不动。「候选栏大小」为 100% 时的设计行高同样补足，按钮和图标按补足后的行缩放。
+     *
+     * <p>{@code raise} 在补足之后的候选行上加高，跟随候选栏的工具栏那一行随它一起变高；设计行高和 {@link TopBand#iconRow} 不加，按钮和图标不因此放大。英文键盘从中文键盘借来的读音行那一截不参与加高，所以每一档都和那副中文键盘等高。
      */
-    public static TopBand topBand(TopBandInputs in, BandFloor floor) {
+    public static TopBand topBand(TopBandInputs in, BandFloor floor, LineRaise raise) {
         int readingRow = Math.max(0, in.readingRow());
         int entry = Math.max(0, floor.entryReadingRow());
-        int line = floored(Math.max(0, in.candidateLine()), readingRow, floor.minimum(), entry);
+        int plainLine = floored(Math.max(0, in.candidateLine()), readingRow, floor.minimum(), entry);
         int designLine = floored(Math.max(0, in.designLine()), readingRow, floor.designMinimum(), entry);
+        int line = plainLine + raise.extra(plainLine - Math.max(0, entry - readingRow));
         boolean custom = in.toolbar() > 0;
+        int shownReadingRow = in.readingRowShown() ? readingRow : 0;
         int composing = readingRow + line;
-        int idle = custom ? ToolbarSizePolicy.stableHeight(in.toolbar(), composing) : composing;
-        int idleRow = idle - (in.readingRowShown() ? readingRow : 0);
+        int idle = idleHeight(in.toolbar(), composing);
+        int idleRow = idle - shownReadingRow;
+        int iconRow = idleHeight(in.toolbar(), readingRow + plainLine) - shownReadingRow;
         int spacer = custom && in.idleRowShown() ? ToolbarSizePolicy.idleSpacerPx(idle, composing)
             : custom && in.candidateLineShown() ? ToolbarSizePolicy.composingSpacerPx(idle, composing) : 0;
         int designRow = in.readingRowShown() ? designLine : readingRow + designLine;
-        return new TopBand(readingRow, line, idleRow, spacer, designRow, composing, idle);
+        return new TopBand(readingRow, line, idleRow, spacer, designRow, composing, idle, iconRow);
+    }
+
+    /** 「候选栏高度」保持默认的顶栏。 */
+    public static TopBand topBand(TopBandInputs in, BandFloor floor) {
+        return topBand(in, floor, LineRaise.NONE);
     }
 
     /** 不设下限的顶栏（{@link BandFloor#NONE}）。 */
     public static TopBand topBand(TopBandInputs in) {
         return topBand(in, BandFloor.NONE);
+    }
+
+    public static int lineButtonPx(int heightPercent, int strip, int button, int line) {
+        return heightPercent > CandidateStripHeightPolicy.RAISE_DEFAULT_PERCENT ? line : Math.min(strip, button);
+    }
+
+    private static int idleHeight(int toolbar, int composing) {
+        return toolbar > 0 ? ToolbarSizePolicy.stableHeight(toolbar, composing) : composing;
     }
 
     /** 候选行补到读音行加候选行不低于 {@code minimum}，也不低于进入英文键盘的那副中文键盘的顶栏（{@code entry} 加候选行）。 */
