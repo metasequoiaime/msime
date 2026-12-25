@@ -42,27 +42,29 @@ pub(crate) fn target_database_beside(
     )
 }
 
+/// 第一个分隔符前的部分，去掉括号里的注释；括号不配对时为 `None`。
+///
+/// 注释里也有逗号（CC-CEDICT 的 `"(visitor, tour, audio etc) guide"`），括号内的分隔符不断开词条。
+fn first_term(text: &str, separators: &[char]) -> Option<String> {
+    let mut plain = String::new();
+    let mut depth = 0_usize;
+    for character in text.chars() {
+        match character {
+            '(' | '（' => depth += 1,
+            ')' | '）' => depth = depth.checked_sub(1)?,
+            _ if depth > 0 => {}
+            _ if separators.contains(&character) => break,
+            _ => plain.push(character),
+        }
+    }
+    (depth == 0).then_some(plain)
+}
+
 /// 一行非英文释义所教的词条：第一个分隔符前的部分，去掉括号里的注释，去掉首尾空白并把连续空白合成一个空格。什么也不剩或长得不像一个词时为 `None`。
 ///
 /// `"chat, chatte; félin"` 是 `chat`，`"(zoologie) chat"` 是 `chat`，`"pomme de terre"` 整条保留。
 pub(crate) fn target_term(text: &str) -> Option<String> {
-    let first = text
-        .split([';', '；', ',', '，', '、', '/', '?', '？'])
-        .next()
-        .unwrap_or_default();
-    let mut plain = String::with_capacity(first.len());
-    let mut depth = 0_usize;
-    for character in first.chars() {
-        match character {
-            '(' | '（' => depth += 1,
-            ')' | '）' => depth = depth.checked_sub(1)?,
-            _ if depth == 0 => plain.push(character),
-            _ => {}
-        }
-    }
-    if depth != 0 {
-        return None;
-    }
+    let plain = first_term(text, &[';', '；', ',', '，', '、', '/', '?', '？'])?;
     let term = plain.split_whitespace().collect::<Vec<_>>().join(" ");
     (!term.is_empty() && term.chars().count() <= MAX_TARGET_TERM_CHARS).then_some(term)
 }
@@ -116,23 +118,7 @@ pub(crate) fn target_pronunciations(
 /// (`"love; affection, fondness"`). Only the first term counts, and a parenthesised note inside
 /// it is dropped, so `"(of a person) kind"` is pronounced as `kind`.
 pub(crate) fn english_words(text: &str) -> Option<Vec<String>> {
-    let first = text
-        .split([';', '；', ',', '，', '/', '?', '？'])
-        .next()
-        .unwrap_or_default();
-    let mut plain = String::with_capacity(first.len());
-    let mut depth = 0_usize;
-    for character in first.chars() {
-        match character {
-            '(' | '（' => depth += 1,
-            ')' | '）' => depth = depth.checked_sub(1)?,
-            _ if depth == 0 => plain.push(character),
-            _ => {}
-        }
-    }
-    if depth != 0 {
-        return None;
-    }
+    let plain = first_term(text, &[';', '；', ',', '，', '/', '?', '？'])?;
     let mut words = plain
         .split_whitespace()
         .map(str::to_ascii_lowercase)
@@ -228,6 +214,14 @@ mod tests {
         assert_eq!(words("to love; to be fond of"), Some("love".into()));
         assert_eq!(words("a cat"), Some("cat".into()));
         assert_eq!(words("(of a person) kind"), Some("kind".into()));
+        assert_eq!(
+            words("(visitor, tour, audio etc) guide; guided tour"),
+            Some("guide".into())
+        );
+        assert_eq!(
+            words("affair (business; matter), event"),
+            Some("affair".into())
+        );
         assert_eq!(words("to"), Some("to".into()));
         assert_eq!(words("a"), Some("a".into()));
     }
@@ -237,6 +231,11 @@ mod tests {
         assert_eq!(target_term("chat, chatte; félin"), Some("chat".into()));
         assert_eq!(target_term("pomme de terre"), Some("pomme de terre".into()));
         assert_eq!(target_term("(zoologie) chat"), Some("chat".into()));
+        assert_eq!(
+            target_term("(zoologie, familier) chat"),
+            Some("chat".into())
+        );
+        assert_eq!(target_term("（生物、动物）猫、にゃんこ"), Some("猫".into()));
         assert_eq!(target_term("  Katze ,Kater"), Some("Katze".into()));
         assert_eq!(target_term("じゃがいも, 馬鈴薯"), Some("じゃがいも".into()));
         assert_eq!(target_term("習う、学ぶ"), Some("習う".into()));
