@@ -87,6 +87,18 @@ int main(void)
         preferences.shuangpinProfile = @"microsoft";
         merged = [preferences sharedPreferencesByMerging:@{@"shuangpin_profile": @"custom"}];
         assert([merged[@"shuangpin_profile"] isEqual:@"microsoft"]);
+        // 移动端才能选的四套经网盘设置同步或导入设置文件写进共享文档后，本机要照着用，保存其它字段也不能改回小鹤。
+        for (NSString *profile in @[@"sogou", @"jiajia", @"ziguang", @"guobiao"]) {
+            preferences.shuangpinProfile = @"ziranma";
+            [preferences applySharedInputPreferences:@{@"shuangpin_profile": profile}];
+            assert([preferences.shuangpinProfile isEqual:profile]);
+            merged = [preferences sharedPreferencesByMerging:@{@"shuangpin_profile": profile}];
+            assert([merged[@"shuangpin_profile"] isEqual:profile]);
+        }
+        // 不认识的名字不采用，保留本机的选择。
+        preferences.shuangpinProfile = @"ziranma";
+        [preferences applySharedInputPreferences:@{@"shuangpin_profile": @"unknown"}];
+        assert([preferences.shuangpinProfile isEqual:@"ziranma"]);
 
         // removePersistentDomainForName: empties the domain and leaves the plist on disk, so every
         // run left one behind: 185 of them had piled up on the machine this was found on.
