@@ -2000,6 +2000,7 @@ HRESULT CMetasequoiaIME::_MoveCompositionCaretToHost(TfEditCookie ec, _In_ ITfCo
     for (unsigned char byte : result.view.editing_text)
         if (byte > 0x7f)
             return S_FALSE;
+    _SyncHostCandidateList();
     const DWORD_PTR displayCaret = _pCompositionProcessorEngine->GetRenderedCaretPosition(
         msime::tsf::KeyCompositionStateFromView(result.view, FanyUtils::string_to_wstring));
     if (_pComposition == nullptr)
@@ -2010,6 +2011,17 @@ HRESULT CMetasequoiaIME::_MoveCompositionCaretToHost(TfEditCookie ec, _In_ ITfCo
     const HRESULT hr = SetCompositionCaret(caretRange, pContext, ec, displayCaret);
     caretRange->Release();
     return SUCCEEDED(hr) ? S_OK : hr;
+}
+
+void CMetasequoiaIME::_SyncHostCandidateList()
+{
+    if (_pCandidateListUIPresenter == nullptr)
+        return;
+    CMetasequoiaImeArray<CCandidateListItem> candidateList;
+    _pCompositionProcessorEngine->GetCandidateList(&candidateList, FALSE, FALSE);
+    _pCandidateListUIPresenter->_ClearList();
+    if (candidateList.Count())
+        _pCandidateListUIPresenter->_SetText(&candidateList, TRUE);
 }
 
 bool CMetasequoiaIME::_HandleHostHomeKey(TfEditCookie ec, _In_ ITfContext *pContext, uint64_t requestId,
@@ -2153,6 +2165,7 @@ HRESULT CMetasequoiaIME::_HandleCompositionArrowKey(TfEditCookie ec, _In_ ITfCon
                 !result.view.conversion.empty())
                 return _HandleCompositionInputWorker(_pCompositionProcessorEngine, ec, pContext,
                                                      FANY_IME_NO_REQUEST_ID);
+            _SyncHostCandidateList();
             // The runtime caret is a byte offset in ASCII editing_text, not a
             // preedit prefix length. Map it against the text already rendered.
             for (unsigned char byte : result.view.editing_text)

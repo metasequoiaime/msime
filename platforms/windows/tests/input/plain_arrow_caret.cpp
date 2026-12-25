@@ -107,5 +107,28 @@ int main(int argc, char **argv) {
   key(0x27, 0);
   require(tip.command(MSIME_MOVE_RIGHT, &raw, &error), "TIP moves right");
   same("woshi", 4);
+  // 只移光标也换一代候选，光标停在中间时候选还换成光标前那段的：高亮下标仍是 0，拿它判断候选没变就会留着旧身份（#12664）。
+  key(0x27, 0);
+  require(tip.command(MSIME_MOVE_RIGHT, &raw, &error), "TIP moves right to the end");
+  same("woshi", 5);
+  const auto whole = tip_view(tip);
+  key(0x25, 0);
+  require(tip.command(MSIME_MOVE_LEFT, &raw, &error), "TIP moves left into the last syllable");
+  same("woshi", 4);
+  const auto prefix = tip_view(tip);
+  const auto &old_id = whole.at("candidates").at(0).at("id");
+  const auto &row = prefix.at("candidates").at(0);
+  require(whole.at("candidates").at(0).at("highlighted") == true && row.at("highlighted") == true,
+          "the first row stays highlighted across the caret move");
+  require(prefix.at("generation") != whole.at("generation") &&
+              row.at("text") != whole.at("candidates").at(0).at("text"),
+          "a caret move replaces the candidates and their generation");
+  require(!tip.select(old_id.at("generation").get<uint64_t>(), old_id.at("index").get<size_t>(), &raw, &error),
+          "the identities from before the caret move are refused");
+  require(tip.select(row.at("id").at("generation").get<uint64_t>(), row.at("id").at("index").get<size_t>(), &raw, &error),
+          "the refreshed identity selects");
+  const auto partial = json::parse(raw).at("value").at("view");
+  require(partial.at("editing_text") == "shi" && partial.at("phrase_prefix") == row.at("text"),
+          "a selection before the caret keeps the rest composing");
   std::puts("plain arrow caret: passed");
 }

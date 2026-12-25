@@ -102,8 +102,9 @@ struct CCandidateListItem { bool _EngineHighlighted = false; };
 struct Presenter {
     void _ApplyUiLessPayload(const FanyImeUiLessPage::Payload &) {}
     unsigned clearCount = 0, notifyCount = 0;
-    void _ClearList() { ++clearCount; }
-    void _SetText(CMetasequoiaImeArray<CCandidateListItem> *, BOOL) {}
+    void _ClearList() { ++clearCount; rows = 0; }
+    std::size_t rows = 0;
+    void _SetText(CMetasequoiaImeArray<CCandidateListItem> *list, BOOL) { rows = list->Count(); }
     void _SetSelection(int) {}
     void _NotifyUiLessHost() { ++notifyCount; }
 };
@@ -139,7 +140,10 @@ struct CCompositionProcessorEngine {
         return msime::tsf::MapPreeditCaret(state.rawInput, state.caret, rendered, renderedPrefix, state.preedit,
                                            state.preeditCaret);
     }
-    void GetCandidateList(CMetasequoiaImeArray<CCandidateListItem> *, BOOL, BOOL) {}
+    std::size_t candidates = 0;
+    void GetCandidateList(CMetasequoiaImeArray<CCandidateListItem> *out, BOOL, BOOL) {
+        for (std::size_t i = 0; i < candidates; ++i) out->Append();
+    }
 };
 
 // 模型只负责记录生产方法对 TSF 范围和选区的调用，不替代真实 COM 或编辑器。
@@ -214,11 +218,13 @@ struct CMetasequoiaIME {
     void _DeleteCandidateList(BOOL, ITfContext *) { std::abort(); }
     HRESULT _HandleCompositionInputWorker(CCompositionProcessorEngine *, TfEditCookie, ITfContext *, uint64_t, bool);
     HRESULT _MoveCompositionCaretToHost(TfEditCookie, ITfContext *, const msime::tsf::EngineResult &);
+    void _SyncHostCandidateList();
 };
 
 // 生产光标映射包装
 // 生产完整绘制方法
 // 生产纯光标移动方法
+// 生产候选同步方法
 
 void check(bool condition, const char *message) {
     if (!condition) { std::fprintf(stderr, "FAIL: %s\n", message); std::exit(1); }
@@ -414,6 +420,24 @@ int main() {
         }
         check(rangeReleases == 4, "rendering and consecutive movements release their own references");
     }
+    // #12664：只移光标也让宿主会话换一代候选，TIP 那份列表要跟着换，组字文字不重写。
+    {
+        Fixture f; f.hostText("wzyu", 4);
+        check(f.render() == S_OK, "caret-only movement starts from rendered text");
+        Presenter presenter;
+        presenter.rows = 5;
+        f.ime._pCandidateListUIPresenter = &presenter;
+        f.engine.candidates = 3;
+        const unsigned writes = f.ime.writes;
+        currentResult.view.caret = 3;
+        check(f.ime._MoveCompositionCaretToHost(1, &f.context, currentResult) == S_OK && f.context.selection == 5,
+              "caret-only movement places the caret");
+        check(presenter.rows == 3 && f.ime.writes == writes,
+              "caret-only movement takes the host's current candidates without rewriting the text");
+        f.engine.candidates = 0;
+        check(f.ime._MoveCompositionCaretToHost(1, &f.context, currentResult) == S_OK && presenter.rows == 0,
+              "caret-only movement drops the old candidates when the host has none");
+    }
     std::puts("production preedit rendering: text and TSF selection share the host view");
 }
 '''
@@ -431,6 +455,9 @@ def main() -> int:
     begin = source.index("HRESULT CMetasequoiaIME::_MoveCompositionCaretToHost(")
     end = source.index("\n}\n", begin) + 2
     movement = source[begin:end]
+    begin = source.index("void CMetasequoiaIME::_SyncHostCandidateList(")
+    end = source.index("\n}\n", begin) + 2
+    sync = source[begin:end]
     wrapper = ""
     if "DWORD_PTR MapRawCaretToPreedit(" in source:
         begin = source.index("DWORD_PTR MapRawCaretToPreedit(")
@@ -444,6 +471,7 @@ def main() -> int:
     harness = HARNESS.replace("// 生产光标映射包装", wrapper).replace("// 生产完整绘制方法", worker)
     harness = harness.replace("// 生产光标定位方法", placement)
     harness = harness.replace("// 生产纯光标移动方法", movement)
+    harness = harness.replace("// 生产候选同步方法", sync)
     with tempfile.TemporaryDirectory(prefix="msime-tsf-preedit-") as temporary:
         directory = pathlib.Path(temporary)
         cpp, binary = directory / "render.cpp", directory / "render"
