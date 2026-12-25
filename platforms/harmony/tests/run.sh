@@ -957,6 +957,7 @@ done
 node "$here/telemetry-adapter.test.cjs"
 node "$here/shared-dictionary-resources-adapter.test.cjs"
 node "$here/ai-candidate-response-adapter.test.cjs"
+node "$here/doubao-session-end-adapter.test.cjs"
 node "$here/candidate-canvas-reload-adapter.test.cjs"
 node "$here/live-skin-mirror-adapter.test.cjs"
 node "$here/skin-import-adapter.test.cjs"

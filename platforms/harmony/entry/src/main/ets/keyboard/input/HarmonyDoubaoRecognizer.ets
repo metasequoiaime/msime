@@ -15,6 +15,8 @@ import { PcmChunkHandler } from './HarmonyPcmCapture';
 const PCM_CHUNK_BYTES: number = 6400;
 const MAX_PCM_QUEUE_BYTES: number = 16000 * 2 * 10;
 const SESSION_TIMEOUT_MS: number = 120000;
+/** 结束帧发出后等最终结果的时限，与 Android 的 `DoubaoStreamSession` 相同。 */
+const FINAL_RESULT_TIMEOUT_MS: number = 30000;
 
 interface DoubaoResponseResult {
   text?: string;
@@ -124,8 +126,7 @@ export class HarmonyDoubaoRecognizer {
       if (!this.isCurrent(token, socket) || this.settled) return;
       if (this.stopping) {
         // Closed after stop() without a last frame: finish with the text so far instead of hanging.
-        if (this.resultHandler !== undefined) this.resultHandler('', true);
-        void this.complete(token, socket);
+        this.finishWithoutResult(token, socket);
       } else {
         void this.fail('豆包语音连接已关闭。', token);
       }
@@ -134,14 +135,20 @@ export class HarmonyDoubaoRecognizer {
       if (this.isCurrent(token, socket)) this.receive(value, token, socket);
     });
     this.timeoutHandle = setTimeout((): void => {
-      if (this.isCurrent(token, socket)) void this.fail('豆包语音识别超时。', token);
+      if (!this.isCurrent(token, socket) || this.settled) return;
+      // 录到上限时音频早已边录边发，照用户自己结束那样收尾；还没连上或结束帧发不出去才算超时。
+      if (this.connected && !this.stopping) {
+        this.stop();
+      } else {
+        void this.fail('豆包语音识别超时。', token);
+      }
     }, SESSION_TIMEOUT_MS);
     try {
       const connected: boolean = await socket.connect(DoubaoCredentialPolicy.endpoint(config),
         this.headers(config));
       if (!connected || !this.isCurrent(token, socket) || this.settled) throw new Error('connect failed');
       if (this.stopping) {
-        await this.complete(token, socket);
+        this.finishWithoutResult(token, socket);
         return;
       }
       const start: DoubaoStartRequest = {
@@ -165,7 +172,7 @@ export class HarmonyDoubaoRecognizer {
       if (!await socket.send(frame)) throw new Error('start frame rejected');
       this.connected = true;
       if (this.stopping) {
-        await this.complete(token, socket);
+        this.finishWithoutResult(token, socket);
         return;
       }
       await this.startCapturer(config, token, socket);
@@ -174,7 +181,7 @@ export class HarmonyDoubaoRecognizer {
       // A user stop may race the connection attempt. It is a normal cancellation, not a
       // startup failure; report neither an error nor a phantom microphone session.
       if (this.stopping) {
-        await this.complete(token, socket);
+        this.finishWithoutResult(token, socket);
         return;
       }
       await this.fail(`豆包语音启动失败：${describeError(error)}`, token);
@@ -183,8 +190,10 @@ export class HarmonyDoubaoRecognizer {
   }
 
   stop(): void {
-    if (this.socket === undefined || this.stopping || this.settled) return;
+    const socket: webSocket.WebSocket | undefined = this.socket;
+    if (socket === undefined || this.stopping || this.settled) return;
     this.stopping = true;
+    if (this.connected) this.awaitFinalResult(this.sessionToken, socket);
     void this.finishFrame();
   }
 
@@ -357,6 +366,21 @@ export class HarmonyDoubaoRecognizer {
       }
       void this.complete(token, socket);
     }
+  }
+
+  /** 停止录音后最终结果另计时限：录音已经占掉的时间不能算进去，否则快到上限才停时来不及等到结果。 */
+  private awaitFinalResult(token: number, socket: webSocket.WebSocket): void {
+    this.clearTimeout();
+    this.timeoutHandle = setTimeout((): void => {
+      if (this.isCurrent(token, socket)) void this.fail('豆包语音识别超时。', token);
+    }, FINAL_RESULT_TIMEOUT_MS);
+  }
+
+  /** 用户结束了录音，但等不到最终结果（还没连上就停，或连接先关了）：交出空的最终结果，由上层用已有的文字收尾，界面才会离开「正在完成识别」。 */
+  private finishWithoutResult(token: number, socket: webSocket.WebSocket): void {
+    if (!this.isCurrent(token, socket) || this.settled) return;
+    if (this.resultHandler !== undefined) this.resultHandler('', true);
+    void this.complete(token, socket);
   }
 
   private async complete(token: number, activeSocket: webSocket.WebSocket): Promise<void> {
