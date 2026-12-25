@@ -6,6 +6,7 @@
 
 pub mod access;
 pub mod collections;
+pub mod export;
 pub mod import;
 pub mod personal;
 pub mod quiesce;

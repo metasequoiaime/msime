@@ -398,6 +398,18 @@ final class PersonalDictionaryStoreTests: XCTestCase {
     XCTAssertEqual(try host.read().exportResult?.truncated, true)
   }
 
+  func testAnExportedWordAlwaysTakesOneRow() throws {
+    let row = { (value: String, keyFirst: Bool) throws -> String in
+      TauriPersonalDictionaryBridge.exportRow(
+        try PersonalWord(kind: .quickPhrase, key: "qa", value: value, weight: 7).validated(), keyFirst: keyFirst)
+    }
+    XCTAssertEqual(try row("第一行\n第二行\tC:\\new", true), "qa\t第一行\\n第二行\\tC:\\\\new\t7\tescaped")
+    XCTAssertEqual(try row("第一行\n第二行", false), "第一行\\n第二行\tqa\t7\tescaped")
+    XCTAssertEqual(try row("#标签", false), "\\#标签\tqa\t7\tescaped")
+    XCTAssertEqual(try row("#标签", true), "qa\t#标签\t7")
+    XCTAssertEqual(try row("C:\\new", false), "C:\\new\tqa\t7")
+  }
+
   @MainActor
   func testTheKeyboardEngineExportsTheUsersWords() throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -8,7 +8,10 @@ import {
   personalDictionaryExportName,
   personalDictionaryExportPayload,
 } from "@msime/ui";
-import { dictionaryKindLabel } from "../../../../packages/ui/src/dictionary/dictionary-export";
+import {
+  dictionaryKindLabel,
+  importedDictionaryValue,
+} from "../../../../packages/ui/src/dictionary/dictionary-export";
 import { localDictionaryKinds } from "../../../../packages/ui/src/dictionary/dictionary-kinds";
 
 test("本地词库控件明确显示中文拼音", () => {
@@ -99,6 +102,23 @@ test("the complete personal dictionary export follows Apple's kind order and env
     rows: 7,
     body: "# 类别\t编码\t词条\t权重\n拼音\tni'hao\t你好\t2\n86 五笔\twq\t你\t1\n98 五笔\twq\t你\t5\n新世纪五笔\twq\t你\t7\n快捷短语\tgreet\t你好\t3\n英文\thello\tHello\t4\n粤语\tnei hou\t禮好\t6\n",
   });
+});
+
+test("a multiline quick phrase stays on one row of the complete export", () => {
+  const value = "第一行\n第二行\tC:\\new";
+  const { body, rows } = personalDictionaryExportPayload([
+    { kind: "quick_phrase", key: "qa", value, weight: 7 },
+    { kind: "quick_phrase", key: "qb", value: "C:\\new", weight: 2 },
+  ]);
+  const lines = body.trimEnd().split("\n").slice(1);
+  expect(rows).toBe(2);
+  expect(lines).toEqual([
+    "快捷短语\tqa\t第一行\\n第二行\\tC:\\\\new\t7\tescaped",
+    "快捷短语\tqb\tC:\\new\t2",
+  ]);
+  const [, , written, , marker] = lines[0].split("\t");
+  expect(importedDictionaryValue(written, marker)).toBe(value);
+  expect(importedDictionaryValue("C:\\new", undefined)).toBe("C:\\new");
 });
 
 test("complete personal dictionary reads every kind page with an empty query", async () => {

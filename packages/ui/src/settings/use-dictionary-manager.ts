@@ -31,6 +31,7 @@ import {
   MAX_DICTIONARY_EXPORT_BYTES,
   dictionaryExportName,
   dictionaryExportPayload,
+  importedDictionaryValue,
   personalDictionaryExportName,
   personalDictionaryExportPayload,
   loadAllPersonalDictionaryEntries,
@@ -425,7 +426,7 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
           const lines = text.split(/\r?\n/).filter(Boolean);
           for (const line of lines) {
             if (!isCurrent()) return;
-            const [first, second, weight = "10000"] = line.split("\t");
+            const [first, second, weight = "10000", marker] = line.split("\t");
             if (!first || !second) continue;
             const [value, key] = textFormat === "windows" ? [second, first] : [first, second];
             const parsedWeight = Number(weight);
@@ -435,7 +436,12 @@ export function useDictionaryManager({ client, confirm }: UseDictionaryManagerOp
                 : 10000;
             await dictionary.edit(
               null,
-              { kind: dictionaryKind, key: key.trim(), value, weight: normalizedWeight },
+              {
+                kind: dictionaryKind,
+                key: key.trim(),
+                value: importedDictionaryValue(value, marker),
+                weight: normalizedWeight,
+              },
               randomRequestId("ui-import"),
             );
           }

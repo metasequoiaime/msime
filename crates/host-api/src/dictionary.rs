@@ -6,6 +6,7 @@ use super::{
     edit_personal_dictionary, invalid_dictionary_entry, require_dictionary_kind, response,
     DictionaryAccess, HostOptions, DICTIONARY_REQUEST_LIMIT,
 };
+use msime_client_services::dictionary::export::export_row;
 use msime_client_services::dictionary::import::{dictionary_row_matches, PageSelector};
 use msime_client_services::dictionary::is_han_character;
 use msime_client_services::dictionary::personal::{
@@ -1110,11 +1111,7 @@ pub fn dictionary_request_json(bytes: &[u8]) -> Result<serde_json::Value, String
                 .entries
                 .into_iter()
                 .map(|entry| {
-                    if format == "windows" {
-                        format!("{}\t{}\t{}", entry.key, entry.value, entry.weight)
-                    } else {
-                        format!("{}\t{}\t{}", entry.value, entry.key, entry.weight)
-                    }
+                    export_row(&entry.key, &entry.value, entry.weight, format == "windows")
                 })
                 .collect::<Vec<_>>()
                 .join("\n");
@@ -1455,11 +1452,7 @@ pub fn personal_dictionary_request_json(bytes: &[u8]) -> Result<serde_json::Valu
                 .skip(offset)
                 .take(limit)
                 .map(|entry| {
-                    if format == "windows" {
-                        format!("{}\t{}\t{}", entry.key, entry.value, entry.weight)
-                    } else {
-                        format!("{}\t{}\t{}", entry.value, entry.key, entry.weight)
-                    }
+                    export_row(&entry.key, &entry.value, entry.weight, format == "windows")
                 })
                 .collect::<Vec<_>>()
                 .join("\n");
