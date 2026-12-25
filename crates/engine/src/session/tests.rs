@@ -8803,6 +8803,63 @@ fn chaizi_takes_the_microsoft_shuangpin_ing_key() {
 }
 
 #[test]
+fn expressive_modes_take_the_microsoft_shuangpin_ing_key() {
+    let fixture = Fixture::new(QUANPIN_FIXTURE);
+    Connection::open(fixture.path().join(assets::OTHER_DICTIONARY))
+        .and_then(|connection| {
+            connection.execute_batch(
+                "CREATE TABLE emoji_pinyin(key TEXT,emoji TEXT,sort_order INTEGER);\
+INSERT INTO emoji_pinyin VALUES('jinggao','⚠️',10);\
+CREATE TABLE kaomoji(pinyin TEXT,jianpin TEXT,kaomoji TEXT,sort_order INTEGER);\
+INSERT INTO kaomoji VALUES('jinggao','jg','(ﾟДﾟ≡ﾟдﾟ)!?',10);",
+            )
+        })
+        .expect("fixture msime-others.db");
+    for (entry, row) in [(b'E', "⚠️"), (b'M', "(ﾟДﾟ≡ﾟдﾟ)!?")] {
+        let mut session = fixture.session_with(|options| {
+            options.scheme = SchemeType::Shuangpin;
+            options.shuangpin_profile = ShuangpinProfileKind::Microsoft;
+        });
+        let entered = char::from(entry);
+        session.character(entry, true);
+        // 只有入口字母时 `;` 没有声母可补；这时列出的只有原文直输的符号。
+        assert!(!session.snapshot().spelling_symbols.contains(';'));
+        type_text(&mut session, "j");
+        // 组字原文 `Ej` 是偶数长度，宿主要靠这里才知道 `;` 是输入。
+        assert!(session.snapshot().spelling_symbols.contains(';'));
+        assert!(session.character(b';', false).handled);
+        assert!(!session.snapshot().spelling_symbols.contains(';'));
+        type_text(&mut session, "gk");
+        assert_eq!(session.snapshot().editing_text, format!("{entered}j;gk"));
+        assert_eq!(words(&session)[0], row);
+        // 音节已经完整，`;` 照旧先提交原文再交还。
+        let rejected = session.character(b';', false);
+        assert!(!rejected.handled);
+        assert_eq!(
+            rejected.commit.as_deref(),
+            Some(format!("{entered}j;gk").as_str())
+        );
+        // 宿主当标点送来、光标处插入都走同一条规则。
+        session.character(entry, true);
+        type_text(&mut session, "jgk");
+        session.command(Command::MoveLeft);
+        session.command(Command::MoveLeft);
+        assert!(session.punctuation(b';').handled);
+        assert_eq!(session.snapshot().editing_text, format!("{entered}j;gk"));
+        assert_eq!(words(&session)[0], row);
+
+        // 小鹤双拼和全拼用不到 `;`。
+        for scheme in [SchemeType::Shuangpin, SchemeType::Quanpin] {
+            let mut session = fixture.session_with(|options| options.scheme = scheme);
+            session.character(entry, true);
+            type_text(&mut session, "j");
+            assert!(!session.snapshot().spelling_symbols.contains(';'));
+            assert!(!session.character(b';', false).handled);
+        }
+    }
+}
+
+#[test]
 fn chaizi_ignores_an_apostrophe_left_right_after_the_entry_letter() {
     let fixture = Fixture::new(QUANPIN_FIXTURE);
     let mut session = chaizi_session(&fixture, |_| {});
