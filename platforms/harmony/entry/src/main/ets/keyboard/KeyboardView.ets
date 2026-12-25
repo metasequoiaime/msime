@@ -24,6 +24,7 @@ import { CandidatePresentationPolicy } from './candidate/CandidatePresentationPo
 import { ExpandedCandidateCell, ExpandedCandidateLayout } from './candidate/ExpandedCandidateLayout';
 import { CandidateScalePolicy } from './candidate/CandidateScalePolicy';
 import { ExpandedCandidateBatchPolicy } from './candidate/ExpandedCandidateBatchPolicy';
+import { CandidateStripScrollPolicy } from './candidate/CandidateStripScrollPolicy';
 import { CandidatePanelSelectionPolicy } from './candidate/CandidatePanelSelectionPolicy';
 import { CANTONESE_PROFILE, ShuangpinKeyHintPolicy } from './input/ShuangpinKeyHintPolicy';
 import { ReturnDispatch, ReturnKeyAction } from './input/ReturnKeyAction';
@@ -715,6 +716,11 @@ struct KeyboardView {
   /** `expanded` 来自哪个会话的哪一代候选（`KeyboardSession.candidateListIdentity`）；面板关着时为空。 */
   private expandedListIdentity: string = '';
   private expandedScroller: Scroller = new Scroller();
+  private candidateStripScroller: Scroller = new Scroller();
+  /** 候选条正画在屏幕上；没画出来时滚动控制器没有绑定，而重新画出来的候选条本来就在开头。 */
+  private candidateStripShown: boolean = false;
+  /** 候选条上是哪一份列表，见 `CandidateStripScrollPolicy`。 */
+  private candidateStripIdentity: string = '';
   private expandedViewportHeight: number = 0;
   private expandedContentHeight: number = 0;
   /** Which row of the expanded panel is showing its gloss, or -1. Its own index space. */
@@ -1174,6 +1180,7 @@ struct KeyboardView {
       // 这次回报的候选盖掉 1 键放进来的常用标点。
       this.nineKeyQuickMarks = [];
       this.candidates = state.candidates;
+      this.returnCandidateStripToStart(state);
       this.editing = state.editing;
       this.refreshGlossCard();
       this.editingCaret = state.editingCaret;
@@ -3165,6 +3172,16 @@ struct KeyboardView {
     this.nineKeyPanelMode = NineKeyPanelMode.SPELLING;
     this.show(SURFACE_EXPANDED);
     this.refreshExpanded();
+  }
+
+  /** 换了一份候选就让横向候选条回到开头；留着旧的滚动位置，新列表的首选会落在屏幕外。 */
+  private returnCandidateStripToStart(state: KeyboardState): void {
+    const previous: string = this.candidateStripIdentity;
+    this.candidateStripIdentity = CandidateStripScrollPolicy.identity(state,
+      KeyboardSession.shared.candidateListIdentity());
+    if (this.candidateStripShown && previous !== this.candidateStripIdentity) {
+      this.candidateStripScroller.scrollTo({ xOffset: 0, yOffset: 0 });
+    }
   }
 
   /** 重新取完整候选列表；长按释义指的那一行没了就收起释义条。同一代候选的重取建回已建的格子，换了一代从第一批建起并回到顶部。 */
@@ -5242,7 +5259,7 @@ struct KeyboardView {
           // 1 键放进来的常用标点；组字中也先于 Engine 的候选显示，直到下一次回报。
           this.chipLane(2)
         } else if (this.candidates.length > 0) {
-          Scroll() {
+          Scroll(this.candidateStripScroller) {
             Row({ space: CandidateLayoutPolicy.gap(this.settings.candidateSkinLayout, false, this.chipFontSize()) }) {
               ForEach(this.candidates, (candidate: CandidateEntry, index: number) => {
                 this.candidateChip(candidate, index)
@@ -5256,6 +5273,12 @@ struct KeyboardView {
           .width('100%')
           .height(this.stripSized(CHIP_HEIGHT_VP))
           .align(Alignment.Start)
+          .onAppear((): void => {
+            this.candidateStripShown = true;
+          })
+          .onDisAppear((): void => {
+            this.candidateStripShown = false;
+          })
         } else if (this.emailSuffixes.length > 0) {
           // 光标前打到 `xxx@`：后缀先于英文补全，`@` 之后接着打的域名也会被英文补全当成单词。
           this.chipLane(3)

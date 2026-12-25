@@ -971,6 +971,7 @@ trap 'rm -rf "$skin_scratch"' EXIT
 rm -rf "$skin_scratch"
 trap - EXIT
 node "$here/candidate-identity-adapter.test.cjs"
+node "$here/candidate-strip-scroll-adapter.test.cjs"
 node "$here/cloud-clipboard-receive-adapter.test.cjs"
 node "$here/nine-key-flick-panel-adapter.test.cjs"
 node "$here/custom-shuangpin-panel-adapter.test.cjs"
