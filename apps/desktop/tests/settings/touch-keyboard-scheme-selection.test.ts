@@ -17,6 +17,7 @@ import {
   touchKeyboardSchemeOptions,
   touchKeyboardSchemeTitle,
 } from "../../../../packages/ui/src/settings/touch-keyboard-scheme-helpers";
+import { builtinShuangpinProfiles } from "../../../../packages/ui/src/settings/shuangpin-custom-profile";
 
 const preferences: Preferences = {
   scheme: "quanpin",
@@ -547,4 +548,23 @@ test("粤语双拼写粤拼方案和 26 键布局，只靠 selected 与粤拼区
     "cantonese",
     "cantonese_shuangpin",
   ]);
+});
+
+test("没有记过触屏方案的双拼用户看到方案名，而不是内部代号", () => {
+  const titled = (shuangpin_profile: Preferences["shuangpin_profile"], language?: "zh-CN" | "en") =>
+    touchKeyboardSchemeTitle(
+      {
+        ...preferences,
+        scheme: "shuangpin",
+        shuangpin_profile,
+        touch_keyboard_layout: "twenty_six_key",
+        touch_keyboard_schemes: undefined,
+      },
+      language,
+    );
+  for (const [profile, title] of builtinShuangpinProfiles) expect(titled(profile)).toBe(title);
+  expect(titled("custom")).toBe("自定义双拼");
+  expect(titled("xiaohe", "en")).toBe("Xiaohe Double Pinyin");
+  expect(titled("custom", "en")).toBe("Custom Double Pinyin");
+  expect(titled("future" as Preferences["shuangpin_profile"])).toBe("双拼");
 });

@@ -162,18 +162,12 @@ export function touchKeyboardSchemeTitle(
     return title("nine_key_shuangpin");
   if (preferences.scheme === "japanese") return title("japanese");
   if (preferences.scheme === "wubi") return wubi();
-  if (preferences.scheme === "shuangpin" && language === "en") {
+  if (preferences.scheme === "shuangpin") {
     const profile = preferences.shuangpin_profile;
-    return profile === "custom"
-      ? "Custom Double Pinyin"
-      : (englishTouchSchemeTitles[profile as TouchKeyboardScheme] ?? "Double Pinyin");
+    if (profile === "custom") return language === "en" ? "Custom Double Pinyin" : "自定义双拼";
+    if (allTouchKeyboardSchemes.includes(profile)) return title(profile);
+    return language === "en" ? "Double Pinyin" : "双拼";
   }
-  if (preferences.scheme === "shuangpin")
-    return preferences.shuangpin_profile === "custom"
-      ? "自定义双拼"
-      : preferences.shuangpin_profile === "smart_abc"
-        ? "智能 ABC 双拼"
-        : `${preferences.shuangpin_profile} 双拼`;
   return title("quanpin");
 }
 
