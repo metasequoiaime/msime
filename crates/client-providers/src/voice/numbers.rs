@@ -237,9 +237,15 @@ fn cardinal_value(chars: &[char]) -> Option<u64> {
     section_value(chars)
 }
 
-/// 一段整数的写法：以万或亿结尾、前面没有更大的位时保留这个字（一千四百万 → 1400万），否则写成完整的数。
+/// 一段整数的写法：以万、亿或万亿结尾、前面没有更大的位时保留这个字（一千四百万 → 1400万，三万亿 → 3万亿），否则写成完整的数。
 fn cardinal_written(chars: &[char]) -> Option<String> {
     let value = cardinal_value(chars)?;
+    // 三万亿：整万个亿，与小数的写法（1.2万亿）一致，不展开成十几位。
+    if let [body @ .., '万', '亿'] = chars {
+        if !body.contains(&'万') {
+            return Some(format!("{}万亿", cardinal_value(body)?));
+        }
+    }
     if let Some((last, body)) = chars.split_last() {
         if (*last == '万' || *last == '亿') && !body.contains(&'万') && !body.contains(&'亿') {
             return Some(format!("{}{}", cardinal_value(body)?, last));
@@ -1061,6 +1067,15 @@ mod tests {
         becomes("二百五十万", "250万");
         becomes("一九二八年华北大旱", "1928年华北大旱");
         becomes("七零八号房间", "708号房间");
+    }
+
+    #[test]
+    fn whole_trillions_keep_their_unit() {
+        becomes("市值三万亿", "市值3万亿");
+        becomes("一百二十万亿元", "120万亿元");
+        becomes("第一万亿", "第1万亿");
+        becomes("一点二万亿", "1.2万亿");
+        becomes("三万亿五千万", "3000050000000");
     }
 
     #[test]
