@@ -2411,6 +2411,7 @@ public final class MSIMEInputService extends InputMethodService {
     @Override public void onWindowShown() {
         super.onWindowShown();
         imeWindowVisible = true;
+        if (imeToolbar != null) imeToolbar.windowShown();
         announceWubiTableMissing();
         if (session != 0 && !preferencesDirectory.isEmpty())
             preferencesReloader.start(preferencesDirectory, this::reloadPreferences);
@@ -3351,7 +3352,7 @@ public final class MSIMEInputService extends InputMethodService {
             || toolbarScheme || toolbarFloating || toolbarTextEdit || toolbarUndo || toolbarRedo
             || imeLayoutRows.randomDigitsKeepsToolbarRow() || touchVoiceShortcutEnabled || toolbarDismiss
             || toolbarLocalInput
-            || imeToolbar != null && (imeToolbar.hasEditShortcuts()
+            || imeToolbar != null && (imeToolbar.hasEditShortcuts() || imeToolbar.oneHandedShortcutEnabled()
                 || imeToolbar.pinnedItem() != ToolbarOrderPolicy.Item.DISMISS));
     }
 
@@ -13411,6 +13412,7 @@ public final class MSIMEInputService extends InputMethodService {
                 floatingShortcutButton.setStateDescription(floating ? "已开启" : "已关闭");
         }
         imeToolbar.updateEditShortcuts();
+        imeToolbar.updateOneHandedShortcut();
         if (undoShortcutButton != null) {
             ViewPolicy.setVisible(undoShortcutButton, toolbarItemVisible(toolbarUndo, ToolbarOrderPolicy.Item.UNDO));
             ViewPolicy.setEnabled(undoShortcutButton, imeToolbar.canDispatchHistory());

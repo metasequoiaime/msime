@@ -17,19 +17,25 @@ public final class ToolbarOrderPolicySmoke {
             ToolbarOrderPolicy.Item.RANDOM_DIGITS, ToolbarOrderPolicy.Item.DISMISS,
             ToolbarOrderPolicy.Item.SELECT_ALL, ToolbarOrderPolicy.Item.CUT,
             ToolbarOrderPolicy.Item.COPY, ToolbarOrderPolicy.Item.PASTE,
-            ToolbarOrderPolicy.Item.LOCAL_INPUT)),
+            ToolbarOrderPolicy.Item.LOCAL_INPUT, ToolbarOrderPolicy.Item.ONE_HAND)),
             "missing items append in default order");
         // 新增按钮按引入顺序补在末尾，已有工具保持原顺序和开关归属。
         check(defaults.get(10) == ToolbarOrderPolicy.Item.RANDOM_DIGITS, "随机数字原位置不变");
         check(defaults.get(11) == ToolbarOrderPolicy.Item.DISMISS, "收起键盘原位置不变");
-        check(defaults.get(defaults.size() - 1) == ToolbarOrderPolicy.Item.LOCAL_INPUT, "本地输入入口补在工具栏末尾");
+        check(defaults.get(16) == ToolbarOrderPolicy.Item.LOCAL_INPUT, "本地输入原位置不变");
+        check(defaults.get(defaults.size() - 1) == ToolbarOrderPolicy.Item.ONE_HAND, "单手模式入口补在工具栏末尾");
+        check(!AndroidLocalSettings.defaults().bool(AndroidLocalSettings.TOOLBAR_ONE_HAND), "单手模式入口默认关闭");
+        check(!AndroidLocalSettings.spec(AndroidLocalSettings.TOOLBAR_ONE_HAND).synced, "单手模式入口只在本机");
+        check(ToolbarPinnedPolicy.item("one_hand") == ToolbarOrderPolicy.Item.ONE_HAND, "单手模式可以常驻");
+        check(KeyboardShortcutIconPolicy.forLabel(ToolbarOrderPolicy.Item.ONE_HAND.label) == KeyboardShortcutIconPolicy.Icon.ONE_HAND
+            && KeyboardShortcutIconPolicy.materialGlyph(KeyboardShortcutIconPolicy.Icon.ONE_HAND), "单手模式按钮与功能面板用同一图标");
         check(!AndroidLocalSettings.defaults().bool(AndroidLocalSettings.TOOLBAR_RANDOM_DIGITS), "随机数字入口默认关闭");
         check(!AndroidLocalSettings.defaults().bool(AndroidLocalSettings.TOOLBAR_LOCAL_INPUT), "本地输入入口默认关闭");
         check(ToolbarOrderPolicy.Item.VOICE.id.equals("voice") && ToolbarOrderPolicy.Item.VOICE.label.equals("语音")
             && ToolbarOrderPolicy.Item.VOICE.preferenceKey.equals("touch_voice_shortcut"), "voice identity and switch");
         String legacy = "redo,undo,text_edit,floating,scheme,skin,clipboard,phrase,emoji";
         List<ToolbarOrderPolicy.Item> upgraded = ToolbarOrderPolicy.ordered(legacy);
-        String additions = ",voice,random_digits,dismiss,select_all,cut,copy,paste,local_input";
+        String additions = ",voice,random_digits,dismiss,select_all,cut,copy,paste,local_input,one_hand";
         check(ToolbarOrderPolicy.format(upgraded).equals(legacy + additions), "a stored order from before voice keeps its order and gains newer buttons");
         check(ToolbarOrderPolicy.normalize(legacy).equals(legacy + additions), "normalizing a pre-voice order appends newer buttons");
         check(ToolbarOrderPolicy.ordered("voice,emoji,voice").get(0) == ToolbarOrderPolicy.Item.VOICE

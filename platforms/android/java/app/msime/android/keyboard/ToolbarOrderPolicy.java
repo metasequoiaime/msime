@@ -28,7 +28,8 @@ public final class ToolbarOrderPolicy {
         CUT("cut", TextEditPanelModel.Action.CUT, AndroidLocalSettings.TOOLBAR_CUT),
         COPY("copy", TextEditPanelModel.Action.COPY, AndroidLocalSettings.TOOLBAR_COPY),
         PASTE("paste", TextEditPanelModel.Action.PASTE, AndroidLocalSettings.TOOLBAR_PASTE),
-        LOCAL_INPUT("local_input", "本地输入", AndroidLocalSettings.TOOLBAR_LOCAL_INPUT);
+        LOCAL_INPUT("local_input", "本地输入", AndroidLocalSettings.TOOLBAR_LOCAL_INPUT),
+        ONE_HAND("one_hand", "单手模式", AndroidLocalSettings.TOOLBAR_ONE_HAND);
 
         public final String id;
         public final String label;

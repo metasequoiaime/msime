@@ -156,6 +156,8 @@ public final class AndroidLocalSettings {
     public static final String TOOLBAR_RANDOM_DIGITS = "platform.android.toolbar_random_digits";
     /** 工具栏上的「本地输入」入口，默认关闭，可在工具栏设置中打开。 */
     public static final String TOOLBAR_LOCAL_INPUT = "platform.android.toolbar_local_input";
+    /** 工具栏上的「单手模式」按钮，默认关闭，只在本机。 */
+    public static final String TOOLBAR_ONE_HAND = "platform.android.toolbar_one_hand";
     /** 中文 26 键长空格样式的工具栏「符」键。 */
     public static final String TOOLBAR_SYMBOL = "platform.android.toolbar_symbol";
     /** 符号面板整行返回按钮两端的装饰。 */
@@ -345,6 +347,7 @@ public final class AndroidLocalSettings {
         bool(TOOLBAR_PASTE, false, false);
         bool(TOOLBAR_RANDOM_DIGITS, false, false);
         bool(TOOLBAR_LOCAL_INPUT, false, false);
+        bool(TOOLBAR_ONE_HAND, false, false);
         bool(TOOLBAR_SYMBOL, true, false);
         bool(SYMBOL_RETURN_MASCOTS, true, false);
         text(TOOLBAR_ORDER, ToolbarOrderPolicy.format(ToolbarOrderPolicy.DEFAULT_ORDER), false,

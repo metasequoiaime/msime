@@ -36,6 +36,7 @@ final class ImeToolbar {
     private final java.util.EnumMap<ToolbarOrderPolicy.Item, Button> editButtons =
         new java.util.EnumMap<>(ToolbarOrderPolicy.Item.class);
     private java.util.List<ToolbarOrderPolicy.Item> appliedOrder;
+    private ImeOneHandedShortcut oneHanded;
     private ToolbarOrderPolicy.Item pinnedItem = ToolbarPinnedPolicy.DEFAULT;
     private LinearLayout recentClipPinnedSlot;
     /** 「最近复制」那一行自己的剪贴板入口和收起键，和工具栏上的同一套配色。 */
@@ -303,6 +304,7 @@ final class ImeToolbar {
             case LOCAL_INPUT -> s.localInputShortcutButton;
             case DISMISS -> s.dismissShortcutButton;
             case SELECT_ALL, CUT, COPY, PASTE -> editButtons.get(item);
+            case ONE_HAND -> oneHanded.button;
         };
     }
 
@@ -429,6 +431,7 @@ final class ImeToolbar {
         s.randomDigitsShortcutButton = s.shortcutButton(s.shortcutBar, "随",
             KeyboardShortcutIconPolicy.Icon.RANDOM_DIGITS, s.imeLayoutRows::toggleRandomDigits);
         ViewPolicy.setUiDescription(s.randomDigitsShortcutButton, "随机数字");
+        oneHanded = new ImeOneHandedShortcut(s, s.shortcutBar);
         s.aiPolishShortcutButton = s.button(s.shortcutBar, "AI", s.imePanels::showAiPolish);
         ViewPolicy.setUiDescription(s.aiPolishShortcutButton, "打开 AI 润色");
         s.replyShortcutButton = s.shortcutButton(s.shortcutBar, "回复",
@@ -468,6 +471,16 @@ final class ImeToolbar {
         for (ToolbarOrderPolicy.Item item : editButtons.keySet())
             if (s.localSettings.bool(item.preferenceKey)) return true;
         return false;
+    }
+
+    boolean oneHandedShortcutEnabled() { return oneHanded != null && oneHanded.enabledInSettings(); }
+
+    void windowShown() {
+        if (oneHanded != null) oneHanded.windowShown();
+    }
+
+    void updateOneHandedShortcut() {
+        if (oneHanded != null) oneHanded.update();
     }
 
     void updateEditShortcuts() {
