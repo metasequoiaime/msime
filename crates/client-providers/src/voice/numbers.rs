@@ -375,6 +375,9 @@ fn fraction(text: &Text, start: usize, run_end: usize) -> Option<Match> {
 
 /// 年份、年代：二零二四年、九八年、八零后、九零年代。
 fn year(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    if let Some(range) = year_range(text, start, run_end) {
+        return Some(range);
+    }
     let run = text.slice(start, run_end);
     // 年份不用「两」来读；带「两」的是约数（一两年、两三年）。相邻递增的两个数字（三四年、七八年）同样是约数：把它们当成年份的代价（三四年前 → 34年前）比漏改二三年、八九年这类简称大。
     if run.contains(&'两') {
@@ -450,6 +453,34 @@ fn clock(text: &Text, start: usize, run_end: usize) -> Option<Match> {
 fn refers_to_a_point(text: &Text, start: usize, run_end: usize) -> bool {
     text.ends_with_any(start, &["这", "那", "哪", "以上", "以下", "上述"])
         || (text.slice(start, run_end) == ['一'] && !stands_alone(text, start))
+}
+
+/// 共用一个「年」的年份范围：八五到九零年 → 85到90年，二零一九到二三年 → 2019到23年。只有后一头接着「年」，分开判断就只改了一半。
+fn year_range(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    let joiner = text.at(run_end).filter(|c| matches!(c, '到' | '至'))?;
+    let last_start = run_end + 1;
+    let last_end = text.numeral_end(last_start);
+    if text.at(last_end) != Some('年') || text.has(last_end, "年级") {
+        return None;
+    }
+    let (first, last) = (text.slice(start, run_end), text.slice(last_start, last_end));
+    if ![2, 4].contains(&first.len())
+        || ![2, 4].contains(&last.len())
+        || first.contains(&'两')
+        || last.contains(&'两')
+    {
+        return None;
+    }
+    // 「三四到五六年」是约数，与单独的「三四年」同样处理。
+    if let ([_, _], [tens, ones]) = (first, last) {
+        if digit_of(*ones) == digit_of(*tens).map(|digit| digit + 1) {
+            return None;
+        }
+    }
+    Some(Match {
+        end: last_end,
+        written: format!("{}{joiner}{}", digit_string(first)?, digit_string(last)?),
+    })
 }
 
 /// `start` 前面没有别的字，或者是「从」。
@@ -890,6 +921,19 @@ mod tests {
         becomes("二点五公斤", "2.5公斤");
         becomes("下午三点二十分", "下午3点20分");
         stays("版本三点零");
+    }
+
+    #[test]
+    fn both_ends_of_a_year_range_are_written_alike() {
+        becomes("八五到九零年", "85到90年");
+        becomes("七八至八二年", "78至82年");
+        becomes("二零一九到二三年", "2019到23年");
+        becomes("八零到九零年代", "80到90年代");
+        becomes("一九九八到二零零三年", "1998到2003年");
+        stays("三四到五六年");
+        stays("三到五年");
+        stays("二到三年级");
+        becomes("二十到三十年", "20到30年");
     }
 
     #[test]
