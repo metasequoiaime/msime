@@ -831,6 +831,9 @@ struct State {
   msime::translation::EmbeddedState embedded_translation;
   uint64_t provider_epoch = 0;
   std::string translation_dispatched_query;
+  // 不等停键就查的本机词典释义（local_gloss_dispatch）：和问翻译服务的那条各走各的，互不等待。
+  bool gloss_loading = false;
+  std::string gloss_dispatched_query;
   std::array<std::string, 2> online_dispatched_query;
   void invalidate_providers() {
     embedded_translation.cancel();
@@ -857,6 +860,8 @@ struct State {
     ++provider_epoch;
     online_loading.fill(false);
     translation_loading = false;
+    gloss_loading = false;
+    gloss_dispatched_query.clear();
     sentence_translation_generation = 0;
     translation_dispatched_query.clear();
     translation_answers.clear();
@@ -2455,6 +2460,8 @@ struct TranslationTask {
   std::string pronunciation_root = {};
   Json pronunciations = Json::object();
   msime::translation::EmbeddedState::Token local_cancel = {};
+  // 不等停键就查的本机词典释义，做完由 local_gloss_complete 收下。
+  bool immediate = false;
 };
 // prefer_online_glosses over the JSON translation lists the host API exchanges.
 Json prefer_online_translations(const Json &glosses, const Json &online) {
@@ -2528,7 +2535,7 @@ bool translation_request_is_stale(IBusEngine *engine, const std::string &encoded
 }
 void start_translation_task(IBusEngine *engine, TranslationTask request) {
   auto *task_data = new TranslationTask(std::move(request));
-  state(engine).translation_loading = true;
+  (task_data->immediate ? state(engine).gloss_loading : state(engine).translation_loading) = true;
   auto task = g_task_new(G_OBJECT(engine), nullptr, translation_complete, nullptr);
   g_task_set_task_data(task, task_data, [](gpointer value) { delete static_cast<TranslationTask *>(value); });
   g_task_run_in_thread(task, [](GTask *task, gpointer, gpointer data, GCancellable *) {
@@ -2737,6 +2744,24 @@ void translate_sentence(IBusEngine *engine) {
         false, Json::array(), false});
   } catch (...) { s.translation_loading = false; }
 }
+// 新的一页先查本机词典并画出释义，不等下面的 500 ms，也不等上一页还没答完的翻译服务；要问的服务仍由 translation_dispatch 发。
+void local_gloss_dispatch(IBusEngine *engine) {
+  auto &s = state(engine);
+  if (s.gloss_loading) return;
+  try {
+    auto query = response(msime_client_translation_query(s.session));
+    if (!query.is_object()) return;
+    auto encoded = query.dump();
+    if (encoded == s.gloss_dispatched_query) return;
+    s.gloss_dispatched_query = std::move(encoded);
+    auto local = msime::linux_host::local_gloss_query(std::move(query));
+    if (!local) return;
+    auto task = translation_task(engine, std::move(local->query), local->gloss);
+    if (!task || !task->offline) return;
+    task->immediate = true;
+    start_translation_task(engine, std::move(*task));
+  } catch (...) { s.gloss_loading = false; }
+}
 // Match the Windows translation worker's 500ms idle window. Only copy
 // the current Engine query when dispatching, never at the first keystroke.
 /// How long the composition has to stand still before the larger model ranks it.
@@ -2799,6 +2824,7 @@ void translation_schedule(IBusEngine *engine) {
       !s.session || !s.focused || s.blocked || !s.input_enabled || s.private_input ||
       s.view.value("candidates", Json::array()).empty())
     return;
+  local_gloss_dispatch(engine);
   s.translation_delay_source = g_timeout_add_full(
       G_PRIORITY_DEFAULT, 500,
       [](gpointer data) -> gboolean {
@@ -2975,6 +3001,35 @@ void online_schedule(IBusEngine *engine) {
   // Windows AiAssistant shows a cached answer without waiting for the idle delay. The probe never reaches the network, so it needs no debounce.
   online_dispatch(engine, 1, true);
 }
+void local_gloss_complete(IBusEngine *engine, const TranslationTask &request, const char *raw) {
+  auto &s = state(engine);
+  s.gloss_loading = false;
+  if (!s.focused || s.blocked || !s.input_enabled || s.private_input) return;
+  // 查的时候又打了字：这一页的作废，接着查现在这一页。
+  if (translation_request_is_stale(engine, request.query)) {
+    local_gloss_dispatch(engine);
+    return;
+  }
+  if (!raw) return;
+  try {
+    const auto generation = Json::parse(request.query).at("generation").get<uint64_t>();
+    // 问服务的那条已经开始查同一页，它自己先查词典；晚到的这一份不能盖掉服务的译文。
+    if (!s.translation_dispatched_query.empty() &&
+        Json::parse(s.translation_dispatched_query).value("generation", uint64_t{0}) == generation)
+      return;
+    const auto document = Json::parse(raw);
+    if (!document.value("ok", false)) return;
+    const auto translations = document.at("value").value("translations", Json::array());
+    if (!translations.is_array() || translations.empty()) return;
+    if (s.candidate_pronunciation) s.pronunciations.store(request.pronunciations);
+    const auto encoded =
+        (request.gloss ? msime::linux_host::mark_gloss_answers(translations) : translations).dump();
+    auto applied = response(msime_client_apply_translations(
+        s.session, generation, reinterpret_cast<const uint8_t *>(encoded.data()), encoded.size()));
+    s.view = applied.at("view");
+    render(engine, s.view);
+  } catch (...) {}
+}
 void translation_complete(GObject *source, GAsyncResult *result, gpointer) {
   auto *self = reinterpret_cast<MsimeIbusEngine *>(source);
   if (!self->state) {
@@ -2990,6 +3045,10 @@ void translation_complete(GObject *source, GAsyncResult *result, gpointer) {
       g_task_get_task_data(G_TASK(result)));
   if (!request || request->session != s.session || request->epoch != s.provider_epoch)
     return;
+  if (request->immediate) {
+    local_gloss_complete(engine, *request, raw.get());
+    return;
+  }
   s.translation_loading = false;
   if (!s.session || !s.focused || s.blocked || !s.input_enabled)
     return;

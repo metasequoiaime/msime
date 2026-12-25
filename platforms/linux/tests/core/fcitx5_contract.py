@@ -976,6 +976,14 @@ assert "translation_answers_.find(" in fcitx_primary and "translationScopeHighli
 assert '"candidate_translation_scope"' in body(source, "  static bool translationPreferencesChanged(", "\n  }\n")
 assert "translation_answers_.clear();" in body(source, "  void invalidateTranslationRequests() {", "\n  }\n")
 assert 'query.erase("gloss_query");' in body(source, "  static Json sentenceTranslationQuery(", "\n  }\n")
+# 本机词典的释义不等停键的 500 ms，也不等上一页还没答完的翻译服务：两个宿主都另起一个任务，问服务的那条开始查同一页之后，晚到的这一份不再画。
+assert "refreshLocalGlosses(query, encodedQuery);" in fcitx_refresh.split("translation_job_.valid()", 1)[0]
+fcitx_local = body(source, "  void refreshLocalGlosses(const Json &query, const std::string &encodedQuery) {", "\n  }\n")
+assert "translation_job_" not in fcitx_local and "encodedQuery != translation_query_" in fcitx_local
+ibus_schedule = body(ibus_source, "void translation_schedule(IBusEngine *engine) {", "\n}\n")
+assert ibus_schedule.index("local_gloss_dispatch(engine);") < ibus_schedule.index("g_timeout_add_full(")
+assert "translation_loading" not in body(ibus_source, "void local_gloss_dispatch(IBusEngine *engine) {", "\n}\n")
+assert "s.translation_dispatched_query" in body(ibus_source, "void local_gloss_complete(", "\n}\n")
 ibus_task = body(ibus_source, "std::optional<TranslationTask> translation_task(IBusEngine *engine, Json query, bool gloss) {", "\n}\n")
 assert "s.view" not in ibus_task
 assert "translation_lookup_candidates(query.at(\"candidates\"))" in ibus_task

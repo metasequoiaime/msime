@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <deque>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -37,6 +38,28 @@ inline TranslationQueryParts split_translation_query(nlohmann::json query) {
   }
   parts.main = std::move(query);
   return parts;
+}
+
+// 只查本机词典的那一份，换页就查、查到就画，不等停键，也不等翻译服务。有 gloss_query 就是它（回答要标 gloss）；否则是去掉全部服务的查询本身。没有本机词典可查时返回空：/fy 命令、两个词典开关都没带来词典，以及本地模型的译文语言和离线释义不同（这时没有 gloss_query）。与 Windows 的 offline_gloss_query（platforms/windows/src/candidate/TranslationGlossQuery.h）是同一条规则。
+struct LocalGlossQuery {
+  nlohmann::json query;
+  bool gloss = false;
+};
+inline std::optional<LocalGlossQuery> local_gloss_query(nlohmann::json query) {
+  if (!query.is_object() || query.value("sentence", false)) return std::nullopt;
+  auto parts = split_translation_query(std::move(query));
+  if (parts.gloss.is_object()) return LocalGlossQuery{std::move(parts.gloss), true};
+  auto &main = parts.main;
+  const auto languages = main.find("offline_gloss_languages");
+  const bool dictionary = languages != main.end() && languages->is_array() && !languages->empty();
+  if (main.value("provider", std::string{}) == "local" ||
+      (!main.value("english_gloss", false) && !dictionary))
+    return std::nullopt;
+  main["provider"] = "none";
+  main["translation_account"] = false;
+  for (const auto *service : {"custom_translation", "tencent_tmt", "niutrans", "ai_assistant"})
+    main[service] = nullptr;
+  return LocalGlossQuery{std::move(main), false};
 }
 
 // 查询是否点名了一家翻译服务：provider 为 "none" 且不问账号时 provider 进程本来就什么也不发，宿主就不去连它。gloss_query 和只剩离线释义的那份文档都是这样，非高亮候选因此不会到 provider。缺 provider 字段或它不是字符串时照旧发，由 provider 按格式错误拒绝。
