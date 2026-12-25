@@ -10,7 +10,7 @@ use rusqlite::Connection;
 use super::database::{lock, open_local_database};
 use super::LocalQueryResult;
 use crate::diagnostics;
-use crate::shuangpin::query::normalize_input;
+use crate::shuangpin::query::{normalize_input, remove_manual_delimiters};
 use crate::shuangpin::ShuangpinProfile;
 use crate::types::{CandidateSource, SchemeType, WordItem};
 
@@ -61,6 +61,7 @@ const KAOMOJI: Catalog = Catalog {
 
 struct QueryPrefixes<'a> {
     lower: &'a str,
+    /// 双拼归一成全拼的码；其他方案是去掉分隔符 `'` 的码。目录的编码由各字拼音直接相连，里面没有 `'`。
     normalized: Option<String>,
 }
 
@@ -69,6 +70,9 @@ impl<'a> QueryPrefixes<'a> {
         let normalized = if scheme == SchemeType::Shuangpin {
             let quanpin = normalize_input(lower, profile);
             (!quanpin.is_empty() && quanpin != lower).then_some(quanpin)
+        } else if lower.contains('\'') {
+            let compact = remove_manual_delimiters(lower);
+            (!compact.is_empty()).then_some(compact)
         } else {
             None
         };
@@ -299,13 +303,24 @@ fn query(
     let Some(database) = open_local_database(others_db) else {
         return LocalQueryResult::failure(catalog.unavailable);
     };
-    let entries = match read(
-        &lock(&database),
-        catalog.sql,
-        prefixes.iter(),
-        prefixes.len(),
-        limit,
-    ) {
+    let connection = lock(&database);
+    let rows = if scheme == SchemeType::Shuangpin {
+        read(
+            &connection,
+            catalog.sql,
+            prefixes.iter(),
+            prefixes.len(),
+            limit,
+        )
+    } else {
+        // 原样的码命中时只给它的行，没有命中才去掉 `'` 再查。
+        prefixes
+            .iter()
+            .map(|prefix| read(&connection, catalog.sql, std::iter::once(prefix), 1, limit))
+            .find(|rows| !matches!(rows, Ok(entries) if entries.is_empty()))
+            .unwrap_or_else(|| Ok(Vec::new()))
+    };
+    let entries = match rows {
         Ok(entries) => entries,
         // Reported without SQLite's text, which could name the path or the typed code (emoji_query.cpp:98-127).
         Err(_) => return LocalQueryResult::failure(catalog.query_failed),
@@ -661,6 +676,33 @@ mod tests {
         let xiaohe = crate::shuangpin::profile::profile(ShuangpinProfileKind::Xiaohe).unwrap();
         assert!(query_mixed_emoji("j;gk", SchemeType::Shuangpin, &path, xiaohe).is_empty());
         assert!(query_mixed_kaomoji("j;gk", SchemeType::Quanpin, &path, microsoft).is_empty());
+    }
+
+    #[test]
+    fn quanpin_separators_do_not_hide_the_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = fixture(dir.path());
+        let quanpin = SchemeType::Quanpin;
+        // 目录里只有 `haixiu`，分隔符打在哪里都查得到，刚打下 `'` 时行也不消失。
+        for code in ["hai'xiu", "hai'", "h'x"] {
+            let rows = query_kaomoji(code, quanpin, &path, 10, &QUANPIN_ONLY);
+            assert_eq!(words(&rows), ["(*/ω＼*)", "(^_^)"], "{code}");
+            assert_eq!(rows.candidates[0].pinyin, code);
+        }
+        assert!(query_kaomoji("'", quanpin, &path, 10, &QUANPIN_ONLY)
+            .candidates
+            .is_empty());
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = mixed_fixture(dir.path());
+        assert_eq!(
+            mixed_words(&query_mixed_emoji("mei'guo", quanpin, &path, &QUANPIN_ONLY)),
+            ["🇺🇸", "🇺🇲"]
+        );
+        assert_eq!(
+            mixed_words(&query_mixed_kaomoji("h'x", quanpin, &path, &QUANPIN_ONLY)),
+            ["(*/ω＼*)"]
+        );
     }
 
     #[test]
