@@ -14,6 +14,7 @@ use crate::pinyin::autocorrect::{
 use crate::pinyin::jianpin::has_single_middle_initial;
 use crate::pinyin::segment::is_complete_pinyin_input;
 use crate::pinyin::syllables::{is_intact, is_prefix};
+use crate::shuangpin::mid_sentence::without_trailing_end_block;
 use crate::shuangpin::query::{
     detect_active_double_helpcode_length, effective_input_length, is_complete_input,
     raw_length_for_effective_prefix, remove_manual_delimiters, standalone_direct_helpcode,
@@ -450,16 +451,19 @@ impl InputSession {
                         )
                     } else {
                         // 带辅助码段时按 source_index 把去段串的剩余范围映回原串
-                        // （`RemapMidSentenceRest`）：段随已消耗的音节一起走。
-                        let marks = request.raw_input_with_helpcode_marks.as_str();
+                        // （`RemapMidSentenceRest`）：句中段随已消耗的音节一起走。末尾段筛的是刚选中的这一行，不留给剩余输入，否则下一个字会接着被它筛（#12684）。
+                        let marks = without_trailing_end_block(
+                            &request.raw_input_with_helpcode_marks,
+                            self.shuangpin_helpcode_uppercase_triggers(),
+                        );
                         let map = &request.helpcode_source_index;
                         let skip = base.raw_input_with_cases[start..end]
                             .bytes()
                             .take_while(|&byte| byte == b'\'')
                             .count();
-                        let full_begin = map.get(start + skip).copied().unwrap_or(marks.len());
-                        let full_end = map.get(end).copied().unwrap_or(marks.len());
-                        let rest = &marks[full_begin..full_end];
+                        let mapped =
+                            |at: usize| map.get(at).map_or(marks.len(), |&at| at.min(marks.len()));
+                        let rest = &marks[mapped(start + skip)..mapped(end)];
                         (rest.to_lowercase(), rest.to_owned())
                     })
                 } else {

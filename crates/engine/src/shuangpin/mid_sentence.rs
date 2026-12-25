@@ -152,6 +152,17 @@ pub fn scan_blocks(
     chunk_start
 }
 
+/// 去掉位于 `text` 末尾的末尾段（`|` 开头，或大写触发时由大写字母开头），没有就原样返回。句中段约束的是它前面那个音节，不去。
+pub fn without_trailing_end_block(text: &str, triggers: UppercaseTriggers) -> &str {
+    let mut keep = text.len();
+    scan_blocks(text.as_bytes(), triggers, |begin, end, _, kind| {
+        if kind == BlockKind::End && end == text.len() {
+            keep = begin;
+        }
+    });
+    &text[..keep]
+}
+
 /// `text` 最后一个 `'` 或段之后那一节的起点（`ChunkStart`）。
 pub fn chunk_start(text: &[u8], triggers: UppercaseTriggers) -> usize {
     scan_blocks(text, triggers, |_, _, _, _| {})
