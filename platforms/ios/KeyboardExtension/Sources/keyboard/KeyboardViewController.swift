@@ -10446,7 +10446,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       updateReturnKey()
     }
     if !hasComposition { applyLearningPreferences() }
-    showDiagnostic(snapshot.diagnosticText)
+    showDiagnostic(InputDiagnosticPolicy.displayText(snapshot.diagnosticText))
     // 已选的那一段领在读音前面，与来源把 word_for_creating_word 拼在读音前面是同一件事。拼写以「拼音分词」作为标记文本写进编辑框；候选条只在全拼 14 键的读音行、已选的那一段和本地模式名里画它（`updatePreeditButton`）。
     // 全拼九键的 `preedit` 是数字、14 键的是组码字母，读音行显示 Engine 给的拼音读音（`ning'bai`；首选是英文词时是这个词的字母；全拼九键多按或按错一键切不成音节时，切不开的那一键是键上的一个字母）；没有读音时（英文专用模式）才退回 `preedit`。
     let shownPreedit = !snapshot.nineKeyReading.isEmpty ? snapshot.nineKeyReading
@@ -11870,6 +11870,10 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         else if result.diagnosticText == nil {
           playInputClick()
           UIAccessibility.post(notification: .announcement, argument: announcement ?? "已\(title)")
+        } else if InputDiagnosticPolicy.displayText(result.diagnosticText) == nil {
+          // 按键顺带的学习没存进去可以不提，这里是用户点的菜单，没存进去要说。
+          showDiagnostic("未能保存这次修改")
+          renderCandidateStrip()
         }
       }
     }
