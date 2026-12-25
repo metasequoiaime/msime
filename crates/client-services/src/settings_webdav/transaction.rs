@@ -36,7 +36,7 @@ pub(super) struct Round {
 }
 
 impl SettingsWebDav {
-    fn save_private_json(
+    pub(super) fn save_private_json(
         &self,
         name: &str,
         value: &impl Serialize,
@@ -52,7 +52,11 @@ impl SettingsWebDav {
     }
 
     fn clear_pending(&self) -> Result<(), SettingsWebDavError> {
-        match crate::storage::remove_private_file(&self.directory.join(PENDING_FILE)) {
+        self.remove_private(PENDING_FILE)
+    }
+
+    pub(super) fn remove_private(&self, name: &str) -> Result<(), SettingsWebDavError> {
+        match crate::storage::remove_private_file(&self.directory.join(name)) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(_) => Err(SettingsWebDavError::Storage),
@@ -104,6 +108,7 @@ impl SettingsWebDav {
         };
         self.save_private_json(STATE_FILE, &state, STATE_LIMIT)?;
         self.clear_pending()?;
+        self.clear_checkpoint()?;
         Ok(state)
     }
 
@@ -130,7 +135,12 @@ impl SettingsWebDav {
         }
         let base = match pending.phase {
             Phase::Prepared => {
-                let latest = log.pull(cipher, stored.as_ref().map(|state| &state.remote))?;
+                let latest = self.pull_log(
+                    device,
+                    cipher,
+                    log,
+                    stored.as_ref().map(|state| &state.remote),
+                )?;
                 let published = latest
                     .as_ref()
                     .is_some_and(|event| event.sequence >= pending.event.sequence)
@@ -145,11 +155,11 @@ impl SettingsWebDav {
                 pending.before.clone()
             }
             Phase::NotApplied => {
-                log.pull(cipher, Some(&pending.event))?;
+                self.pull_log(device, cipher, log, Some(&pending.event))?;
                 pending.before.clone()
             }
             Phase::Published => {
-                log.pull(cipher, Some(&pending.event))?;
+                self.pull_log(device, cipher, log, Some(&pending.event))?;
                 let current = preferences.load()?;
                 let document = SettingsSyncDocument::from_preferences(&current.preferences)?;
                 if document == pending.target {

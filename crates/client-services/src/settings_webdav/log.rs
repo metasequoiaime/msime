@@ -7,6 +7,7 @@ const TMP: &str = "msime-settings/v1/tmp/";
 const FORMAT_FILE: &str = "msime-settings/v1/format.json";
 /// 本阶段保留全部链，达到上限后显式停下；不能在没有检查点协议时静默丢弃旧事件。
 const MAX_EVENTS: u64 = 1024;
+/// 一轮最多拉这么多密文；没拉完的下一轮从断点接着拉。
 const MAX_PULL_BYTES: usize = 8 * 1024 * 1024;
 
 pub(super) struct EventLog<'a> {
@@ -70,10 +71,27 @@ impl<'a> EventLog<'a> {
         Ok(())
     }
 
+    /// 网盘上这个序号的事件是不是仍与 `expected` 相同；连不上时照样报错。
+    fn holds(
+        &self,
+        cipher: &SettingsSyncCipher,
+        expected: &SettingsSyncEvent,
+    ) -> Result<bool, SettingsWebDavError> {
+        match self.read_event(cipher, expected.sequence) {
+            Ok(event) => Ok(event.as_ref() == Some(expected)),
+            Err(SettingsWebDavError::Relay(RelayError::Rollback))
+            | Err(SettingsWebDavError::Protocol) => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// `resume` 是上次从 `known` 验证到的事件，`reached` 返回这次新验证到的最后一个，中途失败时也有。
     pub fn pull(
         &self,
         cipher: &SettingsSyncCipher,
         known: Option<&SettingsSyncEvent>,
+        resume: Option<&SettingsSyncEvent>,
+        reached: &mut Option<SettingsSyncEvent>,
     ) -> Result<Option<SettingsSyncEvent>, SettingsWebDavError> {
         self.initialize()?;
         let names = self.dav.list(V1)?.ok_or(SettingsWebDavError::Protocol)?;
@@ -95,9 +113,21 @@ impl<'a> EventLog<'a> {
                 numbers.insert(number);
             }
         }
-        let mut latest = known.cloned();
+        // 断点之前的链已经验证过，父哈希把它和 `known` 绑在一起，只需确认断点本身没被换掉；
+        // 被换掉时回到 `known` 重新验证，由它判断是不是回退。
+        let resume = match resume {
+            Some(resume)
+                if numbers.last().is_some_and(|last| *last >= resume.sequence)
+                    && self.holds(cipher, resume)? =>
+            {
+                Some(resume)
+            }
+            _ => None,
+        };
+        let verified = resume.or(known);
+        let mut latest = verified.cloned();
         let mut pulled = 0;
-        if let Some(known) = known {
+        if let (Some(known), None) = (known, resume) {
             // 直接读取已知链头，不信任可能过期或被篡改的列目录结果。
             let bytes = self
                 .dav
@@ -111,8 +141,8 @@ impl<'a> EventLog<'a> {
                 return Err(RelayError::Rollback.into());
             }
         }
-        let start = match known {
-            Some(known) => known
+        let start = match verified {
+            Some(verified) => verified
                 .sequence
                 .checked_add(1)
                 .ok_or(SettingsWebDavError::Protocol)?,
@@ -130,7 +160,7 @@ impl<'a> EventLog<'a> {
                     .ok_or(RelayError::Rollback)?;
                 pulled += bytes.len();
                 if pulled > MAX_PULL_BYTES {
-                    return Err(SettingsWebDavError::LogFull);
+                    return Err(RelayError::RateLimited.into());
                 }
                 let event = cipher.open_event(&SealedSettingsEvent::from_json(&bytes)?)?;
                 if event.sequence != sequence {
@@ -143,6 +173,7 @@ impl<'a> EventLog<'a> {
                 } else if event.sequence != 0 {
                     return Err(RelayError::Rollback.into());
                 }
+                *reached = Some(event.clone());
                 latest = Some(event);
             }
         }

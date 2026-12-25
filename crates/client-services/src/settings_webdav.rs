@@ -19,6 +19,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+mod checkpoint;
 mod log;
 mod schedule;
 pub use schedule::{SettingsSyncScheduleStatus, SettingsSyncScheduledRun, SettingsSyncTrigger};
@@ -334,7 +335,12 @@ impl SettingsWebDav {
         let device = keystore.device_id();
         let log = log::EventLog::new(self.http.as_ref(), self.clock.as_ref());
         let stored = self.recover_round(&device, preferences, &cipher, &log)?;
-        let remote = log.pull(&cipher, stored.as_ref().map(|state| &state.remote))?;
+        let remote = self.pull_log(
+            &device,
+            &cipher,
+            &log,
+            stored.as_ref().map(|state| &state.remote),
+        )?;
         let snapshot = preferences.load()?;
         let local = SettingsSyncDocument::from_preferences(&snapshot.preferences)?;
         let merged = match remote.as_ref() {
