@@ -245,6 +245,11 @@ fn cardinal_written(chars: &[char]) -> Option<String> {
             return Some(format!("{}{}", cardinal_value(body)?, last));
         }
     }
+    // 上亿的整万数按亿、万分开写（一亿两千万 → 1亿2000万），写全了要数零。到了万亿的不在此列。
+    let (yi, below) = (value / 100_000_000, value % 100_000_000);
+    if (1..10_000).contains(&yi) && below > 0 && below % 10_000 == 0 {
+        return Some(format!("{yi}亿{}万", below / 10_000));
+    }
     Some(value.to_string())
 }
 
@@ -1040,6 +1045,18 @@ mod tests {
         for said in ["百分之一二三", "百分之一二三点五"] {
             stays(said);
         }
+    }
+
+    #[test]
+    fn hundreds_of_millions_keep_their_big_units() {
+        becomes("投资一亿两千万", "投资1亿2000万");
+        becomes("三亿五千万元", "3亿5000万元");
+        becomes("一亿零五百万人", "1亿500万人");
+        becomes("预算两亿五", "预算2亿5000万");
+        // 有不足一万的零头，或不到一亿的，照旧写全。
+        becomes("一亿零三万零五", "100030005");
+        becomes("十二万五千", "125000");
+        becomes("一亿", "1亿");
     }
 
     #[test]
