@@ -92,9 +92,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var translationRouteGeneration = 0
   private lazy var onlineCandidates: OnlineCandidateProvider = {
     let provider = OnlineCandidateProvider(session: session)
-    provider.onApplied = { [weak self] in self?.render($0) }
+    provider.onApplied = { [weak self] in self?.renderLateCandidates($0) }
     return provider
   }()
+  /// 正在画的这一代是晚到的在线候选，不是用户的输入：候选条留在滑到的位置（`CandidateScrollAnchor`）。
+  private var rendersLateCandidates = false
   /// 云候选和候选栏 AI 都关闭时，按键路径不需要为每个字符序列化一次在线查询。
   private var onlineCandidatesEnabled = false
   private var servicePanel: UIViewController?
@@ -10386,6 +10388,13 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     noteOwnEdit()
   }
 
+  /// 画晚到的云候选或 AI 候选。用户可能已经把候选条往后滑、正在找词，不能拉回开头。
+  func renderLateCandidates(_ snapshot: MetasequoiaInputSnapshot) {
+    rendersLateCandidates = true
+    defer { rendersLateCandidates = false }
+    render(snapshot)
+  }
+
   func render(_ snapshot: MetasequoiaInputSnapshot, source originalSource: TypingSource? = nil,
               appendingLiteral: String? = nil) {
     // 控制命令已产生更新快照时，之前异步按键的候选帧不能再覆盖选词、删除或模式切换后的状态。
@@ -10549,6 +10558,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
                                     candidateConfidentCorrections: [Bool] = [], candidatePageCount: Int = 0,
                                     candidateEngineIndices: [Int]? = nil,
                                     answeredByPinyinFallback: Bool = false, prediction: Bool = false) {
+    let anchor = rendersLateCandidates && visibleEmailSuffixes.isEmpty
+      ? CandidateScrollAnchor(scroll: candidateScrollView, chips: candidateStrip.buttons,
+                              candidates: visibleCandidates, sources: visibleCandidateSources) : nil
     // 光标前打到 `xxx@` 时邮箱后缀占候选条，排在英文建议之前，与 Android 一样；它们不是 Engine 的候选，不带编码、释义和来源。
     // 还在输入线程上算的英文建议不能再盖掉这次的内容。
     englishSuggestionStripGeneration &+= 1
@@ -10589,6 +10601,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     visibleCandidatesAnsweredByPinyinFallback = showsEmailSuffixes ? false : answeredByPinyinFallback
     visibleCandidatesArePrediction = prediction && !showsEmailSuffixes && !candidates.isEmpty
     requestCandidateTranslations()
+    if let anchor {
+      renderCandidateStrip()
+      anchor.restore(scroll: candidateScrollView, chips: candidateStrip.buttons,
+                     candidates: visibleCandidates, sources: visibleCandidateSources)
+      return
+    }
     // Any new candidate list is a different composition or a different set of matches, so the page
     // it was showing no longer describes anything.
     // A horizontal offset belongs to the previous matches, just like the page index.
