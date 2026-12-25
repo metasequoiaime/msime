@@ -186,7 +186,7 @@ export class HarmonyHttpAsrRecognizer {
       await this.fail('语音配置已失效。', token);
       return;
     }
-    // The upload is bounded by the request's own connect/read timeouts, not the recording limit.
+    // 上传由请求自己的时限管（`uploadTimeoutMs`），不受录音时限约束。
     this.clearTimeout();
     await this.send(config, wav, token);
   }
@@ -217,7 +217,8 @@ export class HarmonyHttpAsrRecognizer {
           Authorization: `Bearer ${credential}`
         },
         connectTimeout: 5000,
-        readTimeout: 60000,
+        readTimeout: HttpAsrConfigurationPolicy.uploadTimeoutMs(
+          typeof body === 'string' ? body.length : body.byteLength),
         extraData: body
       });
       if (token !== this.sessionToken || this.settled) return;
