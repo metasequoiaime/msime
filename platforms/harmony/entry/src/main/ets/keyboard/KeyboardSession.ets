@@ -3886,7 +3886,9 @@ export class KeyboardSession implements HardwareKeyTarget {
   private finishCompositionBoundary(boundary: CompositionBoundary): void {
     const action: CompositionBoundaryAction = CompositionBoundaryPolicy.action(
       this.composing(), this.schemeName === 'japanese', boundary,
-      SchemeTraits.commitsOnBlur(this.rulesScheme()));
+      SchemeTraits.commitsOnBlur(this.rulesScheme()),
+      CompositionBoundaryPolicy.composesDigits(
+        this.keyGrid === KeyGrid.NINE_KEY || this.keyGrid === KeyGrid.NINE_KEY_SHUANGPIN, this.editing));
     if (action === CompositionBoundaryAction.FINISH_COMPOSITION) {
       this.finishComposition();
     } else if (action === CompositionBoundaryAction.COMMIT_RAW) {
