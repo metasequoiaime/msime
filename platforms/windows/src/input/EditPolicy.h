@@ -12,10 +12,10 @@ inline TsfPreeditStyle preference_tsf_preedit_style(const nlohmann::json &p) {
   if (value == "empty") return TsfPreeditStyle::Empty;
   throw std::invalid_argument("Invalid TSF preedit style preference");
 }
-// 偏好里选的双拼方案用不用得到 `;` 键，与 Engine 的 `ShuangpinProfile::uses_semicolon_key` 同一条规则：微软双拼（ing 在 `;` 上），或者自定义方案的表里有韵母放在 `;` 上、有零声母编码的第二个键是 `;`。TIP 只在这个开关打开时把组字中的 `;` 当输入键（MicrosoftShuangpinChanged），所以不能只看方案名，否则自定义方案里放在 `;` 上的音节打不出来。表不合法时 Engine 按小鹤运行而这里仍按表回答；这种表经 MCP 存不进来（保存前同样校验），只会来自手改的偏好文件，那时 Server 按 View.microsoft_shuangpin 判断，与延迟应用期间新旧方案不一致的情形相同。
+// 偏好里选的双拼方案用不用得到 `;` 键，与 Engine 的 `ShuangpinProfile::uses_semicolon_key` 同一条规则：微软、搜狗、紫光双拼（ing 在 `;` 上），或者自定义方案的表里有韵母放在 `;` 上、有零声母编码的第二个键是 `;`。TIP 只在这个开关打开时把组字中的 `;` 当输入键（MicrosoftShuangpinChanged），所以不能只看方案名，否则自定义方案里放在 `;` 上的音节打不出来。表不合法时 Engine 按小鹤运行而这里仍按表回答；这种表经 MCP 存不进来（保存前同样校验），只会来自手改的偏好文件，那时 Server 按 View.microsoft_shuangpin 判断，与延迟应用期间新旧方案不一致的情形相同。
 inline bool shuangpin_uses_semicolon_key(const nlohmann::json &preferences) {
   const auto profile = preferences.value("shuangpin_profile", std::string("xiaohe"));
-  if (profile == "microsoft")
+  if (profile == "microsoft" || profile == "sogou" || profile == "ziguang")
     return true;
   if (profile != "custom")
     return false;

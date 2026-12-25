@@ -210,8 +210,12 @@ int main() {
     }
     REQUIRE(refused);
 
-    // TIP 的 `;` 开关按 Engine 的规则从偏好算出：微软双拼，或者自定义表里有韵母、零声母编码用到 `;`。
+    // TIP 的 `;` 开关按 Engine 的规则从偏好算出：微软、搜狗、紫光双拼，或者自定义表里有韵母、零声母编码用到 `;`。
     REQUIRE(shuangpin_uses_semicolon_key({{"shuangpin_profile", "microsoft"}}));
+    REQUIRE(shuangpin_uses_semicolon_key({{"shuangpin_profile", "sogou"}}));
+    REQUIRE(shuangpin_uses_semicolon_key({{"shuangpin_profile", "ziguang"}}));
+    for (const auto *profile : {"ziranma", "shoudao", "smart_abc", "jiajia", "guobiao"})
+      REQUIRE(!shuangpin_uses_semicolon_key({{"shuangpin_profile", profile}}));
     REQUIRE(!shuangpin_uses_semicolon_key(nlohmann::json::object()));
     REQUIRE(!shuangpin_uses_semicolon_key({{"shuangpin_profile", "xiaohe"}}));
     REQUIRE(!shuangpin_uses_semicolon_key({{"shuangpin_profile", "custom"}}));
