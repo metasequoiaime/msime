@@ -563,8 +563,21 @@ fn decimal(text: &Text, start: usize, run_end: usize) -> Option<Match> {
 
 /// 整个数字字连写的串：三个以上写成数字（电话、编号），叠词和带「两」的不算。
 fn digit_run(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    // 并列的几个数后面除了量词还常跟着这些字。
+    const LIST_UNITS: &[&str] = &["年级", "等", "线", "班", "组", "级", "周", "度"];
     let run = text.slice(start, run_end);
     if run.len() < 3 || run.contains(&'两') {
+        return None;
+    }
+    // 「七八九月」「三四五个人」「一二三等奖」是并列的几个数：数字字挨个加一，后面跟着量词。写成「789月」「345个人」就变了意思。后面没有量词的（一二三四五）仍当号码。
+    let ascending = run
+        .windows(2)
+        .all(|pair| digit_of(pair[1]) == digit_of(pair[0]).map(|digit| digit + 1));
+    if run.len() <= 5
+        && ascending
+        && (text.has_any(run_end, MEASURES).is_some()
+            || text.has_any(run_end, LIST_UNITS).is_some())
+    {
         return None;
     }
     // 三三两两、七七八八这样的 AABB 叠词。
@@ -980,6 +993,25 @@ mod tests {
         stays("早一点到");
         becomes("早一点到十点", "早一点到10点");
         stays("三点到家");
+    }
+
+    #[test]
+    fn neighbouring_digits_before_a_measure_are_a_list() {
+        for said in [
+            "七八九月最热",
+            "来了三四五个人",
+            "一二三等奖",
+            "三四五年级",
+            "二三四线城市",
+            "一二三楼",
+        ] {
+            stays(said);
+        }
+        // 没有量词，或者不是挨个加一的，仍是号码。
+        becomes("一二三四五", "12345");
+        becomes("密码是四五六", "密码是456");
+        becomes("三零二号房", "302号房");
+        becomes("一三五号", "135号");
     }
 
     #[test]
