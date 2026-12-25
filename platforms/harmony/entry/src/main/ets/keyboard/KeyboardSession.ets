@@ -6,6 +6,7 @@ import { CandidateLayoutPolicy, CandidateResolvedLayout } from './candidate/Cand
 import { CandidateCanvasScene, CandidateCanvasResource, CandidateCanvasPolicy } from './candidate/CandidateCanvasPolicy';
 import { NativeCleanup } from './NativeCleanup';
 import { PauseRerankDiscard } from './PauseRerankDiscard';
+import { CandidatePressHold } from './candidate/CandidatePressHold';
 import inputMethodEngine from '@ohos.inputMethodEngine';
 import inputMethod from '@ohos.inputMethod';
 import { systemDateTime } from '@kit.BasicServicesKit';
@@ -4394,6 +4395,23 @@ export class KeyboardSession implements HardwareKeyTarget {
     this.cancelPauseRerank();
   }
 
+  private readonly candidatePress: CandidatePressHold = new CandidatePressHold();
+
+  /** 候选区的触摸：按下到松手之间不换候选，见 `CandidatePressHold`。 */
+  holdCandidates(pressed: boolean): void {
+    if (pressed) {
+      this.candidatePress.press(Date.now());
+    } else {
+      this.candidatePress.release(Date.now());
+    }
+  }
+
+  /** 在线结果应用之前先等手指离开候选；回来时调用方还要再核对请求是否过期。 */
+  private async candidatesReleased(): Promise<void> {
+    await this.candidatePress.whenFree((): number => Date.now(),
+      (callback: () => void, delay: number): void => { setTimeout(callback, delay); });
+  }
+
   /**
    * 停顿多久才调 `startSettledRerank`。跑不进逐键预算的设备上，整句联想「增强」的模型只在这时带着把组字重解一遍（host-api 的 `pause_rerank`），一片约 8 ms 的模型时间，没解完就一片接一片。打字时按键间隔常有 150 ms 上下，停顿的线定得太短，接着打的下一个键就常碰上正在跑的那一片；300 ms 是读候选的停顿，不是按键之间的。
    */
@@ -4438,6 +4456,13 @@ export class KeyboardSession implements HardwareKeyTarget {
     this.pauseRerankTimer = -1;
     if (this.translationPage !== null) {
       this.cancelPauseRerank();
+      return;
+    }
+    // 每一片都推进候选代次，文字没变也推进：手指按着候选时先不跑、也不收结果，松手后接着来。
+    if (this.candidatePress.defersRerank(Date.now())) {
+      this.pauseRerankTimer = setTimeout((): void => {
+        this.runPauseRerank(handle, epoch);
+      }, CandidatePressHold.RECHECK_MS);
       return;
     }
     // 旧任务只接受丢弃；归还前不能把同一令牌重新认领为这次停顿的结果。
@@ -6336,6 +6361,7 @@ export class KeyboardSession implements HardwareKeyTarget {
       || descriptor.timeout_ms < 100 || descriptor.timeout_ms > 10000
       || descriptor.max_response_bytes !== OnlineCandidatePolicy.MAX_CLOUD_RESPONSE_BYTES) return false;
     if (descriptor.cached_response !== undefined) {
+      await this.candidatesReleased();
       if (epoch !== this.onlineEpoch || handle !== this.handle) return false;
       return this.applyCloudBody(handle, queryDocument, descriptor.cached_response);
     }
@@ -6357,6 +6383,8 @@ export class KeyboardSession implements HardwareKeyTarget {
       if (epoch !== this.onlineEpoch || handle !== this.handle || response.responseCode < 200
         || response.responseCode >= 300 || typeof response.result !== 'string'
         || !OnlineCandidatePolicy.acceptsCloudBody(response.result)) return false;
+      await this.candidatesReleased();
+      if (epoch !== this.onlineEpoch || handle !== this.handle) return false;
       return this.applyCloudBody(handle, queryDocument, response.result);
     } catch (error) {
       KeyboardLog.error('cloud candidate unavailable');
@@ -6421,6 +6449,8 @@ export class KeyboardSession implements HardwareKeyTarget {
         || response.responseCode >= 300 || typeof response.result !== 'string') return false;
       const candidates: string[] | null = AiCandidateResponse.parse(response.result, queryDocument, limit);
       if (candidates === null || candidates.length === 0) return false;
+      await this.candidatesReleased();
+      if (epoch !== this.onlineEpoch || handle !== this.handle) return false;
       const applied: NativeReply<OnlineApplyValue> = JSON.parse(client.applyOnlineCandidates(
         handle, queryDocument, JSON.stringify(candidates), 1)) as NativeReply<OnlineApplyValue>;
       if (applied.ok === true && NativeReplyPolicy.hasValue(applied.value)
@@ -6541,6 +6571,8 @@ export class KeyboardSession implements HardwareKeyTarget {
       if (provider.length > 0) this.releaseTranslationSignatureIfCurrent(requestSignature, epoch, handle);
       return;
     }
+    await this.candidatesReleased();
+    if (!this.translationCurrent(handle, epoch)) return;
     let appliedCurrent: boolean = false;
     try {
       appliedCurrent = this.applyTranslationEntries(handle, query.generation, entries);
