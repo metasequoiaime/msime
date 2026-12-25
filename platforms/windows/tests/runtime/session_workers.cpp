@@ -861,6 +861,9 @@ void session_worker_tests(const std::string &options) {
     mode_transport.push(packet);
     mode_transport.wait_started(5);
     const auto changed_mode = controller.mode_view();
+    const auto focused = controller.focused_lease();
+    require(focused && focused->epoch == lease.epoch &&
+            focused->token == lease.token);
     require(changed_mode && changed_mode->chinese == true &&
             changed_mode->chinese_punctuation == false &&
             changed_mode->fullwidth == false);
@@ -907,7 +910,8 @@ void session_worker_tests(const std::string &options) {
       packet.request_id = 0;
       mode_transport.push(packet);
       mode_transport.wait_started(7);
-      require(!controller.mode_view() && controller.mode_active());
+      require(!controller.mode_view() && controller.mode_active() &&
+              !controller.focused_lease());
       packet.event_type = FanyImePipeEventType::ClientDeactivated;
       packet.request_id = 78;
       mode_transport.push(packet);
@@ -936,7 +940,7 @@ void session_worker_tests(const std::string &options) {
     controller.stop();
     require(controller.request_mode(lease, WorkerMode::Chinese) ==
             ModeRequestResult::Rejected);
-    require(!controller.mode_view());
+    require(!controller.mode_view() && !controller.focused_lease());
   }
   for (int mode = 0; mode < 3; ++mode) {
     IdleTransport supervised;

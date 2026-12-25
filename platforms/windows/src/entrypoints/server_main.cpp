@@ -1657,10 +1657,8 @@ int wmain(int argc, wchar_t **argv) {
     startup_stage = "voice_session";
     auto voice = std::make_unique<VoiceInputSession>(
         voice_overlay,
-        [&] {
-          const auto view = server.mode_view();
-          return view ? std::optional<FocusLease>(view->lease) : std::nullopt;
-        },
+        // 不用 mode_view()：它锁忙时也返回空，录音会一声不响地不开始。
+        [&] { return server.focused_lease(); },
         [&](const FocusLease &lease, uint32_t message, std::wstring_view text,
             wchar_t generation) {
           return server.send_voice_composition(lease, message, text, generation);
@@ -1680,10 +1678,7 @@ int wmain(int argc, wchar_t **argv) {
     voice_session = voice.get();
     VoiceControllerMailbox voice_controller_mailbox;
     VoiceControllerDispatch voice_controller_dispatch(
-        {[&]() -> std::optional<FocusLease> {
-           const auto view = server.mode_view();
-           return view ? std::optional<FocusLease>(view->lease) : std::nullopt;
-         },
+        {[&] { return server.focused_lease(); },
          [&](const FocusLease &lease) { return server.focus_current(lease); },
          [&](std::string_view language) {
            return voice->start_review(language);
@@ -1705,11 +1700,8 @@ int wmain(int argc, wchar_t **argv) {
           std::lock_guard lock(*voice_config_mutex);
           return *voice_config;
         },
-        // 钩子在自己的线程上问。mode_view() 遇到锁忙也返回空，录音中当成「输入法不在」会把听写取消掉，所以录音中再用 mode_active() 分清是忙还是真的不在。
-        [&, session = voice.get()] {
-          return server.mode_view().has_value() ||
-                 (session->recording() && server.mode_active());
-        });
+        // 钩子在自己的线程上逐键问，不能等锁，也不能把锁忙当成「输入法不在」：那样会取消正在录的听写，或者漏掉刚按下的快捷键。
+        [&] { return server.focused_lease().has_value(); });
     CloudClipboardAutoSync cloud_clipboard(
         config.state_root, production ? anonymous_account_directory() : config.state_root);
     ClipboardMonitor clipboard_monitor(
