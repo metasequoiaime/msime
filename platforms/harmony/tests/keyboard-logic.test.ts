@@ -15044,6 +15044,15 @@ group("space after a Chinese mark rewrites it as ASCII", () => {
   check(SmartPunctuationSpacePolicy.asciiFor(0x201c) === 0x22, "“ becomes a straight quote");
   check(SmartPunctuationSpacePolicy.asciiFor(0x201d) === 0x22, "and so does ”");
   check(SmartPunctuationSpacePolicy.asciiFor(0x4e2d) === 0, "a Han character has no ASCII twin");
+  check(
+    SmartPunctuationSpacePolicy.arm("「", false, true, true, 1, 0x7b) === null &&
+      SmartPunctuationSpacePolicy.arm("」", false, true, true, 1, 0x7d) === null,
+    "the brace keys' corner brackets are not turned into a quote",
+  );
+  check(
+    SmartPunctuationSpacePolicy.arm("「", false, true, true, 1, 0x27)?.ascii === 0x27,
+    "the same mark from the quote key still is",
+  );
 
   for (const ascii of [0x2c, 0x2e, 0x21, 0x3f, 0x3b, 0x3a]) {
     check(
