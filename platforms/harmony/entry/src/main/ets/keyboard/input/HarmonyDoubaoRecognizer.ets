@@ -9,6 +9,7 @@ import { HarmonyVoiceCaptureDevices } from './HarmonyVoiceCaptureDevices';
 import { VoiceOutcome, VoiceResponsePolicy } from './VoiceResponsePolicy';
 import { DoubaoCredentialPolicy, VoiceInputConfiguration } from './VoiceInputConfiguration';
 import { TextPolicy } from '../TextPolicy';
+import { DoubaoErrorPolicy } from './DoubaoErrorPolicy';
 import { DoubaoHeaderPolicy } from './DoubaoHeaderPolicy';
 import { PcmChunkHandler } from './HarmonyPcmCapture';
 
@@ -338,7 +339,11 @@ export class HarmonyDoubaoRecognizer {
       return;
     }
     const decoded: DoubaoFrameResult | null = client.doubaoDecodeFrame(value);
-    if (decoded === null || decoded.payload.length > 1024 * 1024) {
+    if (decoded === null) {
+      void this.fail(DoubaoErrorPolicy.failure(client.doubaoDecodeError(value)), token);
+      return;
+    }
+    if (decoded.payload.length > 1024 * 1024) {
       void this.fail('豆包返回了无效响应。', token);
       return;
     }

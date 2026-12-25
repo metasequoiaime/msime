@@ -961,6 +961,7 @@ node "$here/candidate-canvas-reload-adapter.test.cjs"
 node "$here/live-skin-mirror-adapter.test.cjs"
 node "$here/skin-import-adapter.test.cjs"
 node "$here/skin-folder-napi.test.cjs"
+node "$here/doubao-error-frame.test.cjs"
 # 固定目录 fd 的递归暂存必须拒绝替换和超限；只使用合成文件。
 skin_test_out="$repo_root/target/harmony-tests/skin-folder-fd"
 mkdir -p "$skin_test_out"

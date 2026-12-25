@@ -2008,6 +2008,17 @@ static napi_value DoubaoDecodeFrame(napi_env env, napi_callback_info info) {
     return result;
 }
 
+// 错误帧（类型 0xF）不是压缩的 JSON，上面一律返回 null；错误码由共享解帧读出，返回它的 JSON 应答。
+static napi_value DoubaoDecodeError(napi_env env, napi_callback_info info) {
+    std::vector<napi_value> argv;
+    std::vector<uint8_t> frame;
+    constexpr size_t kMaxFrameBytes = 1024 * 1024;
+    if (!arguments(env, info, 1, argv) || !argumentArrayBuffer(env, argv[0], frame, kMaxFrameBytes)) {
+        return response(env, msime_client_doubao_decode_frame(nullptr, 0));
+    }
+    return response(env, msime_client_doubao_decode_frame(frame.data(), frame.size()));
+}
+
 // Decoding and pitching a pack's WAV samples reads files and runs a sample-rate converter, so it runs as async work and answers through a promise: the paths of the notes it wrote, or a rejection naming what was wrong with the sample.
 struct KeySoundRenderWork {
     napi_async_work work = nullptr;
@@ -2267,6 +2278,7 @@ static napi_value Init(napi_env env, napi_value exports) {
         ENTRY("resourcePackRemove", ResourcePackRemove),
         ENTRY("doubaoEncodeFrame", DoubaoEncodeFrame),
         ENTRY("doubaoDecodeFrame", DoubaoDecodeFrame),
+        ENTRY("doubaoDecodeError", DoubaoDecodeError),
     };
     if (napi_define_properties(env, exports,
             sizeof(properties) / sizeof(properties[0]), properties) != napi_ok) {
