@@ -182,22 +182,8 @@ public final class MoreToolsDeviceSmoke extends DeviceSmoke {
     private void setSchemeShortcut(boolean enabled) throws Exception {
         stage = enabled ? "恢复输入方式工具栏入口" : "关闭输入方式工具栏入口";
         shellDiscard("am start -W -f 0x10008000 -n app.msime.android/app.msime.android.home.HomeActivity --es msime_open_page TOOLBAR_EDITOR");
-        Predicate<AccessibilityNodeInfo> toggle = node -> node.isCheckable() && containsLabel(node, "输入方式");
         await(node -> equalsText("编辑工具栏", node.getText()));
-        AccessibilityNodeInfo node = awaitAny(toggle);
-        node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
-        node = await(toggle);
-        if (node.isChecked() != enabled) tap(toggle);
-        await(toggle.and(item -> item.isChecked() == enabled));
-    }
-
-    private boolean containsLabel(AccessibilityNodeInfo node, String label) {
-        if (equalsText(label, node.getText())) return true;
-        for (int index = 0; index < node.getChildCount(); index++) {
-            AccessibilityNodeInfo child = node.getChild(index);
-            if (child != null && containsLabel(child, label)) return true;
-        }
-        return false;
+        setToolbarShortcut("输入方式", enabled);
     }
 
     private boolean visible(Predicate<AccessibilityNodeInfo> match) {

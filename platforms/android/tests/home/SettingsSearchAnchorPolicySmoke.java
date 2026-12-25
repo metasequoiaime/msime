@@ -17,6 +17,8 @@ public final class SettingsSearchAnchorPolicySmoke {
         sections();
         labels();
         argument();
+        check(SettingsSearchAnchorPolicy.labels("按钮顺序", SettingsSearchAnchorPolicy.anchor(List.of("右侧常驻按钮"), "常驻")),
+            "the old pinned-button option is found at the toolbar editor");
         System.out.println("SettingsSearchAnchorPolicySmoke ok");
     }
 

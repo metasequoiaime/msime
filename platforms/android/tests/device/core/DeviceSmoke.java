@@ -354,6 +354,22 @@ public class DeviceSmoke extends Instrumentation {
             throw new AssertionError("Order handle refused 下移 for " + label);
     }
 
+    protected void setToolbarShortcut(String label, boolean added) throws Exception {
+        Predicate<AccessibilityNodeInfo> tile = describedPrefix(label + "，").and(node -> node.getContentDescription().toString().endsWith("加入"));
+        AccessibilityNodeInfo node = awaitAny(tile);
+        node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
+        String wanted = label + (added ? "，已加入" : "，未加入");
+        if (!equalsText(wanted, await(tile).getContentDescription())) tap(tile);
+        await(described(wanted));
+    }
+
+    protected void moveToolbarShortcut(String label, String move) throws Exception {
+        dropStaleNodes();
+        AccessibilityNodeInfo cell = awaitAny(describedPrefix(label + "，第 "));
+        if (!cell.performAction(accessibilityAction(cell, move).getId()))
+            throw new AssertionError("Toolbar button refused " + move + " for " + label);
+    }
+
     /** 节点操作菜单里名为 `label` 的自定义操作，没有时为 null。 */
     protected static AccessibilityNodeInfo.AccessibilityAction accessibilityAction(AccessibilityNodeInfo node, String label) {
         for (AccessibilityNodeInfo.AccessibilityAction action : node.getActionList())

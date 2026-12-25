@@ -130,6 +130,7 @@ public final class MSIMEInputService extends InputMethodService {
     ImeCandidates imeCandidates;
     ImeNineKeyPanel imeNineKeyPanel;
     ImeFunctionPanel imeFunctionPanel;
+    final ImeToolbarEditor imeToolbarEditor = new ImeToolbarEditor(this);
     ImeTranslationEntry imeTranslationEntry;
     ImeWorldClock imeWorldClock;
     ImeOcr imeOcr;
@@ -1307,7 +1308,7 @@ public final class MSIMEInputService extends InputMethodService {
         return value(response);
     }
 
-    private JSONObject value(String response) throws JSONException {
+    JSONObject value(String response) throws JSONException {
         return runtimeValue(new JSONObject(response));
     }
 
@@ -2791,6 +2792,7 @@ public final class MSIMEInputService extends InputMethodService {
             closeVoiceResult();
             closeLayoutSettings();
             closeReplyKeyboard();
+            imeToolbarEditor.close();
             if (!keepTextEdit) imeTextEditPanel.close();
         } else {
             closeToolbarPanels();
@@ -11933,6 +11935,7 @@ public final class MSIMEInputService extends InputMethodService {
         keyboardSurface.addView(phraseScroll, LayoutPolicy.frameMatchParentParams());
         textEditPanel = imeTextEditPanel.build();
         keyboardSurface.addView(textEditPanel, LayoutPolicy.frameMatchParentParams());
+        keyboardSurface.addView(imeToolbarEditor.build(), LayoutPolicy.frameMatchParentParams());
         imePanels.buildEmojiPanel();
         imePanels.buildSymbolPanel();
         // 释义卡片最后加，盖在所有面板上面，包括展开的候选面板（#10915）。
@@ -11985,7 +11988,7 @@ public final class MSIMEInputService extends InputMethodService {
             || ViewPolicy.isVisible(schemeScroll) || ViewPolicy.isVisible(symbolPanel)
             || ViewPolicy.isVisible(aiPolishContainer) || ViewPolicy.isVisible(voiceResultScroll)
             || ViewPolicy.isVisible(layoutSettingsScroll) || ViewPolicy.isVisible(layoutAdjustView)
-            || ViewPolicy.isVisible(textEditPanel)
+            || ViewPolicy.isVisible(textEditPanel) || imeToolbarEditor.visible()
             || replyOpen;
     }
 
@@ -12004,6 +12007,7 @@ public final class MSIMEInputService extends InputMethodService {
         closeLayoutSettings();
         closeReplyKeyboard();
         imeTextEditPanel.close();
+        imeToolbarEditor.close();
         imeGlossCard.close();
     }
 
@@ -12049,11 +12053,12 @@ public final class MSIMEInputService extends InputMethodService {
     }
 
     /** 遮罩打开时读屏只走遮罩：键盘列和底栏下面的按键只是预览，按不到，也不该被读屏选中。关上后交还。 */
-    private void applyKeyboardAdjustAccessibility() {
+    void applyKeyboardAdjustAccessibility() {
         int mode = keyboardAdjustActive ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO;
-        if (imeFrame.keyboard != null && imeFrame.keyboard.getImportantForAccessibility() != mode)
-            imeFrame.keyboard.setImportantForAccessibility(mode);
+        int keyboardMode = imeToolbarEditor.visible() ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS : mode;
+        if (imeFrame.keyboard != null && imeFrame.keyboard.getImportantForAccessibility() != keyboardMode)
+            imeFrame.keyboard.setImportantForAccessibility(keyboardMode);
         imeBottomBar.setImportantForAccessibility(mode);
     }
 
@@ -12333,6 +12338,22 @@ public final class MSIMEInputService extends InputMethodService {
                 : preferencesSnapshot.optJSONObject("preferences"));
             preferencesNotice = " · " + label + "保存失败，已恢复原设置";
             notice(label + "未能保存");
+        }
+        render();
+    }
+
+    void toolbarEdited(JSONObject saved) {
+        refreshLocalSettings();
+        if (saved != null && session != 0) {
+            try {
+                applyPreferencesSnapshot(saved);
+            } catch (JSONException | LinkageError error) {
+                noticeUi("设置已保存，重新打开键盘后生效");
+            }
+        } else if (saved != null) {
+            JSONObject preferences = saved.optJSONObject("preferences");
+            applyToolbarPreferences(preferences);
+            touchVoiceShortcutEnabled = preferences != null && preferences.optBoolean("touch_voice_shortcut", false);
         }
         render();
     }

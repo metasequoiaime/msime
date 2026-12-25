@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** 工具栏的稳定按钮身份；显隐不影响顺序，品牌键和右侧常驻位不参与排列。 */
+/** 工具栏的稳定按钮身份；显隐不影响顺序，品牌键不参与排列，常驻位（{@link ToolbarPinnedPolicy}）总在靠的那一端。 */
 public final class ToolbarOrderPolicy {
     public static final int MAX_STORED_CHARS = 512;
     /** 工具栏语音按钮的共享偏好，见 {@link Item#VOICE}。 */

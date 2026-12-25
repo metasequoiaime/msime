@@ -234,19 +234,12 @@ final class RandomDigitsDeviceChecks {
 
     private void setEntry(boolean enabled) throws Exception {
         t.shellDiscard("am start -W -f 0x10008000 -n app.msime.android/app.msime.android.home.HomeActivity --es msime_open_page TOOLBAR_EDITOR");
-        Predicate<AccessibilityNodeInfo> toggle = node -> "android.widget.Switch".contentEquals(node.getClassName())
-            && node.isCheckable() && containsLabel(node, "随机数字");
         // 覆盖安装后会先显示一次临时说明；只确认这张已知提示，不绕过其他弹窗。
         AccessibilityNodeInfo ready = t.await(t.key("编辑工具栏").or(t.key("临时说明（首次运行）")));
         if (DeviceSmoke.equalsText("临时说明（首次运行）", ready.getText())) t.tap(t.key("知道了"));
         t.await(t.key("编辑工具栏"));
-        t.stage = "工具栏设置滚动到随机数字";
-        AccessibilityNodeInfo node = t.awaitAny(toggle);
-        node.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
-        node = t.await(toggle);
         t.stage = "工具栏设置保存随机数字入口";
-        if (node.isChecked() != enabled) t.tap(toggle);
-        t.await(toggle.and(item -> item.isChecked() == enabled));
+        t.setToolbarShortcut("随机数字", enabled);
         File local = new File(t.getTargetContext().getFilesDir(), "bootstrap/state/android-settings.json");
         check(read(local).getJSONObject("settings").getBoolean(SETTING) == enabled, "原生设置必须持久化入口开关");
     }
@@ -309,14 +302,6 @@ final class RandomDigitsDeviceChecks {
     private boolean visible(Predicate<AccessibilityNodeInfo> match) {
         t.dropStaleNodes();
         for (var window : t.automation.getWindows()) if (t.find(window.getRoot(), match) != null) return true;
-        return false;
-    }
-    private static boolean containsLabel(AccessibilityNodeInfo node, String label) {
-        if (DeviceSmoke.equalsText(label, node.getText())) return true;
-        for (int index = 0; index < node.getChildCount(); index++) {
-            AccessibilityNodeInfo child = node.getChild(index);
-            if (child != null && containsLabel(child, label)) return true;
-        }
         return false;
     }
     private static Rect bounds(AccessibilityNodeInfo node) {

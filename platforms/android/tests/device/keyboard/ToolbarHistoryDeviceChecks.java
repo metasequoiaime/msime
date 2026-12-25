@@ -7,7 +7,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.function.Predicate;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -44,17 +43,16 @@ final class ToolbarHistoryDeviceChecks {
             t.restartIme();
             t.stage = "history native toolbar switches";
             openSettings();
-            toggle("撤销", false);
+            t.setToolbarShortcut("撤销", true);
             awaitSetting(preferences, "undo", true);
-            toggle("重做", false);
+            t.setToolbarShortcut("重做", true);
             awaitSetting(preferences, "redo", true);
             // 排序也通过产品页面保存；新按钮位于最前面，便于窄屏实际操作。
             openSettings();
-            t.tap(node -> DeviceSmoke.equalsText("按钮顺序", node.getText()));
-            // 「按钮顺序」没有箭头（#10546），照读屏的路径执行「撤销」那一行把手上的「下移」。
-            t.moveOrderRowDown("撤销");
-            t.tap(t.described("保存，保存按钮顺序"));
-            t.await(node -> DeviceSmoke.equalsText("编辑工具栏", node.getText()));
+            // 读屏的排序路径：先「前移」再「后移」，停在重做在撤销前面。
+            t.moveToolbarShortcut("撤销", "前移");
+            t.moveToolbarShortcut("撤销", "后移");
+            t.awaitAny(t.describedPrefix("撤销，第 2 项"));
             if (!read(local).getJSONObject("settings").getString("platform.android.toolbar_order").startsWith("redo,undo,"))
                 throw new AssertionError("Native history ordering was not saved");
             t.restartIme();
@@ -108,7 +106,7 @@ final class ToolbarHistoryDeviceChecks {
             t.await(t.key("重做").and(node -> !node.isEnabled()));
             t.stage = "history native switch off";
             openSettings();
-            toggle("撤销", true);
+            t.setToolbarShortcut("撤销", false);
             awaitSetting(preferences, "undo", false);
             t.restartIme();
             t.shellDiscard("am start -W -f 0x10008000 -n app.msime.android.test/app.msime.android.test.HistoryEditorActivity");
@@ -138,16 +136,11 @@ final class ToolbarHistoryDeviceChecks {
             openEditor();
             t.shellDiscard("screencap -p /data/local/tmp/msime-12356-before.png");
             t.stage = "toolbar edit actions native switches";
-            for (String label : new String[] {"全选", "剪切", "复制", "粘贴"}) {
-                openSettings();
-                toggle(label, false);
-                t.await(node -> node.isCheckable() && node.isChecked() && contains(node, label));
-            }
             openSettings();
-            t.tap(node -> DeviceSmoke.equalsText("按钮顺序", node.getText()));
-            t.moveOrderRowDown("复制");
-            t.tap(t.described("保存，保存按钮顺序"));
-            t.await(node -> DeviceSmoke.equalsText("编辑工具栏", node.getText()));
+            // 新加的按钮排在远离常驻的一端，按这个次序加入后是 全选、复制、剪切、粘贴。
+            for (String label : new String[] {"粘贴", "剪切", "复制", "全选"}) t.setToolbarShortcut(label, true);
+            t.moveToolbarShortcut("复制", "后移");
+            t.awaitAny(t.describedPrefix("复制，第 3 项"));
             t.restartIme();
             t.stage = "toolbar edit actions order";
             openEditor();
@@ -209,39 +202,6 @@ final class ToolbarHistoryDeviceChecks {
         t.shellDiscard("am start -W -f 0x10008000 -n app.msime.android/app.msime.android.home.HomeActivity --es msime_open_page TOOLBAR_EDITOR");
         t.dropStaleNodes();
         t.await(node -> DeviceSmoke.equalsText("编辑工具栏", node.getText()));
-    }
-
-    private void toggle(String label, boolean before) throws Exception {
-        Predicate<AccessibilityNodeInfo> match = node -> node.isCheckable() && contains(node, label);
-        for (int attempt = 0; attempt < 10; attempt++) {
-            t.dropStaleNodes();
-            AccessibilityNodeInfo row = null;
-            for (var window : t.automation.getWindows()) {
-                row = t.find(window.getRoot(), node -> node.isVisibleToUser() && match.test(node));
-                if (row != null) break;
-            }
-            if (row != null) {
-                if (row.isChecked() != before) throw new AssertionError("Unexpected native history switch state");
-                t.tap(match);
-                return;
-            }
-            // 只滑动产品设置页；顶部预览和排序不参与滚动手势。
-            t.await(node -> node.isScrollable() && !DeviceSmoke.equalsText(
-                "android.widget.HorizontalScrollView", node.getClassName())
-                && DeviceSmoke.equalsText("app.msime.android", node.getPackageName()))
-                .performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD);
-            SystemClock.sleep(300);
-        }
-        throw new AssertionError("Native history switch was not found");
-    }
-
-    private static boolean contains(AccessibilityNodeInfo node, String label) {
-        if (DeviceSmoke.equalsText(label, node.getText())) return true;
-        for (int index = 0; index < node.getChildCount(); index++) {
-            AccessibilityNodeInfo child = node.getChild(index);
-            if (child != null && contains(child, label)) return true;
-        }
-        return false;
     }
 
     private static void awaitSetting(File file, String key, boolean expected) throws Exception {

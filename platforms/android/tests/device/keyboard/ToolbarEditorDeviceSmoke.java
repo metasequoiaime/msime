@@ -3,8 +3,9 @@ package app.msime.android.test;
 import android.graphics.Rect;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.accessibility.AccessibilityNodeInfo;
 
-/** 通过真实长按和菜单进入原生工具栏编辑页，已有键盘设置页不能吞掉跳转。 */
+/** 真实长按和功能面板菜单在键盘里打开工具栏图标面板；设置页嵌着同一个面板。 */
 public final class ToolbarEditorDeviceSmoke extends DeviceSmoke {
     private boolean historyOnly;
     private boolean editActionsOnly;
@@ -19,8 +20,8 @@ public final class ToolbarEditorDeviceSmoke extends DeviceSmoke {
         if (editActionsOnly) return "编辑动作显隐、排序、剪切、复制、粘贴与密码框限制";
         if (historyOnly) return "native undo/redo switches, persistence, editor history, field isolation and password guard";
         return Build.VERSION.SDK_INT < 30
-            ? "physical brand and skin long presses open toolbar editor; native order sheet cancellation; native undo/redo switches, persistence, editor history, field isolation and password guard"
-            : "physical brand and skin long presses, menu entry, existing settings route and native order sheet cancellation; native undo/redo switches, persistence, editor history, field isolation and password guard";
+            ? "physical brand and skin long presses open the in-keyboard toolbar editor; native undo/redo switches, persistence, editor history, field isolation and password guard"
+            : "physical brand and skin long presses and menu entry open the in-keyboard toolbar editor, settings route embeds it; native undo/redo switches, persistence, editor history, field isolation and password guard";
     }
 
     @Override protected void runChecks() throws Exception {
@@ -39,20 +40,16 @@ public final class ToolbarEditorDeviceSmoke extends DeviceSmoke {
         stage = "physical brand long press";
         openKeyboard();
         longPress("更多");
-        awaitToolbarEditor();
+        awaitPanel();
 
-        stage = "native toolbar order sheet";
-        tap(node -> equalsText("按钮顺序", node.getText()));
-        // 十个按钮（含语音，#10142）的列表在折叠的面板里会把保存、取消挤到可见区以外，所以只要求节点存在；后面的点击走无障碍动作，不依赖它在屏幕上。
-        awaitAny(described("保存，保存按钮顺序"));
-        stage = "cancel toolbar order sheet";
-        tap(described("取消，放弃本次调整"));
-        awaitToolbarEditor();
+        stage = "close toolbar panel";
+        tap(described("完成"));
+        await(described("键盘快捷栏"));
 
         stage = "physical skin long press";
-        openKeyboard();
         longPress("皮肤");
-        awaitToolbarEditor();
+        awaitPanel();
+        tap(described("完成"));
 
         // API 28 的系统无障碍树不暴露功能面板；该系统仍覆盖真实长按与原生设置。
         if (Build.VERSION.SDK_INT >= 30) {
@@ -61,7 +58,7 @@ public final class ToolbarEditorDeviceSmoke extends DeviceSmoke {
             tap(key("更多"));
             showTool("编辑工具栏");
             tap(tool("编辑工具栏"));
-            awaitToolbarEditor();
+            awaitPanel();
         }
         new ToolbarHistoryDeviceChecks(this).run();
         new ToolbarHistoryDeviceChecks(this).runEditActions();
@@ -80,14 +77,16 @@ public final class ToolbarEditorDeviceSmoke extends DeviceSmoke {
             + " " + bounds.centerX() + " " + bounds.centerY() + " 800");
     }
 
-    private void awaitToolbarEditor() {
-        await(node -> equalsText("编辑工具栏", node.getText()));
-        await(node -> equalsText("按钮顺序", node.getText()));
-        // 分类切换前没有布局项，证明首次到达的不是键盘页默认的「布局」。
+    private void awaitPanel() {
+        await(described("编辑工具栏面板"));
+        awaitAny(node -> equalsText("恢复默认", node.getText()))
+            .performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.getId());
+        await(node -> equalsText("恢复默认", node.getText()));
+        dropStaleNodes();
         for (var window : automation.getWindows()) {
-            if (find(window.getRoot(), node -> node.isVisibleToUser()
-                    && equalsText("英文自动大写", node.getText())) != null)
-                throw new AssertionError("Toolbar editor opened the layout section");
+            if (find(window.getRoot(), described("键盘快捷栏").and(AccessibilityNodeInfo::isVisibleToUser)
+                    .and(AccessibilityNodeInfo::isImportantForAccessibility)) != null)
+                throw new AssertionError("The keyboard under the toolbar panel is still exposed to accessibility");
         }
     }
 }

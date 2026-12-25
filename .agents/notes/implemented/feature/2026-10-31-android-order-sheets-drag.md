@@ -73,3 +73,5 @@ Status: implemented
 - 设备套件 `TextEditRecentClipboardDeviceSmoke` 的排序验收执行「复制」这一行把手上的「下移」读屏操作，保存、取消、重置、重开的断言不变。
 - #10546 合并时：合并前后各跑一遍 `check-host.sh`（经 `rbuild` 在 Studio 上），冒烟个数和输出除了 `NineKeySidebarPolicySmoke` 的汇总一行外完全相同；Gradle 编译和 lint 通过。「九键左侧符号」编辑页的拖动、删除和添加后再拖、空表提示、保存中把手变灰、落位后底色回到水波纹、TalkBack 念法，以及「按钮顺序」的拖动和设备套件 `ToolbarEditorDeviceSmoke`，都还没有在模拟器上跑过。
 - 没有在模拟器或真机上看过：拖动跟手和让位动画、序号实时变化、面板不跟着滑、贴边自动滚动的速度和跟手、快速拖过多行后保存再重开的顺序、TalkBack 的「上移」「下移」和位次念法、实体键盘的 Alt+↑ / Alt+↓、深色主题下浮起卡片的样子。
+
+工具栏「按钮顺序」这一段已由[工具栏图标面板](2026-12-24-android-toolbar-icon-editor.md)部分取代：`ToolbarOrderSheet` 删除，顺序在图标面板里调整。
