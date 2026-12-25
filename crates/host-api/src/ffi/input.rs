@@ -508,6 +508,11 @@ fn scheme_allows_repeat_punctuation(scheme: u8) -> bool {
     )
 }
 
+/// 中文标点后按空格转回 ASCII 只用于中文方案（`host_smart_punctuation`）：日文的「、」由 `,` 出，按顿号反查会变成 `\`；其余语言方案的标点由引擎定，后面的空格就是空格。
+fn scheme_allows_space_convert(scheme: u8) -> bool {
+    SchemeType::from_u8(scheme).is_some_and(SchemeType::host_smart_punctuation)
+}
+
 /// Whether the commit just made arms either smart-punctuation follow-up gesture.
 ///
 /// Both answers are pure, but the switches that gate them live in the applied preferences, so the
@@ -569,7 +574,8 @@ pub unsafe extern "C" fn msime_client_smart_punctuation_arm(
                 &value.commit,
                 value.auto_closed_pair,
                 smart,
-                session.applied.smart_punctuation_space_convert,
+                session.applied.smart_punctuation_space_convert
+                    && scheme_allows_space_convert(session.runtime.scheme()),
                 value.editor_generation,
                 value.ascii,
                 &marks,
@@ -693,10 +699,11 @@ pub unsafe extern "C" fn msime_client_smart_punctuation_decide(
                 },
             );
             let space = msime_client_core::punctuation::decide_space_convert(
-                // 快照由宿主保存，偏好热更新不会撤回它；执行时仍需检查当前开关。
+                // 快照由宿主保存，偏好热更新不会撤回它；执行时仍需检查当前开关和方案。
                 space_snapshot.filter(|_| {
                     session.applied.smart_punctuation
                         && session.applied.smart_punctuation_space_convert
+                        && scheme_allows_space_convert(session.runtime.scheme())
                 }),
                 value.character,
                 preceding,

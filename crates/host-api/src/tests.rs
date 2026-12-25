@@ -816,6 +816,62 @@ fn smart_punctuation_gestures_follow_their_own_switches() {
 }
 
 #[test]
+fn space_conversion_only_runs_in_chinese_schemes() {
+    for (scheme, converts) in [
+        (InputScheme::Quanpin, true),
+        (InputScheme::Shuangpin, true),
+        (InputScheme::Japanese, false),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let mut preferences = Preferences {
+            smart_punctuation: true,
+            smart_punctuation_space_convert: true,
+            ..chinese_preferences()
+        };
+        let handle = test_host_preferences(dir.path(), preferences.clone());
+        assert_eq!(read(msime_client_focus(handle, true))["ok"], true);
+        let arm = || {
+            // 日文的 `,` 出「、」，中文的 `\` 也出「、」；这里只看方案，不看是哪个键。
+            let body = json!({
+                "ascii": 44, "commit": "、", "timestamp_ms": 1_000,
+                "editor_generation": 3, "auto_closed_pair": false
+            })
+            .to_string();
+            // 安全：请求缓冲区在调用期间保持有效。
+            read(unsafe { msime_client_smart_punctuation_arm(handle, body.as_ptr(), body.len()) })
+                ["value"]["space"]
+                .clone()
+        };
+        let chinese_snapshot = arm();
+        assert_eq!(chinese_snapshot["ascii"], 92);
+
+        preferences.scheme = scheme;
+        let updated = update(handle, 1, &preferences);
+        assert_eq!(updated["ok"], true);
+        assert_eq!(updated["value"]["deferred"], false);
+        assert_eq!(arm().is_null(), !converts, "{scheme:?} arms");
+
+        // 切换方案前留下的快照也不能在日文里生效。
+        let decide = json!({
+            "character": 32, "preceding": "、", "timestamp_ms": 1_100,
+            "editor_generation": 3, "repeat": null, "space": chinese_snapshot
+        })
+        .to_string();
+        // 安全：请求缓冲区在调用期间保持有效。
+        let decided = read(unsafe {
+            msime_client_smart_punctuation_decide(handle, decide.as_ptr(), decide.len())
+        });
+        assert_eq!(decided["ok"], true);
+        assert_eq!(
+            decided["value"]["space_ascii"].is_null(),
+            !converts,
+            "{scheme:?} decides"
+        );
+        assert_eq!(read(msime_client_destroy(handle))["ok"], true);
+    }
+}
+
+#[test]
 fn smart_punctuation_space_decision_rechecks_live_switches() {
     for (smart, space_convert) in [(true, true), (false, true), (true, false)] {
         let dir = tempfile::tempdir().unwrap();

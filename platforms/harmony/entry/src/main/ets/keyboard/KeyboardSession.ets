@@ -5109,7 +5109,7 @@ export class KeyboardSession implements HardwareKeyTarget {
     const punctuationMarks: PunctuationMarksView | undefined =
       this.lastView?.punctuation_marks;
     this.smartPunctuationSpaceSnapshot = SmartPunctuationSpacePolicy.arm(
-      committed, completion !== null, this.smartPunctuation, this.smartPunctuationSpaceConvert,
+      committed, completion !== null, this.smartPunctuation, this.spaceConvertActive(),
       this.editorGeneration, ascii,
       ChineseSymbolFaces.enumerationCommaBackslash(punctuationMarks),
       ChineseSymbolFaces.enumerationCommaSlash(punctuationMarks));
@@ -8964,6 +8964,10 @@ export class KeyboardSession implements HardwareKeyTarget {
     if (snapshot === null || character !== 0x20 || this.inputClient === undefined) {
       return false;
     }
+    if (!this.spaceConvertActive()) {
+      this.clearSmartPunctuationSpace();
+      return false;
+    }
     let preceding: number = 0;
     try {
       preceding = SmartPunctuationContext.precedingCodePoint(InlinePreeditPolicy.beforePreview(
@@ -9008,6 +9012,12 @@ export class KeyboardSession implements HardwareKeyTarget {
         trailingSpace: true,
       };
     return true;
+  }
+
+  /** 空格转换只用于中文方案，与共享层 `scheme_allows_space_convert` 一致：日文的「、」由 `,` 出，反查会变成 `\`。 */
+  private spaceConvertActive(): boolean {
+    return this.smartPunctuationSpaceConvert
+      && SchemeTraits.hostSmartPunctuation(SchemeTraits.fromName(this.schemeName));
   }
 
   private clearSmartPunctuationSpace(): void {
