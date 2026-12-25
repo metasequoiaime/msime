@@ -391,6 +391,24 @@ fn year(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     let digits = digit_string(run)?;
     let after_year = text.at(run_end) == Some('年') && !text.has(run_end, "年级");
     let decade = run.len() == 2 && (text.at(run_end) == Some('后') || text.has(run_end, "年代"));
+    // 年份写成了数字，后面的月份也跟着写：二零二四年一月 → 2024年1月。后面还有日子或「到」的，交给日期规则。
+    if after_year && (2..=4).contains(&run.len()) {
+        let month_start = run_end + 1;
+        let month_end = text.numeral_end(month_start);
+        let said = text.slice(month_start, month_end);
+        let month = cardinal_value(said)
+            .filter(|month| (1..=12).contains(month) && !said.contains(&'两'))
+            .filter(|_| text.at(month_end) == Some('月'));
+        let goes_on = text
+            .at(month_end + 1)
+            .is_some_and(|c| is_numeral(c) || matches!(c, '到' | '至'));
+        if let Some(month) = month.filter(|_| !goes_on) {
+            return Some(Match {
+                end: month_end + 1,
+                written: format!("{digits}年{month}月"),
+            });
+        }
+    }
     ((2..=4).contains(&run.len()) && (after_year || decade)).then_some(Match {
         end: run_end,
         written: digits,
@@ -834,6 +852,12 @@ mod tests {
         becomes("九零年代的歌", "90年代的歌");
         becomes("十月一日放假", "10月1日放假");
         becomes("三月十五号见", "3月15号见");
+        becomes("二零二四年一月", "2024年1月");
+        becomes("二四年三月份入职", "24年3月份入职");
+        becomes("二零二四年十二月", "2024年12月");
+        becomes("二零二四年一月一号", "2024年1月1号");
+        becomes("二零二四年三个月", "2024年三个月");
+        stays("去年三月");
         stays("三年级的学生");
         stays("五月天的演唱会");
         stays("过一两年再说");
