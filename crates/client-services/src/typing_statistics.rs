@@ -28,6 +28,8 @@ const MAX_ACTIVE_MS_PER_DAY: u64 = 24 * 60 * 60 * 1000;
 /// number here that decides what "active" means, so it is a constant with a reason rather than a
 /// literal in the middle of `record`.
 const ACTIVE_GAP_LIMIT_MS: u64 = 10_000;
+/// 这次上屏比记下的「上次上屏」早这么多以上，就是那次记下时系统时间超前，之后改正了；早得更少的只当作对时的小幅回拨。
+const CLOCK_CORRECTION_MS: u64 = 60 * 60 * 1000;
 /// 一次 `record_voice` 最多记 10 分钟：更长的数字只能来自宿主计时出错，记下来会让「动口不动手」一次解锁。
 pub const MAX_VOICE_MS_PER_CALL: u64 = 600_000;
 /// `skins_tried` 最多记这么多款。徽章只要 5 款，上限只防止文件被一个出错的宿主无限撑大。
@@ -960,7 +962,8 @@ impl TypingStatistics {
         // Never moves backwards. A clock set back would otherwise make every later commit look
         // like it followed a huge pause, and the first one after the correction would be counted
         // as a fresh session instead of the continuation it is.
-        if now_ms > self.last_commit_ms {
+        // 例外是记下的时刻远在这次之后：系统时间超前过（改过日期、开机时时间不对），改正以后要等时钟追上那个时刻才会再更新，这期间活跃时长、速度和连续输入都停在原地。
+        if now_ms > self.last_commit_ms || self.last_commit_ms - now_ms > CLOCK_CORRECTION_MS {
             self.last_commit_ms = now_ms;
         }
 
