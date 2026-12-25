@@ -972,6 +972,7 @@ rm -rf "$skin_scratch"
 trap - EXIT
 node "$here/candidate-identity-adapter.test.cjs"
 node "$here/cloud-clipboard-receive-adapter.test.cjs"
+node "$here/email-suffix-echo-adapter.test.cjs"
 node "$here/nine-key-flick-panel-adapter.test.cjs"
 node "$here/custom-shuangpin-panel-adapter.test.cjs"
 node "$here/shuangpin-separator-adapter.test.cjs"
