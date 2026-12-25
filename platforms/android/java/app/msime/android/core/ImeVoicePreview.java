@@ -59,7 +59,7 @@ final class ImeVoicePreview {
         invalidated = true;
     }
 
-    Delivery deliver(String text) {
+    Delivery deliver(String recognized, String language) {
         if (invalidated) return Delivery.POSITION_CHANGED;
         if (region == null) return Delivery.NONE;
         ExtractedText current = read();
@@ -72,7 +72,7 @@ final class ImeVoicePreview {
             if (target.setComposingRegion(region.start, region.end())) {
                 service.selectionEcho.positionAfterCommit(region.start);
                 service.selectionEcho.compose(region.draft.length());
-                committed = service.commitText(text, TypingSource.VOICE);
+                committed = service.voiceText.commit(recognized, language);
             }
         } catch (RuntimeException disconnected) {
             // 连接已经失效，交给调用方原有的拒绝写入提示。

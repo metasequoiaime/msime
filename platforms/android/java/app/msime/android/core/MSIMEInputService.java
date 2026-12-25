@@ -740,6 +740,9 @@ public final class MSIMEInputService extends InputMethodService {
     String traditionalChineseVariant = ChineseOutputPolicy.STANDARD_VARIANT;
     /** 共享偏好 `cantonese_simplified_output`：粤拼和粤语双拼输出简体，繁转简在 Engine 里做。粤拼下的简繁开关切换它，见 {@link ChineseOutputPolicy#switchFollowsCantonese}。 */
     boolean cantoneseSimplifiedOutput;
+    final VoiceTextOutput voiceText = new VoiceTextOutput(() -> traditionalChineseOutput,
+        () -> traditionalChineseVariant, AndroidChineseTextConversion::voiceOutput,
+        text -> commitText(text, TypingSource.VOICE));
     int editorInputType;
     private long currentDocumentIdentifier;
     private long nextDocumentIdentifier = 1;
@@ -3532,6 +3535,8 @@ public final class MSIMEInputService extends InputMethodService {
         traditionalChineseOutput = traditional;
         traditionalChineseVariant = variant;
         cantoneseSimplifiedOutput = cantoneseSimplified;
+        if (imeVoiceEntry != null) imeVoiceEntry.chineseOutputChanged();
+        if (ViewPolicy.isVisible(voiceResultScroll)) renderVoiceResult();
         if (connection != null && view != null && !editorCompositionSuppressed)
             ChineseOutputCompositionSync.refresh(connection, bridge, sink(typingSource()),
                 composingText(view, InputViewValuePolicy.editingText(view), true));
@@ -8528,6 +8533,7 @@ public final class MSIMEInputService extends InputMethodService {
         if (before == null || after == null) return null;
         EditorContextSnapshot target = new EditorContextSnapshot(connection, editorContextRevision,
             before, selectedEditorText(), after);
+        String language = voiceLanguage;
         return new android.os.ResultReceiver(main) {
             @Override protected void onReceiveResult(int code, android.os.Bundle payload) {
                 if (operation != voiceActivityGeneration || code != android.app.Activity.RESULT_OK
@@ -8535,14 +8541,14 @@ public final class MSIMEInputService extends InputMethodService {
                 final java.util.UUID id;
                 try { id = java.util.UUID.fromString(payload.getString(VoiceRecognitionActivity.RESULT_ID)); }
                 catch (IllegalArgumentException | NullPointerException error) { return; }
-                insertVoiceActivityResult(operation, target, id, 30);
+                insertVoiceActivityResult(operation, target, id, language, 30);
             }
         };
     }
 
     /** 等前台窗口归还原编辑连接，再领取本次结果；不能把结果插进后来切换的输入框。 */
     private void insertVoiceActivityResult(long operation, EditorContextSnapshot target,
-                                          java.util.UUID id, int attempts) {
+                                          java.util.UUID id, String language, int attempts) {
         if (operation != voiceActivityGeneration || voiceResultStore == null) return;
         if (voiceInsertionReady() && target.matches(connection, editorContextRevision,
                 editorContext(true), selectedEditorText(), editorContext(false))) {
@@ -8550,14 +8556,15 @@ public final class MSIMEInputService extends InputMethodService {
             voiceActivityGeneration++;
             try {
                 String text = voiceResultStore.consume(id, System.currentTimeMillis());
-                if (!commitText(text, TypingSource.VOICE)) noticeUi("编辑器拒绝插入；结果已安全清除");
+                if (!voiceText.commit(text, language)) noticeUi("编辑器拒绝插入；结果已安全清除");
             } catch (VoiceResultStore.Failure error) {
                 noticeUi("语音结果未能自动插入，可在语音结果中查看");
             }
             return;
         }
         if (attempts > 0) {
-            main.postDelayed(() -> insertVoiceActivityResult(operation, target, id, attempts - 1), 100);
+            main.postDelayed(
+                () -> insertVoiceActivityResult(operation, target, id, language, attempts - 1), 100);
         } else {
             voiceActivityGeneration++;
             noticeUi("输入位置已变化，结果已保留，可在语音结果中插入");
@@ -8596,7 +8603,7 @@ public final class MSIMEInputService extends InputMethodService {
         try {
             String text = voiceResultStore.consume(entry.id(), System.currentTimeMillis());
             boolean committed;
-            committed = commitText(text, TypingSource.VOICE);
+            committed = voiceText.commit(text, voiceLanguage);
             closeVoiceResult();
             if (!committed)
                 noticeUi("编辑器拒绝插入；结果已安全清除");
@@ -8726,7 +8733,7 @@ public final class MSIMEInputService extends InputMethodService {
             // configured one. Which service is used is the settings page's to explain.
             voiceResultPanel.addView(empty);
         } else {
-            TextView recognized = textView(voiceResultEntry.text());
+            TextView recognized = textView(voiceText.shown(voiceResultEntry.text(), voiceLanguage));
             ViewPolicy.setUiDescription(recognized, "待插入语音结果");
             voiceResultPanel.addView(recognized);
             TextView hint = textView("点击插入后清除待插入结果；输入位置变化时会拒绝插入。");

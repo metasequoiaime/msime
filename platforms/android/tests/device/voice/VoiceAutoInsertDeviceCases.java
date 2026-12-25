@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.widget.EditText;
@@ -18,12 +19,20 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 
 /** 在真实 Android 编辑控件上验证键盘直插及窗口编号回传，不访问麦克风、网络或用户资料。 */
 final class VoiceAutoInsertDeviceCases {
+    private static final String SPOKEN = "软件鼠标";
+    private static final String TAIWAN = "軟體滑鼠";
+
     private VoiceAutoInsertDeviceCases() {}
 
     static void run(Instrumentation instrumentation) throws Exception {
@@ -95,8 +104,8 @@ final class VoiceAutoInsertDeviceCases {
                             check(storeType.getMethod("read", long.class).invoke(store, System.currentTimeMillis()) == null,
                                 "自动插入后必须清除交接结果");
                             Method insert = method(serviceType, "insertVoiceActivityResult", long.class,
-                                snapshotType, UUID.class, int.class);
-                            insert.invoke(service, 10L, null, id, 0);
+                                snapshotType, UUID.class, String.class, int.class);
+                            insert.invoke(service, 10L, null, id, "zh-CN", 0);
                             check(editor.getText().toString().equals("synthetic direct synthetic window"),
                                 "重复回传不能重复插入");
                             Object snapshot = snapshotType.getConstructor(Object.class, long.class, String.class,
@@ -107,7 +116,7 @@ final class VoiceAutoInsertDeviceCases {
                             UUID pendingId = (UUID) pending.getClass().getMethod("id").invoke(pending);
                             editor.setSelection(0);
                             field(serviceType, "voiceActivityGeneration").setLong(service, 20);
-                            insert.invoke(service, 20L, snapshot, pendingId, 0);
+                            insert.invoke(service, 20L, snapshot, pendingId, "zh-CN", 0);
                             check(editor.getText().toString().equals("synthetic direct synthetic window"),
                                 "输入位置变化时不能自动插入");
                             check(storeType.getMethod("read", long.class).invoke(store, System.currentTimeMillis()) != null,
@@ -120,6 +129,130 @@ final class VoiceAutoInsertDeviceCases {
             instrumentation.waitForIdleSync();
             if (verify[0] != null && failure[0] == null) instrumentation.runOnMainSync(verify[0]);
             if (failure[0] != null) throw described(failure[0]);
+        } finally {
+            instrumentation.runOnMainSync(() -> {
+                try { destroyService(owned[0]); }
+                catch (Exception error) { if (failure[0] == null) failure[0] = error; }
+            });
+            shutdownWorkers(owned[0]);
+            deleteDirectory(directory[0]);
+            if (failure[0] != null) throw described(failure[0]);
+        }
+        checkTraditionalOutput(instrumentation);
+    }
+
+    /** 真实原生转换库下的繁体输出：临时稿、聆听面板、语音结果和三个上屏出口。 */
+    private static void checkTraditionalOutput(Instrumentation instrumentation) throws Exception {
+        Throwable[] failure = new Throwable[1];
+        Object[] owned = new Object[1];
+        Path[] directory = new Path[1];
+        try {
+            instrumentation.runOnMainSync(() -> {
+                try {
+                    Context context = instrumentation.getTargetContext();
+                    ClassLoader loader = context.getClassLoader();
+                    Object service = loader.loadClass("app.msime.android.MSIMEInputService").getConstructor().newInstance();
+                    owned[0] = service;
+                    directory[0] = Files.createTempDirectory(context.getCacheDir().toPath(), "voice-traditional-");
+                    attachAndCreate(service, isolatedContext(context, directory[0], null));
+                    // 语音结果面板只在 onCreateInputView 里建出来；它同时把 voiceResultStore 指向 voice-handoff，下面要在它之后换成本用例的。
+                    Class<?> serviceType = service.getClass();
+                    method(serviceType, "onCreateInputView").invoke(service);
+                    Object store = loader.loadClass("app.msime.android.VoiceResultStore").getConstructor(Path.class)
+                        .newInstance(Files.createDirectories(directory[0].resolve("results")));
+                    EditText editor = new EditText(context);
+                    editor.setInputType(InputType.TYPE_CLASS_TEXT);
+                    InputConnection connection = editor.onCreateInputConnection(new EditorInfo());
+                    check(connection != null, "合成编辑器必须提供连接");
+                    set(service, "voiceResultStore", store);
+                    set(service, "session", 1L);
+                    set(service, "view", new JSONObject());
+                    set(service, "connection", connection);
+                    set(service, "allowLearning", true);
+                    // 切换简繁时的组字重画与语音无关，空的合成视图也不该走进去。
+                    set(service, "editorCompositionSuppressed", true);
+                    Method choose = method(serviceType, "setChineseOutputChoice", boolean.class, String.class,
+                        boolean.class);
+                    choose.invoke(service, true, "s2twp", false);
+
+                    Object entry = get(service, "imeVoiceEntry");
+                    Class<?> entryType = entry.getClass();
+                    Method show = method(entryType, "show", ViewGroup.class);
+                    Method capture = method(serviceType, "captureVoiceTarget");
+                    Method delivered = method(entryType, "delivered", long.class, String.class, String.class,
+                        boolean.class, String.class, byte[].class, long.class, String.class, String.class);
+                    LinearLayout keys = new LinearLayout(context);
+                    show.invoke(entry, keys);
+                    capture.invoke(service);
+                    Object preview = get(entry, "editorPreview");
+                    method(preview.getClass(), "begin").invoke(preview);
+                    set(entry, "generation", 7L);
+                    set(entry, "recognizing", true);
+                    set(entry, "recognitionLanguage", "zh-CN");
+                    method(entryType, "heard", long.class, String.class, boolean.class)
+                        .invoke(entry, 7L, SPOKEN, false);
+                    Object panel = get(entry, "listening");
+                    same(TAIWAN, editor.getText(), "临时稿要按台湾用词写入");
+                    same(TAIWAN, get(panel, "partial"), "聆听面板与临时稿同一种字形");
+                    choose.invoke(service, false, "s2t", false);
+                    same(SPOKEN, editor.getText(), "关掉繁体后临时稿跟着换回");
+                    same(SPOKEN, get(panel, "partial"), "关掉繁体后面板跟着换回");
+                    choose.invoke(service, true, "s2twp", false);
+
+                    delivered.invoke(entry, 7L, SPOKEN, null, false, null, null, 0L, "zh-CN", "synthetic");
+                    same(TAIWAN, editor.getText(), "临时稿换成转换后的正文，只上屏一次");
+                    same(TAIWAN, get(panel, "doneText"), "已识别提示要转换");
+
+                    // 贡献只排进队列不执行，从排队的任务里取出要上传的内容。
+                    List<Runnable> queued = new ArrayList<>();
+                    set(entry, "worker", new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>()) {
+                        @Override public void execute(Runnable task) { queued.add(task); }
+                    });
+                    editor.setText("");
+                    capture.invoke(service);
+                    set(entry, "generation", 8L);
+                    delivered.invoke(entry, 8L, SPOKEN, null, false, null, new byte[3200], 100L, "zh-CN", "synthetic");
+                    same(TAIWAN, editor.getText(), "没有临时稿时直接上屏也要转换");
+                    same(SPOKEN, contributedTranscript(queued), "语音贡献拿到的是识别原文");
+
+                    show.invoke(entry, keys);
+                    Object waiting = get(entry, "listening");
+                    set(entry, "generation", 9L);
+                    set(entry, "recognizing", true);
+                    set(entry, "locked", true);
+                    delivered.invoke(entry, 9L, SPOKEN, null, false, null, null, 0L, "zh-CN", "synthetic");
+                    same(TAIWAN, get(waiting, "partial"), "等待发送时面板显示转换后的文字");
+                    choose.invoke(service, false, "s2t", false);
+                    same(SPOKEN, get(waiting, "partial"), "等待发送时切换简繁，面板跟着换");
+                    choose.invoke(service, true, "s2twp", false);
+                    method(entryType, "cancel").invoke(entry);
+
+                    Method save = method(store.getClass(), "save", String.class, long.class);
+                    save.invoke(store, SPOKEN, System.currentTimeMillis());
+                    editor.setText("");
+                    capture.invoke(service);
+                    method(serviceType, "showVoiceResult").invoke(service);
+                    ViewGroup results = (ViewGroup) get(service, "voiceResultPanel");
+                    same(TAIWAN, ((TextView) results.getChildAt(1)).getText(), "语音结果面板显示转换后的文字");
+                    Object pending = method(store.getClass(), "read", long.class)
+                        .invoke(store, System.currentTimeMillis());
+                    same(SPOKEN, method(pending.getClass(), "text").invoke(pending), "语音结果里存的仍是识别原文");
+                    method(serviceType, "insertVoiceResult").invoke(service);
+                    same(TAIWAN, editor.getText(), "从语音结果插入要转换");
+
+                    Object saved = save.invoke(store, SPOKEN, System.currentTimeMillis());
+                    Object id = method(saved.getClass(), "id").invoke(saved);
+                    editor.setText("");
+                    Class<?> snapshotType = loader.loadClass("app.msime.android.EditorContextSnapshot");
+                    Object target = snapshotType
+                        .getConstructor(Object.class, long.class, String.class, String.class, String.class)
+                        .newInstance(connection, get(service, "editorContextRevision"), "", null, "");
+                    method(serviceType, "insertVoiceActivityResult", long.class, snapshotType, UUID.class,
+                        String.class, int.class)
+                        .invoke(service, get(service, "voiceActivityGeneration"), target, id, "zh-CN", 0);
+                    same(TAIWAN, editor.getText(), "识别窗口回来的结果要转换");
+                } catch (Throwable error) { failure[0] = error; }
+            });
         } finally {
             instrumentation.runOnMainSync(() -> {
                 try { destroyService(owned[0]); }
@@ -315,6 +448,31 @@ final class VoiceAutoInsertDeviceCases {
             separator = ", ";
         }
         return new AssertionError(message.toString(), failure);
+    }
+
+    private static Object get(Object owner, String name) throws Exception {
+        return field(owner.getClass(), name).get(owner);
+    }
+
+    private static void set(Object owner, String name, Object value) throws Exception {
+        field(owner.getClass(), name).set(owner, value);
+    }
+
+    private static Object contributedTranscript(List<Runnable> tasks) throws Exception {
+        for (Runnable task : tasks) {
+            for (var captured : task.getClass().getDeclaredFields()) {
+                captured.setAccessible(true);
+                Object value = captured.get(task);
+                if (value == null || !value.getClass().getName()
+                        .equals("app.msime.android.VoiceContributionApi$Contribution")) continue;
+                return method(value.getClass(), "transcript").invoke(value);
+            }
+        }
+        return null;
+    }
+
+    private static void same(String expected, Object actual, String message) {
+        check(expected.equals(String.valueOf(actual)), message);
     }
 
     private static Field field(Class<?> type, String name) throws Exception {

@@ -24,6 +24,13 @@ public final class AndroidChineseTextConversion {
                 ChineseOutputPolicy.traditionalVariantCode(variant)));
     }
 
+    public static String voiceOutput(String text, boolean traditional, String variant,
+                                     String language) {
+        return ChineseOutputPolicy.voiceOutput(text, traditional, language,
+            value -> NativeClient.convertToTraditional(value,
+                ChineseOutputPolicy.traditionalVariantCode(variant)));
+    }
+
     public static String candidateOutput(String text, boolean traditional, String variant,
                                          boolean dedicatedEnglish, int scheme, String localMode,
                                          int source) {
