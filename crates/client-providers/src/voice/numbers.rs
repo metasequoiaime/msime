@@ -11,6 +11,7 @@
 //! - 小数：后面跟着单位（元、公斤、万、亿……），或整数部分是零（零点五）。
 //! - 版本号和 IP 地址：「版本」后面用「点」连起来的三段以上（版本二点零点三 → 版本2.0.3），或四段都不超过 255 的数（一九二点一六八点一点一）。其他两个以上「点」连起来的数整段保留。
 //! - 带位的整数：含十、百、千、万、亿并且读得通的数（三百二十、一千四百万、两万五）。只有一个「十」时，要后接量词或前有「第」。
+//! - 一头不满二十的范围和比分：十八到二十五岁 → 18到25岁，二十一比十九 → 21比19。下限可能省了位的（三到五百块）整段保留。
 //! - 三个及以上的数字字连写（电话、编号）：一三八零零 → 13800，其中的「一」可以读成「幺」。
 //!
 //! 约数（几十、二十几、十来个）、百分数以外的分数（二十分之一）、并列的两个数（三四个）、叠词（三三两两）和几个固定说法（二百五、一五一十）保留汉字。
@@ -652,6 +653,101 @@ fn cardinal(text: &Text, start: usize, run_end: usize) -> Option<Match> {
     })
 }
 
+/// 单独看不会改写的小数目：一个数字字，或十到十九。
+fn small_number(chars: &[char]) -> Option<u64> {
+    match chars {
+        [digit] | ['十', digit] if digit_of(*digit).is_some() => cardinal_value(chars),
+        ['十'] => Some(10),
+        _ => None,
+    }
+}
+
+/// 周五、初三、高三、老三、张三、双十一：前面的字和数字字是一个词，数字字不是数目。
+fn belongs_to_a_word(text: &Text, start: usize) -> bool {
+    start
+        .checked_sub(1)
+        .and_then(|index| text.at(index))
+        .is_some_and(|c| "周期拜初高大研月点分年号日双比几数老小阿张李王赵".contains(c))
+}
+
+/// 二十一比十九：一边会按带位的整数改写，另一边是小数目时两边都改。两边都小的（三比二、十一比九）照旧保留汉字。
+fn ratio(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    if text.at(run_end) != Some('比') || belongs_to_a_word(text, start) {
+        return None;
+    }
+    let right = run_end + 1;
+    let end = text.numeral_end(right);
+    if text.has_any(right, KEEP_AS_WRITTEN).is_some()
+        || matches!(text.at(end), Some('几' | '来' | '点' | '分'))
+    {
+        return None;
+    }
+    let sides = (text.slice(start, run_end), text.slice(right, end));
+    let written = |chars: &[char]| {
+        chars
+            .iter()
+            .any(|c| place_of(*c).is_some())
+            .then(|| cardinal_written(chars))
+            .flatten()
+    };
+    let (left, right) = match (small_number(sides.0), small_number(sides.1)) {
+        (Some(small), None) => (small.to_string(), written(sides.1)?),
+        (None, Some(small)) if text.has_any(end, MEASURES).is_none() => {
+            (written(sides.0)?, small.to_string())
+        }
+        _ => return None,
+    };
+    Some(Match {
+        end,
+        written: format!("{left}比{right}"),
+    })
+}
+
+/// 「五到二十个」「十八到二十五岁」：下限单独看不会改，上限却会按带位的整数改写，两头要一起判断。
+fn count_range(text: &Text, start: usize, run_end: usize) -> Option<Match> {
+    let low = text.slice(start, run_end);
+    let low_value = small_number(low).filter(|value| *value > 0)?;
+    let joiner = text.at(run_end).filter(|c| matches!(c, '到' | '至'))?;
+    let before = start.checked_sub(1).and_then(|index| text.at(index));
+    if belongs_to_a_word(text, start) {
+        return None;
+    }
+    let high = run_end + 1;
+    let high_end = text.numeral_end(high);
+    if text.has_any(high, KEEP_AS_WRITTEN).is_some() || date(text, high, high_end).is_some() {
+        return None;
+    }
+    // 三到五百块可以是三百到五百，也可以是三到五百；写成「3到500」就只剩后一种意思，整段保留。
+    let omitted_place = match text.slice(high, high_end) {
+        [digit, places @ ..] if !places.is_empty() => {
+            digit_of(*digit).is_some_and(|value| value > low_value)
+                && places
+                    .iter()
+                    .all(|c| place_of(*c).is_some() || matches!(c, '万' | '亿'))
+        }
+        _ => false,
+    };
+    // 「一到三十岁就……」的「一到」是「刚到」，只有从一到、第一到确定是下限；一到两百块仍是省了位的范围。
+    let just_arrived = low == ['一'] && !matches!(before, Some('从' | '第'));
+    if omitted_place && (!just_arrived || matches!(text.at(high), Some('两' | '二'))) {
+        return Some(Match {
+            end: high_end,
+            written: text.slice(start, high_end).iter().collect(),
+        });
+    }
+    if just_arrived {
+        return None;
+    }
+    let found = clock(text, high, high_end)
+        .or_else(|| decimal(text, high, high_end))
+        .or_else(|| cardinal(text, high, high_end))
+        .filter(|found| found.written.starts_with(|c: char| c.is_ascii_digit()))?;
+    Some(Match {
+        end: found.end,
+        written: format!("{low_value}{joiner}{}", found.written),
+    })
+}
+
 /// 把 `text` 里读起来确定是数的汉字数字改写成阿拉伯数字，其余原样返回。
 pub fn convert(text: &str) -> String {
     let text = Text {
@@ -696,6 +792,8 @@ pub fn convert(text: &str) -> String {
             .or_else(|| date(&text, index, run_end))
             .or_else(|| clock(&text, index, run_end))
             .or_else(|| decimal(&text, index, run_end))
+            .or_else(|| count_range(&text, index, run_end))
+            .or_else(|| ratio(&text, index, run_end))
             .or_else(|| digit_run(&text, index, run_end))
             .or_else(|| cardinal(&text, index, run_end));
         match found {
@@ -1093,6 +1191,48 @@ mod tests {
         ] {
             stays(word);
         }
+    }
+
+    #[test]
+    fn both_ends_of_a_count_range_are_written_alike() {
+        becomes("五到二十个", "5到20个");
+        becomes("每天跑五到十公里", "每天跑5到10公里");
+        becomes("第三至十二页", "第3至12页");
+        becomes("两到十五公斤", "2到15公斤");
+        becomes("五到十点五公斤", "5到10.5公斤");
+        becomes("从一到一百", "从1到100");
+        becomes("五到三百块", "5到300块");
+        becomes("十八到二十五岁", "18到25岁");
+        becomes("十到二十分钟", "10到20分钟");
+        becomes("十二到十五个", "12到15个");
+        becomes("十五到二十万", "15到20万");
+        // 省了位的下限不能单独写成个位数。
+        stays("三到五百块");
+        stays("两到三万人");
+        stays("三到五十个");
+        stays("一到两百块");
+        // 数字字不是下限。
+        becomes("周五到二十号", "周五到20号");
+        becomes("初三到二十号", "初三到20号");
+        becomes("一到三十岁", "一到30岁");
+        stays("三到五个");
+        stays("五到家");
+        stays("十到十五");
+        becomes("双十一到二十号", "双十一到20号");
+    }
+
+    #[test]
+    fn both_sides_of_a_score_are_written_alike() {
+        becomes("二十一比十九获胜", "21比19获胜");
+        becomes("三比二十", "3比20");
+        becomes("一百比五", "100比5");
+        becomes("二十五比零", "25比0");
+        becomes("一百比九十八", "100比98");
+        stays("三比二");
+        stays("十一比九");
+        becomes("二十比十几", "20比十几");
+        becomes("二十比三分之一", "20比三分之一");
+        becomes("周五比二十号", "周五比20号");
     }
 
     #[test]
