@@ -70,6 +70,17 @@ test("符号大全显示中文侧栏，分类切换清空搜索且完整展示�
   expect(screen.queryByRole("button", { name: "①69" })).toBeNull();
 });
 
+test("首页搜索也认符号分类的中文显示名", async () => {
+  render(<EmojiPanel client={fixture()} />);
+  await screen.findByRole("button", { name: "★" });
+  const search = screen.getByRole("textbox", { name: "搜索" });
+  for (const query of ["希腊字母", "字母与文字"]) {
+    fireEvent.change(search, { target: { value: query } });
+    expect(screen.getByRole("button", { name: "α" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "★" })).toBeNull();
+  }
+});
+
 test("希腊和拉丁叶分类直接可选且父级中文搜索仍跨组匹配", async () => {
   await open();
   const categories = screen.getByRole("navigation", { name: "符号子分类" });
