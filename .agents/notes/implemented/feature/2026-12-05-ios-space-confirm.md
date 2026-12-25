@@ -14,8 +14,18 @@ Status: implemented
   - 开关开启时，完全走既有空格上屏路径（`.commitOrSpace`）。
   - 开关关闭且存在活跃候选词时，候选栏首项不再默认高亮（`KeyboardViewController.updateCandidateButton` 与 `refreshDecorationWords` 仅在 `spaceConfirmEnabled` 为真或当前候选被空格/日语转换聚焦时画高亮样式）。
   - 首次轻点空格高亮第 1 个候选（或引擎已标记高亮的候选），继续轻点空格在当前页候选间依次后移并在末尾回卷（`nextCandidateIndex`），同时自动滚动候选条使高亮项可见，不向文档写入任何文本。
-  - 空格已高亮某个候选词时，按回车键直接提交该高亮候选词；未按空格高亮时回车保持既有行为（提交原始拼音或换行）；直接点选任意候选词照常上屏并清零空格聚焦下标。
+  - 空格已高亮某个候选词（包括组字候选与联想词）时：
+    - 直接继续输入新的拼音/编码（26 键全拼/双拼、九键、14/18 键、笔画、注音）或标点符号时，先自动提交该空格高亮候选词，再继续处理新输入的编码或标点（`SpaceConfirmPolicy.autoCommitCandidateIndex` + `KeyboardViewController.commitSpaceSelectedCandidateIfNeeded`）；若选中的是长拼音中的前缀候选，引擎提交前缀后保留剩余拼音继续组字。
+    - 按回车键直接提交该高亮候选词；未按空格高亮时回车保持既有行为（提交原始拼音或换行）。
+    - 按退格键不自动上屏，清除高亮并继续退格编辑原拼音。
+    - 直接点选任意候选词照常上屏并清零空格聚焦下标。
   - 英文模式、无候选时的普通空格、注音列表未展开时的一声/开表空格、以及日语转换模式（`japaneseConversionIndex`）不受影响。
+
+## 测试隔离
+
+`SpaceConfirmTests` 用设置页的 `InputSchemePreference.select` 同时写入共享文档和 App Group 镜像，等键盘重载后再核对方案并按键。`enableAllInputSchemes()` 在用例结束时恢复 `schemeMapping` 写过的五个字段，保留文档里其他设置的变化。
+
+只恢复 `touch_keyboard_schemes` 会留下上次切换写入的引擎方案。例如先跑 `PreeditDisplayEntryPointsTests.testThePreviousSchemeSwipeSwitchesBackAndForth`，再跑 `testNineKeyLayoutRespectsSpaceConfirmSwitch`，前者最后切到小鹤双拼，后者只改镜像时仍画九键。键盘重读文档后，调频更新把双拼方案一并送回引擎，方案变化清掉了九键网格，按 `64` 就没有候选。等待重载只能让这次失败提前到第一段输入。
 
 ## Alternatives considered
 
@@ -26,6 +36,6 @@ Status: implemented
 ## Consequences
 
 - 默认开启，老用户升级后输入手感与视觉表现不变。
-- 关闭后，用户可在 iOS 上用「空格逐项高亮 + 回车或点选上屏」完成选词，且无候选时空格照常输入空格。
+- 关闭后，用户可在 iOS 上用「空格逐项高亮 + 直接继续打新拼音/标点自动上屏（或回车/点选确认）」完成连续选词输入，且无候选时空格照常输入空格。
 - 该开关仅存本机 App Group，不会同步到其他设备；若未来决定推广到其他平台，再迁入共享偏好文档。
 - 验证：单元测试 `SpaceConfirmTests` 覆盖策略边界、偏好持久化、26 键全拼、小鹤双拼、九键、英文与普通空格以及日语转换；已在真机 iPhone Duo（iOS 27.2）上实测开关切换、首项无默认高亮、连续按空格切换候选与确认上屏。

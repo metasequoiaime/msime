@@ -170,6 +170,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   private var clipboardPanel: KeyboardClipboardView?
   private let cloudClipboardAutoReceive = KeyboardCloudClipboardAutoReceive()
   private var clipboardHistoryPreferencesReady = false
+  /// 本次 `viewWillAppear` 发起的异步 `reloadSharedPreferences` 是否已完成，供单测等待偏好加载落定后再按键。
+  private(set) var preferencesReloadCompleted = false
   private lazy var clipboardHistoryCapture = KeyboardClipboardHistoryCapture(allowed: { [weak self] in
     guard let self, self.isPresented, self.view.window != nil, self.hasFullAccess,
           self.clipboardHistoryPreferencesReady else { return false }
@@ -1318,6 +1320,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
   override func viewWillAppear(_ animated: Bool) {
     super.viewWillAppear(animated)
     clipboardHistoryPreferencesReady = false
+    preferencesReloadCompleted = false
     candidateCanvasActive = true
     isPresented = true
     // 不清候选皮肤的请求键：键里已有皮肤 id、明暗、主题和清单的修改时间与大小，皮肤真的换了照样重新加载。以前这里每次出现都清掉它，跟随桌面候选皮肤的用户每次出现都要丢掉快照、在后台把整包图片重新读一遍解一遍，候选条先退回配色再换回皮肤。
@@ -1380,6 +1383,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     // the keyboard appears without blocking UIKit's input lifecycle.
     session.reloadSharedPreferences { [weak self] loaded in
       guard let self else { return }
+      defer { self.preferencesReloadCompleted = true }
       self.clipboardHistoryPreferencesReady = loaded
       self.clipboardHistoryCapture.discardIfDisallowed()
       // Not applied also covers a document no newer than the one the session has, which is not a failure.
@@ -4287,11 +4291,19 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     guard isChineseMode else { return }
     synchronizeInputSchemePreference()
     guard typesLetterGrid, letterGrid == key.grid else { return }
+    if spaceSelectedCandidateIndex != nil {
+      session.flushPendingCharacters()
+      flushDeferredInputSnapshot()
+      commitSpaceSelectedCandidateIfNeeded()
+    }
     render(session.gridKey(key.code))
   }
 
   /// 14/18 键角标先结束当前组字，再沿 26 键的中文标点路由输入符号；这样分号不会在组字中被误当成辅助码分隔符。
   private func handleLetterGridCornerHint(_ symbol: String) {
+    if spaceSelectedCandidateIndex != nil {
+      commitSpaceSelectedCandidateIfNeeded()
+    }
     if hasComposition { render(session.finishComposition()) }
     handleSymbol(symbol)
   }
@@ -6179,6 +6191,12 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       }
       // 14 键和 18 键同理：它们的键经 `gridKey` 送组码，这里只收分词键的 `'`；切到字母网格之前按下的 26 键字母不再开始一段 26 键组字。
       if typesLetterGrid && character != "'" { return }
+      // 关闭「空格确认」后，用户先用空格高亮选中某个候选词，再直接打新拼音/编码时，先把已选候选词自动上屏，再继续输入新字符。
+      if spaceSelectedCandidateIndex != nil {
+        session.flushPendingCharacters()
+        flushDeferredInputSnapshot()
+        commitSpaceSelectedCandidateIfNeeded()
+      }
       // Korean sends the letter under the jamo on the key, in upper case for a tense consonant or an extra vowel, which is how the Engine tells ㄲ from ㄱ. The finished syllable, if this key started a new one, arrives as the snapshot's commit.
       if typesKorean, let key = DubeolsikKeyLayout.keyInput(for: character, shifted: letterCaseState != .lowercase) {
         render(session.handleCharacter(key, shifted: key != character))
@@ -6254,6 +6272,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     guard isChineseMode else { return }
     synchronizeInputSchemePreference()
     guard typesZhuyin else { return }
+    if spaceSelectedCandidateIndex != nil {
+      commitSpaceSelectedCandidateIfNeeded()
+    }
     if zhuyinListOpen && ZhuyinKeyLayout.selectsWhileListOpen(key) { render(session.cancel()) }
     let snapshot = session.handleCharacter(key)
     render(snapshot)
@@ -6266,6 +6287,9 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     guard isChineseMode else { return }
     synchronizeInputSchemePreference()
     guard typesStroke, StrokeKeyLayout.accepts(key, composing: hasComposition) else { return }
+    if spaceSelectedCandidateIndex != nil {
+      commitSpaceSelectedCandidateIfNeeded()
+    }
     render(session.handleCharacter(key))
   }
 
@@ -6466,6 +6490,7 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         enumerationCommaSlash: currentEnumerationCommaSlash,
         preserveEnglish: currentPreserveEnglishPunctuation)
       if wrapSelectionInPair(text, allowAsciiKeys: false) { return }
+      commitSpaceSelectedCandidateIfNeeded()
       render(session.finishComposition())
       insertDirectText(text)
       return
@@ -6529,6 +6554,11 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
         render(separatorSnapshot)
         return
       }
+    }
+
+    // 空格已高亮选中候选词时，继续打标点或符号前先把该候选词上屏，避免标点路由默认上屏首项。
+    if spaceSelectedCandidateIndex != nil {
+      commitSpaceSelectedCandidateIfNeeded()
     }
 
     guard let punctuation = KeyboardPunctuationContext.engineInput(
@@ -9970,6 +10000,42 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
     return true
   }
 
+  /// 若当前存在空格高亮选中的候选词，先把该候选词上屏并清零高亮状态；返回是否实际执行了提交。
+  @discardableResult
+  private func commitSpaceSelectedCandidateIfNeeded() -> Bool {
+    guard let index = SpaceConfirmPolicy.autoCommitCandidateIndex(
+      spaceConfirmEnabled: spaceConfirmEnabled,
+      focusedIndex: spaceSelectedCandidateIndex,
+      candidateCount: visibleCandidates.count)
+    else { return false }
+    spaceSelectedCandidateIndex = nil
+    if !handwriting.isHidden && handwriting.hasInk {
+      if handwritingResults.indices.contains(index), handwriting.use(at: index) {
+        handwritingResults = []
+        return true
+      }
+      return false
+    }
+    if visibleCandidateSources.indices.contains(index),
+       visibleCandidateIdentities.indices.contains(index),
+       let identity = visibleCandidateIdentities[index],
+       visibleCandidateSources[index] >= 0 {
+      render(session.selectDisplayedCandidate(
+        generation: identity.generation, globalIndex: identity.index,
+        text: visibleCandidates[index], source: visibleCandidateSources[index]))
+      return true
+    }
+    if visibleCandidateEngineIndices.indices.contains(index) {
+      if visibleCandidateIdentities.indices.contains(index), let identity = visibleCandidateIdentities[index] {
+        render(session.selectCandidate(generation: identity.generation, globalIndex: identity.index))
+      } else {
+        render(session.selectCandidate(at: UInt(visibleCandidateEngineIndices[index])))
+      }
+      return true
+    }
+    return false
+  }
+
   private func handleSpace() {
     session.flushPendingCharacters()
     flushDeferredInputSnapshot()
@@ -10101,16 +10167,8 @@ final class KeyboardViewController: UIInputViewController, UIGestureRecognizerDe
       }
       return
     }
-    if let index = spaceSelectedCandidateIndex {
-      spaceSelectedCandidateIndex = nil
-      if visibleCandidateEngineIndices.indices.contains(index) {
-        if visibleCandidateIdentities.indices.contains(index), let identity = visibleCandidateIdentities[index] {
-          render(session.selectCandidate(generation: identity.generation, globalIndex: identity.index))
-        } else {
-          render(session.selectCandidate(at: UInt(visibleCandidateEngineIndices[index])))
-        }
-        return
-      }
+    if commitSpaceSelectedCandidateIfNeeded() {
+      return
     }
     let snapshot = endComposition(at: .returnKey)
     // 未处理的回车仍可能带着上屏内容：它结束的韩语音节或越南语单词。先写入上屏内容，再换行。从打开的列表里选的汉字、注音转换结果和藏文音节以已处理返回，不换行。
