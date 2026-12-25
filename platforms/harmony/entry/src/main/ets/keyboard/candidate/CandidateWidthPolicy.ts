@@ -174,6 +174,7 @@ export class CandidateWidthPolicy {
     );
   }
 
+  /** 占一个字宽的字符：汉字（含扩展 B 之后各区，如「𠮷」「𰻞」）、假名、谚文、全角符号（含 `￥` 一段）和表情（含 `🀄` `🆗` 所在的牌面与方框字母区）。 */
   private static isWide(codePoint: number): boolean {
     return (
       (codePoint >= 0x1100 && codePoint <= 0x115f) ||
@@ -182,7 +183,9 @@ export class CandidateWidthPolicy {
       (codePoint >= 0xf900 && codePoint <= 0xfaff) ||
       (codePoint >= 0xfe10 && codePoint <= 0xfe6f) ||
       (codePoint >= 0xff01 && codePoint <= 0xff60) ||
-      (codePoint >= 0x1f300 && codePoint <= 0x1faff)
+      (codePoint >= 0xffe0 && codePoint <= 0xffe6) ||
+      (codePoint >= 0x1f000 && codePoint <= 0x1faff) ||
+      (codePoint >= 0x20000 && codePoint <= 0x3ffff)
     );
   }
 }
