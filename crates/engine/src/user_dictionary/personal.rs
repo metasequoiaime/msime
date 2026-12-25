@@ -283,11 +283,12 @@ pub struct PersonalDictionaryEdit<'a> {
     pub insert_policy: DictionaryInsertPolicy,
 }
 
-/// 只有无旧行的新增才使用此策略。先核对本请求的回执，再判断既有行。
+/// 新增一个词时怎样对待既有行；先核对本请求的回执，再判断。
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum DictionaryInsertPolicy {
     Replace,
     KeepPersonal,
+    /// 词库集合专用。它的删除（有旧行、没有新行）按词的身份进行，不要求权重与加入时相同，词已经不在也算完成。
     KeepPersonalAndBundled,
 }
 
@@ -545,12 +546,27 @@ fn apply_normalized_edit(
     if let Some(old) = old {
         let current = transaction
             .query_row(
-                "SELECT 1 FROM personal_journal.user_dictionary_operations WHERE dictionary=?1 AND key=?2 AND value=?3 AND weight=?4 AND operation='upsert' AND user_inserted=1",
-                params![old.kind.journal_name(), old.key, old.value, old.weight],
-                |_| Ok(()),
+                "SELECT weight FROM personal_journal.user_dictionary_operations WHERE dictionary=?1 AND key=?2 AND value=?3 AND operation='upsert' AND user_inserted=1",
+                params![old.kind.journal_name(), old.key, old.value],
+                |row| row.get::<_, i64>(0),
             )
             .optional();
-        if !matches!(current, Ok(Some(()))) {
+        // 集合撤回自己加过的词时只带着加入时的权重：调频会改权重，用户也可能已经自己删掉它，两种情况都照词的身份处理。用户编辑列表里的一行仍要求权重没变。
+        if insert_policy == DictionaryInsertPolicy::KeepPersonalAndBundled && new.is_none() {
+            match current {
+                Ok(Some(_)) => {}
+                Ok(None) => {
+                    if !request_id.is_empty() {
+                        save_receipt(transaction, request_id, &payload)?;
+                    }
+                    return Ok(AppliedEdit {
+                        outcome: PersonalDictionaryApplied::Written,
+                        forgotten: None,
+                    });
+                }
+                Err(_) => return Err(failed(DICTIONARY_NOT_READ)),
+            }
+        } else if !matches!(current, Ok(Some(weight)) if weight == old.weight) {
             return Err(failed(ENTRY_CHANGED));
         }
         if !matches!(apply_personal_edit(transaction, old, true), Ok(true)) {
@@ -1173,6 +1189,52 @@ mod tests {
         assert!(clear_quick_phrases_with(&paths, true).is_err());
         assert!(has(&paths, &first));
         assert!(has(&paths, &second));
+    }
+
+    /// 集合停用时带着加入时的权重来删词，用过的词权重已经被调频改掉，仍要删掉；用户编辑列表里的行不受影响。
+    #[test]
+    fn collection_removal_takes_a_word_whose_weight_was_learned() {
+        let root = tempfile::tempdir().unwrap();
+        let paths = fixture(root.path());
+        let imported = entry(PersonalDictionaryKind::Pinyin, "ni'hao", "合成", 10_000);
+        edit_personal_dictionary(&paths, None, Some(&imported), "fixture-import").unwrap();
+        sql(
+            &paths.user(assets::USER_JOURNAL),
+            "UPDATE user_dictionary_operations SET weight=weight+500 WHERE value='合成';",
+        );
+        let removal = |insert_policy, request_id| {
+            edit_personal_dictionary_batch_with(
+                &paths,
+                true,
+                &[PersonalDictionaryEdit {
+                    previous: Some(&imported),
+                    replacement: None,
+                    request_id,
+                    insert_policy,
+                }],
+            )
+            .unwrap()
+            .remove(0)
+        };
+        assert_eq!(
+            removal(DictionaryInsertPolicy::Replace, "user-removal")
+                .unwrap_err()
+                .to_string(),
+            ENTRY_CHANGED
+        );
+        assert!(has(&paths, &imported));
+        let policy = DictionaryInsertPolicy::KeepPersonalAndBundled;
+        assert_eq!(
+            removal(policy, "collections-removal").unwrap(),
+            PersonalDictionaryApplied::Written
+        );
+        assert!(!has(&paths, &imported));
+        // 词已经不在（用户自己先删掉了）时没有事可做，不能报失败占着集合的发送队列。
+        assert_eq!(
+            removal(policy, "collections-removal-again").unwrap(),
+            PersonalDictionaryApplied::Written
+        );
+        assert!(!has(&paths, &imported));
     }
 
     #[test]
