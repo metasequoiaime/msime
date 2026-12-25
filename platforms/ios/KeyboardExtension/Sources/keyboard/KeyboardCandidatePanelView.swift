@@ -411,6 +411,11 @@ final class KeyboardCandidatePanelView: CandidateCanvasHostView, UICollectionVie
     return cell
   }
 
+  /// 手指是不是正按着某一格。
+  var isCandidateHeld: Bool {
+    scrollView.visibleCells.contains { ($0 as? CandidateGridCell)?.chip.isTracking == true }
+  }
+
   private func layoutGrid(width: CGFloat) {
     let tight = style == .system
     let padding = tight ? 0 : Self.gridPadding

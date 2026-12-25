@@ -12,6 +12,11 @@ final class OnlineCandidateProvider {
   static let maxCloudResponseBytes = 256 * 1024
   static let maxAIResponseBytes = 1024 * 1024
 
+  /// 手指按着候选时每隔这么久再看一次有没有松手。
+  static let releasePollNanoseconds: UInt64 = 16_000_000
+
+  /// 手指是不是正按着某个候选。候选格松手时才按位置取词，按着时插进一行，松手选到的就是另一个词。
+  var candidateHeld: (() -> Bool)?
   /// Receives the view a provider's candidates were applied to.
   var onApplied: ((MetasequoiaInputSnapshot) -> Void)?
   private let session: MetasequoiaInputSessionBridge
@@ -88,7 +93,7 @@ final class OnlineCandidateProvider {
     if let query = Self.object(document), Self.requestsCloud(query),
        let descriptor = query["cloud_request"] as? [String: Any],
        let request = Self.cloudRequest(descriptor),
-       let body = await cloudBody(descriptor, request: request), target == epoch,
+       let body = await cloudBody(descriptor, request: request), await candidatesReleased(epoch: target),
        // Applying a cloud result advances the Engine's generation, so the AI request has to be built from the query as it stands afterwards or it arrives stale.
        let refreshed = apply({ try self.session.applyCloudResponse(query: document, body: body) }) {
       cloudApplied = true
@@ -109,10 +114,18 @@ final class OnlineCandidateProvider {
           let request = Self.aiRequest(descriptor) else { return }
     guard let body = await transport.fetch(request), target == epoch else { return }
     let candidates = MetasequoiaInputSessionBridge.parseAICandidateResponse(body, query: aiDocument, limit: limit)
-    guard !candidates.isEmpty else { return }
+    guard !candidates.isEmpty, await candidatesReleased(epoch: target) else { return }
     if apply({ try self.session.applyOnlineCandidates(query: aiDocument, candidates: candidates, source: 1) }) != nil {
       aiApplied = true
     }
+  }
+
+  /// 等手指离开候选。返回 false 表示等的时候（或之前）这次请求已经作废：松手选了词，或者又打了字。
+  private func candidatesReleased(epoch target: UInt64) async -> Bool {
+    while target == epoch, candidateHeld?() == true {
+      try? await Task.sleep(nanoseconds: Self.releasePollNanoseconds)
+    }
+    return target == epoch
   }
 
   /// Hand one provider's result to the session and render it. Returns the query as it stands afterwards, or nil when nothing was applied.
