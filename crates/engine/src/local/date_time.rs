@@ -488,6 +488,8 @@ fn time_candidates(now: &LocalDateTime) -> Vec<String> {
     };
     let colloquial_minutes = match minute {
         0 => String::new(),
+        // 一到九分前面念「零」：九点零五分。
+        1..=9 => format!("零{}分", chinese_number(minute)),
         30 => "半".to_owned(),
         _ => format!("{}分", chinese_number(minute)),
     };
@@ -777,6 +779,16 @@ mod tests {
         let rows = query_date_time("time", &now);
         assert_eq!(rows[6].word, "下午十一点十一分");
         assert_eq!(rows[9].word, "11:11:05 PM");
+        // 不满十分的分钟念「零」。
+        for (minute, expected) in [
+            (1, "上午九点零一分"),
+            (9, "上午九点零九分"),
+            (10, "上午九点十分"),
+        ] {
+            now.hour = 9;
+            now.minute = minute;
+            assert_eq!(query_date_time("time", &now)[6].word, expected);
+        }
     }
 
     /// test_local_modes.cpp:162-173.
