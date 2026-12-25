@@ -55,27 +55,48 @@ group("多指和取消不交付动作", () => {
   check(gesture.up(1) === BackspaceFlickAction.NONE, "取消后不执行");
 });
 
-group("清空和单字符删除按用户可见字符保存撤回内容", () => {
-  const cleared = BackspaceFlickTextPolicy.deleteBeforeCursor("甲乙🙂丙", 3, 3);
-  check(cleared.deleted === "甲乙🙂", "上滑清空光标前的全部字符");
-  check(cleared.value === "丙" && cleared.cursor === 0, "清空后光标留在原位置");
-  const one = BackspaceFlickTextPolicy.deleteBeforeCursor("甲乙🙂丙", 3);
-  check(one.deleted === "🙂", "左滑删除一个完整 emoji");
-  check(one.value === "甲乙丙" && one.cursor === 2, "单字符删除更新文本和光标");
+const deletedOne: BackspaceFlickTextSnapshot = {
+  before: "甲乙🙂",
+  after: "丙",
+  cursor: 4,
+  generation: 4,
+  cleared: false,
+};
+
+group("撤回补上编辑器实际删掉的那个字", () => {
+  const cases: [string, string, string][] = [
+    ["甲乙🙂", "甲乙", "🙂"],
+    ["🙂", "", "🙂"],
+    ["哈哈哈", "哈哈", "哈"],
+    ["家👨‍👩‍👧", "家", "👨‍👩‍👧"],
+    ["赞👍🏽", "赞", "👍🏽"],
+    ["🇨🇳🇨🇳", "🇨🇳", "🇨🇳"],
+    ["键1️⃣", "键", "1️⃣"],
+    // 按码点删除的编辑器只去掉最后一个码点。
+    ["赞👍🏽", "赞👍", "🏽"],
+  ];
+  for (const [before, left, deleted] of cases) {
+    const text = BackspaceFlickTextPolicy.restorable({ ...deletedOne, before, cursor: 99 }, 1, left, "丙", 4);
+    check(text === deleted, `${before} 删成 ${left} 应补回 ${deleted}，实际「${text}」`);
+  }
+});
+
+group("清空后补回全部文本，光标前又有了内容就不补", () => {
+  const cleared = { ...deletedOne, cleared: true };
+  check(BackspaceFlickTextPolicy.restorable(cleared, 0, "", "丙", 4) === "甲乙🙂", "补回全部");
+  check(BackspaceFlickTextPolicy.restorable(cleared, 1, "新", "丙", 4) === "", "清空后又输入过");
 });
 
 group("撤回只接受原位置、上下文和会话代数都未变化的快照", () => {
-  const snapshot: BackspaceFlickTextSnapshot = {
-    text: "🙂",
-    cursor: 2,
-    before: "甲乙",
-    after: "丙",
-    generation: 4,
-  };
-  check(BackspaceFlickTextPolicy.canRestore(snapshot, 2, "甲乙", "丙", 4), "原上下文允许恢复");
-  check(!BackspaceFlickTextPolicy.canRestore(snapshot, 3, "甲乙", "丙", 4), "光标移动后拒绝恢复");
-  check(!BackspaceFlickTextPolicy.canRestore(snapshot, 2, "甲", "丙", 4), "外部编辑后拒绝恢复");
-  check(!BackspaceFlickTextPolicy.canRestore(snapshot, 2, "甲乙", "丙", 5), "换编辑框后拒绝恢复");
+  const text = (cursor: number, before: string, after: string, generation: number): string =>
+    BackspaceFlickTextPolicy.restorable(deletedOne, cursor, before, after, generation);
+  check(text(2, "甲乙", "丙", 4) === "🙂", "原上下文允许恢复");
+  check(text(4, "甲乙🙂", "丙", 4) === "", "删除还没生效");
+  check(text(5, "甲乙", "丙", 4) === "", "光标移动后拒绝恢复");
+  check(text(2, "甲", "丙", 4) === "", "之后又删了字");
+  check(text(2, "甲丁", "丙", 4) === "", "外部编辑后拒绝恢复");
+  check(text(1, "甲", "乙丙", 4) === "", "光标左移后拒绝恢复");
+  check(text(2, "甲乙", "丙", 5) === "", "换编辑框后拒绝恢复");
 });
 
 if (failures > 0) process.exitCode = 1;
