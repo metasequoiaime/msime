@@ -130,6 +130,27 @@ test("表情模式切换更新选中提示，并按当前模式复制或输入",
   expect(localStorage.getItem("msime.handwriting.activation")).toBeNull();
 });
 
+test("进入符号页后提示与自动选中的输入模式一致", async () => {
+  const client = {
+    ...emojiClient(),
+    loadCatalog: async () => ({
+      emoji: [],
+      kaomoji: [],
+      symbols: [{ title: "Stars", icon: "★", items: [{ text: "★", keywords: "合成星" }] }],
+    }),
+  };
+  const view = render(<EmojiPanel client={client} />);
+  fireEvent.click(await screen.findByRole("button", { name: "符号" }));
+  expect(screen.getByText("点击项目即可输入到原应用")).toBeTruthy();
+  expect(screen.queryByText("点击项目即可复制")).toBeNull();
+  view.unmount();
+
+  // 宿主不能输入到原应用时仍是复制。
+  render(<EmojiPanel client={{ ...client, sendText: undefined }} />);
+  fireEvent.click(await screen.findByRole("button", { name: "符号" }));
+  expect(screen.getByText("点击项目即可复制")).toBeTruthy();
+});
+
 test.each(["copyText", "sendText"] as const)(
   "表情缺少 %s 时隐藏模式组并使用剩余能力",
   async (missing) => {
