@@ -146,12 +146,12 @@ void shared_store_accepts_source_batches() {
   assert(call(malformed).at("ok") == false);
   assert(action({{"operation", "load"}}) == loaded);
   // 全部来源经真实共享入口校验，C++ 不复制语言分类规则。
-  for (int raw = 0; raw <= static_cast<int>(TypingSource::SmartAbc); ++raw)
+  for (int raw = 0; raw <= static_cast<int>(TypingSource::Guobiao); ++raw)
     assert(!counter.add("KeyZ", directory, day, raw, static_cast<TypingSource>(raw)));
   auto all = counter.take();
   assert(all);
   assert(call(typing_key_press_request(*all)).at("value").at("recorded") ==
-         static_cast<int>(TypingSource::SmartAbc) + 1);
+         static_cast<int>(TypingSource::Guobiao) + 1);
   std::filesystem::remove_all(root);
 }
 } // namespace

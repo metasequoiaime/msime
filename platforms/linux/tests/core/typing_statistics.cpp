@@ -342,6 +342,9 @@ int main() {
          TypingSource::Shoudao);
   assert(resolve_typing_source(1, false, false, "none", "smart_abc") == TypingSource::SmartAbc);
   assert(typing_source_id(TypingSource::SmartAbc) == "smart_abc");
+  // 手机上选的、随设置同步过来的方案记在各自名下。
+  for (const char *profile : {"sogou", "jiajia", "ziguang", "guobiao"})
+    assert(typing_source_id(resolve_typing_source(1, false, false, "none", profile)) == profile);
   assert(resolve_typing_source(2, false, false, "none", "xiaohe") ==
          TypingSource::Wubi);
   assert(resolve_typing_source(3, false, false, "none", "xiaohe") ==

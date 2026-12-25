@@ -9,7 +9,7 @@ int main() {
   const auto probe =
       parse_any_aux_typing_keys(aux_typing_key_sources_probe(day));
   assert(probe && probe->source == L"unknown" && probe->counts.empty());
-  for (int raw = 0; raw <= static_cast<int>(TypingSource::SmartAbc); ++raw) {
+  for (int raw = 0; raw <= static_cast<int>(TypingSource::Guobiao); ++raw) {
     const auto source = static_cast<TypingSource>(raw);
     const auto accepted = parse_aux_typing_key_sources(
         aux_typing_key_sources_probe(day, typing_source_id(source)));

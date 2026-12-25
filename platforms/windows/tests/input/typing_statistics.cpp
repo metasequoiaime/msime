@@ -45,6 +45,9 @@ int main() {
             TypingSource::Shoudao);
     require(resolve_typing_source(1, false, false, "none", "smart_abc") == TypingSource::SmartAbc);
     require(typing_source_id(TypingSource::SmartAbc) == "smart_abc");
+    // 手机上选的、随设置同步过来的方案记在各自名下。
+    for (const char *profile : {"sogou", "jiajia", "ziguang", "guobiao"})
+      require(typing_source_id(resolve_typing_source(1, false, false, "none", profile)) == profile);
     require(resolve_typing_source(2, false, false, "none", "xiaohe") ==
             TypingSource::Wubi);
     require(resolve_typing_source(3, false, false, "none", "xiaohe") ==
