@@ -20,6 +20,14 @@ inline std::wstring toolbar_scheme_title(std::string_view scheme,
       return L"微软双拼";
     if (shuangpin_profile == "smart_abc")
       return L"智能 ABC 双拼";
+    if (shuangpin_profile == "sogou")
+      return L"搜狗双拼";
+    if (shuangpin_profile == "jiajia")
+      return L"加加双拼";
+    if (shuangpin_profile == "ziguang")
+      return L"紫光双拼";
+    if (shuangpin_profile == "guobiao")
+      return L"国标双拼";
     if (shuangpin_profile == "custom")
       return L"自定义双拼";
     return L"小鹤双拼";

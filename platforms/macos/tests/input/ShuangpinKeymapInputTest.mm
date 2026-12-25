@@ -22,6 +22,11 @@ int main() {
         [panel updateHighlightedKey:MSIMEShuangpinKeymapHighlightedKey(semicolon)];
         assert([panel.contentView.accessibilityValue containsString:@"当前按键 ;"]);
         assert([MSIMEShuangpinKeymapHighlightedKey(@{@"editing_text": @"H"}) isEqual:@"H"]);
+        // 手机上选的、随设置同步过来的方案照它自己的表画：搜狗的 ing 在分号键上，小鹤没有这个键。
+        [panel setProfileName:@"sogou"];
+        assert([panel.contentView.accessibilityLabel containsString:@"搜狗双拼"]);
+        [panel updateHighlightedKey:MSIMEShuangpinKeymapHighlightedKey(semicolon)];
+        assert([panel.contentView.accessibilityValue containsString:@"当前按键 ;"]);
         for (id raw in @[@"", NSNull.null, @42, @[]]) {
             NSDictionary *view = @{@"editing_text": raw, @"preedit": @"hao"};
             assert(MSIMEShuangpinKeymapEditingText(view).length == 0);
