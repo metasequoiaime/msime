@@ -674,6 +674,39 @@ mod tests {
         );
     }
 
+    /// 宿主只出队首那一张。答错的卡片要等其余的都出过一遍再回来，几张都答错时按答错的先后轮着出。
+    #[test]
+    fn a_failed_card_comes_back_after_the_rest_of_the_session() {
+        let root = directory();
+        let book = import(root.path(), "合成词表").settings.wordbook;
+        let answer = |word: &str, known: bool| {
+            let reply = apply(
+                root.path(),
+                root.path(),
+                None,
+                TODAY,
+                ReviewAction::Answer {
+                    wordbook: book.clone(),
+                    word: word.to_owned(),
+                    known,
+                },
+            )
+            .unwrap();
+            let words: Vec<String> = reply.queue.into_iter().map(|card| card.word).collect();
+            words.join(" ")
+        };
+        assert_eq!(answer("alpha", false), "beta gamma alpha");
+        assert_eq!(answer("beta", false), "gamma alpha beta");
+        assert_eq!(answer("gamma", true), "alpha beta");
+        assert_eq!(answer("alpha", false), "beta alpha");
+        assert_eq!(answer("beta", true), "alpha");
+        assert_eq!(answer("alpha", true), "");
+
+        // 第二天是普通的到期卡片，不再带着昨天的先后。
+        let tomorrow = status(root.path(), root.path(), None, "2026-09-24").unwrap();
+        assert_eq!(tomorrow.queue[0].word, "alpha");
+    }
+
     #[test]
     fn the_next_day_starts_its_own_count_and_the_recalled_card_is_due() {
         let root = directory();
