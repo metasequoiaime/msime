@@ -7,7 +7,7 @@ import java.math.RoundingMode;
 /**
  * 数字键面上的简单四则运算（#5688）：从光标前的文字末尾找出一个算式（如 `12*12`、`3.5+2×(4-1)`），算出结果给工具栏显示，点一下上屏。
  *
- * <p>只认加减乘除、括号、小数点和一元负号；`×` `÷` 与全角的数字、运算符（全角输入打出来的）一并认得。算式要以数字或右括号结尾、至少有一次二元运算，所以打到 `12*` 时没有结果，单独一个数字也没有。像日期、电话号码的写法（`2026-10-08`、`138-1234-5678`、`0571-88886666`）不算（{@link #looksLikeNumberSequence}）。末尾已经有 `=` 时只给结果本身，否则上屏的是 `=结果`，凑成 `12*12=144`。用 BigDecimal 计算，`0.1+0.2` 是 `0.3`；除不尽时保留 10 位小数，除以零或结果的绝对值达到 10^15 时不给结果。
+ * <p>只认加减乘除、括号、小数点和一元负号；`×` `÷` 与全角的数字、运算符（全角输入打出来的）一并认得。算式要以数字或右括号结尾、至少有一次二元运算，所以打到 `12*` 时没有结果，单独一个数字也没有。像日期、电话号码的写法（`2026-10-08`、`138-1234-5678`、`0571-88886666`）不算（{@link #looksLikeNumberSequence}）。末尾已经有 `=` 时只给结果本身，否则上屏的是 `=结果`，凑成 `12*12=144`。用 BigDecimal 计算，`0.1+0.2` 是 `0.3`；除不尽时保留 10 位小数，除以零或结果的绝对值达到 10^15 时不给结果；算式接在千分位逗号、`^` 或 `%` 后面时读不全，也不给结果。
  */
 public final class ArithmeticResultPolicy {
     /** 最多看光标前多少个字符；也是调用方向编辑器要上文时的长度。 */
@@ -55,6 +55,7 @@ public final class ArithmeticResultPolicy {
         }
         int start = end;
         while (start > 0 && expressionChar(text.charAt(start - 1))) start--;
+        if (continuesNumber(text, start, end)) return null;
         // 从最长的后缀开始试：前面混进来的半个算式（例如多余的右括号或运算符）去掉之后，剩下的仍可能是完整的算式。
         for (int candidate = start; candidate < end; candidate++) {
             char first = text.charAt(candidate);
@@ -73,6 +74,21 @@ public final class ArithmeticResultPolicy {
             return formatted == null ? null : new Result(formatted, afterEquals);
         }
         return null;
+    }
+
+    /** 扫描停在千分位逗号、`^` 或 `%` 上，后面的字其实接着前面的数：`1,234+5` 剩下的 `234+5`、`2^10+5` 剩下的 `10+5`、`50%-10+5` 剩下的 `-10+5` 都不是用户写的算式。 */
+    private static boolean continuesNumber(CharSequence text, int start, int end) {
+        if (start < 2 || !isDigit(text.charAt(start - 2)) && text.charAt(start - 2) != ')') return false;
+        char before = text.charAt(start - 1);
+        if (before == ',' || before == '，') {
+            int digits = start;
+            while (digits < end && isDigit(text.charAt(digits))) digits++;
+            return digits - start == 3;
+        }
+        if (before != '^' && before != '%') return false;
+        int next = start;
+        while (next < end && text.charAt(next) == ' ') next++;
+        return next == start || next < end && !isDigit(text.charAt(next)) && text.charAt(next) != '(';
     }
 
     /** 全角数字和运算符、`×` `÷` 换成半角；其余原样。 */
