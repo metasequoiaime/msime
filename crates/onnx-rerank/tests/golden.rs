@@ -224,6 +224,32 @@ fn crate_fresh_scores(context: &str, keystroke: &Keystroke) -> Vec<f32> {
     scorer().log_probabilities(context, &texts(keystroke))
 }
 
+/// 多线程会话（开启 `session.force_spinning_stop`）连续多次打分与参考运行时一致：覆盖实际拉起工作线程池以及每次推理结束后停转、下次推理再唤醒的路径。
+#[test]
+fn multi_thread_session_scores_the_same() {
+    let model =
+        std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/lm_step.ort"))
+            .unwrap();
+    let mut scorer = OnnxScorer::load(
+        &model,
+        &fixture("model.json"),
+        &fixture("vocab.json"),
+        2,
+        true,
+    )
+    .unwrap();
+    for (context, keystrokes) in &cases() {
+        for (i, k) in keystrokes.iter().enumerate() {
+            assert_within(
+                &scorer.log_probabilities(context, &texts(k)),
+                &k.scores,
+                TOLERANCE,
+                &format!("2-thread {context:?} keystroke {i}"),
+            );
+        }
+    }
+}
+
 /// 字表外的字按未知字编码，模型给的是「随便哪个生僻字」的总概率；每个未知字再扣 ln(未知字这一类的大小)，摊回到一个字上。两个不同的未知字分数相同，都比把那份总概率直接当成一个字的分低这么多；字表里的字不受影响（上面几条与参考运行时逐位对照的测试守着）。
 #[test]
 fn an_unknown_character_pays_for_standing_in_for_a_whole_class() {
