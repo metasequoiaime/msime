@@ -1,5 +1,9 @@
-# 按 pnpm-lock.yaml 里每个包的 integrity 逐个下载，再把锁文件改写成从 store 里的 tarball 安装：
-# pnpm 拿改写后的锁文件就能 --offline --frozen-lockfile 装好。锁文件就是 pin，依赖变了不用另改哈希。
+# 按 pnpm-lock.yaml 里每个包的 integrity 逐个下载，摆成 npm registry 放 tarball 的目录结构
+# （<包名>/-/<不带 scope 的包名>-<版本>.tgz）。构建时把这个目录当 registry 在本机回环地址上提供出去，
+# pnpm 拿原样的锁文件 --frozen-lockfile 就能装好。锁文件就是 pin，依赖变了不用另改哈希。
+#
+# 锁文件不改写：pnpm 11.29 起核对每个条目的键与 resolution 是否同一种来源，registry 写法的键
+# （name@version）配上指向本地文件的 tarball 会被拒绝，trustLockfile 也关不掉这项检查。
 #
 # 只认 lockfile v9 的 packages: 段里 registry 包的写法（resolution 只有 integrity），逐行匹配，
 # 不是通用的 YAML 解析；遇到别的写法（git、tarball 地址等）求值时直接失败，而不是装出缺包的结果。
@@ -8,7 +12,7 @@
   lib,
   stdenv,
   fetchurl,
-  writeText,
+  linkFarm,
 }:
 {
   lockfile,
@@ -90,27 +94,25 @@ let
     );
   usable = package: lib.all (allows package) (builtins.attrNames build);
 
+  # 锁文件里的 resolution 不带 tarball 地址时，pnpm 按这个规则从 registry 地址拼出下载路径。
   tarball =
     key: package:
     let
       parts = builtins.match "(@?[^@]+)@(.+)" key;
       name = builtins.elemAt parts 0;
       version = builtins.elemAt parts 1;
+      path = "${name}/-/${lib.last (lib.splitString "/" name)}-${version}.tgz";
     in
     assert lib.assertMsg (package ? integrity) "pnpm-lock.nix: ${key} 没有 resolution";
-    fetchurl {
-      url = "${registry}/${name}/-/${lib.last (lib.splitString "/" name)}-${version}.tgz";
-      hash = package.integrity;
+    {
+      name = path;
+      path = fetchurl {
+        url = "${registry}/${path}";
+        hash = package.integrity;
+      };
     };
 
-  # 同一份 tarball 的 integrity 相同，按 integrity 替换不会张冠李戴。
   selected = lib.filterAttrs (_: usable) parsed.packages;
-  resolutions = lib.mapAttrsToList (key: package: {
-    from = "resolution: {integrity: ${package.integrity}}";
-    to = "resolution: {integrity: ${package.integrity}, tarball: 'file:${tarball key package}'}";
-  }) selected;
 in
 assert lib.assertMsg (parsed.packages != { }) "pnpm-lock.nix: ${toString lockfile} 里没有找到 packages:";
-writeText "pnpm-lock.yaml" (
-  builtins.replaceStrings (map (r: r.from) resolutions) (map (r: r.to) resolutions) text
-)
+linkFarm "pnpm-registry" (lib.mapAttrsToList tarball selected)
