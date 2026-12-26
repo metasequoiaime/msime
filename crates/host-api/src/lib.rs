@@ -1368,6 +1368,7 @@ impl HostSession {
                 .commit
                 .iter_mut()
                 .chain(result.commit_cursor_suffix.iter_mut())
+                .chain(result.unconverted.iter_mut())
             {
                 *c = c
                     .chars()
@@ -1394,6 +1395,7 @@ impl HostSession {
                 .commit
                 .iter_mut()
                 .chain(result.commit_cursor_suffix.iter_mut())
+                .chain(result.unconverted.iter_mut())
             {
                 if let Some(spaced) = chinese_english_spacing::space(commit) {
                     *commit = spaced;
@@ -2471,6 +2473,8 @@ struct HostOptions {
     /// the field would otherwise show nothing for it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     phrase_preedit: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    traditional_spellings: Option<bool>,
     /// `false`：这个会话不记选词位置和上屏效率。给与另一个会话处理同一次选词的镜像会话用：Windows TIP 在应用进程里的宿主会话跟着 Server 选同一个词，两边都记就会算两遍，由 Server 的会话记。缺省照常记。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     selection_statistics: Option<bool>,
@@ -3634,6 +3638,7 @@ fn prepared_host_options(
         ),
         dictionary_resource_root: None,
         phrase_preedit: None,
+        traditional_spellings: None,
         selection_statistics: None,
         keyboard_reranker: None,
         rerank_models: None,
@@ -4429,6 +4434,7 @@ impl HostSession {
                 .commit
                 .iter_mut()
                 .chain(result.commit_cursor_suffix.iter_mut())
+                .chain(result.unconverted.iter_mut())
             {
                 if text.ends_with('￥') {
                     text.truncate(text.len() - '￥'.len_utf8());

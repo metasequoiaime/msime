@@ -170,6 +170,31 @@ fn a_settle_that_changes_nothing_keeps_the_generation() {
     );
 }
 
+#[test]
+fn a_settle_that_changes_nothing_keeps_the_generation_with_every_spelling_listed() {
+    let (_directory, mut runtime, _model) = runtime(Duration::ZERO);
+    runtime.set_traditional_spellings(true);
+    runtime.set_multilingual_output(
+        true,
+        msime_client_core::chinese_conversion::TraditionalVariant::Standard,
+    );
+    runtime.set_deferred_scorer(Some(Box::new(Flat)));
+    type_tashuo(&mut runtime);
+    let shown = runtime.all_candidates();
+    let distinct: std::collections::HashSet<_> =
+        shown.candidates.iter().map(|row| &row.base_text).collect();
+    assert!(distinct.len() < shown.candidates.len());
+    let epoch = runtime.candidates_epoch();
+    assert_eq!(
+        runtime
+            .settle_deferred_scorer(Duration::from_secs(60))
+            .unwrap(),
+        DeferredSettle::Done { moved: false }
+    );
+    assert_eq!(runtime.generation(), shown.generation);
+    assert_eq!(runtime.candidates_epoch(), epoch);
+}
+
 /// 候选变了照旧换代：停顿前的身份不能再选到新座位上。
 #[test]
 fn a_settle_that_reorders_rejects_identities_from_before() {

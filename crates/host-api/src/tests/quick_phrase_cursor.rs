@@ -63,6 +63,7 @@ fn quick_phrase_cursor_drops_an_invalid_suffix_before_formatting() {
         let mut sessions = sessions.borrow_mut();
         let session = sessions.get_mut(&handle).unwrap();
         let completed = session.complete_transition(Transition {
+            unconverted: None,
             handled: true,
             commit: Some("title:\"\"".into()),
             commit_cursor_suffix: Some("stale".into()),

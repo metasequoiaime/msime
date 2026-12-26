@@ -97,6 +97,7 @@ mod glide_selection;
 mod multilingual;
 mod providers;
 mod runtime;
+mod traditional_spellings;
 mod transform;
 mod types;
 

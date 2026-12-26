@@ -11397,3 +11397,6 @@ fn the_fourteen_key_grid_is_offered_to_quanpin_and_wubi_only() {
 }
 
 mod corrected_completion;
+
+#[path = "tests/traditional_spellings.rs"]
+mod traditional_spellings;

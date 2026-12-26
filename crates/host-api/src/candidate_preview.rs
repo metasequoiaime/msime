@@ -176,6 +176,9 @@ fn with_host_requests(document: &mut Value) {
     };
     let capabilities = HostCapabilities::for_platform(ffi::host::compiled_platform());
     fields.insert("phrase_preedit".into(), Value::Bool(true));
+    if ffi::host::compiled_platform() == HostPlatform::Macos {
+        fields.insert("traditional_spellings".into(), Value::Bool(true));
+    }
     if capabilities.quick_phrase_candidates {
         fields.insert("quick_phrase_candidates".into(), Value::Bool(true));
     }
@@ -268,7 +271,7 @@ fn type_keys(
             })
             .take(limit)
             .map(|candidate| PreviewCandidate {
-                text: if traditional {
+                text: if traditional && candidate.base_text.is_none() {
                     msime_client_core::chinese_conversion::convert_to_traditional(
                         &candidate.text,
                         variant,
@@ -401,6 +404,47 @@ mod tests {
         );
         let preview = preview_candidates(&options, "shu", 3, 50).unwrap();
         assert_eq!(texts(&preview).first(), Some(&"書"));
+    }
+
+    #[test]
+    fn a_session_lists_every_spelling_only_for_a_host_that_asks() {
+        for declared in [false, true] {
+            let directory = tempfile::tempdir().unwrap();
+            let mut options = host_options(
+                directory.path(),
+                Preferences {
+                    traditional_chinese_output: true,
+                    ..chinese()
+                },
+            );
+            if declared {
+                options["traditional_spellings"] = Value::Bool(true);
+            }
+            let bytes = serde_json::to_vec(&options).unwrap();
+            let created = create_session(&bytes, SessionUse::Preview).unwrap();
+            let session = Destroy(created["session"].as_u64().unwrap());
+            focus_session(session.0, true).unwrap();
+            let mut view = Value::Null;
+            for value in *b"shu" {
+                let action = Action::Character {
+                    value,
+                    shift: false,
+                };
+                view = dispatch_value(session.0, action, None).unwrap()["view"].take();
+            }
+            let first = &view["candidates"][0];
+            if declared {
+                assert_eq!(first["text"], "書");
+                assert_eq!(first["base_text"], "书");
+            } else {
+                assert_eq!(first["text"], "书");
+                assert!(first.get("base_text").is_none(), "{first}");
+            }
+            let committed =
+                dispatch_value(session.0, Action::Command(Command::CommitCandidate), None).unwrap();
+            assert_eq!(committed["commit"], if declared { "書" } else { "书" });
+            assert_eq!(committed["commit_context"]["script_conversion"], !declared);
+        }
     }
 
     #[test]

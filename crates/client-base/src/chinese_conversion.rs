@@ -17,8 +17,12 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+mod spellings;
 mod ui;
 
+pub use spellings::{
+    is_simplified_spelling, preferred_simplified_character, traditional_spellings,
+};
 pub use ui::{convert_ui_chinese, UiChineseVariant};
 
 const CJK_COMPATIBILITY_IDEOGRAPHS: &str = include_str!(concat!(
@@ -427,6 +431,25 @@ fn consume_ideographic_description_sequence(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_word_lists_every_spelling_with_the_selected_variant_first() {
+        use TraditionalVariant::{Standard, Taiwan, TaiwanPhrases};
+        for (word, variant, expected) in [
+            ("丑", Standard, &["醜", "丑"][..]),
+            ("才", Standard, &["才", "纔"]),
+            ("为", Standard, &["爲", "為"]),
+            ("为", Taiwan, &["為", "爲"]),
+            ("因为", Standard, &["因爲", "因為"]),
+            ("台", Standard, &["臺", "台", "檯", "颱"]),
+            ("干", Standard, &["幹", "乾", "干", "榦"]),
+            ("软件", TaiwanPhrases, &["軟體", "軟件"]),
+            ("人", Standard, &["人"]),
+            ("abc", Standard, &["abc"]),
+        ] {
+            assert_eq!(traditional_spellings(word, variant), expected, "{word}");
+        }
+    }
 
     #[test]
     fn traditional_characters_map_back_to_their_simplified_form() {

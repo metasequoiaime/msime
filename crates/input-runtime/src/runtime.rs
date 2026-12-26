@@ -221,6 +221,7 @@ pub struct Runtime<E: InputEngine = Session> {
         msime_client_core::chinese_conversion::TraditionalVariant,
     ),
     pub(crate) selected_multilingual: Option<crate::multilingual::SelectedMultilingual>,
+    pub(crate) spellings: crate::traditional_spellings::SpellingSeats,
     /// 组字（预编辑、读音、光标、整句改字、暂存词段）每变一次加一。宿主在一次调用前后各读一次，不同就说明组字变了；只看 refresh 里的比较不够，暂存词段不经过引擎快照。
     pub(crate) composition_epoch: u64,
     /// 候选视图（列表、注释、来源、高亮、页、释义）每变一次加一。高亮移动和翻页在 refresh 之前就返回，所以单独计数。
@@ -1325,6 +1326,7 @@ impl<E: InputEngine> Runtime<E> {
             selected_text: String::new(),
             multilingual_output: (false, Default::default()),
             selected_multilingual: None,
+            spellings: Default::default(),
             composition_epoch: 0,
             candidates_epoch: 0,
             dispatch_live: false,
@@ -1562,13 +1564,16 @@ impl<E: InputEngine> Runtime<E> {
         if self.settled_rerank_blocked() {
             return false;
         }
+        let kept = self.collapse_spellings();
         self.snapshot_settled_seats();
         let marked = self.settled_highlight();
         std::mem::swap(&mut self.reranker, &mut self.settled_reranker);
         // 使用快速重排相同的后处理，保留固定席位。九宫格的裁决标记不交给落定模型，见 `rerank`。
         let moved = self.rerank(false);
         std::mem::swap(&mut self.reranker, &mut self.settled_reranker);
-        self.finish_settled_presentation(moved, marked)
+        let moved = self.finish_settled_presentation(moved, marked);
+        self.expand_spellings(kept.as_deref());
+        moved
     }
 
     /// 后台评分可能改变顺序时取出停顿模型。
@@ -1580,6 +1585,7 @@ impl<E: InputEngine> Runtime<E> {
         if self.settled_rerank_blocked() || !self.settled_model_would_score() {
             return None;
         }
+        let kept = self.collapse_spellings();
         self.snapshot_settled_seats();
         let generation = self.generation;
         let context = self.ai_context.clone();
@@ -1594,6 +1600,7 @@ impl<E: InputEngine> Runtime<E> {
         } else {
             Vec::new()
         };
+        self.expand_spellings(kept.as_deref());
         let reranker = self.settled_reranker.take()?;
         Some(SettledRerankRequest {
             generation,
@@ -1634,11 +1641,14 @@ impl<E: InputEngine> Runtime<E> {
             };
         }
         // 评分期间用户仍可移动高亮，按发布前的实际选择恢复。
+        let kept = self.collapse_spellings();
         let marked = self.settled_highlight();
         let moved = promote.is_some_and(|index| self.promote_row(index));
+        let moved = self.finish_settled_presentation(moved, marked);
+        self.expand_spellings(kept.as_deref());
         SettledRerankApplied {
             current: true,
-            moved: self.finish_settled_presentation(moved, marked),
+            moved,
         }
     }
 
@@ -1928,7 +1938,7 @@ impl<E: InputEngine> Runtime<E> {
             generation: self.generation,
             focused: self.focused,
             preedit: self.cached.preedit.clone(),
-            phrase_prefix: self.phrase_prefix.clone(),
+            phrase_prefix: self.shown_phrase_prefix(),
             reading: self.cached.reading.clone(),
             display_reading: self.cached.display_reading.clone(),
             editing_text: self.cached.editing_text.clone(),
@@ -1999,10 +2009,17 @@ impl<E: InputEngine> Runtime<E> {
         let visible = self.visible_len();
         let mut candidates = Vec::with_capacity(seats.len());
         let mut highlighted = None;
+        let mut listed_row = None;
         for index in seats.into_iter().filter(|&index| index < visible) {
             let Some(text) = self.cached.candidates.get(index) else {
                 continue;
             };
+            if listed_row.replace(self.row_of(index)) == Some(self.row_of(index)) {
+                if index == self.highlighted {
+                    highlighted = Some(candidates.len() - 1);
+                }
+                continue;
+            }
             if index == self.highlighted {
                 highlighted = Some(candidates.len());
             }
@@ -2115,7 +2132,7 @@ impl<E: InputEngine> Runtime<E> {
         } else {
             text
         };
-        if index == 0 && !self.cached.caret_edit_prefix.is_empty() {
+        if self.row_of(index) == 0 && !self.cached.caret_edit_prefix.is_empty() {
             let mut shown = self.cached.caret_edit_prefix.clone();
             shown.push_str(&text);
             return shown;
@@ -2153,13 +2170,19 @@ impl<E: InputEngine> Runtime<E> {
             .as_deref()
             .map(msime_client_core::translation::translation_runs)
             .unwrap_or_default();
+        let plain = self.displayed_candidate_text(index, text);
+        let (shown, base_text) = match self.spelled_candidate(index, &plain) {
+            Some(spelled) => (spelled, Some(plain)),
+            None => (plain, None),
+        };
         Candidate {
             id: CandidateId {
                 session: self.session,
                 generation: self.generation,
                 index,
             },
-            text: self.displayed_candidate_text(index, text),
+            text: shown,
+            base_text,
             code: self
                 .cached
                 .candidate_codes
@@ -2570,10 +2593,12 @@ impl<E: InputEngine> Runtime<E> {
             return Ok(false);
         }
         let snapshot = self.engine.snapshot()?;
+        let kept = self.collapse_spellings();
         self.load_snapshot(snapshot);
         self.order_presentation();
         // 派发类调用里的展开重新运行插件，其余（`all_candidates`）只重放。
         self.transform_candidates();
+        self.expand_spellings(kept.as_deref());
         self.bump_candidates_epoch();
         Ok(true)
     }
@@ -2584,6 +2609,7 @@ impl<E: InputEngine> Runtime<E> {
         // one of the presentation reorderings below actually moves a candidate.
         self.engine_order.clear();
         self.hidden_sentence_readings = 0;
+        self.spellings.forget();
         self.cached = snapshot;
         self.forget_inserted_rows();
         self.refresh_clipboard_commit_texts();
@@ -2594,7 +2620,7 @@ impl<E: InputEngine> Runtime<E> {
         self.engine_order.get(seat).copied().unwrap_or(seat)
     }
 
-    fn advance(&mut self) -> Result<(), RuntimeError> {
+    pub(crate) fn advance(&mut self) -> Result<(), RuntimeError> {
         self.generation = self
             .generation
             .checked_add(1)
@@ -2619,6 +2645,7 @@ impl<E: InputEngine> Runtime<E> {
         edge: Option<CandidateEdge>,
     ) {
         self.facts.selection = self.selection_fact(how, seat, result, edge);
+        self.spellings.begin_action();
         self.selected_text.clear();
         self.selected_multilingual = None;
         self.selected_clipboard = false;
@@ -2635,6 +2662,7 @@ impl<E: InputEngine> Runtime<E> {
             } else if let Some(text) = self.cached.candidates.get(seat) {
                 self.selected_text.push_str(text);
                 self.capture_multilingual_selection(seat, edge);
+                self.capture_spelling(seat, edge);
             }
         }
     }
@@ -2854,6 +2882,7 @@ impl<E: InputEngine> Runtime<E> {
                 });
             }
             self.phrase_prefix.push_str(&result.commit);
+            self.hold_spelling(&result.commit);
             result.has_commit = false;
             result.commit = String::new();
             // 暂存分支只说明词段变长了；只有这次确实选中了候选，选择的结果才是"暂存"。上屏被收走，尾巴也就无从谈起。
@@ -2879,6 +2908,7 @@ impl<E: InputEngine> Runtime<E> {
             return;
         }
         let held = std::mem::take(&mut self.phrase_prefix);
+        self.flush_spelling(&held);
         self.phrase_selections.clear();
         self.bump_composition_epoch();
         self.facts.held_flushed = !discard;
@@ -3006,6 +3036,7 @@ impl<E: InputEngine> Runtime<E> {
             self.remember_commit(before_cursor);
         }
         Transition {
+            unconverted: None,
             commit_context: result.has_commit.then(|| self.output_context()),
             handled: result.handled,
             commit: result.has_commit.then_some(result.commit),
@@ -3638,6 +3669,9 @@ impl<E: InputEngine> Runtime<E> {
         // 派发类调用里先问插件指令和内置剪贴板指令，行在取快照之前写进引擎：同一次派发，代次不变。
         self.run_command_provider();
         self.run_clipboard_command_provider();
+        let shown_highlight = self.highlighted;
+        let shown_layout = self.spelling_layout();
+        let kept = self.collapse_spellings();
         self.snapshot_valid = false;
         let had_translations =
             !self.translations.is_empty() || !self.highlight_translations.is_empty();
@@ -3750,6 +3784,19 @@ impl<E: InputEngine> Runtime<E> {
             }
         }
         let cached = &self.cached;
+        let rows_changed = cached.candidates != previous.candidates
+            || cached.candidate_codes != previous.candidate_codes
+            || cached.candidate_annotations != previous.candidate_annotations
+            || cached.candidate_sources != previous.candidate_sources
+            || cached.multilingual_conversion != previous.multilingual_conversion
+            || cached.candidate_positions != previous.candidate_positions
+            || cached.candidate_corrected != previous.candidate_corrected
+            || cached.candidate_confident_correction != previous.candidate_confident_correction
+            || cached.candidate_list_open != previous.candidate_list_open
+            || cached.prediction != previous.prediction;
+        let kept = kept.filter(|_| composition_held);
+        self.expand_spellings(kept.as_deref());
+        let cached = &self.cached;
         if cached.preedit != previous.preedit
             || cached.editing_text != previous.editing_text
             || cached.caret_position != previous.caret_position
@@ -3764,21 +3811,12 @@ impl<E: InputEngine> Runtime<E> {
         {
             self.bump_composition_epoch();
         }
-        let cached = &self.cached;
         if had_translations
             || plugin_marks_changed
             || self.hidden_sentence_readings != previous_hidden_sentence_readings
-            || self.highlighted != previous_highlight
-            || cached.candidates != previous.candidates
-            || cached.candidate_codes != previous.candidate_codes
-            || cached.candidate_annotations != previous.candidate_annotations
-            || cached.candidate_sources != previous.candidate_sources
-            || cached.multilingual_conversion != previous.multilingual_conversion
-            || cached.candidate_positions != previous.candidate_positions
-            || cached.candidate_corrected != previous.candidate_corrected
-            || cached.candidate_confident_correction != previous.candidate_confident_correction
-            || cached.candidate_list_open != previous.candidate_list_open
-            || cached.prediction != previous.prediction
+            || self.highlighted != shown_highlight
+            || rows_changed
+            || self.spelling_layout() != shown_layout
         {
             self.bump_candidates_epoch();
         }
@@ -3790,6 +3828,7 @@ impl<E: InputEngine> Runtime<E> {
         self.selected_text.clear();
         self.selected_multilingual = None;
         self.selected_clipboard = false;
+        self.spellings.begin_action();
         self.advance()?;
         // Invalidate the client before cancellation, including on engine failure.
         self.focused = false;
@@ -3838,6 +3877,7 @@ impl<E: InputEngine> Runtime<E> {
         if transition.commit.is_some() {
             transition.commit_context = Some(commit_context);
         }
+        self.spell_transition(&mut transition);
         Ok(transition)
     }
 
@@ -4019,6 +4059,7 @@ impl<E: InputEngine> Runtime<E> {
         self.selected_text.clear();
         self.selected_multilingual = None;
         self.selected_clipboard = false;
+        self.spellings.begin_action();
         if matches!(&action, Action::Punctuation(value) | Action::PunctuationAscii(value) if !value.is_ascii_punctuation())
         {
             return Err(RuntimeError::InvalidPunctuation);
@@ -4636,6 +4677,7 @@ impl<E: InputEngine> Runtime<E> {
                 transition.commit_context = Some(commit_context);
             }
         }
+        self.spell_transition(&mut transition);
         Ok(transition)
     }
 

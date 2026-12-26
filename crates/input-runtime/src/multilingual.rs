@@ -16,7 +16,7 @@ impl<E: InputEngine> Runtime<E> {
     /// 混合候选由共享层逐段输出，宿主不得再整行转换。
     pub fn set_multilingual_output(&mut self, traditional: bool, variant: TraditionalVariant) {
         if self.multilingual_output != (traditional, variant) {
-            self.multilingual_output = (traditional, variant);
+            self.respell((traditional, variant));
             self.candidates_epoch = self.candidates_epoch.wrapping_add(1);
         }
     }
@@ -120,7 +120,7 @@ impl<E: InputEngine> Runtime<E> {
             return;
         };
         let variant = self.multilingual_output.1;
-        let mut converted = convert_to_traditional(&selected.prefix, variant);
+        let mut converted = self.spellings.spell_prefix(&selected.prefix, variant);
         match &selected.edge {
             Some((text, Language::Chinese)) => {
                 converted.push_str(&convert_to_traditional(text, variant))

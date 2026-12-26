@@ -3876,3 +3876,76 @@ fn the_engine_and_the_runtime_agree_on_the_extended_argument_symbols() {
         );
     }
 }
+
+#[test]
+fn a_script_sees_the_simplified_word_and_its_rewrite_is_left_to_the_host() {
+    for rewrite in [false, true] {
+        let fixture = fixture_with(Preferences {
+            traditional_chinese_output: true,
+            ..chinese_preferences()
+        });
+        let mut scripts = vec![Script::new(
+            "seer",
+            commit_reader(commit_field::COMMIT_BODY),
+            &[Hook::BeforeCommit],
+        )
+        .reading(Capability::ReadCommit, true)];
+        if rewrite {
+            scripts.push(rewriting(Script::new(
+                "tilde",
+                appender("~", "(i32.const 0)"),
+                &[Hook::BeforeCommit],
+            )));
+        }
+        install(&fixture, &scripts, 1);
+        opt_in(&fixture, TRAIT_KNOWN);
+        SESSIONS.with(|sessions| {
+            let mut sessions = sessions.borrow_mut();
+            let session = sessions.get_mut(&fixture.handle).unwrap();
+            let mut options = session.options.clone();
+            options.quick_phrase_candidates = true;
+            options.quick_phrase_table = vec![msime_engine::QuickPhraseEntry {
+                key: "ab".into(),
+                text: "书".into(),
+                position: None,
+            }];
+            session
+                .runtime
+                .replace_engine(msime_engine::host::Session::new(&options).unwrap(), 6)
+                .unwrap();
+            session.runtime.set_traditional_spellings(true);
+        });
+        for key in b"ab" {
+            letter(fixture.handle, *key);
+        }
+        let view = read(msime_client_view(fixture.handle))["value"].clone();
+        let index = view["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .position(|candidate| {
+                candidate["source"] == msime_engine::CandidateSource::QuickPhrase as u8
+            })
+            .unwrap();
+        take_log();
+        msime_client_key(fixture.handle, 1);
+        let committed = read(msime_client_select(
+            fixture.handle,
+            view["generation"].as_u64().unwrap(),
+            index,
+        ));
+        assert_eq!(committed["ok"], true, "{committed}");
+        assert!(
+            take_log().iter().any(|(_, text)| text == "书"),
+            "rewrite {rewrite}"
+        );
+        assert_eq!(
+            committed["value"]["commit"],
+            if rewrite { "书~" } else { "書" }
+        );
+        assert_eq!(
+            committed["value"]["commit_context"]["script_conversion"],
+            rewrite
+        );
+    }
+}

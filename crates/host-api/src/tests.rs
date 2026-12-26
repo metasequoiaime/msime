@@ -155,6 +155,7 @@ fn completed_transition_keeps_dispatch_view_without_pending_changes() {
         let mut expected = dispatched.view.clone();
         expected.generation = expected.generation.wrapping_add(99);
         let completed = session.complete_transition(Transition {
+            unconverted: None,
             handled: dispatched.handled,
             commit: dispatched.commit,
             commit_cursor_suffix: dispatched.commit_cursor_suffix,
@@ -3455,6 +3456,7 @@ fn completed_commit(
         }
         session
             .complete_transition(Transition {
+                unconverted: None,
                 handled: true,
                 commit: Some(commit.to_owned()),
                 commit_cursor_suffix: None,
