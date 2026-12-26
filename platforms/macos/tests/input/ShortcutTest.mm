@@ -16501,6 +16501,7 @@ static void TestGlobalVoiceBoundaries() {
 }
 
 #import "CandidateGlossFramesTest.h"
+#import "CandidateTypingWidthTest.h"
 
 int main(int argc, char **argv) {
     const IsolatedUserHome userHome;
@@ -16640,6 +16641,7 @@ int main(int argc, char **argv) {
             TestGlossCommitKeepsKeyOrder();
             return 0;
         }
+        if (argc == 2 && std::string(argv[1]) == "--typing-width") { TestCandidateTypingWidth(); return 0; }
         if (argc == 2 && std::string(argv[1]) == "--gloss-frames") { TestCandidateGlossFrames(); return 0; }
         if (argc == 2 && std::string(argv[1]) == "--translation-font-size") {
             TestCandidateTranslationFontSize();
@@ -16677,6 +16679,7 @@ int main(int argc, char **argv) {
             @autoreleasepool { TestCandidateTranslationPreference(); }
             @autoreleasepool { TestGlossModePolicy(); }
             @autoreleasepool { TestCandidateGlossFrames(); }
+            @autoreleasepool { TestCandidateTypingWidth(); }
             return 0;
         }
         NSUserDefaults *standardDefaults = NSUserDefaults.standardUserDefaults;

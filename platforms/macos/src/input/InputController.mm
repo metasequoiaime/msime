@@ -56,6 +56,7 @@
 #include "../settings/PreferenceSnapshotMerge.h"
 #import "../candidate/CandidateChrome.h"
 #import "CandidateGlossFrame.h"
+#import "CandidateTypingWidth.h"
 #import "../candidate/CandidatePager.h"
 #import "../candidate/CandidateExpandToggle.h"
 #import "../candidate/CandidateMotion.h"
@@ -1879,6 +1880,7 @@ static NSImage *MSIMECandidateLogoImage() {
     double _desktopEmojiDeadline;
     NSDictionary *_view;
     NSDictionary *_renderedCandidateView;
+    MSIMECandidateTypingWidth _typingWidth;
     // 上一次请求读屏朗读的高亮候选（它的 accessibilityLabel），同一段话不重复读；候选窗收起后再出现时清掉。
     NSString *_announcedCandidate;
     // Bumped by every apply:. Writing marked text is a synchronous call into the client, and IMK services the next key inside it, so an apply: can finish after a newer one that ran nested in it.
@@ -3559,6 +3561,9 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
         ? _targetGlossResults : nil;
     NSDictionary *onDevice = _onDeviceGlossRequest && [_onDeviceGlossRequest isEqual:[self currentOnDeviceGlossRequest]]
         ? _onDeviceGlossRequest : nil;
+    // 当前请求可能刚换页，旧请求还没重新同步。这里只读进程内缓存，缺的词仍由原同步流程发出。
+    if (beforeDrawing && _typingWidth.width && !_appearance.vertical && glossCurrent && !onDevice)
+        onDevice = [self currentOnDeviceGlossRequest];
     BOOL accountCurrent = _accountGlossResults && [_accountGlossRequest isEqual:[self currentAccountGlossRequest]];
     if (customCurrent && _customResults.count) [results addObjectsFromArray:_customResults];
     // 水杉账号一次回复所有目标语言，所以同一个词的英文词典释义必须按语言逐行合并，不能代替整条结果：它排在前面时，曾经把账号回复的第二语言那一行整个挡掉。
@@ -3587,7 +3592,7 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     if (glossQuery)
         [results addObjectsFromArray:[self pageGlossResults:glossQuery english:glossCurrent ? _glossResults : nil targetGloss:targetGloss]];
     NSDictionary *view = [self serviceSnapshotView];
-    if (!view || (beforeDrawing && ![view[@"generation"] isEqual:_view[@"generation"]])) {
+    if (!view || (beforeDrawing && (!results.count || ![view[@"generation"] isEqual:_view[@"generation"]]))) {
         if (ownSnapshot) [self invalidateServiceSnapshots];
         return NO;
     }
@@ -4333,7 +4338,8 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
         [_translationAppliedGeneration isEqual:_view[@"generation"]]) return;
     _serviceSnapshotActive = YES;
     [self synchronizeCandidateGlossBeforeDrawing:YES];
-    if (_glossResults.count) [self applyCandidateTranslationResultsBeforeDrawing:YES];
+    if (_glossResults.count || (_glossResults && _typingWidth.width && !_appearance.vertical))
+        [self applyCandidateTranslationResultsBeforeDrawing:YES];
     [self invalidateServiceSnapshots];
 }
 - (void)cancelTargetGloss {
@@ -9612,7 +9618,14 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     [self trackPredictionAfterTransition:transition previousView:previousView];
     [self refreshFloatingToolbarState];
     [self prepareCandidateGlossForFirstFrame];
-    [self renderCandidates];
+    // 停顿重解在顺序未变时也可能发布新代次，moved 为假同样要接收。
+    const BOOL settled = [transition[@"moved"] isKindOfClass:NSNumber.class] &&
+        [transition[@"status"] isKindOfClass:NSString.class];
+    if (!settled || ![self adoptUnchangedSettledPage]) {
+        _typingWidth.settling = settled;
+        [self renderCandidates];
+        _typingWidth.settling = false;
+    }
     [self synchronizeCandidateServices];
 }
 
@@ -9846,6 +9859,18 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
                                         minimumWidth:(CGFloat)minimumWidth reservesGloss:(BOOL)reservesGloss pagerWidth:(CGFloat)pagerWidth
                                      expandedColumns:(NSUInteger)columnCount
                                        sharedColumns:(const std::vector<double> *)sharedColumns {
+    return [self candidatePageGeometry:candidates font:font glossFont:glossFont showSelectedBar:showSelectedBar inset:inset
+        paging:paging visible:visible preeditWidth:preeditWidth minimumWidth:minimumWidth reservesGloss:reservesGloss
+        pagerWidth:pagerWidth expandedColumns:columnCount sharedColumns:sharedColumns typingWidth:nullptr];
+}
+
+- (MSIMECandidatePageGeometry)candidatePageGeometry:(NSArray *)candidates font:(NSFont *)font glossFont:(NSFont *)glossFont
+                                     showSelectedBar:(BOOL)showSelectedBar inset:(CGFloat)inset paging:(BOOL)paging
+                                             visible:(NSRect)visible preeditWidth:(CGFloat)preeditWidth
+                                        minimumWidth:(CGFloat)minimumWidth reservesGloss:(BOOL)reservesGloss pagerWidth:(CGFloat)pagerWidth
+                                     expandedColumns:(NSUInteger)columnCount
+                                       sharedColumns:(const std::vector<double> *)sharedColumns
+                                          typingWidth:(MSIMECandidateTypingWidth *)typingWidth {
     MSIMECandidatePageGeometry geometry;
     const BOOL vertical = _appearance.vertical && columnCount == 0;
     const BOOL traditional = _appearance.traditionalOutput && MSIMEScriptConversionApplies(_view);
@@ -10001,6 +10026,9 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     if (vertical)
         width = MAX(width, msime::candidate::CandidateCardMinimumWidth(font.pointSize, minimumWidth, widthCap,
             layout ? std::optional<bool>(_candidateLayoutFitContent) : std::nullopt, scale));
+    if (typingWidth) {
+        width = typingWidth->resolve(width, ceil(msime::candidate::SingleLineMinimumWidth(items, metrics)) + 2 * inset + pagerWidth);
+    }
     geometry.width = width;
     geometry.lineWidth = MAX(1, width - 2 * inset - pagerWidth);
     const msime::candidate::CandidatePageMeasure measure = [texts, annotations, translations, font, glossFont, scale, rowPadding](std::size_t row, msime::candidate::CandidateRun run, double runWidth) {
@@ -10046,6 +10074,10 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
             shift += reservedHeight - layoutRow.height;
             layoutRow.height = reservedHeight;
         }
+    }
+    if (typingWidth && typingWidth->sameKey) {
+        NSArray *buttons = MSIMEPageButtons((id)_panel.contentView, candidates, typingWidth->settling);
+        typingWidth->fitReplies(geometry.rows, items, metrics, buttons, candidates, displayTranslations, inset);
     }
     for (auto &row : geometry.rows) {
         // Whole points keep neighbouring buttons touching and their text on the pixel grid.
@@ -10201,6 +10233,7 @@ static const char *MSIMEMotionPresetName(msime::mac::SkinAnimationPreset preset)
 
 // 候选窗同步显隐，键盘与指针路由直接采用新状态。
 - (void)hideCandidatePanel:(const char *)reason {
+    _typingWidth.clear();
     if (msime_macos_diagnostic_enabled() && _panel.isVisible) msime_macos_diagnostic_writef("candidate hide reason=%s", reason);
     _animatedHighlightSlot = 0;
     _animatedHighlightContext = nil;
@@ -10973,6 +11006,60 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     return 0;
 }
 
+- (void)finishCandidateWidth:(NSTimer *)timer {
+    if (_typingWidth.timer != timer || !_panel.isVisible || !_activeClient || _candidateChromeClient != _activeClient) return;
+    _typingWidth.timer = nil;
+    NSDictionary *candidate = [self highlightedCandidateForGloss];
+    NSString *word = candidate[@"text"];
+    if (word.length && !CandidateTranslation(candidate).length && CACurrentMediaTime() < _typingWidth.latest() &&
+        (_customTimer || _customBatch || (_onDeviceGlossRequest && _onDeviceEnglishQueries[word] &&
+            ![[MSIMETranslationCache sharedCache] valueForIdentity:MSIMEOnDeviceGlossIdentity(@"en", word)]))) {
+        __weak MSIMEInputController *owner = self;
+        _typingWidth.schedule(^(NSTimer *later) { [owner finishCandidateWidth:later]; }, true);
+        return;
+    }
+    _typingWidth.flushing = true;
+    [self renderCandidates];
+    _typingWidth.flushing = false;
+}
+
+// 重排只换代次时，更新选择、菜单和翻页所需的身份，不重建或移动任何控件。
+- (BOOL)adoptUnchangedSettledPage {
+    if (!_typingWidth.width || !_panel.isVisible || _candidateChromeClient != _activeClient ||
+        _expandedCandidates || _appearance.vertical || [self usesPresentedCandidatePages] ||
+        !MSIMEUnchangedSettledPage(_renderedCandidateView, _view)) return NO;
+    NSArray *rows = MSIMEVisibleCandidates(MSIMEReorderedPinnedCandidates(_view[@"candidates"], MSIMECandidatePinCode(_view)));
+    NSArray *buttons = MSIMEPageButtons((id)_panel.contentView, rows, YES);
+    if (!buttons) return NO;
+    _candidateMenuToken = [NSObject new];
+    for (NSUInteger i = 0; i < rows.count; ++i) {
+        MSIMECandidateButton *button = buttons[i];
+        button.candidateSelection = rows[i];
+        [self configureCandidateMenu:button candidate:rows[i]];
+    }
+    const NSUInteger count = [_view[@"page_count"] unsignedIntegerValue];
+    const NSUInteger page = [_view[@"page"] unsignedIntegerValue];
+    const BOOL countChanged = count != [_renderedCandidateView[@"page_count"] unsignedIntegerValue];
+    for (NSView *control in MSIMECandidateControlSubviews(_panel.contentView)) {
+        if ([control isKindOfClass:MSIMECandidateButton.class] && (control.tag == -1 || control.tag == -2)) {
+            MSIMECandidateButton *arrow = (id)control;
+            arrow.candidateID = _view;
+            if (countChanged && control.tag == -2) arrow.enabled = page + 1 < count;
+        } else if (countChanged && [control.identifier isEqual:@"candidate-page-indicator"] &&
+                   [control isKindOfClass:NSTextField.class]) {
+            NSTextField *label = (id)control;
+            label.stringValue = [NSString stringWithFormat:@"%lu / %lu", page + 1, count];
+            label.accessibilityLabel = [NSString stringWithFormat:@"第 %lu 页，共 %lu 页", page + 1, count];
+            NSRect frame = label.frame;
+            const CGFloat width = MSIMECandidateLabelWidth(label.stringValue, label.font);
+            label.frame = NSMakeRect(NSMaxX(frame) - width, frame.origin.y, width, frame.size.height);
+        }
+    }
+    if (countChanged) ((MSIMECandidatePanel *)_panel).hasNextPage = page + 1 < count;
+    _renderedCandidateView = [_view copy];
+    return YES;
+}
+
 - (void)renderCandidates {
     const bool timed = msime_macos_diagnostic_enabled();
     const uint64_t buildStarted = timed ? clock_gettime_nsec_np(CLOCK_UPTIME_RAW) : 0;
@@ -10983,6 +11070,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     [self updateKeymapPanel];
     // 展开的候选网格开着时画网格；它对不上当前视图或画不出来时收起，落到下面画普通的一页。
     if (_expandedCandidates) {
+        _typingWidth.clear();
         if ([self expandedCandidatesStillApply] && [self renderExpandedCandidates]) return;
         [self discardExpandedCandidates];
     }
@@ -11211,6 +11299,17 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     const CGFloat headerWidth = preedit.length || pageControls || logo || caretEditActive
         ? 2 * inset + logoWidth + preeditWidth + (preedit.length && pageControlsWidth ? indicatorGap : 0) + pageControlsWidth + caretEditHintBlock : 0;
     if (compactExpand) rowVisible.size.width = MAX(0.0, rowVisible.size.width - arrowWidth);
+    const BOOL translationsOnly = !skin.canvas && _candidateChromeClient == _activeClient &&
+        MSIMEOnlyCandidateTranslationsChanged(previousRenderedView, _view);
+    const BOOL settled = _typingWidth.settling;
+    const BOOL flush = _typingWidth.flushing;
+    const BOOL trackWidth = !adaptive && !vertical && !_filteredFixedPages && !skin.canvas && skin.candidateSkin.empty() &&
+        ![self glossSensePageActive] && !MSIMECandidateListOpen(_view) && [_view[@"editing_text"] isKindOfClass:NSString.class] &&
+        [_view[@"editing_text"] length] && _view[@"session"];
+    if (trackWidth) {
+        _typingWidth.begin(previousRenderedView, _view, _panel.isVisible && _candidateChromeClient == _activeClient,
+            translationsOnly || settled, font, glossFont, _appearance.candidateTheme, visible);
+    } else _typingWidth.clear();
     MSIMECandidatePageGeometry pageGeometry;
     if (adaptive) {
         // 列宽已在分页时量好（超宽的单项已收窄到整行）；需要翻页时固定为最大宽度，一行放得下时收紧到内容。
@@ -11226,7 +11325,12 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
                              paging:pageControls visible:rowVisible
                        preeditWidth:vertical ? headerWidth : (pageControlsWidth + logoWidth + caretEditHintBlock > 0 ? 2 * inset + pageControlsWidth + logoWidth + caretEditHintBlock : 0)
                        minimumWidth:MAX(0.0, MAX(skin.minWidthDip, skin.decorationWidthDip) - canvasExtra)
-                       reservesGloss:YES pagerWidth:listPager.column + toggle.column()];
+                       reservesGloss:YES pagerWidth:listPager.column + toggle.column() expandedColumns:0 sharedColumns:nullptr
+                       typingWidth:trackWidth ? &_typingWidth : nullptr];
+        if (trackWidth) {
+            __weak MSIMEInputController *owner = self;
+            _typingWidth.schedule(^(NSTimer *timer) { [owner finishCandidateWidth:timer]; });
+        }
     }
     // 共享窄列可含半点 DIP，先取整总宽，避免 AppKit 调整内容宽度后按钮离右边多出半点。
     const CGFloat width = skinExpand ? ceil(pageGeometry.width) : pageGeometry.width + (compactExpand ? arrowWidth : 0);
@@ -11263,8 +11367,8 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     NSArray<MSIMECandidateButton *> *buttons = nil;
     if (!skin.canvas && _candidateChromeClient == _activeClient &&
         [_panel.contentView isKindOfClass:MSIMECandidateChromeView.class] &&
-        MSIMEOnlyCandidateTranslationsChanged(previousRenderedView, _view))
-        buttons = MSIMEReuseGlossButtons((id)_panel.contentView, candidates, cardFrame);
+        (translationsOnly || (trackWidth && (settled || flush))))
+        buttons = MSIMEReuseGlossButtons((id)_panel.contentView, candidates, cardFrame, settled);
     MSIMECandidateChromeView *content = buttons ? (id)_panel.contentView : [self candidateChromeWithFrame:cardFrame skin:skin];
     content.candidateContentView.clipsToBounds = NO;
     content.candidateRowsRect = NSMakeRect(inset, verticalInset + listPager.row, pageGeometry.lineWidth, pageGeometry.rowsHeight);
@@ -11484,7 +11588,10 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     const NSSize panelSize = [self candidatePanelSize];
     // Every hide path orders the panel out, so a panel that is not on screen yet starts a fresh flip memory.
     _tallestVerticalCandidateHeight = MSIMETallestCandidateHeight(_tallestVerticalCandidateHeight, panelSize.height, vertical, _panel.isVisible);
-    const NSPoint origin = MSIMECandidateOrigin(cursor, panelSize, visible, vertical ? _tallestVerticalCandidateHeight : 0,
+    // 面板外框按整点取整，直接与排版的半点值比较会误判为尺寸变化。
+    const BOOL keepOrigin = trackWidth && _typingWidth.sameKey &&
+        fabs(NSWidth(_panel.frame) - panelSize.width) < 1 && fabs(NSHeight(_panel.frame) - panelSize.height) < 1;
+    const NSPoint origin = keepOrigin ? _panel.frame.origin : MSIMECandidateOrigin(cursor, panelSize, visible, vertical ? _tallestVerticalCandidateHeight : 0,
         [self candidateCardTopInset], content.canvasOuterInsets.left + content.shadowOuterInsets.left,
         content.canvasOuterInsets.bottom + content.shadowOuterInsets.bottom);
     [self applyCandidateFrame:NSMakeRect(origin.x, origin.y, panelSize.width, panelSize.height)];
