@@ -16500,6 +16500,8 @@ static void TestGlobalVoiceBoundaries() {
     MSIMEGlobalVoiceHost().toggleHandled = nil;
 }
 
+#import "CandidateGlossFramesTest.h"
+
 int main(int argc, char **argv) {
     const IsolatedUserHome userHome;
     const IsolatedDefaultSkinsRoot skinsRoot;
@@ -16638,6 +16640,7 @@ int main(int argc, char **argv) {
             TestGlossCommitKeepsKeyOrder();
             return 0;
         }
+        if (argc == 2 && std::string(argv[1]) == "--gloss-frames") { TestCandidateGlossFrames(); return 0; }
         if (argc == 2 && std::string(argv[1]) == "--translation-font-size") {
             TestCandidateTranslationFontSize();
             return 0;
@@ -16673,6 +16676,7 @@ int main(int argc, char **argv) {
             @autoreleasepool { TestLearnedGlossRuntime(); }
             @autoreleasepool { TestCandidateTranslationPreference(); }
             @autoreleasepool { TestGlossModePolicy(); }
+            @autoreleasepool { TestCandidateGlossFrames(); }
             return 0;
         }
         NSUserDefaults *standardDefaults = NSUserDefaults.standardUserDefaults;

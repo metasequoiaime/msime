@@ -55,6 +55,7 @@
 #include "../settings/PreferenceLoadState.h"
 #include "../settings/PreferenceSnapshotMerge.h"
 #import "../candidate/CandidateChrome.h"
+#import "CandidateGlossFrame.h"
 #import "../candidate/CandidatePager.h"
 #import "../candidate/CandidateExpandToggle.h"
 #import "../candidate/CandidateMotion.h"
@@ -1142,8 +1143,7 @@ static MSIMECandidateButton *MSIMERenderedHighlightedCandidateButton(NSPanel *pa
     return nil;
 }
 
-// Translation replies may replace the view while leaving every actionable field unchanged.
-// Comparing the rest of the view also protects preedit, paging and candidate menu actions.
+// 只放过译文及其派生的词性和分隔符范围。预编辑、翻页、菜单和候选身份仍须逐项一致。
 static BOOL MSIMEOnlyCandidateTranslationsChanged(NSDictionary *before, NSDictionary *after) {
     if (![before isKindOfClass:NSDictionary.class] || ![after isKindOfClass:NSDictionary.class]) return NO;
     NSArray *oldCandidates = before[@"candidates"], *newCandidates = after[@"candidates"];
@@ -1161,6 +1161,8 @@ static BOOL MSIMEOnlyCandidateTranslationsChanged(NSDictionary *before, NSDictio
         NSMutableDictionary *oldFields = [oldCandidate mutableCopy], *newFields = [newCandidate mutableCopy];
         [oldFields removeObjectForKey:@"translation"];
         [newFields removeObjectForKey:@"translation"];
+        [oldFields removeObjectForKey:@"translation_runs"];
+        [newFields removeObjectForKey:@"translation_runs"];
         if (![oldFields isEqual:newFields]) return NO;
     }
     return changed;
@@ -3539,6 +3541,9 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
 }
 // Returns whether the session took the results and the services were synchronized behind them.
 - (BOOL)applyCandidateTranslationResults {
+    return [self applyCandidateTranslationResultsBeforeDrawing:NO];
+}
+- (BOOL)applyCandidateTranslationResultsBeforeDrawing:(BOOL)beforeDrawing {
     const BOOL ownSnapshot = !_serviceSnapshotActive;
     if (ownSnapshot) {
         _serviceSnapshotActive = YES;
@@ -3582,7 +3587,7 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     if (glossQuery)
         [results addObjectsFromArray:[self pageGlossResults:glossQuery english:glossCurrent ? _glossResults : nil targetGloss:targetGloss]];
     NSDictionary *view = [self serviceSnapshotView];
-    if (!view) {
+    if (!view || (beforeDrawing && ![view[@"generation"] isEqual:_view[@"generation"]])) {
         if (ownSnapshot) [self invalidateServiceSnapshots];
         return NO;
     }
@@ -3617,10 +3622,10 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
         [self discardGlossSensePage];
         _view = next;
         ++_glossViewSequence;
-        [self renderCandidates];
+        if (!beforeDrawing) [self renderCandidates];
     }
-    // What one source answered decides what the next asks for, even when it answered nothing for this page: the online fallback waits for the offline lookup.
-    [self synchronizeCandidateServices];
+    // 首帧由外层按键处理接着画，之后才启动依赖词典回答的服务。
+    if (!beforeDrawing) [self synchronizeCandidateServices];
     return YES;
 }
 
@@ -3878,7 +3883,8 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     if (targetGloss && (![_targetGlossRequest isEqual:targetGloss] || !_targetGlossResults)) return;
     NSDictionary *targetAnswered = targetGloss ? _targetGlossResults : nil;
     _onDeviceGlossRequest = request;
-    [self applyCandidateTranslationResults];
+    // 词典刚交给会话时，只有系统翻译的缓存命中能给这一帧补上新内容。
+    BOOL needsApply = ![_translationAppliedGeneration isEqual:_view[@"generation"]];
     // Only what no earlier page or dictionary already answered, per target, in page order so the first candidate is translated first. The backend works one word at a time and a newer page takes over after the word in flight, so typing does not queue up stale work.
     for (NSString *target in request[@"target_languages"]) {
         NSMutableArray<NSString *> *words = [NSMutableArray array];
@@ -3886,7 +3892,11 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
             NSString *text = candidate[@"text"];
             if ([target isEqualToString:@"en"] && [dictionaryAnswered containsObject:text]) continue;
             if ([targetAnswered[text][target] isKindOfClass:NSString.class] && [targetAnswered[text][target] length]) continue;
-            if ([[MSIMETranslationCache sharedCache] valueForIdentity:MSIMEOnDeviceGlossIdentity(target, text)]) continue;
+            NSString *cached = [[MSIMETranslationCache sharedCache] valueForIdentity:MSIMEOnDeviceGlossIdentity(target, text)];
+            if (cached) {
+                needsApply |= cached.length > 0;
+                continue;
+            }
             if (![words containsObject:text]) [words addObject:text];
         }
         // The backend takes at most 32 words, more than any page shows.
@@ -3906,6 +3916,7 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
         }
         [self fetchOnDeviceGlosses:words targets:@[target]];
     }
+    if (needsApply) [self applyCandidateTranslationResults];
 }
 
 - (void)onDeviceCandidateTranslationsDidArrive:(NSNotification *)notification {
@@ -3926,8 +3937,13 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     // Persisted whether or not the page is still on screen, as Windows persists every fetch that completes: a reply for a page the user typed past would otherwise sit in the process cache, never be asked for again, and never reach the glossary.
     if ([target isEqualToString:@"en"]) [self persistOnDeviceGlosses:values];
     // Every controller hears the reply; only one still composing the page it asked about merges it.
-    if (!_onDeviceGlossRequest || ![_onDeviceGlossRequest isEqual:[self currentOnDeviceGlossRequest]]) return;
-    [self applyCandidateTranslationResults];
+    if (![_onDeviceGlossRequest[@"target_languages"] containsObject:target] ||
+        ![_onDeviceGlossRequest isEqual:[self currentOnDeviceGlossRequest]]) return;
+    for (NSDictionary *candidate in _onDeviceGlossRequest[@"candidates"])
+        if (values[candidate[@"text"]]) {
+            [self applyCandidateTranslationResults];
+            break;
+        }
 }
 
 // Windows saves every English gloss it fetches to the user glossary the moment it arrives (cloud_translation.cpp PersistGloss), so the offline lookup answers that word from then on, across restarts. On-device glosses get the same treatment: the model spends about half a second per word, one at a time, and the process cache it otherwise lives in is gone when the input method restarts. Only English, because the learned glossary is the English one, and only words this controller asked about, since every controller hears every reply; each is written with the gloss request of the page that asked, which carries the source the plan needs.
@@ -4233,6 +4249,9 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     });
 }
 - (void)synchronizeCandidateGloss {
+    [self synchronizeCandidateGlossBeforeDrawing:NO];
+}
+- (void)synchronizeCandidateGlossBeforeDrawing:(BOOL)beforeDrawing {
     NSDictionary *request = [self currentGlossRequest];
     if (!request) { [self cancelCandidateGloss]; return; }
     if ([_glossRequest isEqual:request]) return;
@@ -4247,7 +4266,14 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     NSNumber *generation = [self serviceSnapshotQuery][@"generation"] ?: @0;
     NSMutableDictionary *read = [request mutableCopy];
     read[@"generation"] = generation;
-    if (!_glossQueue) { _glossQueue = [NSOperationQueue new]; _glossQueue.maxConcurrentOperationCount = 1; _glossQueue.qualityOfService = NSQualityOfServiceUtility; }
+    if (!_glossQueue) {
+        _glossQueue = [NSOperationQueue new];
+        _glossQueue.maxConcurrentOperationCount = 1;
+        _glossQueue.qualityOfService = beforeDrawing ? NSQualityOfServiceUserInitiated : NSQualityOfServiceUtility;
+    }
+    // 词典和用户覆盖表仍在原队列读。只给首帧的这次查询六毫秒，冷库、锁竞争和排队超时都走原回填。
+    dispatch_semaphore_t ready = beforeDrawing ? dispatch_semaphore_create(0) : nil;
+    __block NSArray *answer = nil;
     const uint64_t epoch = _glossEpoch;
     MSIMEClientSession *session = _session;
     id client = _activeClient;
@@ -4256,7 +4282,11 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
         id reader = hasResources ? weakSelf : nil; // id: handed to MSIMEReleaseControllerOnMain
         NSDictionary *result = reader ? [reader readCandidateGloss:read resources:resources] : nil;
         MSIMEReleaseControllerOnMain(&reader);
-        if (result && ![result[@"generation"] isEqual:generation]) return;
+        if (result && ![result[@"generation"] isEqual:generation]) {
+            // 拒绝过期回答也要结束首帧等待，不能让主线程空等到超时。
+            if (ready) dispatch_semaphore_signal(ready);
+            return;
+        }
         NSMutableArray *translations = [result[@"translations"] mutableCopy] ?: [NSMutableArray array];
         if (directory.isAbsolutePath && learnedItems.count) {
             __block NSDictionary *learned;
@@ -4275,17 +4305,34 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
                 else translations[index] = entry;
             }
         }
+        answer = [translations copy];
+        if (ready) dispatch_semaphore_signal(ready);
         dispatch_async(dispatch_get_main_queue(), ^{
             MSIMEInputController *current = weakSelf;
-            if (!current || current->_glossEpoch != epoch || current->_session != session || current->_activeClient != client ||
-                ![[current currentGlossRequest] isEqual:request] || (result && ![result[@"generation"] isEqual:generation])) return;
-            current->_glossResults = [translations copy];
-            [current applyCandidateTranslationResults];
-            // On-device translation and the account request wait for the dictionary so they can skip what the dictionary answered.
-            [current synchronizeOnDeviceGloss];
-            [current synchronizeAccountGloss:[current currentAccountGlossRequest]];
+            if (!current || current->_glossEpoch != epoch || current->_glossResults ||
+                current->_session != session || current->_activeClient != client ||
+                ![[current currentGlossRequest] isEqual:request]) return;
+            current->_glossResults = answer;
+            if (![current applyCandidateTranslationResults]) {
+                [current synchronizeOnDeviceGloss];
+                [current synchronizeAccountGloss:[current currentAccountGlossRequest]];
+            }
         });
     }];
+    if (ready && dispatch_semaphore_wait(ready, dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_MSEC)) == 0)
+        _glossResults = answer;
+}
+
+// 普通固定页在发送标记文本并核对重入之后才查。展开和自适应页要等排版选出显示行，仍走原同步流程。
+- (void)prepareCandidateGlossForFirstFrame {
+    if (!_appearance.candidateEnglishGloss || !_session || _serviceSnapshotActive || _expandedCandidates ||
+        [self usesAdaptiveCandidates] || _filteredFixedPages || MSIMECandidateListOpen(_view) ||
+        ![_view[@"candidates"] isKindOfClass:NSArray.class] || ![_view[@"candidates"] count] ||
+        [_translationAppliedGeneration isEqual:_view[@"generation"]]) return;
+    _serviceSnapshotActive = YES;
+    [self synchronizeCandidateGlossBeforeDrawing:YES];
+    if (_glossResults.count) [self applyCandidateTranslationResultsBeforeDrawing:YES];
+    [self invalidateServiceSnapshots];
 }
 - (void)cancelTargetGloss {
     ++_targetGlossEpoch;
@@ -7350,6 +7397,8 @@ static NSString *MSIMESessionUnavailableReason(NSDictionary *options, NSError *e
         if (created && MSIMEMusicOwner == self) [self claimBackgroundMusic];
     }
     [self startPreferencesMonitoring];
+    if (created && _appearance.candidateEnglishGloss)
+        MSIMEWarmCandidateGloss(MSIMEStatisticsHostOptions(_session)[@"resources"], [MSIMEInputController learnedTranslationQueue]);
 }
 
 - (MSIMEClientSession *)createSessionWithOptions:(NSDictionary *)options error:(NSError **)error {
@@ -9560,6 +9609,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         _armedGlossColumn = 0;
     [self trackPredictionAfterTransition:transition previousView:previousView];
     [self refreshFloatingToolbarState];
+    [self prepareCandidateGlossForFirstFrame];
     [self renderCandidates];
     [self synchronizeCandidateServices];
 }
@@ -10326,11 +10376,12 @@ static const char *MSIMEMotionPresetName(msime::mac::SkinAnimationPreset preset)
 - (MSIMECandidateButton *)candidateButtonFor:(NSDictionary *)candidate geometry:(const MSIMECandidatePageGeometry &)geometry
                                         slot:(NSUInteger)slot number:(NSString *)number font:(NSFont *)font
                                   numberFont:(NSFont *)numberFont glossFont:(NSFont *)glossFont scale:(CGFloat)scale
-                                    vertical:(BOOL)vertical action:(SEL)action {
+                                    vertical:(BOOL)vertical action:(SEL)action reusing:(MSIMECandidateButton *)existing {
     const msime::candidate::CandidateRowLayout &row = geometry.rows[slot];
     NSString *display = geometry.displays[slot];
     NSString *title = [NSString stringWithFormat:@"%@  %@", number, geometry.texts[slot]];
-    MSIMECandidateButton *button = MSIMEMakeCandidateButton(MSIMECandidateButton.class, title, self, action);
+    MSIMECandidateButton *button = existing ?: MSIMEMakeCandidateButton(MSIMECandidateButton.class, title, self, action);
+    if (existing && ![button.title isEqual:title]) button.title = title;
     button.candidateSelection = candidate;
     button.accessibilityLabel = number.length ? [NSString stringWithFormat:@"%@  %@", number, display] : display;
     // 读屏先读候选本身，再说明后面那段是插件写的，免得把插件的文字当成输入法的释义或辅助码。
@@ -10769,7 +10820,7 @@ static const char *MSIMEMotionPresetName(msime::mac::SkinAnimationPreset preset)
             const msime::candidate::CandidateRowLayout &cell = geometry.rows[slot];
             NSString *number = row == cursorRow ? [NSString stringWithFormat:@"%lu", (unsigned long)(slot + 1)] : @"";
             MSIMECandidateButton *button = [controller candidateButtonFor:entries[index] geometry:geometry slot:slot number:number
-                font:font numberFont:numberFont glossFont:glossFont scale:scale vertical:NO action:@selector(selectExpandedCandidate:)];
+                font:font numberFont:numberFont glossFont:glossFont scale:scale vertical:NO action:@selector(selectExpandedCandidate:) reusing:nil];
             button.tag = (NSInteger)index;
             button.candidateHighlighted = index == controller->_expandedCursor;
             button.frame = NSMakeRect(inset + cell.x, documentHeight - top - cell.y - cell.height, cell.width, cell.height);
@@ -11205,85 +11256,14 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     const CGFloat decorationHeight = decorationImage ? MAX(0.0, skin.decorationTopDip) : 0.0;
     const CGFloat height = pageGeometry.rowsHeight + listPager.row + 2 * verticalInset + decorationHeight + headerHeight + bodyRowGap;
     const CGFloat headerBottom = height - verticalInset - decorationHeight - headerHeight;
-    // 释义回复不改变候选身份与窗口结构；尺寸一致时原地重绘，翻页或布局变化仍完整重建并撤下旧按钮。
-    const auto previousShadow = [_panel.contentView isKindOfClass:MSIMECandidateChromeView.class]
-        ? ((MSIMECandidateChromeView *)_panel.contentView).shadowOuterInsets : msime::mac::SkinInsets{};
-    const NSSize previousContentSize = NSMakeSize(_panel.frame.size.width - previousShadow.left - previousShadow.right,
-        _panel.frame.size.height - previousShadow.top - previousShadow.bottom);
-    if (!skin.canvas && MSIMEOnlyCandidateTranslationsChanged(previousRenderedView, _view) &&
+    // 释义改变尺寸时复用原按钮，页眉和翻页控件仍走同一套排版。
+    NSRect cardFrame = NSMakeRect(0, 0, width, height);
+    NSArray<MSIMECandidateButton *> *buttons = nil;
+    if (!skin.canvas && _candidateChromeClient == _activeClient &&
         [_panel.contentView isKindOfClass:MSIMECandidateChromeView.class] &&
-        NSEqualSizes(previousContentSize, NSMakeSize(width, height))) {
-        MSIMECandidateChromeView *content = (id)_panel.contentView;
-        BOOL reusable = YES;
-        for (NSUInteger index = 0; index < candidates.count && reusable; ++index) {
-            MSIMECandidateButton *button = nil;
-            for (NSView *subview in content.candidateContentView.subviews)
-                if ([subview isKindOfClass:MSIMECandidateButton.class] && subview.tag == (NSInteger)index) {
-                    if (button) { reusable = NO; break; }
-                    button = (id)subview;
-                }
-            if (!button) { reusable = NO; break; }
-            NSDictionary *candidate = candidates[index];
-            const msime::candidate::CandidateRowLayout &row = pageGeometry.rows[index];
-            NSString *title = [NSString stringWithFormat:@"%lu  %@", (unsigned long)(index + 1), pageGeometry.texts[index]];
-            if (![button.candidateID isEqual:candidate[@"id"]] || ![button.title isEqual:title] ||
-                ![button.annotation isEqual:pageGeometry.annotations[index]] ||
-                ![button.scriptAnnotation isEqual:pageGeometry.scriptAnnotations[index]] ||
-                button.candidateHighlighted != MSIMEStrictBoolean(candidate[@"highlighted"]) ||
-                !NSEqualRects(button.frame, NSMakeRect(inset + row.x, headerBottom - bodyRowGap - row.y - row.height,
-                                                       row.width, row.height))) {
-                reusable = NO;
-                break;
-            }
-            button.candidateSelection = candidate;
-            [self configureCandidateMenu:button candidate:candidate];
-            button.frame = NSMakeRect(inset + row.x, headerBottom - bodyRowGap - row.y - row.height,
-                                      row.width, row.height);
-            button.toolTip = pageGeometry.tooltips[index];
-            button.translation = index < pageGeometry.translations.count ? pageGeometry.translations[index] : CandidateTranslation(candidate);
-            // 读音跟着新的释义重算，和上面排版量的是同一份；留着旧的会把上一条释义的读音画在新释义下面。
-            button.pronunciation = [self pronunciationForCandidate:candidate];
-            button.glossReading = pageGeometry.readings[index];
-            button.armedGlossColumn = _armedGlossColumn;
-            button.translationFont = glossFont;
-            button.itemLayout = row.item;
-            button.hasItemLayout = YES;
-            button.contentLeft = pageGeometry.contentLeft;
-            button.hasSkinLayout = pageGeometry.hasSkinLayout;
-            button.hidesNumber = pageGeometry.hidesNumber;
-            button.textLeftInset = pageGeometry.textLeft;
-            button.textRightInset = pageGeometry.textRight;
-            button.selectedBarWidth = pageGeometry.selectedBarWidth;
-            button.selectedBarHeight = pageGeometry.selectedBarHeight;
-            button.selectedBarInside = pageGeometry.selectedBarInside;
-            button.translationBelow = MSIMECandidateGlossRun(button.glossReading, button.translation).length || button.scriptAnnotation.length ? row.item.translation.below : !vertical;
-            button.needsDisplay = YES;
-        }
-        if (reusable) {
-            for (NSView *subview in content.subviews)
-                if ([subview isKindOfClass:MSIMECandidateDecorationView.class])
-                    [self configureDecorationWord:(MSIMECandidateDecorationView *)subview skin:skin font:font];
-            for (NSView *subview in content.candidateContentView.subviews)
-                if ([subview isKindOfClass:MSIMECandidateButton.class] && (subview.tag == -1 || subview.tag == -2)) {
-                    MSIMECandidateButton *button = (id)subview;
-                    button.candidateID = _view;
-                    button.enabled = button.tag == -1 ? page > 0 : page + 1 < pageCount;
-                }
-            content.needsDisplay = YES;
-            _renderedCandidateView = [_view copy];
-            [self refreshCandidateSkin];
-            const NSSize panelSize = [self candidatePanelSize];
-            _tallestVerticalCandidateHeight = MSIMETallestCandidateHeight(_tallestVerticalCandidateHeight, panelSize.height, vertical, _panel.isVisible);
-            [_panel setFrameOrigin:MSIMECandidateOrigin(cursor, panelSize, visible, vertical ? _tallestVerticalCandidateHeight : 0,
-                [self candidateCardTopInset], content.canvasOuterInsets.left + content.shadowOuterInsets.left,
-                content.canvasOuterInsets.bottom + content.shadowOuterInsets.bottom)];
-            [self claimCandidatePanel];
-            [self showCandidatePanel];
-            return;
-        }
-    }
-    // 候选窗口只在补齐画布与阴影留白后调整尺寸，避免每次组字先缩小再撑高。
-    MSIMECandidateChromeView *content = [self candidateChromeWithFrame:NSMakeRect(0, 0, width, height) skin:skin];
+        MSIMEOnlyCandidateTranslationsChanged(previousRenderedView, _view))
+        buttons = MSIMEReuseGlossButtons((id)_panel.contentView, candidates, cardFrame);
+    MSIMECandidateChromeView *content = buttons ? (id)_panel.contentView : [self candidateChromeWithFrame:cardFrame skin:skin];
     content.candidateContentView.clipsToBounds = NO;
     content.candidateRowsRect = NSMakeRect(inset, verticalInset + listPager.row, pageGeometry.lineWidth, pageGeometry.rowsHeight);
     content.candidateRowsTouchTop = headerHeight == 0 && bodyRowGap == 0;
@@ -11294,13 +11274,13 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
         MSIMECandidateButton *button = [self candidateButtonFor:candidate geometry:pageGeometry slot:slot
                                                          number:[NSString stringWithFormat:@"%lu", (unsigned long)(slot + 1)]
                                                            font:font numberFont:numberFont glossFont:glossFont scale:scale
-                                                       vertical:vertical action:@selector(selectCandidate:)];
+                                                       vertical:vertical action:@selector(selectCandidate:) reusing:buttons[slot]];
         [self configureCandidateMenu:button candidate:candidate];
         button.tag = (NSInteger)slot;
         // The frame is the laid out row, so a wrapped line is inside the area that takes the click.
         button.frame = NSMakeRect(inset + row.x, rowsTop - row.y - row.height, row.width, row.height);
         ++slot;
-        [content.candidateContentView addSubview:button];
+        if (!buttons) [content.candidateContentView addSubview:button];
     }
     if (listPageControls) {
         const CGFloat bottom = vertical ? inset + scale : rowsTop - pageGeometry.rowsHeight + listPager.marginBottom;
@@ -11470,15 +11450,26 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     if (const auto placed = msime::mac::DecorationPlacement(skin.decorationAlign, width, inset, decorationHeight, skin.decorationWidthDip,
                                                             decorationSize.width, decorationSize.height,
                                                             MSIMEDecorationMotionMargin(skin))) {
-        // 最后加入，装饰图压在卡片顶边和首行上；不接收点击。
-        MSIMECandidateDecorationView *decoration = [[MSIMECandidateDecorationView alloc] initWithFrame:NSMakeRect(placed->x, height - placed->top - placed->height, placed->width, placed->height)];
-        decoration.identifier = @"candidate-decoration";
-        decoration.image = decorationImage;
-        decoration.frames = [self decorationFramesForImage:decorationImage path:skin.decorationPath];
+        // 同页释义不换装饰图和字层，随卡片宽度重新定位。
+        NSRect frame = NSMakeRect(placed->x, height - placed->top - placed->height, placed->width, placed->height);
+        MSIMECandidateDecorationView *decoration = nil;
+        if (buttons) {
+            for (NSView *child in content.subviews)
+                if ([child isKindOfClass:MSIMECandidateDecorationView.class]) decoration = (id)child;
+        }
+        if (decoration) decoration.frame = frame;
+        else {
+            decoration = [[MSIMECandidateDecorationView alloc] initWithFrame:frame];
+            decoration.identifier = @"candidate-decoration";
+            decoration.image = decorationImage;
+            decoration.frames = [self decorationFramesForImage:decorationImage path:skin.decorationPath];
+            [content addSubview:decoration];
+        }
         [self configureDecorationWord:decoration skin:skin font:font];
-        [content addSubview:decoration];
     }
     [self configureCanvasForContent:content skin:skin dark:skinDark inset:inset preeditVisible:preedit.length > 0];
+    // 竖排的 setContentSize: 会把已挂载的内容取整到窗口边界。和新卡片一样保留原排版的半点坐标。
+    if (buttons && vertical) [content setFrameSize:_candidateLayoutSize];
     if (_panel.contentView != content) {
         const NSRect layoutFrame = content.frame;
         _panel.contentView = content;
@@ -11497,7 +11488,8 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     [self applyCandidateFrame:NSMakeRect(origin.x, origin.y, panelSize.width, panelSize.height)];
     const BOOL wasVisible = _panel.isVisible;
     [self claimCandidatePanel];
-    [self showCandidatePanel];
+    // 同页回填时按钮和装饰仍在原窗口上，不再次把窗口提到最前。
+    if (!buttons || !wasVisible) [self showCandidatePanel];
     [self decorateCandidateSelection:wasVisible];
     [self announceHighlightedCandidate:wasVisible];
     // Geometry and counts only, the macOS form of the source's candidate-frame/candidate-position audit: flipped=1 means the window went above the caret for lack of room below.
