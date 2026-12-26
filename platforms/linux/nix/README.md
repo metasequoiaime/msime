@@ -36,7 +36,7 @@ nix fmt                      # nixfmt
 | `mcp.nix` | `msime-mcp`，crane 构建 |
 | `desktop.nix` | `msime-desktop`：前端加 crane 构建的 Tauri 外壳 |
 | `rust-notices.nix` | 几个 Rust 产物静态链接的 crate 的许可证声明 |
-| `pnpm-lock.nix` | 按 `pnpm-lock.yaml` 逐个下载前端依赖，改写锁文件供 pnpm 离线安装 |
+| `pnpm-lock.nix` | 按 `pnpm-lock.yaml` 逐个下载前端依赖，摆成 registry 的目录结构供 pnpm 安装 |
 | `fcitx5.nix` | `msime-fcitx5` 与 `msime-ibus`：`platforms/linux` 的 CMake 构建 |
 | `locked-artifacts.nix` | 按 `resources/*.lock.json` 这类锁下载并核对 artifact，给词库和手写模型用 |
 | `voice-runtime.nix` | `msime-voice-runtime`，取 `resources/voice-runtime.lock.json` 里本机架构的库 |
@@ -73,7 +73,11 @@ CMake 只在打开 `MSIME_ENABLE_PACKAGING` 时强制要求这两份，Nix 构�
 
 1. 求值时逐行读 `pnpm-lock.yaml` 的 `packages:` 段，取每个包的 `integrity` 和 `os`、`cpu`、`libc` 限制。只是按 lockfile v9 的写法逐行匹配，不是通用的 YAML 解析，所以不需要 IFD。
 2. 本机平台用得上的包各自 `fetchurl`（地址按 registry 的规则拼出，哈希就是锁文件里的 `integrity`）。平台不符的包不下载，pnpm 本来也会跳过它们。
-3. 把这些包的 `resolution` 改写成 `{integrity: …, tarball: 'file:/nix/store/…'}`，`pnpm install --offline --frozen-lockfile` 从这些 tarball 装好。改写后的锁文件会被 pnpm 11 的供应链策略拒绝，所以设了 `pnpm_config_trust_lockfile`：每个 tarball 已由 `fetchurl` 按 `integrity` 核对过。
+3. 把这些 tarball 链接成 registry 的目录结构（`<包名>/-/<不带 scope 的包名>-<版本>.tgz`）。`desktop.nix` 的 configurePhase 用 `python3 -m http.server` 把这个目录在沙箱自己的回环地址上提供出去（端口由系统挑），`pnpm install --frozen-lockfile --registry http://127.0.0.1:<端口>/` 拿原样的锁文件安装，装完就停掉它。设了 `pnpm_config_trust_lockfile`：不信任锁文件时 pnpm 11 的供应链策略要向 registry 查每个包的元数据，本地那份只有 tarball；每个 tarball 已由 `fetchurl` 按 `integrity` 核对过，pnpm 安装时还会再核对一遍。
+
+锁文件不改写。早先的做法是把 `resolution` 改成 `{integrity: …, tarball: 'file:/nix/store/…'}` 再 `--offline` 安装，pnpm 11.29 起核对每个条目的键与 `resolution` 是否同一种来源，这种锁文件报 `ERR_PNPM_RESOLUTION_SHAPE_MISMATCH`，`trustLockfile` 关不掉。见 `.agents/notes/implemented/bug-fix/2026-12-26-nix-pnpm-local-registry.md`。
+
+只想构建前端时用 `nix build .#msime-desktop.frontend`。
 
 它只认来自 registry、`resolution` 只带 `integrity` 的包。锁文件里出现 git 依赖或 tarball 地址时求值直接失败并指出是哪个包，届时要扩展这个文件，而不是装出缺包的结果。它下载锁文件里所有本机能用的包，不按 workspace 成员裁剪：`pnpm install --filter '@msime/desktop...'` 仍要装根目录 importer 的依赖（`vite-plus` 等），而 `apps/harmony` 的依赖都在 `apps/desktop` 里，从这三个 importer 能到达的正好就是全部。每个包单独缓存，锁文件只改了几个包时只下载那几个。
 

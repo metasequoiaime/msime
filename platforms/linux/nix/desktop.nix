@@ -63,20 +63,31 @@ let
 
     # 依赖按锁文件里每个包的 integrity 逐个下载（pnpm-lock.nix），锁文件变了不用另改哈希。
     # pnpm 11 会按 packageManager 字段核对自己的版本，这里用的就是 nixpkgs 的 pnpm_11，不让它去
-    # 下载别的版本。改写后的 resolution 指向本地 tarball，pnpm 11 的供应链策略会拒绝这种锁文件；
-    # 每个 tarball 已由 fetchurl 按锁文件里的 integrity 核对过，所以信任锁文件。
+    # 下载别的版本。不信任锁文件时 pnpm 11 的供应链策略要向 registry 查每个包的元数据，本地那份
+    # 只有 tarball；tarball 的来源和内容都由锁文件里的 integrity 钉住，所以信任锁文件。registry 在
+    # 本机，重试没有意义，缺包时立刻失败而不是等上几分钟。
     env = {
       pnpm_config_pm_on_fail = "ignore";
       pnpm_config_trust_lockfile = "true";
+      pnpm_config_fetch_retries = "0";
       pnpm_config_update_notifier = "false";
     };
+    # 沙箱里没有外网，但有自己的回环地址：把下载好的 tarball 目录当 registry 在上面提供出去，pnpm
+    # 照原样的锁文件安装。端口让系统挑，从 http.server 的启动行里读出来。
     configurePhase = ''
       runHook preConfigure
-      cp --no-preserve=mode ${
+      python3 -u -m http.server 0 --bind 127.0.0.1 --directory ${
         callPackage ./pnpm-lock.nix { } { lockfile = root + "/pnpm-lock.yaml"; }
-      } pnpm-lock.yaml
-      pnpm install --offline --frozen-lockfile --ignore-scripts --filter '@msime/desktop...' \
-        --store-dir "$TMPDIR/pnpm-store"
+      } >"$TMPDIR/pnpm-registry.log" 2>&1 &
+      registryPid=$!
+      until registryPort=$(sed -n '1s/.* port \([0-9]*\) .*/\1/p' "$TMPDIR/pnpm-registry.log") \
+        && [ -n "$registryPort" ]; do
+        kill -0 $registryPid
+        sleep 0.1
+      done
+      pnpm install --frozen-lockfile --ignore-scripts --filter '@msime/desktop...' \
+        --registry "http://127.0.0.1:$registryPort/" --store-dir "$TMPDIR/pnpm-store"
+      kill $registryPid
       patchShebangs node_modules
       runHook postConfigure
     '';
@@ -143,6 +154,8 @@ craneLib.buildPackage (
     '';
     # fcitx5.nix 把它交给 CMake 的 MSIME_FRONTEND_NOTICES，装在 THIRD_PARTY_NOTICES.txt 旁边。
     passthru.frontendNotices = "${frontend.notices}/frontend-npm-NOTICES.txt";
+    # 单独构建前端：nix build .#msime-desktop.frontend
+    passthru.frontend = frontend;
     meta.mainProgram = "msime-desktop";
   }
 )
