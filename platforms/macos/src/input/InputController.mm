@@ -4269,7 +4269,6 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     if (!_glossQueue) {
         _glossQueue = [NSOperationQueue new];
         _glossQueue.maxConcurrentOperationCount = 1;
-        _glossQueue.qualityOfService = beforeDrawing ? NSQualityOfServiceUserInitiated : NSQualityOfServiceUtility;
     }
     // 词典和用户覆盖表仍在原队列读。只给首帧的这次查询六毫秒，冷库、锁竞争和排队超时都走原回填。
     dispatch_semaphore_t ready = beforeDrawing ? dispatch_semaphore_create(0) : nil;
@@ -4278,7 +4277,7 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     MSIMEClientSession *session = _session;
     id client = _activeClient;
     __weak MSIMEInputController *weakSelf = self;
-    [_glossQueue addOperationWithBlock:^{
+    NSBlockOperation *lookup = [NSBlockOperation blockOperationWithBlock:^{
         id reader = hasResources ? weakSelf : nil; // id: handed to MSIMEReleaseControllerOnMain
         NSDictionary *result = reader ? [reader readCandidateGloss:read resources:resources] : nil;
         MSIMEReleaseControllerOnMain(&reader);
@@ -4319,6 +4318,9 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
             }
         });
     }];
+    // 后台同步和首帧查询共用队列，按本次查询是否阻塞首帧指定优先级。
+    lookup.qualityOfService = beforeDrawing ? NSQualityOfServiceUserInitiated : NSQualityOfServiceUtility;
+    [_glossQueue addOperation:lookup];
     if (ready && dispatch_semaphore_wait(ready, dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_MSEC)) == 0)
         _glossResults = answer;
 }

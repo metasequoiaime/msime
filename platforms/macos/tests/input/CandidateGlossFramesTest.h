@@ -1,3 +1,5 @@
+#include <sys/qos.h>
+
 // 用真正的会话取两次快照，分别验证纯文本、带词性和分号的释义。不能忽略身份或高亮变化。
 static bool TestGlossSnapshotFields(NSString *root) {
     NSMutableDictionary *options = [@{@"api_version":@1, @"preferences":@{@"scheme":@"quanpin",
@@ -92,6 +94,7 @@ static bool TestGlossSnapshotFields(NSString *root) {
 @property(nonatomic) BOOL systemReply;
 @property(nonatomic) BOOL applying;
 @property(nonatomic) NSUInteger applies;
+@property(atomic) qos_class_t lookupQoS;
 @property(atomic) uint64_t lookupUs;
 @property(nonatomic) uint64_t queryStart;
 @property(nonatomic) uint64_t queryUs;
@@ -103,6 +106,7 @@ static bool TestGlossSnapshotFields(NSString *root) {
     return [super currentGlossRequest];
 }
 - (NSDictionary *)readCandidateGloss:(NSDictionary *)request resources:(NSString *)resources {
+    self.lookupQoS = qos_class_self();
     auto start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
     if (self.slow) usleep(30000);
     NSDictionary *result = [super readCandidateGloss:request resources:resources];
@@ -156,6 +160,27 @@ static bool TestGlossSnapshotFields(NSString *root) {
         reason, panel.frame.size.width, panel.frame.size.height]];
 }
 @end
+
+// 后台同步先创建队列。随后由主线程等候的首帧查询应按自己的优先级执行。
+static void TestFirstFrameGlossPriority(GlossFrameSession *session, NestingClient *client) {
+    GlossFrameController *controller = [GlossFrameController alloc];
+    [controller setValue:session forKey:@"session"];
+    [controller setValue:client forKey:@"activeClient"];
+    [controller synchronizeCandidateGloss];
+    NSOperationQueue *queue = [controller valueForKey:@"glossQueue"];
+    [queue waitUntilAllOperationsAreFinished];
+    qos_class_t background = controller.lookupQoS;
+    [controller cancelCandidateGloss];
+    controller.lookupQoS = QOS_CLASS_UNSPECIFIED;
+    [controller synchronizeCandidateGlossBeforeDrawing:YES];
+    [queue waitUntilAllOperationsAreFinished];
+    std::printf("QOS background=%u first=%u expected=%u\n", background, controller.lookupQoS, QOS_CLASS_USER_INITIATED);
+    std::fflush(stdout);
+    assert(background == QOS_CLASS_UTILITY);
+    assert(controller.lookupQoS == QOS_CLASS_USER_INITIATED);
+    [controller cancelCandidateGloss];
+    DrainMainQueue();
+}
 
 static void TestCandidateGlossFrames() {
     NSString *root = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
@@ -287,6 +312,7 @@ static void TestCandidateGlossFrames() {
         }
         // 慢查询不能卡住按键，也不能让旧代次盖住新页。排空后只允许当前页的回答落到原按钮上。
         if (!system && !vertical) {
+            TestFirstFrameGlossPriority(session, client);
             controller.slow = YES;
             [controller cancelCandidateGloss];
             session.generation++;
