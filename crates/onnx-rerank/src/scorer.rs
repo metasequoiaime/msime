@@ -69,12 +69,16 @@ pub struct OnnxScorer {
 /// 建 ONNX Runtime 会话：`threads` 是一次图运行用几个线程；`memory_arena` 为假时关掉 CPU 内存池，每次运行完把张量的内存还给系统。
 ///
 /// 内存池按一次运行用到的最大量留着内存、只增不减，上文和候选前缀的缓存每次按键长度不同，它攒下的比真正同时在用的多得多。2026-11-02 在 iOS 模拟器里用 `footprint` 示例量 phys_footprint（比加载前多出的部分）：8x448 模型开着内存池打字后是 80 MiB，关掉是 46 MiB；6x256 是 28 与 11 MiB。代价是每次运行重新向系统要内存，同一负载在 M 系列 Mac 的模拟器里每键 p50 从 1.9 到 2.7 ms、p95 从 9.3 到 11.8 ms，自测从 4.0 到 4.5 ms。
+///
+/// 打开 `session.force_spinning_stop`：ONNX Runtime 的线程池默认在每次 `session.run` 返回后继续忙等自旋约数十毫秒再休眠，输入法按数十到数百毫秒的突发间隔打字时，工作线程会在两次按键之间持续空转。这个选项让推理内部各算子之间保持自旋不掉速，`session.run` 一返回就立刻停转休眠；不直接关 `session.intra_op.allow_spinning`，否则单次推理内部算子间也要走内核唤醒，4 线程下延迟会多出两到五成。默认顺序执行不建 inter-op 线程池，不需要另设 `session.inter_op.allow_spinning`。
 fn session_builder(
     threads: usize,
     memory_arena: bool,
 ) -> Result<ort::session::builder::SessionBuilder, ort::Error> {
     Session::builder(environment()?)?
         .with_intra_threads(threads.max(1))
+        .map_err(ort::Error::<()>::from)?
+        .with_config_entry("session.force_spinning_stop", "1")
         .map_err(ort::Error::<()>::from)?
         .with_execution_providers([ort::ep::CPU::default()
             .with_arena_allocator(memory_arena)
