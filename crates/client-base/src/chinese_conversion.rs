@@ -29,6 +29,7 @@ const CJK_COMPATIBILITY_IDEOGRAPHS: &str = include_str!(concat!(
     env!("MSIME_OPENCC_DIR"),
     "/CJK_Compatibility_Ideographs.txt"
 ));
+const ST_PHRASES_SUPPLEMENT: &str = include_str!("chinese_conversion/st_phrases_supplement.txt");
 const ST_PHRASES: &str = include_str!(concat!(env!("MSIME_OPENCC_DIR"), "/STPhrases.txt"));
 const ST_PHRASES_REGIONAL: &str = include_str!(concat!(
     env!("MSIME_OPENCC_DIR"),
@@ -146,7 +147,7 @@ fn tables() -> &'static Tables {
     static TABLES: OnceLock<Tables> = OnceLock::new();
     TABLES.get_or_init(|| Tables {
         normalization: Table::parse(&[CJK_COMPATIBILITY_IDEOGRAPHS]),
-        phrases: Table::parse(&[ST_PHRASES, ST_PHRASES_REGIONAL]),
+        phrases: Table::parse(&[ST_PHRASES_SUPPLEMENT, ST_PHRASES, ST_PHRASES_REGIONAL]),
         characters: Table::parse(&[ST_CHARACTERS]),
     })
 }
@@ -431,10 +432,10 @@ fn consume_ideographic_description_sequence(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use TraditionalVariant::{Standard, Taiwan, TaiwanPhrases};
 
     #[test]
     fn a_word_lists_every_spelling_with_the_selected_variant_first() {
-        use TraditionalVariant::{Standard, Taiwan, TaiwanPhrases};
         for (word, variant, expected) in [
             ("丑", Standard, &["醜", "丑"][..]),
             ("才", Standard, &["才", "纔"]),
@@ -455,6 +456,21 @@ mod tests {
             ("abc", Standard, &["abc"]),
         ] {
             assert_eq!(traditional_spellings(word, variant), expected, "{word}");
+        }
+    }
+
+    #[test]
+    fn supplement_entries_expire_once_the_pinned_dictionary_has_them() {
+        let pinned = Table::parse(&[ST_PHRASES, ST_PHRASES_REGIONAL]);
+        for (key, value) in Table::parse(&[ST_PHRASES_SUPPLEMENT]).entries {
+            assert_ne!(
+                pinned.entries.get(key),
+                Some(&value),
+                "删掉补充表里的 {key}"
+            );
+        }
+        for variant in [Standard, Taiwan, TaiwanPhrases] {
+            assert_eq!(convert_to_traditional("子丑寅卯", variant), "子丑寅卯");
         }
     }
 
