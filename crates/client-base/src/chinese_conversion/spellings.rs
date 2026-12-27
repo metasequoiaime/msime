@@ -1,6 +1,6 @@
 use super::{
     convert_pass, convert_to_traditional, simplified_tables, tables, Table, TraditionalVariant,
-    ST_CHARACTERS,
+    ST_CHARACTERS, TW_VARIANTS,
 };
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -12,23 +12,37 @@ pub fn traditional_spellings(word: &str, variant: TraditionalVariant) -> Vec<Str
     let taiwan = convert_to_traditional(word, TraditionalVariant::Taiwan);
     let hong_kong = hong_kong_variants(&standard);
     let mut spellings = vec![convert_to_traditional(word, variant)];
-    let mut add = |spelling: String| {
-        if !spelling.is_empty() && !spellings.contains(&spelling) {
-            spellings.push(spelling);
-        }
-    };
-    add(taiwan);
-    add(hong_kong);
-    add(standard);
+    for spelling in [taiwan, hong_kong, standard] {
+        add(&mut spellings, spelling);
+    }
     let character = convert_pass(word, |rest| tables().normalization.longest_prefix(rest));
     if let Some(values) = character_values().get(&*character) {
-        for value in values.split_whitespace() {
-            if value == character || !is_independent_simplified_character(value) {
-                add(value.to_owned());
+        add_characters(&mut spellings, &character, values);
+    }
+    if character.chars().count() == 1 {
+        for index in 0..spellings.len() {
+            for table in regional_values() {
+                if let Some(values) = table.get(spellings[index].as_str()) {
+                    add_characters(&mut spellings, &character, values);
+                }
             }
         }
     }
     spellings
+}
+
+fn add(spellings: &mut Vec<String>, spelling: String) {
+    if !spelling.is_empty() && !spellings.contains(&spelling) {
+        spellings.push(spelling);
+    }
+}
+
+fn add_characters(spellings: &mut Vec<String>, character: &str, values: &str) {
+    for value in values.split_whitespace() {
+        if value == character || !is_independent_simplified_character(value) {
+            add(spellings, value.to_owned());
+        }
+    }
 }
 
 pub fn is_simplified_spelling(text: &str) -> bool {
@@ -64,11 +78,18 @@ fn hong_kong_variants(standard: &str) -> String {
 
 fn character_values() -> &'static HashMap<&'static str, &'static str> {
     static VALUES: OnceLock<HashMap<&'static str, &'static str>> = OnceLock::new();
-    VALUES.get_or_init(|| {
-        ST_CHARACTERS
-            .lines()
-            .filter(|line| !line.starts_with('#'))
-            .filter_map(|line| line.split_once('\t'))
-            .collect()
-    })
+    VALUES.get_or_init(|| value_lists(ST_CHARACTERS))
+}
+
+fn regional_values() -> &'static [HashMap<&'static str, &'static str>; 2] {
+    static VALUES: OnceLock<[HashMap<&'static str, &'static str>; 2]> = OnceLock::new();
+    VALUES.get_or_init(|| [value_lists(TW_VARIANTS), value_lists(HK_VARIANTS)])
+}
+
+fn value_lists(source: &'static str) -> HashMap<&'static str, &'static str> {
+    source
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+        .filter_map(|line| line.split_once('\t'))
+        .collect()
 }

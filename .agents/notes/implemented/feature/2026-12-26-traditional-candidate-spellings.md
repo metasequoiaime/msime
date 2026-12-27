@@ -10,7 +10,7 @@ Status: implemented
 
 `input-runtime` 在繁体模式下把一个底词的每种写法各列成一行，由声明了会话选项 `traditional_spellings` 的宿主启用；目前只有 macOS 声明。字典数据与写法顺序在 `client-base` 的 `traditional_spellings`，座位与上屏在 `input-runtime/src/traditional_spellings.rs`。
 
-- **顺序**：当前变体的整词结果第一，其后台湾写法、香港写法（OpenCC `HKVariants.txt`）、标准写法；单字再接 `STCharacters` 该条目的其余值，去掉本身是另一个独立简体字的值。
+- **顺序**：当前变体的整词结果第一，其后台湾写法、香港写法（OpenCC `HKVariants.txt`）、标准写法；单字再接 `STCharacters` 该条目的其余值，最后对已列出的每个写法补上臺灣（`TWVariants.txt`）与香港字形表里的全部值；后两步都去掉本身是另一个独立简体字的值。
 - **哪些行展开**：词库词与用户词列全部写法。整句猜测、补全、搭配、云与 AI 只列第一种。其余来源不动，仍由宿主按 `View.script_conversion` 处理。整句改字时不展开。
 - **AI 候选**：原本坐第一页最后一格的 AI 行，展开后按座位数仍坐最后一格，与 Windows 版一致。
 - **不同底词的同一种写法只留给一个**，归属与 Windows 版一致，依次判：单字写法被两个以上简体写法的单字底词列出、且它繁转简得到的字在其中时归那个字；底词本身等于该写法且是简体写法时归它；否则归第一个列出它的底词。同一底词出现多次时各自保留。写法全被拿走的行移到列表末尾、不计入可见长度。
