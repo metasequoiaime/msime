@@ -1073,6 +1073,13 @@ impl crate::HostSession {
         let pending = pending?;
         let after = Sample::of(&self.runtime);
         let state = self.lifecycle.as_deref_mut()?;
+        let spelled = transition.unconverted.take().and_then(|plain| {
+            let commit = transition.commit.replace(plain.clone())?;
+            if let Some(context) = transition.commit_context.as_mut() {
+                context.script_conversion = true;
+            }
+            Some((plain, commit))
+        });
         let effect = state.after_rewriting(
             &self.sound,
             pending.call,
@@ -1082,6 +1089,14 @@ impl crate::HostSession {
             transition,
             self.runtime.selected_text(),
         );
+        if let Some((plain, commit)) = spelled {
+            if transition.commit.as_deref() == Some(plain.as_str()) {
+                transition.commit = Some(commit);
+                if let Some(context) = transition.commit_context.as_mut() {
+                    context.script_conversion = false;
+                }
+            }
+        }
         state.feedback().then_some(effect)
     }
 

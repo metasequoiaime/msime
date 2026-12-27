@@ -443,7 +443,30 @@ mod desktop {
         /// 可见前缀的长度：视图、分页、高亮和选择 ID 只认这一段。
         pub(crate) fn visible_len(&self) -> usize {
             let count = self.cached.candidates.len();
-            count.saturating_sub(self.plugins.hidden_rows + self.hidden_sentence_readings)
+            count.saturating_sub(
+                self.plugins.hidden_rows + self.hidden_sentence_readings + self.spellings.parked(),
+            )
+        }
+
+        pub(crate) fn remap_plugin_seats(&mut self, rows: usize, order: &[usize], last: &[bool]) {
+            let occurrences = &mut self.plugins.occurrences;
+            if occurrences.len() == rows {
+                *occurrences = order.iter().map(|&from| occurrences[from]).collect();
+            }
+            if !self.plugins.inserted.is_empty() {
+                let inserted = std::mem::take(&mut self.plugins.inserted);
+                self.plugins.inserted = order
+                    .iter()
+                    .zip(last)
+                    .enumerate()
+                    .filter_map(|(seat, (from, _))| {
+                        let found = inserted
+                            .binary_search_by_key(from, |(seat, _)| *seat)
+                            .ok()?;
+                        Some((seat, inserted[found].1))
+                    })
+                    .collect();
+            }
         }
 
         /// 本组字内有没有记下的插件操作。
@@ -1067,7 +1090,15 @@ mod inert {
             self.cached
                 .candidates
                 .len()
-                .saturating_sub(self.hidden_sentence_readings)
+                .saturating_sub(self.hidden_sentence_readings + self.spellings.parked())
+        }
+
+        pub(crate) fn remap_plugin_seats(
+            &mut self,
+            _rows: usize,
+            _order: &[usize],
+            _last: &[bool],
+        ) {
         }
 
         pub(crate) fn has_candidate_ops(&self) -> bool {

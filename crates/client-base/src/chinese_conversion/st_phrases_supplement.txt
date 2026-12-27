@@ -1,0 +1,15 @@
+# Entries copied verbatim from OpenCC data/dictionary/STPhrases.txt (Apache-2.0, https://github.com/BYVoid/OpenCC)
+# that the pinned dictionary does not have yet. The number above each group is the upstream pull request.
+# OpenCC #1531
+干聊	乾聊
+# OpenCC #1532
+波棱菜	波稜菜
+菠棱菜	菠稜菜
+# OpenCC #1537
+子丑寅卯	子丑寅卯
+# OpenCC #1557
+分配制度	分配制度
+考试制度	考試制度
+审查核准	審查覈准
+观看表演	觀看表演
+重大斗争	重大鬥爭

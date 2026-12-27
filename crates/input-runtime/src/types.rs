@@ -21,6 +21,8 @@ pub struct NineKeySpellingId {
 pub struct Candidate {
     pub id: CandidateId,
     pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_text: Option<String>,
     /// Engine input code that produced this candidate, aligned with `text`.
     /// Presentation layers may use it for scheme-specific hints without changing selection.
     pub code: String,
@@ -225,6 +227,8 @@ pub struct Transition {
     pub commit_context: Option<OutputContext>,
     pub diagnostic: Option<String>,
     pub view: View,
+    #[serde(skip)]
+    pub unconverted: Option<String>,
 }
 
 /// 用户是经哪条路径选中候选的。

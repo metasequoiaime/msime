@@ -101,7 +101,6 @@
 #import "../core/CustomTranslationBatch.h"
 #import "../cloud/TranslationCache.h"
 #include "../core/WubiCodeHintPolicy.h"
-#include "../core/WubiTraditionalForm.h"
 #include "../core/PairedPunctuation.h"
 #include "../core/PairedPunctuation.h"
 #include "../core/TypingStatistics.h"
@@ -504,6 +503,15 @@ static NSString *CandidateSourceBadge(NSDictionary *candidate, NSString *aiBadge
     return @"";
 }
 
+static BOOL MSIMECandidateIsConverted(NSDictionary *candidate) {
+    return [candidate isKindOfClass:NSDictionary.class] && [candidate[@"base_text"] isKindOfClass:NSString.class];
+}
+
+static id MSIMECandidateWord(NSDictionary *candidate) {
+    if (![candidate isKindOfClass:NSDictionary.class]) return nil;
+    return MSIMECandidateIsConverted(candidate) ? candidate[@"base_text"] : candidate[@"text"];
+}
+
 // 画候选文字（含来源与固定排位的角标）。徽标串由调用方按偏好算好：AI 来源用它替换写死的 🤖，
 // 固定排位追加在来源角标之后，与 Windows candidate_view_model.h 的 text+annotation+badge 顺序一致。
 static NSString *CandidateDisplayWithBadges(NSDictionary *candidate, BOOL traditional, uint32_t variant, NSString *aiBadge, NSString *fixedBadge) {
@@ -512,6 +520,8 @@ static NSString *CandidateDisplayWithBadges(NSDictionary *candidate, BOOL tradit
     fixedBadge = fixedBadge ?: MSIMECandidateBadgeString(msime::mac::candidate_fixed_badge(true, "paperclip"));
     NSString *annotation = MSIMEParenthesizedAnnotation(candidate[@"annotation"]);
     NSString *text = candidate[@"text"] ?: @"";
+    const BOOL converted = MSIMECandidateIsConverted(candidate);
+    if (converted && annotation.length) annotation = MSIMEChineseOutputString(annotation, traditional, variant);
     id corrected = candidate[@"corrected"];
     if (MSIMEStrictBoolean(corrected)) text = [text stringByAppendingString:@"*"];
     if (annotation.length) text = [text stringByAppendingString:annotation];
@@ -520,7 +530,7 @@ static NSString *CandidateDisplayWithBadges(NSDictionary *candidate, BOOL tradit
                                CFGetTypeID((__bridge CFTypeRef)source) != CFBooleanGetTypeID() &&
                                !CFNumberIsFloatType((__bridge CFNumberRef)source);
     // 来源 13 是日文，来源 18 已由运行时逐段转换；两者都不能再次整行简转繁。
-    if (!(integerSource && ([source isEqual:@13] || [source isEqual:@18]))) text = MSIMEChineseOutputString(text, traditional, variant);
+    if (!converted && !(integerSource && ([source isEqual:@13] || [source isEqual:@18]))) text = MSIMEChineseOutputString(text, traditional, variant);
     // 来源与固定排位角标只参与显示，不改变候选身份或上屏内容。
     NSString *badge = CandidateSourceBadge(candidate, aiBadge);
     if (fixedBadge.length && MSIMECandidateIsFixedPosition(candidate[@"fixed_position"]))
@@ -840,11 +850,19 @@ static NSArray<NSDictionary *> *MSIMEReorderedPinnedCandidates(NSArray *candidat
     for (NSString *word in pinned) {
         for (NSInteger index = (NSInteger)remaining.count - 1; index >= 0; --index) {
             NSDictionary *candidate = remaining[(NSUInteger)index];
-            if ([candidate isKindOfClass:NSDictionary.class] && [candidate[@"text"] isEqual:word]) {
+            if (![MSIMECandidateWord(candidate) isEqual:word]) continue;
+            if (!MSIMECandidateIsConverted(candidate)) {
                 [ordered addObject:candidate];
                 [remaining removeObjectAtIndex:(NSUInteger)index];
-                break;
+            } else {
+                NSIndexSet *spellings = [remaining indexesOfObjectsPassingTest:^BOOL(NSDictionary *row, NSUInteger position, BOOL *stop) {
+                    (void)position; (void)stop;
+                    return MSIMECandidateIsConverted(row) && [row[@"base_text"] isEqual:word];
+                }];
+                [ordered addObjectsFromArray:[remaining objectsAtIndexes:spellings]];
+                [remaining removeObjectsAtIndexes:spellings];
             }
+            break;
         }
     }
     [ordered addObjectsFromArray:remaining];
@@ -945,6 +963,22 @@ static NSSet<NSString *> *MSIMEQueryCandidateTexts(NSDictionary *query) {
     for (NSDictionary *candidate in (NSArray *)raw)
         if ([candidate isKindOfClass:NSDictionary.class] && [candidate[@"text"] isKindOfClass:NSString.class]) [texts addObject:candidate[@"text"]];
     return texts;
+}
+
+static NSMutableArray<NSDictionary *> *MSIMEServiceCandidates(NSDictionary *view, NSSet<NSString *> *requested) {
+    NSMutableArray<NSDictionary *> *candidates = [NSMutableArray array];
+    NSMutableSet<NSString *> *listed = [NSMutableSet set];
+    for (NSDictionary *candidate in view[@"candidates"]) {
+        NSString *word = MSIMECandidateWord(candidate);
+        if (![word isKindOfClass:NSString.class] || ![candidate[@"source"] isKindOfClass:NSNumber.class]) continue;
+        if (requested && ![requested containsObject:word]) continue;
+        if (MSIMECandidateIsConverted(candidate)) {
+            if ([listed containsObject:word]) continue;
+            [listed addObject:word];
+        }
+        [candidates addObject:@{@"text":word, @"source":candidate[@"source"]}];
+    }
+    return candidates;
 }
 
 // 「仅当前高亮」时查询另带的 gloss_query：覆盖整页、不带任何服务的离线释义查询（msime_client_translation_query），和主查询同一代次。它只走离线词典，回答每条标 "gloss": true。
@@ -3456,12 +3490,7 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     if (gloss && (![_glossRequest isEqual:gloss] || !_glossResults)) return nil;
     // 只问查询列出的候选：「仅当前高亮」时就是高亮的那一个。
     NSSet<NSString *> *requested = MSIMEQueryCandidateTexts(query);
-    NSMutableArray *candidates = [NSMutableArray array];
-    for (NSDictionary *candidate in view[@"candidates"]) {
-        if (![candidate[@"text"] isKindOfClass:NSString.class] || ![candidate[@"source"] isKindOfClass:NSNumber.class]) continue;
-        if (requested && ![requested containsObject:candidate[@"text"]]) continue;
-        [candidates addObject:@{@"text":candidate[@"text"], @"source":candidate[@"source"]}];
-    }
+    NSMutableArray *candidates = MSIMEServiceCandidates(view, requested);
     if (!candidates.count) return nil;
     return @{@"target_language":query[@"target_language"], @"target_languages":MSIMETranslationTargets(query),
         (niuTrans ? @"niutrans" : custom ? @"custom_translation" : tencent ? @"tencent_tmt" : @"ai_assistant"):config, @"candidates":[candidates copy],
@@ -4174,11 +4203,7 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     NSMutableSet<NSString *> *requested = [MSIMEQueryCandidateTexts(query) mutableCopy];
     NSDictionary *glossQuery = MSIMEGlossQuery(query);
     if (requested && MSIMEStrictBoolean(glossQuery[@"english_gloss"])) [requested unionSet:MSIMEQueryCandidateTexts(glossQuery) ?: [NSSet set]];
-    NSMutableArray *candidates = [NSMutableArray array];
-    for (NSDictionary *candidate in view[@"candidates"])
-        if ([candidate[@"text"] isKindOfClass:NSString.class] && [candidate[@"source"] isKindOfClass:NSNumber.class] &&
-            (!requested || [requested containsObject:candidate[@"text"]]))
-            [candidates addObject:@{@"text":candidate[@"text"], @"source":candidate[@"source"]}];
+    NSMutableArray *candidates = MSIMEServiceCandidates(view, requested);
     return candidates.count ? @{@"target_languages":targets, @"candidates":[candidates copy],
         @"directory":_preferencesDirectory ?: @""} : nil;
 }
@@ -4317,11 +4342,7 @@ void MSIMERecordGlobalVoiceCommit(NSString *text) {
     NSDictionary *view = [self serviceSnapshotView];
     if (!MSIMEViewShowsGlosses(view)) return nil;
     if (![view[@"generation"] isEqual:query[@"generation"]]) return nil;
-    NSMutableArray *candidates = [NSMutableArray array];
-    for (NSDictionary *candidate in view[@"candidates"])
-        if ([candidate[@"text"] isKindOfClass:NSString.class] && [candidate[@"source"] isKindOfClass:NSNumber.class] &&
-            (!requested || [requested containsObject:candidate[@"text"]]))
-            [candidates addObject:@{@"text":candidate[@"text"], @"source":candidate[@"source"]}];
+    NSMutableArray *candidates = MSIMEServiceCandidates(view, requested);
     return candidates.count ? @{@"target_languages":targets, @"offline_languages":[languages copy],
         @"candidates":[candidates copy]} : nil;
 }
@@ -7082,6 +7103,7 @@ static NSDictionary *MSIMESessionOptions(NSDictionary *runtimeOptions, NSString 
     // This host draws view.phrase_prefix, so a phrase being assembled out of several selections
     // stays in the composition instead of arriving in the document one piece at a time.
     requested[@"phrase_preedit"] = @YES;
+    requested[@"traditional_spellings"] = @YES;
     requested[@"korean_romaja"] = @YES;
     // macOS 让快捷短语编码参与普通候选；其他宿主仍保留显式 K 模式入口。这是临时宿主能力，不写入偏好。
     requested[@"quick_phrase_candidates"] = @YES;
@@ -9480,8 +9502,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
     if (_appearance.traditionalOutput && !MSIMEStrictBoolean(transition[@"word_character_converted"]) &&
         MSIMEScriptConversionApplies(transition[@"commit_context"]) && [transition[@"commit"] isKindOfClass:NSString.class]) {
         NSMutableDictionary *converted = [transition mutableCopy];
-        const BOOL keepForm = MSIMEKeepWubiCommit(previousView, transition[@"commit_context"], transition[@"commit"]);
-        converted[@"commit"] = MSIMEChineseOutputString(transition[@"commit"], !keepForm, _appearance.traditionalChineseVariant);
+        converted[@"commit"] = MSIMEChineseOutputString(transition[@"commit"], YES, _appearance.traditionalChineseVariant);
         if ([cursorSuffix isKindOfClass:NSString.class])
             converted[@"commit_cursor_suffix"] = MSIMEChineseOutputString(cursorSuffix, YES, _appearance.traditionalChineseVariant);
         displayTransition = converted;
@@ -9838,8 +9859,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         NSDictionary *displayCandidate = MSIMECandidateForCorrectionDisplay(candidate, _view, correctionDisplay,
                                                                            MSIMEStrictBoolean(candidate[@"corrected"]));
         NSString *hint = MSIMEWubiCodeHint(candidate, _view, _wubiCodeHintEnabled);
-        const BOOL convertRow = traditional && !MSIMEKeepWubiForm(_view, candidate);
-        NSString *text = CandidateTextRun(displayCandidate, convertRow, traditionalVariant, _aiBadgeString, _fixedBadgeString);
+        NSString *text = CandidateTextRun(displayCandidate, traditional, traditionalVariant, _aiBadgeString, _fixedBadgeString);
         NSString *annotation = CandidateAnnotationRun(displayCandidate, traditional, traditionalVariant, hint);
         NSString *reading = @"";
         if (hanjaReadings) {
@@ -9854,7 +9874,7 @@ static BOOL MSIMEClaimPreferenceRecovery(NSString *directory) {
         NSString *gloss = MSIMECandidateGlossRun(reading, translation);
         // The tooltip and the accessibility label keep the reading apart from the Hanja rather than running the two together.
         NSString *display = hanjaReadings ? (reading.length ? [NSString stringWithFormat:@"%@ %@", text, reading] : text)
-                                          : CandidateDisplayWithWubiHint(displayCandidate, convertRow, traditionalVariant, hint, _aiBadgeString, _fixedBadgeString);
+                                          : CandidateDisplayWithWubiHint(displayCandidate, traditional, traditionalVariant, hint, _aiBadgeString, _fixedBadgeString);
         [texts addObject:text];
         [annotations addObject:annotation];
         [displays addObject:display];
@@ -10425,8 +10445,8 @@ static const char *MSIMEMotionPresetName(msime::mac::SkinAnimationPreset preset)
                 NSString *badge = skin.decorationCandidate->stripBadge ? @"" : CandidateSourceBadge(candidate, _aiBadgeString);
                 word = MSIMEChineseOutputString([text stringByAppendingString:badge],
                     _appearance.traditionalOutput && MSIMEScriptConversionApplies(_view) &&
-                    ![candidate[@"source"] isEqual:@13] && ![candidate[@"source"] isEqual:@18] &&
-                    !MSIMEKeepWubiForm(_view, candidate),
+                    !MSIMECandidateIsConverted(candidate) &&
+                    ![candidate[@"source"] isEqual:@13] && ![candidate[@"source"] isEqual:@18],
                     _appearance.traditionalChineseVariant);
             }
         }
@@ -11144,7 +11164,7 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     BOOL caretEditHintShown = caretEditHintWidth > 0;
     NSDictionary *onlinePreview = preedit.length ? MSIMECandidateOnlinePreview(candidates) : nil;
     NSString *previewText = onlinePreview ? MSIMEChineseOutputString(onlinePreview[@"text"],
-        _appearance.traditionalOutput && MSIMEScriptConversionApplies(_view),
+        _appearance.traditionalOutput && MSIMEScriptConversionApplies(_view) && !MSIMECandidateIsConverted(onlinePreview),
         _appearance.traditionalChineseVariant) : @"";
     NSFont *previewFont = [_appearance candidateFontOfSize:MSIMECandidatePageIndicatorPointSize * scale englishFirst:NO];
     const CGFloat previewIconSide = ceil(previewFont.pointSize);
@@ -11738,7 +11758,8 @@ static NSUInteger MSIMEAdaptiveHighlightIndex(NSArray<NSDictionary *> *entries, 
     if (!MSIMECurrentCandidateIdentity(identifier, _view) || !_candidateMenuToken) return nil;
     // The rows of an opened candidate list (the Korean Hanja table compiled into the Engine) are ones the Engine pins, fixes and removes none of, and the list learns nothing; the local pin below would still reorder the list under the composition. So they get no menu.
     if (MSIMECandidateListOpen(_view)) return nil;
-    NSString *text = [candidate[@"text"] isKindOfClass:NSString.class] ? candidate[@"text"] : @"";
+    NSString *word = MSIMECandidateWord(candidate);
+    NSString *text = [word isKindOfClass:NSString.class] ? word : @"";
     // 「加入生词本」用的是这一帧显示着的释义和读音，菜单打开以后释义再变也不影响这一项。
     NSString *gloss = CandidateTranslation(candidate);
     // 「朗读」读的英文同样在菜单打开时定下。

@@ -292,6 +292,7 @@ char *msime_client_cloud_dictionary(const uint8_t *request, size_t length);
  * field ahead of editing_text - it is separate because caret_position is an
  * offset into editing_text in the host's own string unit. Omitted means each
  * piece is committed as it is picked, as before.
+ * Optional traditional_spellings=true 表示宿主认得已转换的候选行。繁体输出（与 msime_client_set_multilingual_output 的当前值一致）下，词库词与用户词的每个繁体写法各占一行、各有自己的 id，云、AI 和整句猜测只出第一种；这些行的 text 已经是繁体，并带 base_text（不转换时这一行会显示的简体文字），宿主原样画 text、不再转换，置顶等按词认行的事用 base_text。没有 base_text 的行照旧按 View.script_conversion 转换。上屏也已转好时 commit_context.script_conversion 为 false，宿主原样写入 commit。view.phrase_prefix 同样已经是所选写法。缺省时以上都不发生。切换繁简会换一代 view（generation），高亮停在同一个底词上。
  * Optional selection_statistics=false stops this session from recording candidate positions and commit efficiency in <preferences_directory>/typing-statistics.json. It is for a mirror session that repeats selections another session already made: the Windows TIP's in-process session follows the Server's choice, and only the Server's session records it. Omitted means the session records them.
  * The host must prepare and validate its dictionary generation before creation.
  * Creation acquires cooperative shared access to user_data and dictionaries until

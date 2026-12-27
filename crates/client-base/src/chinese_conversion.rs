@@ -17,14 +17,19 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
+mod spellings;
 mod ui;
 
+pub use spellings::{
+    is_simplified_spelling, preferred_simplified_character, traditional_spellings,
+};
 pub use ui::{convert_ui_chinese, UiChineseVariant};
 
 const CJK_COMPATIBILITY_IDEOGRAPHS: &str = include_str!(concat!(
     env!("MSIME_OPENCC_DIR"),
     "/CJK_Compatibility_Ideographs.txt"
 ));
+const ST_PHRASES_SUPPLEMENT: &str = include_str!("chinese_conversion/st_phrases_supplement.txt");
 const ST_PHRASES: &str = include_str!(concat!(env!("MSIME_OPENCC_DIR"), "/STPhrases.txt"));
 const ST_PHRASES_REGIONAL: &str = include_str!(concat!(
     env!("MSIME_OPENCC_DIR"),
@@ -142,7 +147,7 @@ fn tables() -> &'static Tables {
     static TABLES: OnceLock<Tables> = OnceLock::new();
     TABLES.get_or_init(|| Tables {
         normalization: Table::parse(&[CJK_COMPATIBILITY_IDEOGRAPHS]),
-        phrases: Table::parse(&[ST_PHRASES, ST_PHRASES_REGIONAL]),
+        phrases: Table::parse(&[ST_PHRASES_SUPPLEMENT, ST_PHRASES, ST_PHRASES_REGIONAL]),
         characters: Table::parse(&[ST_CHARACTERS]),
     })
 }
@@ -427,6 +432,47 @@ fn consume_ideographic_description_sequence(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use TraditionalVariant::{Standard, Taiwan, TaiwanPhrases};
+
+    #[test]
+    fn a_word_lists_every_spelling_with_the_selected_variant_first() {
+        for (word, variant, expected) in [
+            ("丑", Standard, &["醜", "丑"][..]),
+            ("才", Standard, &["才", "纔"]),
+            ("为", Standard, &["爲", "為"]),
+            ("为", Taiwan, &["為", "爲"]),
+            ("因为", Standard, &["因爲", "因為"]),
+            ("台", Standard, &["臺", "台", "檯", "颱", "枱"]),
+            ("面", Standard, &["面", "麪", "麵"]),
+            ("干", Standard, &["幹", "乾", "干", "榦"]),
+            ("线", Standard, &["線", "綫"]),
+            ("妆", Standard, &["妝", "粧"]),
+            ("粽", Standard, &["糉", "粽", "糭"]),
+            ("么", Standard, &["麼", "么"]),
+            ("麽", Standard, &["麼"]),
+            ("只", Standard, &["只", "隻"]),
+            ("软件", TaiwanPhrases, &["軟體", "軟件"]),
+            ("人", Standard, &["人"]),
+            ("abc", Standard, &["abc"]),
+        ] {
+            assert_eq!(traditional_spellings(word, variant), expected, "{word}");
+        }
+    }
+
+    #[test]
+    fn supplement_entries_expire_once_the_pinned_dictionary_has_them() {
+        let pinned = Table::parse(&[ST_PHRASES, ST_PHRASES_REGIONAL]);
+        for (key, value) in Table::parse(&[ST_PHRASES_SUPPLEMENT]).entries {
+            assert_ne!(
+                pinned.entries.get(key),
+                Some(&value),
+                "删掉补充表里的 {key}"
+            );
+        }
+        for variant in [Standard, Taiwan, TaiwanPhrases] {
+            assert_eq!(convert_to_traditional("子丑寅卯", variant), "子丑寅卯");
+        }
+    }
 
     #[test]
     fn traditional_characters_map_back_to_their_simplified_form() {

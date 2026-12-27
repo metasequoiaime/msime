@@ -12,7 +12,7 @@ macOS IMK 宿主按 Linux 同一条契约转换：
 
 - `MetasequoiaChineseOutputString` 增加 `variant` 编号，内部改调 `msime_client_convert_to_traditional`。缺省 0（`s2t`），未知编号时 C 接口返回空、宿主保留原文。
 - `MSIMEAppearancePreferences` 从共享快照读 `traditional_chinese_variant`；缺键或认不出的值按 `s2t`，避免上次的 `s2tw` 粘在会话里。旧平台云快照不包含变体，因此账号同步或导入旧快照保留当前共享文档的选择，不清空它的缓存。菜单、工具栏和 Ctrl+Shift+F 仍然只翻转 `traditional_chinese_output`。
-- `InputController` 把变体传给候选显示、上屏、释义和装饰字。日语方案与来源 18（运行时已转换）仍不整行再转。
+- `InputController` 把变体传给候选显示、上屏、释义和装饰字。日语方案、来源 18 与带 `base_text` 的行（运行时已转换）不整行再转。
 - `HostCapabilities::traditional_chinese_variants` 对 macOS 为真，共享设置页因此列出台湾正体 / 台湾用词，不必改 React 组件。
 
 原生 AppKit 设置窗口仍是回退，不加变体选择器。
@@ -22,11 +22,11 @@ macOS IMK 宿主按 Linux 同一条契约转换：
 - **「于」与「於」（#12300）**：三张五笔码表都给「于」分配了 `gf`、`gfk`，给「於」另配了 `ywuy`。
 - **「余」与「餘」（#12299）**：五笔 98 版和新世纪版的 `wgs`、`wgsu` 都对应「余」，86 版用 `wtu`；三张表中「餘」另有自己的编码。
 
-若整行套用简转繁，这些有独立编码的繁体字形会合为一个。macOS 在候选正文、读屏、皮肤装饰和上屏时保留这些五笔单字原形；上屏时查选字前的候选，允许同次提交带标点。全局改 OpenCC 词表也能保留原字，但会改变拼音和词组（「位于」「剩余」等）的转换，所以限定为五笔字典行及其编码。
+这些编码下原形排第一，由运行时决定，见 [繁体候选列出全部写法](2026-12-26-traditional-candidate-spellings.md)；macOS 宿主对带 `base_text` 的行原样画、原样上屏，自己不按五笔编码判断。全局改 OpenCC 词表也能保留原字，但会改变拼音和词组（「位于」「剩余」等）的转换，所以限定为五笔字典行及其编码。
 
 ## Verification
 
-`ShortcutTest` 在繁体模式下分别检查 `gf`、`gfk`、`wtu`、`wgs`、`wgsu` 和混输拼音 `yu` 的候选提示与带标点上屏。
+`ShortcutTest` 检查带 `base_text` 的「于」「於」「余」「餘」行在候选提示与带标点上屏时原样保留；五笔编码下的排序由 `input-runtime` 的 `traditional_spellings` 测试覆盖。
 
 `traditional-variant-preferences` 通过真实 `MSIMEAppearancePreferences` 覆盖三种合法值、共享快照缺键、未知值及非字符串值，并在每种合法变体下套用旧平台云快照，核对变体保持不变。未修复代码在 `s2tw` 套用云快照后的断言失败；转换函数测试另行覆盖输出字形，不能代替宿主偏好状态的回归。
 

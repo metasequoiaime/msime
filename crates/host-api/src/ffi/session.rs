@@ -66,6 +66,7 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
     let sentence_model_path = options.sentence_model.clone();
     let recorded_settled_model = options.settled_model.clone();
     let phrase_preedit = options.phrase_preedit.unwrap_or(false);
+    let traditional_spellings = options.traditional_spellings.unwrap_or(false);
     let statistics_recorded_elsewhere = options.selection_statistics == Some(false);
     let keyboard_reranker_allowed = options.keyboard_reranker != Some(false);
     let recorded_rerank_models = options.rerank_models.clone();
@@ -189,6 +190,7 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
         applied.traditional_chinese_output,
         applied.traditional_chinese_variant,
     );
+    runtime.set_traditional_spellings(traditional_spellings);
     let clipboard_command = std::rc::Rc::new(std::cell::RefCell::new(
         crate::clipboard_command::ClipboardCommandState::new(
             clipboard_path,

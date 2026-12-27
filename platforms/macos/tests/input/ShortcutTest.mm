@@ -2908,11 +2908,12 @@ static void TestSessionOptions() {
     assert([requested[@"phrase_preedit"] isEqual:@YES]);
     assert([requested[@"quick_phrase_candidates"] isEqual:@YES]);
     assert([requested[@"korean_romaja"] isEqual:@YES]);
+    assert([requested[@"traditional_spellings"] isEqual:@YES]);
     // 整句联想「增强」的模型延后到停顿，宿主在停顿时分片重解、上屏前做完；丢了这一项模型就回到每个字母键上同步跑。
     assert([requested[@"pause_rerank"] isEqual:@YES]);
-    // 原配置中的字段及嵌套对象保持原样，宿主额外声明四项运行时能力。
+    // 原配置中的字段及嵌套对象保持原样，宿主额外声明五项运行时能力。
     for (NSString *key in file) assert([requested[key] isEqual:file[key]]);
-    assert(requested.count == file.count + 4);
+    assert(requested.count == file.count + 5);
     // 不修改调用方的字典，原配置仍供其他读取方使用。
     assert(!file[@"phrase_preedit"]);
     assert(!file[@"korean_romaja"]);
@@ -2928,14 +2929,14 @@ static void TestSessionOptions() {
     // The built-in sound packs live in the bundle, while resources is EngineResources in Application Support, so the host library cannot find them beside it: the bundle's directory is named, unless the options file names one itself.
     NSDictionary *sounds = MSIMESessionOptions(file, @"/synthetic/bundle/Contents/Resources/sound-packs");
     assert([sounds[@"sound_packs"] isEqual:@"/synthetic/bundle/Contents/Resources/sound-packs"]);
-    assert(sounds.count == file.count + 5 && !file[@"sound_packs"]);
+    assert(sounds.count == file.count + 6 && !file[@"sound_packs"]);
     NSDictionary *named = MSIMESessionOptions(@{@"api_version":@1, @"sound_packs":@"/configured/sound-packs"}, @"/synthetic/sound-packs");
     assert([named[@"sound_packs"] isEqual:@"/configured/sound-packs"]);
 
     // 下载词库缺少辅助码时，会话从当前输入法包回退；原始配置继续供旧宿主读取。
     NSDictionary *helpcodes = MSIMESessionOptions(file, nil, @"/synthetic/bundle/Contents/Resources");
     assert([helpcodes[@"helpcode_fallback_resources"] isEqual:@"/synthetic/bundle/Contents/Resources"]);
-    assert(!file[@"helpcode_fallback_resources"] && helpcodes.count == file.count + 5);
+    assert(!file[@"helpcode_fallback_resources"] && helpcodes.count == file.count + 6);
     assert(!MSIMESessionOptions(file, nil, @"relative/resources")[@"helpcode_fallback_resources"]);
     NSDictionary *explicitHelpcodes = MSIMESessionOptions(@{@"helpcode_fallback_resources":@"/configured/resources"},
         nil, @"/synthetic/bundle/Contents/Resources");
@@ -18616,37 +18617,19 @@ int main(int argc, char **argv) {
             assert([client.committed isEqual:convert ? @"漢語" : @"汉语"]);
             assert([transition[@"commit"] isEqual:@"汉语"]);
         }
-        // 五笔按字形区分「于」和「於」。新视图已经切到拼音，仍按选字时的视图判断。
-        for (NSString *code in @[@"gf", @"gfk", @"yu"]) {
-            NSString *expected = [code isEqual:@"yu"] ? @"於" : @"于";
-            NSDictionary *context = @{@"scheme": @2, @"local_mode": @"none", @"script_conversion": @YES};
+        for (NSArray<NSString *> *spelling in @[@[@"于", @"于"], @[@"於", @"于"], @[@"余", @"余"], @[@"餘", @"余"]]) {
+            NSString *shown = spelling[0];
+            NSDictionary *context = @{@"scheme": @2, @"local_mode": @"none", @"script_conversion": @NO};
             NSMutableDictionary *view = [scriptView mutableCopy];
             [view addEntriesFromDictionary:context];
-            view[@"editing_text"] = code;
-            view[@"preedit"] = code;
-            view[@"candidates"] = @[@{@"text": @"于", @"code": code, @"source": @0, @"highlighted": @YES, @"id": word[@"id"]}];
+            view[@"script_conversion"] = @YES;
+            view[@"candidates"] = @[@{@"text": shown, @"base_text": spelling[1], @"source": @0, @"highlighted": @YES, @"id": word[@"id"]}];
             [controller setValue:view forKey:@"view"];
             [controller renderCandidates];
-            assert([PageButton(layoutPanel.contentView, 0).toolTip isEqual:expected]);
-            [controller apply:@{@"handled": @YES, @"commit": @"于，", @"commit_context": context,
+            assert([PageButton(layoutPanel.contentView, 0).toolTip isEqual:shown]);
+            [controller apply:@{@"handled": @YES, @"commit": [shown stringByAppendingString:@"，"], @"commit_context": context,
                                 @"view": @{@"scheme": @0, @"editing_text": @"", @"candidates": @[]}}];
-            assert([client.committed isEqual:[expected stringByAppendingString:@"，"]]);
-        }
-        // 五笔按字形区分「余」和「餘」。新视图已经切到拼音，仍按选字时的视图判断。
-        for (NSString *code in @[@"wtu", @"wgs", @"wgsu", @"yu"]) {
-            NSString *expected = [code isEqual:@"yu"] ? @"餘" : @"余";
-            NSDictionary *context = @{@"scheme": @2, @"local_mode": @"none", @"script_conversion": @YES};
-            NSMutableDictionary *view = [scriptView mutableCopy];
-            [view addEntriesFromDictionary:context];
-            view[@"editing_text"] = code;
-            view[@"preedit"] = code;
-            view[@"candidates"] = @[@{@"text": @"余", @"code": code, @"source": @0, @"highlighted": @YES, @"id": word[@"id"]}];
-            [controller setValue:view forKey:@"view"];
-            [controller renderCandidates];
-            assert([PageButton(layoutPanel.contentView, 0).toolTip isEqual:expected]);
-            [controller apply:@{@"handled": @YES, @"commit": @"余，", @"commit_context": context,
-                                @"view": @{@"scheme": @0, @"editing_text": @"", @"candidates": @[]}}];
-            assert([client.committed isEqual:[expected stringByAppendingString:@"，"]]);
+            assert([client.committed isEqual:[shown stringByAppendingString:@"，"]]);
         }
         NSMutableDictionary *japaneseView = [scriptView mutableCopy];
         japaneseView[@"local_mode"] = @"temporary_japanese";
