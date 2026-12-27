@@ -137,6 +137,8 @@ RUST_ONLY: dict[str, set[str]] = {
         "redo",
     },
     "SentenceAssociationPreferences": {
+        # 增强模型的逐键评分偏好只通过配置文件或 msime-mcp 设置。
+        "prefer_stable_candidates",
         # octagram 搭配调参系数：与 Windows `[association]` 同名七键一致，两边都不进设置页，只在 preferences.json 里手调。
         "sentence_collocation_weight",
         "sentence_collocation_max_length",

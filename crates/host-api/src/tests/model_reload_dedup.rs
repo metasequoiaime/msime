@@ -609,3 +609,53 @@ fn identical_model_diagnostics_are_deduplicated_and_reemitted_on_change_or_toggl
     assert_eq!(read(msime_client_destroy(fourth))["ok"], true);
     assert_eq!(bundled_lines().len(), 2);
 }
+
+#[test]
+fn stable_candidates_override_only_hosts_that_support_pause_rerank() {
+    let mut prefs = Preferences::default();
+    assert!(use_pause_rerank(true, &prefs));
+    assert!(!use_pause_rerank(false, &prefs));
+    prefs.sentence_association.prefer_stable_candidates = true;
+    assert!(!use_pause_rerank(true, &prefs));
+    assert!(!use_pause_rerank(false, &prefs));
+}
+
+// 桌面宿主声明停顿能力时必定延后，手机还会根据设备自测结果决定是否延后。
+#[cfg(all(
+    feature = "onnx-rerank",
+    any(
+        target_os = "macos",
+        target_os = "windows",
+        all(target_os = "linux", not(target_env = "ohos"))
+    )
+))]
+#[test]
+fn stable_candidates_switch_existing_session_in_both_directions() {
+    let root = tempfile::tempdir().unwrap();
+    install_synthetic_onnx_small(root.path());
+    let mut preferences = chinese_preferences();
+    preferences.sentence_association.neural_keyboard = true;
+    preferences.sentence_association.prefer_stable_candidates = true;
+    let handle = create_input_session(
+        root.path(),
+        &preferences,
+        json!({"pause_rerank": true, "rerank_models": root.path()}),
+    );
+    for (revision, stable) in [true, false, true].into_iter().enumerate() {
+        if revision != 0 {
+            preferences.sentence_association.prefer_stable_candidates = stable;
+            assert_eq!(
+                update(handle, revision as u64, &preferences)["value"]["deferred"],
+                false
+            );
+        }
+        settle_keyboard_reranker(handle);
+        SESSIONS.with(|sessions| {
+            let sessions = sessions.borrow();
+            let runtime = &sessions[&handle].runtime;
+            assert!(runtime.has_reranker());
+            assert_eq!(runtime.has_deferred_scorer(), !stable);
+        });
+    }
+    assert_eq!(read(msime_client_destroy(handle))["ok"], true);
+}
