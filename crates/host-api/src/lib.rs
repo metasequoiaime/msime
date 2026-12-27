@@ -531,6 +531,11 @@ fn keyboard_reranker_enabled(
     preferences.neural_keyboard && edition.features.neural_keyboard
 }
 
+/// 宿主声明的停顿能力保持不变，关闭稳定偏好后仍能恢复原有的调度策略。
+fn use_pause_rerank(supported: bool, preferences: &Preferences) -> bool {
+    supported && !preferences.sentence_association.prefer_stable_candidates
+}
+
 fn punctuation_lock_code(lock: msime_client_core::preferences::PunctuationLock) -> u8 {
     match lock {
         msime_client_core::preferences::PunctuationLock::Follow => 0,
@@ -1124,7 +1129,11 @@ impl HostSession {
         // 逐键重排模型同样跟着开关走，但关闭时直接卸掉：它在每一次按键里运行；预览会话和镜像会话只清本会话的打分器，不释放进程缓存。
         let keyboard = self.keyboard_reranker_allowed
             && keyboard_reranker_enabled(&preferences.sentence_association, self.edition);
-        if keyboard != (self.runtime.has_reranker() || self.keyboard_reranker_loading.is_some()) {
+        let pause = use_pause_rerank(self.pause_rerank, &preferences);
+        let scheduling_changed = pause != use_pause_rerank(self.pause_rerank, &self.applied);
+        if keyboard != (self.runtime.has_reranker() || self.keyboard_reranker_loading.is_some())
+            || (keyboard && scheduling_changed)
+        {
             if keyboard {
                 self.keyboard_reranker_loading = Some(load_keyboard_reranker(
                     &options.resources,
@@ -1133,7 +1142,7 @@ impl HostSession {
                     self.plugin_roots.builtin_sounds.as_deref(),
                     self.state_root.as_deref(),
                     self.recorded_sentence_model.as_deref(),
-                    self.pause_rerank,
+                    pause,
                 ));
             } else {
                 self.keyboard_reranker_loading = None;
@@ -1269,7 +1278,7 @@ impl HostSession {
                     self.plugin_roots.builtin_sounds.as_deref(),
                     state_root,
                     self.recorded_sentence_model.as_deref(),
-                    self.pause_rerank,
+                    use_pause_rerank(self.pause_rerank, &self.applied),
                 ));
                 self.keyboard_reranker_source = source;
             }

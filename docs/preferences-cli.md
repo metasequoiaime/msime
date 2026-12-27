@@ -52,3 +52,19 @@ msime-mcp --state-dir /absolute/path/to/state --allow-write config apply /absolu
 - 成功退出码为 `0`，文档/权限/冲突错误为 `1`，命令用法错误为 `2`。失败时不输出偏好或文件内容。
 
 省略 `--state-dir` 时，命令沿用原有 `--options`、环境变量和平台默认位置定位目录。显式指定状态目录时无需先安装或打开设置页；目录中的 edition 记录和既有缺文件默认规则仍然生效。
+
+## 整句联想优先稳定候选顺序
+
+使用「增强」时，如果候选在停顿后换序，可以用上面的 `config validate` 和 `config apply` 应用这份补丁。设置页和输入法菜单没有这个开关。
+
+```json
+{
+  "sentence_association": {
+    "prefer_stable_candidates": true
+  }
+}
+```
+
+直接编辑 `preferences.json` 时，在 `preferences.sentence_association` 里添加或修改这一个字段，保留其他设置。设为 `false` 或删除该字段即可恢复默认调度。修改在输入空闲、模型加载完成后生效。
+
+开启后，macOS、Android 和 HarmonyOS 上原本延后到停顿的增强模型改为逐键评分。按键可能变慢，模型自测超出逐键上限时会停用该模型。已逐键评分的宿主保持原样。云候选和「桌面神经联想」仍可能更新候选。启用设置同步时，此偏好会随整句联想设置同步到其他设备。

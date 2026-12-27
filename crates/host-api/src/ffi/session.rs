@@ -211,7 +211,7 @@ fn build_session(bytes: &[u8], usage: SessionUse) -> Result<Value, String> {
             plugin_roots.builtin_sounds.as_deref(),
             state_root.as_deref(),
             sentence_model_path.as_deref(),
-            pause_rerank,
+            use_pause_rerank(pause_rerank, &applied),
         ))
     } else if usage == SessionUse::Input && keyboard_reranker_allowed {
         runtime.set_candidate_scorer(keyboard_reranker(

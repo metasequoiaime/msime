@@ -28,6 +28,29 @@ mod tests {
     use serde_json::json;
 
     #[test]
+    fn stable_candidates_patch_round_trips_without_enabling_the_model() {
+        let root = tempfile::tempdir().unwrap();
+        let store = PreferencesStore::new(root.path());
+        let initial = store
+            .apply_patch(
+                0,
+                &json!({"sentence_association": {"neural_keyboard": false}}),
+            )
+            .unwrap();
+        let mut revision = initial.revision;
+        for stable in [true, false] {
+            let patch = json!({"sentence_association": {"prefer_stable_candidates": stable}});
+            let preview = store.preview_patch(&patch).unwrap();
+            let saved = store.apply_patch(revision, &patch).unwrap();
+            assert_eq!(preview.preferences, saved.preferences);
+            let association = store.load().unwrap().preferences.sentence_association;
+            assert_eq!(association.prefer_stable_candidates, stable);
+            assert!(!association.neural_keyboard);
+            revision = saved.revision;
+        }
+    }
+
+    #[test]
     fn preview_of_a_new_store_does_not_create_it_and_apply_matches_the_preview() {
         let root = tempfile::tempdir().unwrap();
         let directory = root.path().join("new-store");

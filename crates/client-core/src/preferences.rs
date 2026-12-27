@@ -1790,6 +1790,9 @@ pub struct SentenceAssociationPreferences {
     /// 整句联想「增强」：把逐键重排器挂到 input runtime 上（版本带模型时）；引擎自己那层键盘模型不跟它走。默认开，缺键时按开读；host-api 只在这台设备跑得进逐键预算时才真的挂（`ffi::keyboard_reranker`），跑不进时与「标准」相同。默认改成开之前写下的文档里存着当时默认的 `false`，由 [`Preferences::settle_keyboard_reranker_default`] 在读入时一次性改过来。
     #[serde(default = "enabled_by_default")]
     pub neural_keyboard: bool,
+    /// 整句联想「增强」优先逐键评分，避免停顿重解换序。超出逐键耗时上限时不挂模型。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub prefer_stable_candidates: bool,
     #[serde(default)]
     pub show_next_on_duplicate: bool,
     /// octagram `.gram` 语法模型：对应资源包装好后引擎才拿到文件路径，
@@ -1856,6 +1859,7 @@ impl Default for SentenceAssociationPreferences {
             word_lattice: true,
             neural_desktop: false,
             neural_keyboard: true,
+            prefer_stable_candidates: false,
             show_next_on_duplicate: false,
             grammar_model: GrammarModel::None,
             sentence_collocation_weight: SENTENCE_COLLOCATION_WEIGHT_DEFAULT,
