@@ -431,6 +431,8 @@ pub struct NineKeySession {
     sentence_seeds: Vec<String>,
     /// 算下一批种子用的空缓冲，和 `sentence_seeds` 轮换，刷新时不再分配。
     seed_buffer: Vec<String>,
+    /// 最近一次完整命中的词典首选。尾部数字尚未拼完时，保住已经查实的词头。
+    exact_word_seed: String,
     /// 九键切分路径的输出缓冲；相邻刷新复用路径及其音节字符串。
     path_buffer: Vec<Path>,
     /// 活动拼音组字复用搜索页；组字结束时释放页容器。
@@ -553,6 +555,7 @@ impl NineKeySession {
             // 两个缓冲一开始就留够容量，按键时轮换着用，不再分配。
             sentence_seeds: Vec::with_capacity(SEED_RETAIN_LIMIT),
             seed_buffer: Vec::with_capacity(SEED_RETAIN_LIMIT),
+            exact_word_seed: String::new(),
             path_buffer: Vec::new(),
             path_scratch: PathScratch::default(),
             english_only: false,
@@ -1266,6 +1269,7 @@ impl NineKeySession {
     fn clear_composition(&mut self) {
         self.helpcode = None;
         self.path_scratch.pages.clear();
+        self.exact_word_seed.clear();
         // 选词学习可能刚改了英文权重。
         self.english_rows = None;
         self.digits.clear();
@@ -1537,6 +1541,7 @@ impl NineKeySession {
             self.spellings.clear();
             // 筛选和撤销记录只属于这一次组字。
             self.sentence_seeds.clear();
+            self.exact_word_seed.clear();
             self.lock_undo.clear();
             self.initial = None;
             self.single_character = false;
@@ -1545,6 +1550,7 @@ impl NineKeySession {
         }
         if self.english_only || !self.pinyin {
             self.path_scratch.pages.clear();
+            self.exact_word_seed.clear();
             self.spellings.clear();
             // No syllables to offer and no pinyin to look up: the digits stand for letters only.
             self.candidates = self.english_candidates(false);
@@ -1559,6 +1565,20 @@ impl NineKeySession {
         let grid = self.grid;
         let precise = self.precise();
         let direct_marker = self.has_direct_marker();
+        let allow_exact_word_seed = grid == KeyGrid::NineKey
+            && !precise
+            && !direct_marker
+            && self.locked.is_empty()
+            && self.splits.is_empty()
+            && self.initial.is_none()
+            && self.helpcode.is_none()
+            && !self.single_character_only
+            && !self.single_character
+            && self.strokes.is_empty();
+        if !allow_exact_word_seed || !fitting_syllables(grid, &self.exact_word_seed, &self.digits).2
+        {
+            self.exact_word_seed.clear();
+        }
         let table = grid.spelling_table();
         let locked_length = self.locked_length();
         let remaining = remaining_digits(&self.digits, locked_length);
@@ -1575,6 +1595,7 @@ impl NineKeySession {
         let mut alternatives = std::mem::take(&mut self.path_buffer);
         // 候选核对覆盖时看的那段数字到哪一位为止：整串切不开时只到最长可切前缀的末尾（`typo_prefix`），其余时候是全部数字。
         let mut window = self.digits.len();
+        let mut exact_only_path = None;
         let alternatives = if remaining.is_empty() {
             self.spellings.clear();
             alternatives.clear();
@@ -1629,6 +1650,15 @@ impl NineKeySession {
                     alternatives.truncate(SEEDED_PATH_LIMIT);
                 }
                 seeded_paths(&mut alternatives, &self.sentence_seeds, span, table, prior);
+                if window == self.digits.len() {
+                    exact_only_path = append_exact_word_seed(
+                        &mut alternatives,
+                        &self.exact_word_seed,
+                        span,
+                        table,
+                        prior,
+                    );
+                }
             }
             // Even an unfinished or invalid tail must still offer the leading syllable for partial selection.
             alternatives.extend(
@@ -1685,6 +1715,7 @@ impl NineKeySession {
                 continue;
             }
             let full_len = self.locked.len() + path.len();
+            let exact_only = exact_only_path == Some(index);
             let accepts_reading = |candidate: &WordItem, cached: bool| {
                 let word = candidate.word.as_str();
                 let pinyin = candidate.pinyin.as_str();
@@ -1698,6 +1729,10 @@ impl NineKeySession {
                 } else {
                     canonical
                 };
+                // 补查只找覆盖整串的词典词，避免从额外路径引入新的组句与补全。
+                if exact_only && (fuzzy || !candidate.source.is_dictionary() || canonical != key) {
+                    return false;
+                }
                 // 多出音节的行是越过本条路径的补全，不参与这条读法。
                 if reading_syllable_count(canonical) > full_len {
                     return false;
@@ -1946,6 +1981,18 @@ impl NineKeySession {
             &mut seeds,
         );
         self.seed_buffer = std::mem::replace(&mut self.sentence_seeds, seeds);
+        if let Some(top) = candidates.first().filter(|top| {
+            allow_exact_word_seed
+                && top.source.is_dictionary()
+                && !top.fuzzy
+                && top.pinyin.len() == self.digits.len()
+                && reading_syllable_count(&top.canonical_pinyin) >= 3
+                && grid.reading_code_len(&top.canonical_pinyin) == self.digits.len()
+        }) {
+            top.canonical_pinyin
+                .as_str()
+                .clone_into(&mut self.exact_word_seed);
+        }
         // emoji、颜文字和符号按拼音查，读法的先后要参照排好的拼音候选，所以在插入英文行之前查；插入在英文行之后，它们也可以接在英文词后面。单字、笔画筛选针对的是汉字，筛选时不混入。
         let (emoji, kaomoji, symbols) = if filtering {
             (Vec::new(), Vec::new(), Vec::new())
@@ -2682,6 +2729,7 @@ impl NineKeySession {
     fn consume(&mut self, count: usize) {
         let count = count.min(self.digits.len());
         self.digits.drain(..count);
+        self.exact_word_seed.clear();
         // 选词学习可能刚改了英文权重。
         self.english_rows = None;
         // 与全拼键盘相同（`session/commit.rs` 的 `commit`）：选中一行后光标回到末尾。改完中间的数字选掉前一个词，接着打的是下一个词，应接在剩下的数字后面，而不是插在它们中间。
@@ -3076,6 +3124,32 @@ fn seeded_paths(
             }
         }
     }
+}
+
+/// 给已经完整命中的词头补查一条尾段。只有完整尾段能产生词典整词。
+fn append_exact_word_seed(
+    alternatives: &mut Vec<Path>,
+    seed: &str,
+    digits: &str,
+    table: &SpellingTable,
+    prior: &SyllablePrior,
+) -> Option<usize> {
+    if seed.is_empty() {
+        return None;
+    }
+    let (kept, covered, fits) = fitting_syllables(table.grid, seed, digits);
+    if !fits || covered == digits.len() {
+        return None;
+    }
+    let tail = table
+        .split_paths_limited(&digits[covered..], &[], prior, 1)
+        .pop()?;
+    if !is_complete_pinyin_input(tail.last()?) {
+        return None;
+    }
+    let index = alternatives.len();
+    append_seeded_path(alternatives, seed.split('\''), kept, tail);
+    (alternatives.len() > index).then_some(index)
 }
 
 /// 先用借用音节检查重复，只为新增组合建立路径和复制种子前缀。
@@ -4956,6 +5030,35 @@ CREATE TABLE tbl_8_j(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl
             "{:?}",
             session.candidates
         );
+    }
+
+    #[test]
+    fn exact_dictionary_prefix_survives_an_ambiguous_next_syllable() {
+        let fixture = fixture_with(
+            "CREATE TABLE tbl_1_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+             INSERT INTO tbl_1_s VALUES('shu','s','叔',2000),('san','s','三',1000);\
+             CREATE TABLE tbl_1_q(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+             INSERT INTO tbl_1_q VALUES('qi','q','七',1000);\
+             CREATE TABLE tbl_1_t(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+             INSERT INTO tbl_1_t VALUES('tian','t','天',1000);\
+             CREATE TABLE tbl_1_x(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+             INSERT INTO tbl_1_x VALUES('xin','x','新',1000);\
+             CREATE TABLE tbl_2_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+             INSERT INTO tbl_2_s VALUES('san''yue','sy','三月',48788);\
+             CREATE TABLE tbl_2_t(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+             INSERT INTO tbl_2_t VALUES('tian''qi','tq','天气',167293);\
+             CREATE TABLE tbl_3_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+             INSERT INTO tbl_3_s VALUES('san''yue''san','sys','三月三',500);\
+             CREATE TABLE tbl_4_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+             INSERT INTO tbl_4_s VALUES('san''yue''san''ri','sysr','三月三日',405);\
+             CREATE TABLE tbl_7_s(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+             INSERT INTO tbl_7_s VALUES('san''yue''san''ri''tian''qi''xin','sysrtqx','三月三日天气新',92);",
+        );
+        let mut session = open(&fixture.paths, false, EnglishInputOptions::default());
+        type_digits(&mut session, "72698372674");
+        assert_eq!(words(&session)[0], "三月三日");
+        type_digits(&mut session, "842674946");
+        assert_eq!(words(&session)[0], "三月三日天气新");
     }
 
     /// 「吃饭」之后再按 `22`，种子 chi'fan 去掉末音节接 `32622` 的前 `SEED_TAIL_LIMIT` 条尾段里没有 fan'ba；锚定种子的末音节仍把「吃饭吧」的切分补回来。
