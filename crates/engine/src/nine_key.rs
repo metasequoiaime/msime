@@ -73,6 +73,9 @@ const SEEDED_TRUNCATE_DIGITS: usize = 12;
 const SEEDED_PATH_LIMIT: usize = 24;
 /// 每次刷新真正拿去查词库的切分条数。切分搜索本身每个位置仍留 `PATH_LIMIT` 条，这里只截最后物化的路径：每条路径都要查一遍候选、合并整句，一次刷新的耗时大致随条数增长。从 48 降到 24，`ninekey_latency` 整轮执行的指令数少约 31%；`convert_eval` 九键常用词首选 57.5% → 57.1%、前五 85.2% → 84.7%，九键长句首选不变、前五 65.4% → 64.2%，14 键常用词首选 66.0% → 65.8%、长句不变；先锁定首音节再打余下数字时，1500 个多音节词里正确词进前九的从 1448 个变为 1446 个。搜索宽度一起降到 24 时这几组数字完全相同，指令数也一样，所以只截查询这一步。有种子的长串原本截到的 `SEEDED_PATH_LIMIT` 与它相等，那一步现在不再多截。
 const QUERY_PATH_LIMIT: usize = 24;
+/// 短输入继续用普通切分。长串没有完整词典候选时才补查。
+const LONG_EXACT_MIN_DIGITS: usize = 18;
+const LONG_EXACT_ROW_LIMIT: usize = 16;
 /// 音节频度表：每个音节在词库里出现的总权重，由 `msime-dict-build syllable-frequency` 从 msime-pinyin.db 生成，见 `SyllablePrior`。
 const SYLLABLE_FREQUENCY: &str = include_str!("nine_key/syllable_frequency.tsv");
 // 少量查询键直接扫描已有切分路径，避免刷新时为临时哈希表分配堆内存。
@@ -1565,7 +1568,7 @@ impl NineKeySession {
         let grid = self.grid;
         let precise = self.precise();
         let direct_marker = self.has_direct_marker();
-        let allow_exact_word_seed = grid == KeyGrid::NineKey
+        let allow_exact_word_recovery = grid == KeyGrid::NineKey
             && !precise
             && !direct_marker
             && self.locked.is_empty()
@@ -1575,7 +1578,8 @@ impl NineKeySession {
             && !self.single_character_only
             && !self.single_character
             && self.strokes.is_empty();
-        if !allow_exact_word_seed || !fitting_syllables(grid, &self.exact_word_seed, &self.digits).2
+        if !allow_exact_word_recovery
+            || !fitting_syllables(grid, &self.exact_word_seed, &self.digits).2
         {
             self.exact_word_seed.clear();
         }
@@ -1808,6 +1812,48 @@ impl NineKeySession {
                 seen.insert(key.clone());
             }
         }
+        if allow_exact_word_recovery
+            && window.len() == self.digits.len()
+            && window.len() >= LONG_EXACT_MIN_DIGITS
+            && !candidates.iter().any(|candidate| {
+                candidate.source.is_dictionary()
+                    && !candidate.fuzzy
+                    && candidate.pinyin.len() == window.len()
+                    && grid.reading_code_len(&candidate.canonical_pinyin) == window.len()
+            })
+        {
+            // 两音节前缀来自拼写表，完整读法来自词库。尾段无需进入普通切分束。
+            let head = &window[..window.len().min(2 * table.longest_code)];
+            let syllable_pairs = || {
+                table
+                    .complete_prefix_syllables(head)
+                    .flat_map(|(end, first)| {
+                        table
+                            .complete_prefix_syllables(&head[end..])
+                            .map(move |(_, second)| (first, second))
+                    })
+            };
+            let words = dictionary.nine_key_long_exact_items(
+                head,
+                syllable_pairs,
+                |reading| {
+                    let (_, covered, fits) = fitting_syllables(grid, reading, window);
+                    fits && covered == window.len()
+                },
+                LONG_EXACT_ROW_LIMIT,
+            );
+            for mut candidate in words {
+                candidate.pinyin = covered_digits.prefix(window.len());
+                push_ranked(
+                    &mut candidates,
+                    &mut leading,
+                    candidate,
+                    prefer_exact,
+                    initials_lead,
+                    grid,
+                );
+            }
+        }
         // 九键双拼一个两位编码对应五六个音节，三个音节以上时，按音节频度留下的切分（每个位置 `PATH_LIMIT` 条）常常没有词的那一条：`22942288` 有一千多种读法，百依百顺 的 bai'yi'bai'shun 排不进去。词可以不靠切分找：按每个音节的声母那一位（第 1、3、5… 位）查简拼，只留编码正好以这串数字开头、音节数也对得上的词。全拼九宫格一个音节的码长不定，没有这一步。
         if let Some(table) = grid.shuangpin_table() {
             let codes = (self.locked.is_empty()
@@ -1982,7 +2028,7 @@ impl NineKeySession {
         );
         self.seed_buffer = std::mem::replace(&mut self.sentence_seeds, seeds);
         if let Some(top) = candidates.first().filter(|top| {
-            allow_exact_word_seed
+            allow_exact_word_recovery
                 && top.source.is_dictionary()
                 && !top.fuzzy
                 && top.pinyin.len() == self.digits.len()
@@ -4174,6 +4220,22 @@ impl<'a> SpellingPath<'a> {
 }
 
 impl SpellingTable {
+    /// 输入开头所有完整音节及其占用的数字数，不走频度排序或切分截断。
+    fn complete_prefix_syllables<'a>(
+        &'a self,
+        digits: &'a str,
+    ) -> impl Iterator<Item = (usize, &'a str)> + 'a {
+        (1..=digits.len().min(self.longest_code)).flat_map(move |end| {
+            self.by_code
+                .get(&digits[..end])
+                .into_iter()
+                .flatten()
+                .filter_map(move |(syllable, complete)| {
+                    complete.then_some((end, syllable.as_str()))
+                })
+        })
+    }
+
     fn build(grid: KeyGrid, syllables: &[&str]) -> Self {
         let prefix_capacity = syllables.iter().map(|syllable| syllable.len()).sum();
         let intact: HashSet<&str> = syllables.iter().copied().collect();
@@ -5059,6 +5121,23 @@ CREATE TABLE tbl_8_j(key TEXT,jp TEXT,value TEXT,weight INTEGER);INSERT INTO tbl
         assert_eq!(words(&session)[0], "三月三日");
         type_digits(&mut session, "842674946");
         assert_eq!(words(&session)[0], "三月三日天气新");
+    }
+
+    #[test]
+    fn nine_key_recalls_a_long_dictionary_word_without_a_leading_word_seed() {
+        let fixture = fixture_with(
+            "CREATE TABLE tbl_2_c(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+             INSERT INTO tbl_2_c VALUES('chang''an','ca','长安',1000),('chang''an','ca','长按',2000);\
+             CREATE TABLE tbl_2_b(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+             INSERT INTO tbl_2_b VALUES('bian''hao','bh','编号',3000);\
+             CREATE TABLE tbl_7_c(key TEXT,jp TEXT,value TEXT,weight INTEGER);\
+             INSERT INTO tbl_7_c VALUES('chang''an''shui''bian''duo''li''ren','casbdlr','长安水边多丽人',92);",
+        );
+        let mut session = open(&fixture.paths, false, EnglishInputOptions::default());
+        type_digits(&mut session, "2426426");
+        assert_ne!(words(&session)[0], "长安");
+        type_digits(&mut session, "7484242638654736");
+        assert_eq!(words(&session)[0], "长安水边多丽人");
     }
 
     /// 「吃饭」之后再按 `22`，种子 chi'fan 去掉末音节接 `32622` 的前 `SEED_TAIL_LIMIT` 条尾段里没有 fan'ba；锚定种子的末音节仍把「吃饭吧」的切分补回来。
