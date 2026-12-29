@@ -335,3 +335,47 @@ test("末尾直接或逐音节直接打开时，末尾间接触发三行置灰�
   expect(triggerSwitches().map((row) => row.disabled)).toEqual([true, true, true]);
   expect(triggerSwitches().map((row) => row.checked)).toEqual([true, false, true]);
 });
+
+test.each([
+  ["shouyouplus", "首右plus（已移除）"],
+  ["jiajia", "加加（已移除）"],
+] as const)("a stored retired scheme %s shows as removed and can be replaced", (schema, label) => {
+  const onChange = vi.fn();
+
+  render(
+    <HelpcodeSettingsPage
+      value={{
+        quanpin_helpcode: { enabled: true, schema, show_in_candidate_window: false },
+        shuangpin_helpcode: { enabled: true, schema: "lantian", show_in_candidate_window: true },
+      }}
+      mobile={false}
+      showShiftEntry
+      onChange={onChange}
+    />,
+  );
+
+  const quanpin = screen.getByRole<HTMLSelectElement>("combobox", { name: "全拼辅助码方案" });
+  expect(quanpin.value).toBe(schema);
+  const retired = Array.from(quanpin.options).find((option) => option.value === schema);
+  expect(retired?.textContent).toBe(label);
+  expect(retired?.disabled).toBe(true);
+  const shuangpin = screen.getByRole<HTMLSelectElement>("combobox", { name: "双拼辅助码方案" });
+  expect(Array.from(shuangpin.options, (option) => option.value)).toEqual([
+    "lantian",
+    "ziranma",
+    "shouyou2_0",
+    "xiaohe",
+    "wubi86",
+  ]);
+  expect(onChange).not.toHaveBeenCalled();
+
+  fireEvent.change(quanpin, { target: { value: "xiaohe" } });
+  expect(onChange).toHaveBeenCalledWith({
+    quanpin_helpcode: {
+      enabled: true,
+      schema: "xiaohe",
+      show_in_candidate_window: false,
+      strict_filter: false,
+    },
+  });
+});

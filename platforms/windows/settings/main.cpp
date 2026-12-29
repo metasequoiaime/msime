@@ -15897,8 +15897,8 @@ private:
     const auto selected_pack = document_.String(pack_key, L"");
     std::vector<Option> options{
         {L"lantian", L"蓝天小雨点"}, {L"ziranma", L"自然码"},
-        {L"shouyou2_0", L"首右2.0"}, {L"shouyouplus", L"首右plus"},
-        {L"xiaohe", L"小鹤"}, {L"jiajia", L"加加"}, {L"wubi86", L"五笔 86"}};
+        {L"shouyou2_0", L"首右2.0"},
+        {L"xiaohe", L"小鹤"}, {L"wubi86", L"五笔 86"}};
     options.insert(options.end(), helpcode_custom_schemas_.begin(),
                    helpcode_custom_schemas_.end());
     const auto listed = [&options](std::wstring const &value) {

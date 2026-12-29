@@ -263,7 +263,14 @@ try {
     assets: { ...assets(), helpcodes: { xiaohe: helpcodeAssets.xiaohe, lantian: { ...helpcodeAssets.lantian, url: `${origin}/missing.txt.gz` } } },
   });
   assert.equal(partial.helpcode, null);
-  await assert.rejects(partial.setHelpcode("jiajia"), (e) => e.code === "unsupported");
+  await assert.rejects(partial.setHelpcode("ziranma"), (e) => e.code === "unsupported");
+  for (const retired of ["shouyouplus", "jiajia"]) {
+    await partial.setHelpcode(retired);
+    assert.equal(partial.helpcode, null);
+    const chosen = await sdk.createMsimeEngine({ worker: () => new InProcessWorker(), scheme: "quanpin", helpcode: retired, assets: { ...assets(), helpcodes: helpcodeAssets } });
+    assert.equal(chosen.helpcode, null);
+    chosen.dispose();
+  }
   await assert.rejects(partial.setHelpcode("lantian"), (e) => e.code === "network" && /HTTP 404/.test(e.message));
   assert.equal(partial.helpcode, null);
   // 全拼的辅助码是音节后的大写字母。
@@ -381,7 +388,7 @@ try {
   const bare = join(tmp, "site/bare");
   execFileSync(process.execPath, [join(pkgDir, "bin/msime-web-engine.mjs"), "copy", bare, "--no-helpcode"], { stdio: "pipe" });
   assert.deepEqual(readdirSync(join(bare, "assets")).filter((name) => name.startsWith("helpcode-")), [], "--no-helpcode still copied helpcode tables");
-  assert.match(execFileSync(process.execPath, [join(pkgDir, "bin/msime-web-engine.mjs"), "info"], { encoding: "utf8" }), /helpcode-jiajia\.txt\.gz/);
+  assert.match(execFileSync(process.execPath, [join(pkgDir, "bin/msime-web-engine.mjs"), "info"], { encoding: "utf8" }), /helpcode-xiaohe\.txt\.gz/);
   // 带数据的包里粤语词库和许可证一起复制，--no-cantonese 时都不复制；不带数据的包两种都没有。
   const { cantonese: cantoneseFile } = await import(pathToFileURL(join(pkgDir, "assets.js")).href);
   assert.equal(cantoneseFile !== null, existsSync(join(pkgDir, "assets/msime-cantonese.db.gz")));

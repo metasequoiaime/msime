@@ -177,22 +177,11 @@ print(json.loads(f.read(n))["__metadata__"]["attribution"])
 
 ## 自带辅助码表（`resources/helpcodes/`）
 
-这是全仓唯一一项**带着明确再分发限制**的随包数据，不在上面两个锁文件的覆盖范围里，所以单列一节。完整说明在 [`resources/helpcodes/NOTICE.md`](../resources/helpcodes/NOTICE.md)，这里只做索引。
+这些表不在上面两个锁文件的覆盖范围里，所以单列一节。`lantian`、`ziranma`、`shouyou2_0`、`xiaohe` 四套原先随 Engine 归档而来，来源说明是从 Engine 原样带过来的 [`resources/helpcodes/ENGINE-NOTICE.md`](../resources/helpcodes/ENGINE-NOTICE.md)：它们没有拿到明确的再分发授权，**本仓库的 GPL-3.0 不覆盖它们的内容**。
 
-| 项 | 值 |
-| --- | --- |
-| 文件 | `resources/helpcodes/jiajia_helpcode.txt`（方案标识 `jiajia`，加加辅助码） |
-| 来源仓库 | [metasequoiaime/MSIME-Windows](https://github.com/metasequoiaime/MSIME-Windows) 的 `engine/helpcode/helpcodes/jiajia_helpcode.txt` |
-| 来源提交 | `f7bb1134ef1c950f064e76b4ab81e98198fc857d`（[#1483](https://github.com/metasequoiaime/msime-windows/pull/1483)） |
-| 内容摘要 | `sha256:657cc28534087c3e0efba856a0d02e9f476d59b3213263beff517b5c676aad99`，21327 行 |
-| 登记方式 | `crates/engine/src/assets.rs` 的 `HELPCODES` 把它登记为第六套方案 `jiajia`，资源目录里的路径是 `helpcodes/jiajia_helpcode.txt` |
-| 许可状态 | **本仓库的 GPL-3.0 不覆盖这张表的内容** |
+首右 plus（`shouyouplus`）和加加（`jiajia`）两张表已经移除：前者方案作者的许可不允许打包进其他软件发布，后者部分条目取自商业软件的数据表。名字仍被接受（见 [data-formats.md §17](data-formats.md#17-辅助码表)），用户可以在设置里导入自己的码表。
 
-按 NOTICE.md 的记录，本表原有 7968 字的一部分条目直接来自拼音加加 5.x 安装包内的数据表 `fzm.bin`，而拼音加加是商业软件；2026-11 新增的 13359 字由源仓库的 `engine/helpcode/scripts/build_jiajia_helpcode.py` 从 rime-radical-pinyin 的拆字数据按同一规则生成，覆盖 GBK 大字符集和出货词库里的生僻字。来源仓库的 `engine/helpcode/NOTICE.md` 写明六张辅助码表没有任何一项拿到明确的再分发授权，并指出 `jiajia` 一行与其余五张性质不同（其余各表只是复现已发表的输入方案）。**在权利澄清之前不要假定这张表可以自由再分发**，打包发布前需确认它在目标渠道是否可接受。退出方式：从 `HELPCODES` 去掉 `jiajia` 那一行，并让该渠道的资源打包不再带上这张表；设置页随之少一个选项，其余各套不受影响。
-
-构成这张表所用的部件拆分与笔顺数据另有来源（rime-radical-pinyin，GPL-3.0，上游含 chaizi/CC-BY-3.0、CHISE/GPL-2+、yi-bai/ids/MIT；笔顺来自 cnchar，MIT），逐条同样见 NOTICE.md。另外五套辅助码表原先随 Engine 归档而来，现在同样放在 `resources/helpcodes/`，来源说明是从 Engine 原样带过来的 [`resources/helpcodes/ENGINE-NOTICE.md`](../resources/helpcodes/ENGINE-NOTICE.md)：它们同样没有拿到明确的再分发授权。
-
-第七套五笔 86（`wubi86`）不同：它由本仓库从 msime-dictionary 的 86 五笔码表生成，上游许可明确（极点码表 Apache-2.0，另有 16 个字的码来自并入的 rime-wubi 行，LGPL-3.0，按 GPL-3.0 分发），可以随包分发。来源、生成命令、摘要和 Apache-2.0 全文在 [`resources/helpcodes/NOTICE-wubi86.md`](../resources/helpcodes/NOTICE-wubi86.md)。
+五笔 86（`wubi86`）不同：它由本仓库从 msime-dictionary 的 86 五笔码表生成，上游许可明确（极点码表 Apache-2.0，另有 16 个字的码来自并入的 rime-wubi 行，LGPL-3.0，按 GPL-3.0 分发），可以随包分发。来源、生成命令、摘要和 Apache-2.0 全文在 [`resources/helpcodes/NOTICE-wubi86.md`](../resources/helpcodes/NOTICE-wubi86.md)。
 
 ## 自带音效包与插件包（`resources/sound-packs/`、`client-services::plugins`）
 

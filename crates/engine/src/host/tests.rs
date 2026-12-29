@@ -1011,15 +1011,7 @@ fn staging_rejects_a_zero_limit_and_reports_transport_failures() {
 fn helpcode_settings_reach_the_real_engine() {
     let dir = tempfile::tempdir().unwrap();
     let mut value = options(dir.path());
-    for schema in [
-        "lantian",
-        "ziranma",
-        "shouyou2_0",
-        "shouyouplus",
-        "xiaohe",
-        "jiajia",
-        "wubi86",
-    ] {
+    for schema in ["lantian", "ziranma", "shouyou2_0", "xiaohe", "wubi86"] {
         value.helpcode_schema = schema.into();
         for enabled in [false, true] {
             value.helpcode = enabled;
@@ -1117,21 +1109,6 @@ fn a_missing_fallback_schema_gives_an_empty_helpcode_table() {
     );
     // 回退仍然缺失时再换一次也一样。
     session.set_helpcode_table(None).unwrap();
-}
-
-/// The jiajia table this repository carries is injected rather than shipped inside a locked archive, so it is the one that can go missing, be truncated by a bad merge or be saved in an encoding the engine reads as nothing. An entry the parser rejects is silently absent at runtime, which is why this loads it through the engine's own loader and counts.
-#[test]
-fn the_carried_jiajia_table_parses_the_way_the_engine_reads_it() {
-    let resources = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources");
-    let text = std::fs::read_to_string(resources.join("helpcodes/jiajia_helpcode.txt")).unwrap();
-    let keymap = crate::helpcode::load_helpcode_keymap(&resources, "jiajia").unwrap();
-    // Codes quoted in resources/helpcodes/NOTICE.md as coming from the alignment.
-    for (character, code) in [("好", "nz"), ("你", "de"), ("中", "ks"), ("国", "ky")] {
-        assert_eq!(keymap.code(character), Some(code));
-    }
-    // 来源声明记录 21327 条，每行一条；解析器漏掉任何一行都会使总数不足。
-    assert_eq!(keymap.len(), 21327);
-    assert_eq!(text.lines().filter(|line| !line.is_empty()).count(), 21327);
 }
 
 #[test]

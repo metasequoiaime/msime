@@ -39,6 +39,8 @@ REFERENCE = reference_root(ROOT)
 
 # 本项目自己加的辅助码方案，参考实现没有：它们不和参考实现比对，只要求各处写法一致。
 OWN_SCHEMES = {"wubi86"}
+# 内置码表已移除的方案。macOS 按下标同步辅助码方案，列表里必须保留它们的位置（菜单项隐藏），比对时不算可选方案。
+RETIRED_SCHEMES = {"shouyouplus", "jiajia"}
 
 
 def reference_labels() -> tuple[dict[str, str], str, str] | None:
@@ -97,6 +99,10 @@ def ordered(identifiers: list[str], labels: list[str]) -> dict[str, str]:
     return dict(zip(identifiers, labels))
 
 
+def offered(labels: dict[str, str]) -> dict[str, str]:
+    return {value: label for value, label in labels.items() if value not in RETIRED_SCHEMES}
+
+
 def macos_settings() -> dict[str, str]:
     source = (ROOT / "platforms/macos/src/settings/AppearancePreferences.mm").read_text(
         encoding="utf-8"
@@ -107,10 +113,10 @@ def macos_settings() -> dict[str, str]:
     assert identifiers, "the macOS settings window no longer declares HelpcodeSchemas()"
     labels = re.search(r"\[schemas addItemsWithTitles:@\[(.*?)\]\];", source)
     assert labels, "the macOS settings window no longer titles the helpcode menu"
-    return ordered(
+    return offered(ordered(
         re.findall(r'@"([^"]+)"', identifiers.group(1)),
         re.findall(r'@"([^"]+)"', labels.group(1)),
-    )
+    ))
 
 
 def macos_backend() -> dict[str, str]:
@@ -129,10 +135,10 @@ def macos_backend() -> dict[str, str]:
     assert cases and default, "HelpcodeSchemaPreference.h no longer maps indices to identifiers"
     by_index = {int(index): value for index, value in cases}
     by_index[0] = default.group(1)
-    return ordered(
+    return offered(ordered(
         [by_index[index] for index in sorted(by_index)],
         re.findall(r'"([^"]+)"', labels.group(1)),
-    )
+    ))
 
 
 SURFACES = {

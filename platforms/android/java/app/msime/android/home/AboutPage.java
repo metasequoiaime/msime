@@ -381,7 +381,7 @@ public final class AboutPage extends DetailPage {
                 for (String file : files) found.add("native-notices/" + abis[0] + "/" + file);
             }
         }
-        for (String fixed : new String[] {"client-LICENSE.txt", CANTONESE_SHUANGPIN_CREDIT, "emoji-combinations-NOTICE.txt", "helpcodes/NOTICE.md", "helpcodes/NOTICE-jiajia.md",
+        for (String fixed : new String[] {"client-LICENSE.txt", CANTONESE_SHUANGPIN_CREDIT, "emoji-combinations-NOTICE.txt", "helpcodes/NOTICE.md",
                 "helpcodes/NOTICE-wubi86.md", "offline-glosses/offline-glosses-NOTICE.txt",
                 // 背单词内置词书取自 ECDICT（MIT），许可声明随词书一起打进 assets/wordbooks。
                 "wordbooks/wordbooks-NOTICE.txt"}) {

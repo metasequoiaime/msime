@@ -5528,11 +5528,11 @@ int main(int argc, char **argv) {
                             [&](const auto &item) { return item->isChecked(&ic); }) == 1 &&
                   helpcodeSchemaItem("xiaohe").isChecked(&ic),
               "the helpcode schema menu checks the schema in use");
-      helpcodeSchemaItem("jiajia").activate(&ic);
-      require(state->preferences_.value("quanpin_helpcode", Json::object()).value("schema", std::string()) == "jiajia" &&
-                  loadStore().at("preferences").value("quanpin_helpcode", Json::object()).value("schema", std::string()) == "jiajia" &&
-                  helpcodeSchemaItem("jiajia").isChecked(&ic) && !helpcodeSchemaItem("xiaohe").isChecked(&ic) &&
-                  engine.helpcode_schema_action_.shortText(&ic) == "辅助码：加加",
+      helpcodeSchemaItem("shouyou2_0").activate(&ic);
+      require(state->preferences_.value("quanpin_helpcode", Json::object()).value("schema", std::string()) == "shouyou2_0" &&
+                  loadStore().at("preferences").value("quanpin_helpcode", Json::object()).value("schema", std::string()) == "shouyou2_0" &&
+                  helpcodeSchemaItem("shouyou2_0").isChecked(&ic) && !helpcodeSchemaItem("xiaohe").isChecked(&ic) &&
+                  engine.helpcode_schema_action_.shortText(&ic) == "辅助码：首右2.0",
               "choosing a helpcode schema from the menu saves it");
       helpcodeSchemaItem("xiaohe").activate(&ic);
       require(state->preferences_.value("quanpin_helpcode", Json::object()).value("schema", std::string()) == "xiaohe",

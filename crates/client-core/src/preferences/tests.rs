@@ -12265,3 +12265,37 @@ fn quick_phrase_priority_round_trips_without_enabling_mixed_input() {
         );
     }
 }
+
+#[test]
+fn retired_helpcode_schemas_keep_their_stored_value_without_resetting_other_settings() {
+    for (value, schema) in [
+        ("shouyouplus", HelpcodeSchema::Shouyouplus),
+        ("jiajia", HelpcodeSchema::Jiajia),
+    ] {
+        let mut document = serde_json::to_value(Preferences::default()).unwrap();
+        document["candidate_page_size"] = serde_json::json!(5);
+        document["shuangpin_profile"] = serde_json::json!("jiajia");
+        document["quanpin_helpcode"]["schema"] = serde_json::json!(value);
+        document["shuangpin_helpcode"]["schema"] = serde_json::json!(value);
+        let parsed = serde_json::from_value::<Preferences>(document).unwrap();
+        parsed.validate().unwrap();
+        assert!(schema.is_retired(), "{value}");
+        assert_eq!(parsed.quanpin_helpcode.schema, schema);
+        assert_eq!(parsed.shuangpin_helpcode.schema, schema);
+        assert_eq!(parsed.candidate_page_size, 5);
+        assert_eq!(parsed.shuangpin_profile, ShuangpinProfile::Jiajia);
+        let written = serde_json::to_value(&parsed).unwrap();
+        assert_eq!(written["quanpin_helpcode"]["schema"], value);
+        assert_eq!(written["shuangpin_helpcode"]["schema"], value);
+    }
+    for schema in [
+        HelpcodeSchema::Lantian,
+        HelpcodeSchema::Ziranma,
+        HelpcodeSchema::Shouyou2,
+        HelpcodeSchema::Xiaohe,
+        HelpcodeSchema::Wubi86,
+        HelpcodeSchema::Custom("custom/mine".into()),
+    ] {
+        assert!(!schema.is_retired(), "{}", schema.as_str());
+    }
+}

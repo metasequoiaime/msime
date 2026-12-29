@@ -6,7 +6,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::assets::{CUSTOM_HELPCODE_DIRECTORY, CUSTOM_HELPCODE_PREFIX, HELPCODES};
+use crate::assets::{
+    CUSTOM_HELPCODE_DIRECTORY, CUSTOM_HELPCODE_PREFIX, HELPCODES, RETIRED_HELPCODE_SCHEMAS,
+};
 use crate::diagnostics::UNKNOWN_HELPCODE_SCHEMA;
 use crate::error::{EngineError, Result};
 use crate::text::{count_han_chars, first_han_char, last_han_char};
@@ -86,7 +88,9 @@ fn built_in_helpcode_file(schema: &str) -> Option<&'static str> {
 
 /// A built-in schema name, or `custom/<stem>` with a stem that cannot escape the custom directory (helpcode_utils.cpp:26-41). The file's existence is checked by `load_helpcode_keymap`, not here.
 pub fn is_supported_helpcode_schema(schema: &str) -> bool {
-    built_in_helpcode_file(schema).is_some() || custom_schema_stem(schema).is_some()
+    built_in_helpcode_file(schema).is_some()
+        || RETIRED_HELPCODE_SCHEMAS.contains(&schema)
+        || custom_schema_stem(schema).is_some()
 }
 
 /// 查找资源目录里的方案文件，不支持的名称返回 `UNKNOWN_HELPCODE_SCHEMA`。
@@ -119,6 +123,9 @@ pub fn helpcode_path(resources: &Path, schema: &str) -> Result<PathBuf> {
 
 /// Parse a helpcode table (helpcode_utils.cpp:54-88): BOM and `\r` stripped, `#` lines skipped, `left=right` with the first up-to-two `a-z` letters of `right`, later lines overwrite. A missing custom file fails with `UNKNOWN_HELPCODE_SCHEMA`.
 pub fn load_helpcode_keymap(resources: &Path, schema: &str) -> Result<HelpcodeKeymap> {
+    if RETIRED_HELPCODE_SCHEMAS.contains(&schema) {
+        return Ok(HelpcodeKeymap::default());
+    }
     let path = helpcode_path(resources, schema)?;
     let built_in = built_in_helpcode_file(schema).is_some();
     if !built_in {
@@ -551,6 +558,34 @@ mod tests {
     }
 
     #[test]
+    fn retired_schemas_stay_accepted_and_read_no_table_even_when_the_file_is_left_behind() {
+        let resources = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(resources.path().join("helpcodes")).unwrap();
+        for (schema, file) in [
+            ("shouyouplus", "helpcodes/shouyouplus_helpcode.txt"),
+            ("jiajia", "helpcodes/jiajia_helpcode.txt"),
+        ] {
+            std::fs::write(resources.path().join(file), "你=ab\n").unwrap();
+            assert!(is_supported_helpcode_schema(schema), "{schema}");
+            assert!(
+                !HELPCODES.iter().any(|(name, _)| *name == schema),
+                "{schema}"
+            );
+            let loaded = load_helpcode_keymap(resources.path(), schema).unwrap();
+            assert!(loaded.is_empty(), "{schema}");
+            let loaded = load_helpcode_keymap_with_fallback(
+                resources.path(),
+                schema,
+                Some(resources.path()),
+                Some(state.path()),
+            )
+            .unwrap();
+            assert!(loaded.is_empty(), "{schema}");
+        }
+    }
+
+    #[test]
     fn schema_names() {
         for schema in [
             "lantian",
@@ -906,17 +941,6 @@ mod tests {
                 .to_string(),
             UNKNOWN_HELPCODE_SCHEMA
         );
-    }
-
-    // engine-bridge/src/tests.rs:512-545: the carried jiajia table loads whole.
-    #[test]
-    fn the_carried_jiajia_table_loads_whole() {
-        let resources = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources");
-        let loaded = load_helpcode_keymap(&resources, "jiajia").unwrap();
-        assert_eq!(loaded.len(), 21327);
-        for (character, code) in [("好", "nz"), ("你", "de"), ("中", "ks"), ("国", "ky")] {
-            assert_eq!(loaded.code(character), Some(code));
-        }
     }
 
     // 仓库里的五笔 86 码表（由 dict-builder 的 wubi86-helpcode 生成）整表载入，表头的 `#` 行不算数，码是全码的前两码。

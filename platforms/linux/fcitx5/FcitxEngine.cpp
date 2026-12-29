@@ -1034,10 +1034,7 @@ public:
     const auto scheme = msime::linux_host::strict_json_value(view_, "scheme", 0u);
     if (!session_ || (scheme != 0 && scheme != 1) || restricted() || privateInput())
       return false;
-    // The size follows the list rather than being written twice: jiajia was added as the sixth
-    // schema and the count stayed at five, which stopped this addon compiling at all.
-    static constexpr std::array schemas = {"lantian", "ziranma", "shouyou2_0", "shouyouplus",
-                                           "xiaohe",  "jiajia",  "wubi86"};
+    static constexpr std::array schemas = {"lantian", "ziranma", "shouyou2_0", "xiaohe", "wubi86"};
     const auto section = scheme == 1 ? "shuangpin_helpcode" : "quanpin_helpcode";
     const auto current = preferences_.value(section, Json::object()).value(
         "schema", scheme == 1 ? std::string("lantian") : std::string("ziranma"));

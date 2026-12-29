@@ -2436,7 +2436,7 @@ fn helpcode_for_scheme(
     preferences: &Preferences,
     scheme: InputScheme,
 ) -> msime_client_core::preferences::HelpcodePreferences {
-    if scheme == preferences.scheme {
+    let mut helpcode = if scheme == preferences.scheme {
         preferences.active_helpcode()
     } else {
         Preferences {
@@ -2444,7 +2444,16 @@ fn helpcode_for_scheme(
             ..preferences.clone()
         }
         .active_helpcode()
+    };
+    let pack = match scheme {
+        InputScheme::Shuangpin => &preferences.plugins.helpcode_pack_shuangpin,
+        _ => &preferences.plugins.helpcode_pack_quanpin,
+    };
+    if helpcode.schema.is_retired() && pack.is_empty() {
+        helpcode.enabled = false;
+        helpcode.grid = false;
     }
+    helpcode
 }
 
 #[derive(Clone, Deserialize, Serialize)]

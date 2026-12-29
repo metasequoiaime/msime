@@ -5630,6 +5630,10 @@ impl HelpcodeSchema {
             Self::Custom(value) => value,
         }
     }
+
+    pub fn is_retired(&self) -> bool {
+        matches!(self, Self::Shouyouplus | Self::Jiajia)
+    }
 }
 
 impl Serialize for HelpcodeSchema {

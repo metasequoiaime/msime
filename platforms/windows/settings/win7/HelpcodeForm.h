@@ -110,8 +110,8 @@ public:
       SendMessageW(family.strict, BM_SETCHECK, group.value("strict_filter", false) ? BST_CHECKED : BST_UNCHECKED, 0);
       SendMessageW(family.demote, BM_SETCHECK, group.value("demote_first", false) ? BST_CHECKED : BST_UNCHECKED, 0);
       family.options = {{"lantian", L"蓝天小雨点"}, {"ziranma", L"自然码"},
-          {"shouyou2_0", L"首右2.0"}, {"shouyouplus", L"首右plus"},
-          {"xiaohe", L"小鹤"}, {"jiajia", L"加加"}, {"wubi86", L"五笔 86"}};
+          {"shouyou2_0", L"首右2.0"},
+          {"xiaohe", L"小鹤"}, {"wubi86", L"五笔 86"}};
       family.options.insert(family.options.end(), sources.custom.begin(), sources.custom.end());
       const auto schema = group.at("schema").get<std::string>();
       const auto pack = plugins_.value(pack_key(index), std::string{});

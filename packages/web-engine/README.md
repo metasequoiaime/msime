@@ -20,7 +20,7 @@ attachInput(document.querySelector("textarea"), engine);
 | `assets/sentence-model.safetensors.gz` | 约 4 MB | 整句模型，只用于拼音，可以不下载 |
 | `assets/msime-cantonese.db.gz` | 约 3.5 MB | 粤语词库，粤拼和粤语双拼共用 |
 | `assets/msime-rime_cantonese_LICENSE.txt` | 约 22 KB | 粤语词库的署名与许可证（CC BY 4.0），随词库一起发布，页面不下载它 |
-| `assets/helpcode-<方案>.txt.gz` | 每张 26–82 KB，七张共约 350 KB | 辅助码表，只在全拼或双拼打开辅助码时下载用到的那一张（见下文「辅助码」） |
+| `assets/helpcode-<方案>.txt.gz` | 每张 35–83 KB，五张共约 300 KB | 辅助码表，只在全拼或双拼打开辅助码时下载用到的那一张（见下文「辅助码」） |
 | `assets/NOTICE.md` | | 第三方许可声明，部署时请一并发布 |
 
 每个页面只下载用到的方案：全拼约 16 MB，不要整句模型约 12 MB，五笔约 8 MB，粤拼和粤语双拼约 7.5 MB，日语约 9 MB，韩文只要引擎约 4 MB；打开辅助码再多几十 KB。浏览器会按 HTTP 缓存规则缓存这些文件。
@@ -155,17 +155,17 @@ attachInput(textarea, engine, { skin: "wechat", layout: "vertical", dark: "auto"
 
 帧里每个候选的 `hint` 是它的辅助码提示，例如 `(cD)`：单字是它的两码，词是首字和末字的首码；全拼全大写，双拼只大写第二码。关闭辅助码时为空串。默认候选栏有提示就显示在候选后（`::part(code)`）。
 
-内置七套辅助码表，`HELPCODES` 导出它们的名字。任何一套都能配全拼和任何一种双拼，通常按习惯配对：
+内置五套辅助码表，`HELPCODES` 导出它们的名字。任何一套都能配全拼和任何一种双拼，通常按习惯配对：
 
 | 名字 | 方案 | 常见搭配 |
 | --- | --- | --- |
 | `lantian` | 蓝天小雨点 | 不限双拼 |
 | `ziranma` | 自然码辅助码 | 自然码双拼 |
 | `shouyou2_0` | 首右 2.0 | 不限双拼 |
-| `shouyouplus` | 首右 plus | 不限双拼 |
 | `xiaohe` | 小鹤形码 | 小鹤双拼 |
-| `jiajia` | 加加辅助码 | 拼音加加的双拼（网页引擎没有这套键位，可配其他双拼） |
 | `wubi86` | 五笔 86：每字取 86 五笔全码的前两码 | 不限双拼，会五笔的人用 |
+
+首右 plus（`shouyouplus`）和加加（`jiajia`）两张辅助码表因为再分发授权问题已经移除。传入这两个旧名字时按没选辅助码处理。
 
 ```js
 const engine = await createMsimeEngine({ scheme: "xiaohe", helpcode: "xiaohe" });
@@ -173,7 +173,7 @@ await engine.setHelpcode(null);       // 关闭
 await engine.setHelpcode("lantian");  // 换一套，首次下载这张表
 ```
 
-除 `wubi86` 外，这些表复现的是各家已发表的辅助码方案，没有拿到明确的再分发授权，GPL-3.0 不覆盖它们，`jiajia` 还有一部分条目来自商业软件拼音加加的数据表；`wubi86` 由本项目从极点 86 五笔码表（Apache-2.0）生成，可以分发。来源和限制见 `assets/NOTICE.md` 的「辅助码表」。部署到公开站点前请确认可以分发；不能分发时用 `copy --no-helpcode` 不复制它们，打开辅助码会以 `network` 失败，其余功能不受影响。
+除 `wubi86` 外，这些表复现的是各家已发表的辅助码方案，没有拿到明确的再分发授权，GPL-3.0 不覆盖它们；`wubi86` 由本项目从极点 86 五笔码表（Apache-2.0）生成，可以分发。来源和限制见 `assets/NOTICE.md` 的「辅助码表」。部署到公开站点前请确认可以分发；不能分发时用 `copy --no-helpcode` 不复制它们，打开辅助码会以 `network` 失败，其余功能不受影响。
 
 ## 候选框皮肤
 

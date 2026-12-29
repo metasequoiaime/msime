@@ -120,9 +120,9 @@ REVIEWED: dict[str, str] = {
 # Same rule as REVIEWED: name where it landed. An answer beginning "Not ported" or "Partly ported" is a known parity gap, not a review that found the feature.
 REVIEWED_COMMITS: dict[str, str] = {
     "feat(engine): 新增加加辅助码（拼音加加），第六套辅助码方案": (
-        "crates/engine/src/assets.rs registers the table carried in "
-        "resources/helpcodes/jiajia_helpcode.txt as the sixth scheme; `jiajia` is a helpcode "
-        "scheme in crates/client-core/src/preferences.rs and platforms/windows/installer/config.default.toml."
+        "Not ported: the jiajia helpcode table is not shipped, because part of its entries come "
+        "from a commercial input method's data; `jiajia` stays accepted and reads no table "
+        "(crates/engine/src/assets.rs), and users can import their own table."
     ),
     "feat: 输入统计（DLL 采集、Server 聚合存储与设置页展示）": (
         "Collected in the Server rather than the DLL: platforms/windows/src/input/TypingStatistics.h "

@@ -15,14 +15,12 @@ export type MsimeScheme =
 
 export declare const SCHEMES: readonly MsimeScheme[];
 
-/** 辅助码方案：lantian 蓝天小雨点、ziranma 自然码、shouyou2_0 首右 2.0、shouyouplus 首右 plus、xiaohe 小鹤形码、jiajia 加加、wubi86 五笔 86（86 五笔全码的前两码）。任何一种都能配全拼和任何一种双拼。 */
+/** 辅助码方案：lantian 蓝天小雨点、ziranma 自然码、shouyou2_0 首右 2.0、xiaohe 小鹤形码、wubi86 五笔 86（86 五笔全码的前两码）。任何一种都能配全拼和任何一种双拼。 */
 export type MsimeHelpcode =
   | "lantian"
   | "ziranma"
   | "shouyou2_0"
-  | "shouyouplus"
   | "xiaohe"
-  | "jiajia"
   | "wubi86";
 
 /** SDK 带的辅助码方案，顺序同引擎的 `assets::HELPCODES`。 */

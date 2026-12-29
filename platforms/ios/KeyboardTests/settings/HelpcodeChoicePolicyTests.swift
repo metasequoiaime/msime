@@ -36,12 +36,12 @@ final class HelpcodeChoicePolicyTests: XCTestCase {
   /// 没选包时选内置方案不碰 `plugins`：文档里不会凭空多出一个空的包键。
   func testChoosingABuiltInSchemaWithoutAPackLeavesPluginsAlone() {
     var document: [String: Any] = ["plugins": ["key_sound": ["pack": "default"]]]
-    HelpcodeChoicePolicy.choose("jiajia", for: quanpin, document: &document)
+    HelpcodeChoicePolicy.choose("xiaohe", for: quanpin, document: &document)
 
     XCTAssertEqual(document["plugins"] as? [String: [String: String]], ["key_sound": ["pack": "default"]])
     // 缺对象时按该系列的引擎默认值补齐，再写方案。
     let object = document["quanpin_helpcode"] as? [String: Any]
-    XCTAssertEqual(object?["schema"] as? String, "jiajia")
+    XCTAssertEqual(object?["schema"] as? String, "xiaohe")
     XCTAssertEqual(object?["enabled"] as? Bool, true)
     XCTAssertEqual(object?["show_in_candidate_window"] as? Bool, false)
   }

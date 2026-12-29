@@ -12,6 +12,7 @@ import {
   defaultHelpcode,
   defaultShuangpinHelpcodeModes,
   helpcodeSchemaOptions,
+  retiredHelpcodeSchemaNames,
   type CustomHelpcodeSchema,
   type HelpcodeKey,
   type HelpcodePackOption,
@@ -44,9 +45,7 @@ const englishSchemaNames: Partial<Record<HelpcodeSchema, string>> = {
   lantian: "Lantian Xiaoyudian",
   ziranma: "Ziranma",
   shouyou2_0: "Shouyou 2.0",
-  shouyouplus: "Shouyou Plus",
   xiaohe: "Xiaohe",
-  jiajia: "Jiajia",
   wubi86: "Wubi 86",
 };
 
@@ -158,6 +157,7 @@ export function HelpcodeSettingsGroup({
     const current = currentOf(key);
     const packKey = packKeys[key];
     const selectedPack = plugins[packKey];
+    const retiredName = retiredHelpcodeSchemaNames[current.schema];
     const packOptions = packs
       .map((pack): readonly [string, string] => [
         `${PACK_PREFIX}${pack.id}`,
@@ -210,6 +210,11 @@ export function HelpcodeSettingsGroup({
               {name}
             </option>
           ))}
+        {retiredName && (
+          <option value={current.schema} disabled>
+            {text(...retiredName)}
+          </option>
+        )}
       </SelectRow>
     );
   };

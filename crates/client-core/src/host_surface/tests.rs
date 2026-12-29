@@ -1012,6 +1012,7 @@ fn plugin_surfaces_are_claimed_only_by_the_hosts_that_wire_them() {
         let parsed: crate::preferences::HelpcodeSchema =
             serde_json::from_value(serde_json::Value::String(schema.clone())).unwrap();
         assert_eq!(parsed.as_str(), schema);
+        assert!(!parsed.is_retired(), "{schema}");
     }
     let windows =
         serde_json::to_value(HostCapabilities::for_platform(HostPlatform::Windows)).unwrap();

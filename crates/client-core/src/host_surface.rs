@@ -495,21 +495,14 @@ pub struct HostCapabilities {
     /// 运行中的版本，不是 full 时才有。缺省（包括引入版本之前的宿主）就是 full：所有方案都属于本版本，`input_schemes` 之外的方案只是这个宿主暂不支持，显示为禁用。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edition: Option<EditionInfo>,
-    /// 输入页辅助码设置可选的内置辅助码方案（`HelpcodeSchema` 的 id），按设置页列出的顺序。目前只有 Android 宿主列出，其他宿主为空、不写进文档，序列化结果与加这一项之前相同。郑码只在有带授权的内置码表（按 `resources/helpcodes/NOTICE.md` 登记）时列入，现在没有。
+    /// 输入页辅助码设置可选的内置辅助码方案（`HelpcodeSchema` 的 id），按设置页列出的顺序。目前只有 Android 宿主列出，其他宿主为空、不写进文档，序列化结果与加这一项之前相同。郑码只在有带授权的内置码表（在 `resources/helpcodes/` 的来源声明里登记）时列入，现在没有。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub helpcode_schemas: Vec<String>,
 }
 
 /// Android 输入页列出的内置辅助码方案。不含郑码：仓库里还没有带授权的郑码码表。
-const ANDROID_HELPCODE_SCHEMAS: [&str; 7] = [
-    "ziranma",
-    "xiaohe",
-    "lantian",
-    "shouyou2_0",
-    "shouyouplus",
-    "jiajia",
-    "wubi86",
-];
+const ANDROID_HELPCODE_SCHEMAS: [&str; 5] =
+    ["ziranma", "xiaohe", "lantian", "shouyou2_0", "wubi86"];
 
 /// 设置页需要知道的版本信息。
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

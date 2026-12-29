@@ -4296,6 +4296,11 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
         [schemas addItemsWithTitles:@[@"蓝天小雨点", @"自然码", @"首右2.0", @"首右plus", @"小鹤", @"加加", @"五笔 86"]];
         for (NSUInteger index = 0; index < HelpcodeSchemas().count; ++index)
             [schemas itemAtIndex:index].representedObject = HelpcodeSchemas()[index];
+        for (NSString *retired in @[@"shouyouplus", @"jiajia"]) {
+            NSMenuItem *item = [schemas itemAtIndex:[HelpcodeSchemas() indexOfObject:retired]];
+            item.title = [item.title stringByAppendingString:@"（已移除）"];
+            item.hidden = YES;
+        }
         schemas.identifier = scheme;
         schemas.target = self;
         schemas.action = @selector(helpcodeSchemaChanged:);

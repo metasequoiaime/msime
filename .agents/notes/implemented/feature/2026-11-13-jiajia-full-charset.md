@@ -32,3 +32,5 @@ Status: implemented
 - 表：21327 行、149505 字节、无 BOM、LF、按码点降序、无重复，每行 `字=两个小写字母`；`好=nz`、`你=de`、`中=ks`、`国=ky`。
 - 来源：`resources/helpcodes/jiajia_helpcode.txt` 的 SHA-256 与 NOTICE 记录一致；golden 场景引用的三行分别是 拟/好/你。
 - 未运行 `cargo test -p msime-engine`：当前环境没有 `cargo`，Rust 侧只做了静态核对；由 CI 或本地 Rust 工具链验证整表载入断言。
+
+后续：这张表已移除，见 [移除首右 plus 和加加两张内置辅助码表](../simplification/2026-12-30-remove-unlicensed-helpcode-tables.md)。

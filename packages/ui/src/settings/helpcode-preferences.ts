@@ -98,8 +98,13 @@ export const helpcodeSchemaOptions: readonly (readonly [HelpcodeSchema, string])
   ["lantian", "蓝天小雨点"],
   ["ziranma", "自然码"],
   ["shouyou2_0", "首右2.0"],
-  ["shouyouplus", "首右plus"],
   ["xiaohe", "小鹤"],
-  ["jiajia", "加加"],
   ["wubi86", "五笔 86"],
 ];
+
+export const retiredHelpcodeSchemaNames: Partial<
+  Record<HelpcodeSchema, readonly [string, string]>
+> = {
+  shouyouplus: ["首右plus（已移除）", "Shouyou Plus (removed)"],
+  jiajia: ["加加（已移除）", "Jiajia (removed)"],
+};

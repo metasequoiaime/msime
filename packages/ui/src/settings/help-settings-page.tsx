@@ -250,7 +250,8 @@ export function HelpSettingsPage({
             <SettingsGroupBlock className={doc.page}>
               <p>
                 支持全拼、双拼和五笔，在「输入」页切换。全拼和双拼均支持辅助码，辅助码方案目前支持自然码辅助码、蓝天小雨点、首右
-                2.0、首右 plus、小鹤、拼音加加和五笔 86。
+                2.0、小鹤和五笔 86。首右 plus
+                和加加两张内置码表已移除，需要时可以在辅助码设置里导入自己的码表。
               </p>
               <p>{platformNetworkDescription}</p>
               <p>更多功能欢迎自由探索～</p>
