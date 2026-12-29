@@ -281,6 +281,8 @@ pub struct QuanpinDictionary {
     segment_row_cache: FifoCache<String, Vec<DictRow>>,
     /// 每条切分的 `query_longer_phrases` 结果，键是切分本身。
     longer_row_cache: FifoCache<String, Vec<DictRow>>,
+    /// 普通九键长串的补查键。前两音节覆盖的数字没变时，后续按键复用同一批词库读法。
+    nine_key_long_readings: Option<(String, Vec<String>)>,
     /// `fuzzy_candidates` 里每个前缀那一次批量查询的结果，键是模糊规则、路径上限和前缀切分；三者定下来，查的路径和返回的行就定了。
     fuzzy_row_cache: FifoCache<u64, CachedFuzzyRows>,
     /// 上面四个行缓存填入时的 `PRAGMA data_version`。它们只存词典行，随其他缓存一起清空；此外每次真正计算一个查询前都对一次版本，别的连接写过词典就先清掉，所以命中的行永远和此刻直接查库一样，不会像 `cache` 那样等到下次 `reset_cache_if_database_changed` 才更新。
@@ -360,6 +362,7 @@ impl QuanpinDictionary {
             lattice_span_cache: FifoCache::new(LATTICE_SPAN_CACHE_CAPACITY),
             segment_row_cache: FifoCache::new(ROW_CACHE_CAPACITY),
             longer_row_cache: FifoCache::new(ROW_CACHE_CAPACITY),
+            nine_key_long_readings: None,
             fuzzy_row_cache: FifoCache::new(ROW_CACHE_CAPACITY),
             row_cache_version: None,
             row_cache_batch: None,
@@ -812,6 +815,41 @@ impl QuanpinDictionary {
         )
     }
 
+    pub(crate) fn nine_key_long_exact_items<'a, Prefixes>(
+        &mut self,
+        digit_prefix: &str,
+        prefixes: impl FnOnce() -> Prefixes,
+        mut spells_digits: impl FnMut(&str) -> bool,
+        limit: usize,
+    ) -> Vec<WordItem>
+    where
+        Prefixes: Iterator<Item = (&'a str, &'a str)>,
+    {
+        self.validate_row_caches();
+        if self
+            .nine_key_long_readings
+            .as_ref()
+            .is_some_and(|(previous, _)| previous != digit_prefix)
+        {
+            self.nine_key_long_readings = None;
+        }
+        let (_, readings) = self.nine_key_long_readings.get_or_insert_with(|| {
+            (
+                digit_prefix.to_owned(),
+                self.database.long_readings_for_prefixes(prefixes()),
+            )
+        });
+        let cuts: Vec<Vec<String>> = readings
+            .iter()
+            .filter(|reading| spells_digits(reading))
+            .map(|reading| reading.split('\'').map(str::to_owned).collect())
+            .collect();
+        initial_items(
+            self.database
+                .query_exact_segmentations_keyed_flat(&cuts, limit),
+        )
+    }
+
     pub fn find_candidate(&self, key: &str, value: &str) -> Option<WordItem> {
         self.database
             .find_weight(key, value)
@@ -1087,6 +1125,7 @@ impl QuanpinDictionary {
         self.lattice_span_cache.clear();
         self.segment_row_cache.clear();
         self.longer_row_cache.clear();
+        self.nine_key_long_readings = None;
         self.fuzzy_row_cache.clear();
     }
 
