@@ -17,7 +17,7 @@ int main() {
     assert([initial[@"platform.macos.custom_candidate_skin"] isEqual:@""]);
     assert([initial[@"platform.macos.custom_candidate_skin_dark"] isEqual:@""]);
     assert([initial[@"platform.macos.quanpin_helpcode_schema"] isEqual:@1]);
-    assert([initial[@"platform.macos.shuangpin_helpcode_schema"] isEqual:@0]);
+    assert([initial[@"platform.macos.shuangpin_helpcode_schema"] isEqual:@1]);
     assert([initial[@"platform.macos.local_input_modes"] isEqual:@YES]);
     // 拆字反查在桌面默认关，不折进同步的总布尔：它关着时导出的仍是开。
     [defaults setObject:@{@"chaizi": @NO} forKey:@"MSIMEClientLocalModes"];
