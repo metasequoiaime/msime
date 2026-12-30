@@ -50,8 +50,7 @@ M_SQL = ";".join([
     "CREATE TABLE tbl_others_n(key TEXT,jp TEXT,value TEXT,weight INTEGER)",
 ]) + ";"
 M_FILES = {
-    "helpcodes/helpcode.txt": "你=ab\n拟=cd\n好=ef\n",
-    "helpcodes/zrm_helpcode_big_unique.txt": "你=cb\n拟=ad\n好=ef\n",
+    "helpcodes/zrm_helpcode_big_unique.txt": "你=ab\n拟=cd\n好=ef\n",
     "helpcodes/shouyou2_0_helpcode.txt": "你=ab\n拟=cd\n好=ef\n",
     "helpcodes/shouyouplus_helpcode.txt": "你=ab\n拟=cd\n好=ef\n",
     "helpcodes/xiaohe_helpcode.txt": "你=ab\n拟=cd\n好=ef\n",
@@ -190,14 +189,14 @@ CR = {"english_schema": True,
                       "CREATE TABLE wubi86(key TEXT,value TEXT,weight INTEGER);"
                       "INSERT INTO wubi86 VALUES('wq','你好',10000),('wq','拟好',9000);",
           "msime-english.db": "INSERT INTO english_words(word,display,weight) VALUES('hello','hello',100),('help','help',50);"},
-      "files": {"helpcodes/helpcode.txt": "你=aa\n拟=cc\n"}}
+      "files": {"helpcodes/zrm_helpcode_big_unique.txt": "你=aa\n拟=cc\n"}}
 CR_SRC = T + "test_candidate_removal.cpp:77-89"
 
 # test_shuangpin.cpp:129-136.
 SP_HC = {"databases": {"msime-pinyin.db": "CREATE TABLE tbl_1_s(key TEXT, jp TEXT, value TEXT, weight INTEGER);"
          "INSERT INTO tbl_1_s VALUES('shi', 's', '使', 200);"
          "INSERT INTO tbl_1_s VALUES('shi', 's', '是', 100);"},
-         "files": {"helpcodes/helpcode.txt": "使=ab\n是=uc\n"}}
+         "files": {"helpcodes/zrm_helpcode_big_unique.txt": "使=ab\n是=uc\n"}}
 SP_HC_SRC = T + "test_shuangpin.cpp:129-136"
 
 # test_personal_dictionary.cpp:53-60.
@@ -291,9 +290,10 @@ add("qp_select_edge", M_SRC + "; case :901-940", M, {"learning": False},
 add("qp_backspace_raw_cancel_switch", M_SRC + "; cases :942-962", M, {},
     [ty("nihao"), cmd("Backspace"), cmd("CommitRaw"), ty("nihao"), CANCEL, ty("nihao"),
      op("switch_scheme", "shuangpin")], covers=["backspace", "commit raw", "cancel"])
-add("qp_helpcode_filter", M_SRC + "; cases :991-1067", M, {},
+M_TWO_TABLES = {**M, "files": {**M_FILES, "helpcodes/custom/alt.txt": "你=cb\n拟=ad\n好=ef\n"}}
+add("qp_helpcode_filter", M_SRC + "; cases :991-1067", M_TWO_TABLES, {},
     [ty("nihao"), ch("C"), CANCEL, ty("nih"), ch("C"), CANCEL, op("set_helpcode_enabled", False), ty("nihao"),
-     ch("C"), CANCEL, op("set_helpcode_enabled", True), op("set_helpcode_schema", "ziranma"), ty("nihao"), ch("A")],
+     ch("C"), CANCEL, op("set_helpcode_enabled", True), op("set_helpcode_schema", "custom/alt"), ty("nihao"), ch("A")],
     covers=["helpcode"])
 add("sp_helpcode_filter", M_SRC + "; cases :991-1067", M, {"scheme": "shuangpin"},
     [ty("nihcc"), CANCEL, ty("nihc"), ch("A"), ch("B"), CANCEL, ty("nihc"), ch("A"), ch("E")],

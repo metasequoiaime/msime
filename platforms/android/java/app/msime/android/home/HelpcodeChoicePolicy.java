@@ -20,6 +20,9 @@ public final class HelpcodeChoicePolicy {
     /** 两份方案各自的包选择键。 */
     public static final List<String> PACK_KEYS = List.of("helpcode_pack_quanpin", "helpcode_pack_shuangpin");
 
+    /** 存着已撤下的蓝天小雨点时行尾用的名字，说明可以自己导入。 */
+    public static final String LANTIAN_REMOVED = "蓝天小雨点（不再附带，可导入）";
+
     /** 一个已导入的码表：包 id 和显示名。 */
     public record Pack(String id, String name) {}
 

@@ -35,7 +35,7 @@ mkdir -p "$staged"
 while IFS= read -r artifact; do cp "$resource_dir/$artifact" "$staged/"; done <<< "$artifacts"
 # 辅助码表不在词库发布里，由仓库自带在 resources/helpcodes，Engine 从资源目录下的 helpcodes/ 读它们（crates/engine/src/assets.rs 列出五个文件）。共享校验放行真实的 helpcodes/ 目录，StagedResources 把它和其余文件一起复制出去。
 mkdir -p "$staged/helpcodes"
-for table in helpcode.txt zrm_helpcode_big_unique.txt shouyou2_0_helpcode.txt xiaohe_helpcode.txt wubi86_helpcode.txt; do
+for table in zrm_helpcode_big_unique.txt shouyou2_0_helpcode.txt xiaohe_helpcode.txt wubi86_helpcode.txt; do
   cp "resources/helpcodes/$table" "$staged/helpcodes/$table"
 done
 cp resources/helpcodes/ENGINE-NOTICE.md "$staged/helpcodes/NOTICE.md"

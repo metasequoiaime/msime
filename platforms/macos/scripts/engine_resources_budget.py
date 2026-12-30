@@ -17,7 +17,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 # 与 stage-resources.sh 暂存进 EngineResources/helpcodes 的来源文件一一对应（ENGINE-NOTICE.md 暂存为 NOTICE.md）。
 HELPCODE_SOURCES = (
-    "helpcode.txt", "zrm_helpcode_big_unique.txt", "shouyou2_0_helpcode.txt",
+    "zrm_helpcode_big_unique.txt", "shouyou2_0_helpcode.txt",
     "xiaohe_helpcode.txt", "wubi86_helpcode.txt", "ENGINE-NOTICE.md", "NOTICE-wubi86.md",
 )
 MARGIN_KIB = 4096

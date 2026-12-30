@@ -104,7 +104,7 @@ jobs:
           test ! -e "$staged/msime-wubi.db"
           test -f "$staged/msime-pinyin.db"
           test -f "$staged/msime-scowl_Copyright.txt"
-          test -f "$staged/helpcodes/helpcode.txt"
+          test -f "$staged/helpcodes/zrm_helpcode_big_unique.txt"
           cargo run --quiet --locked -p msime-client-core --example verify_resources -- --omit-on-demand --platform macos "$staged"
           du -sk "$staged"
       # 下面的 package job 只打 full；发布时按顺序打全部版本，前一个版本失败后面的就根本没被查过。这里按发布的规则把每个版本的 EngineResources 各暂存一次，用 check_app 同一个脚本核对锁定的核心词库预算，版本锁或暂存规则让哪个版本超限，在 main 上就报出来。

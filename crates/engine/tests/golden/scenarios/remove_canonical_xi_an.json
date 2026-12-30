@@ -12,7 +12,7 @@
    "msime-english.db": "INSERT INTO english_words(word,display,weight) VALUES('hello','hello',100),('help','help',50);"
   },
   "files": {
-   "helpcodes/helpcode.txt": "你=aa\n拟=cc\n"
+   "helpcodes/zrm_helpcode_big_unique.txt": "你=aa\n拟=cc\n"
   }
  },
  "options": {

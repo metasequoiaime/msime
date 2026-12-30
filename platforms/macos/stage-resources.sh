@@ -38,7 +38,7 @@ cargo run --quiet -p msime-client-core --example verify_resources --locked -- ${
 # 辅助码表不在词库发布里，由仓库自带在 resources/helpcodes，Engine 从资源目录下的 helpcodes/ 读它们（crates/engine/src/assets.rs 列出五个文件）。没有它们 Engine 就没有可匹配的码：Shift 字母被当作辅助码，却什么也筛不掉。共享校验放行真实的 helpcodes/ 目录。
 helpcodes="$repo_root/resources/helpcodes"
 mkdir -p "$destination/helpcodes"
-for table in helpcode.txt zrm_helpcode_big_unique.txt shouyou2_0_helpcode.txt xiaohe_helpcode.txt wubi86_helpcode.txt; do
+for table in zrm_helpcode_big_unique.txt shouyou2_0_helpcode.txt xiaohe_helpcode.txt wubi86_helpcode.txt; do
   cp "$helpcodes/$table" "$destination/helpcodes/$table"
 done
 cp "$helpcodes/ENGINE-NOTICE.md" "$destination/helpcodes/NOTICE.md"

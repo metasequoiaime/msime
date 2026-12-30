@@ -20,7 +20,7 @@ const initial: Snapshot = {
     learning: true,
     chinese_punctuation: true,
     quanpin_helpcode: { enabled: true, schema: "ziranma", show_in_candidate_window: false },
-    shuangpin_helpcode: { enabled: true, schema: "lantian", show_in_candidate_window: true },
+    shuangpin_helpcode: { enabled: true, schema: "ziranma", show_in_candidate_window: true },
   },
 };
 

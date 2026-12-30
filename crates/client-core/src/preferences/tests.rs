@@ -12269,6 +12269,7 @@ fn quick_phrase_priority_round_trips_without_enabling_mixed_input() {
 #[test]
 fn retired_helpcode_schemas_keep_their_stored_value_without_resetting_other_settings() {
     for (value, schema) in [
+        ("lantian", HelpcodeSchema::Lantian),
         ("shouyouplus", HelpcodeSchema::Shouyouplus),
         ("jiajia", HelpcodeSchema::Jiajia),
     ] {
@@ -12289,7 +12290,6 @@ fn retired_helpcode_schemas_keep_their_stored_value_without_resetting_other_sett
         assert_eq!(written["shuangpin_helpcode"]["schema"], value);
     }
     for schema in [
-        HelpcodeSchema::Lantian,
         HelpcodeSchema::Ziranma,
         HelpcodeSchema::Shouyou2,
         HelpcodeSchema::Xiaohe,
@@ -12298,4 +12298,25 @@ fn retired_helpcode_schemas_keep_their_stored_value_without_resetting_other_sett
     ] {
         assert!(!schema.is_retired(), "{}", schema.as_str());
     }
+}
+
+#[test]
+fn helpcode_schema_defaults_to_ziranma_only_when_nothing_is_stored() {
+    let preferences = Preferences::default();
+    assert_eq!(preferences.quanpin_helpcode.schema, HelpcodeSchema::Ziranma);
+    assert_eq!(
+        preferences.shuangpin_helpcode.schema,
+        HelpcodeSchema::Ziranma
+    );
+    let mut document = serde_json::to_value(&preferences).unwrap();
+    document
+        .as_object_mut()
+        .unwrap()
+        .remove("shuangpin_helpcode");
+    let missing = serde_json::from_value::<Preferences>(document.clone()).unwrap();
+    assert_eq!(missing.shuangpin_helpcode.schema, HelpcodeSchema::Ziranma);
+    document["shuangpin_helpcode"] = serde_json::to_value(default_shuangpin_helpcode()).unwrap();
+    document["shuangpin_helpcode"]["schema"] = serde_json::json!("lantian");
+    let stored = serde_json::from_value::<Preferences>(document).unwrap();
+    assert_eq!(stored.shuangpin_helpcode.schema, HelpcodeSchema::Lantian);
 }

@@ -94,7 +94,7 @@ mod tests {
         );
         assert_eq!(
             fs::read_to_string(resources.join("helpcodes/zrm_helpcode_big_unique.txt")).unwrap(),
-            "你=cb\n拟=ad\n好=ef\n"
+            "你=ab\n拟=cd\n好=ef\n"
         );
         assert_eq!(
             query_rows(

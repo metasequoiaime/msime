@@ -11,7 +11,7 @@
 | `sentence-model.safetensors.gz` | 整句重排模型（逐字节未改，gzip 压缩） |
 | `NOTICE.md` | 本文件 |
 
-npm 包 `@msime/web-engine` 除上面这些文件外，还在 `assets/` 下带五张 gzip 压缩的辅助码表 `helpcode-<方案>.txt.gz`（见下文「辅助码表」），以及粤拼和粤语双拼用的粤语词库 `msime-cantonese.db.gz` 和它的许可证 `msime-rime_cantonese_LICENSE.txt`（见下文「粤语词库」）；它们不在 release 里，也不在 `web-engine-manifest.json` 里。
+npm 包 `@msime/web-engine` 除上面这些文件外，还在 `assets/` 下带四张 gzip 压缩的辅助码表 `helpcode-<方案>.txt.gz`（见下文「辅助码表」），以及粤拼和粤语双拼用的粤语词库 `msime-cantonese.db.gz` 和它的许可证 `msime-rime_cantonese_LICENSE.txt`（见下文「粤语词库」）；它们不在 release 里，也不在 `web-engine-manifest.json` 里。
 
 本说明不是法律意见，也不是对再分发授权完整性的评估；各项条款以上游原文为准。
 
@@ -65,9 +65,9 @@ npm 包的 `assets/msime-cantonese.db.gz` 是 [metasequoiaime/msime-dictionary](
 
 ## 辅助码表
 
-npm 包的 `assets/helpcode-<方案>.txt.gz` 是仓库 `resources/helpcodes/` 里五张辅助码表逐字节未改的 gzip 压缩，方案名与文件的对应见 `crates/engine/src/assets.rs` 的 `HELPCODES`：`lantian`（蓝天小雨点，`helpcode.txt`）、`ziranma`（自然码，`zrm_helpcode_big_unique.txt`）、`shouyou2_0`（首右 2.0）、`xiaohe`（小鹤形码）、`wubi86`（五笔 86，`wubi86_helpcode.txt`）。只有页面打开辅助码时 SDK 才下载其中一张。
+npm 包的 `assets/helpcode-<方案>.txt.gz` 是仓库 `resources/helpcodes/` 里四张辅助码表逐字节未改的 gzip 压缩，方案名与文件的对应见 `crates/engine/src/assets.rs` 的 `HELPCODES`：`ziranma`（自然码，`zrm_helpcode_big_unique.txt`）、`shouyou2_0`（首右 2.0）、`xiaohe`（小鹤形码）、`wubi86`（五笔 86，`wubi86_helpcode.txt`）。只有页面打开辅助码时 SDK 才下载其中一张。
 
-前四张表复现的是各家已发表的输入方案，权利归各方案作者；**它们都没有拿到明确的再分发授权，本项目的 GPL-3.0 不覆盖这些表的内容。** 来源和分发限制的原文是下文「仓库内的许可证全文」里的 `resources/helpcodes/ENGINE-NOTICE.md`，与各平台安装包随表附带的说明相同。`wubi86` 不同：它由本项目从极点 86 五笔码表（KyleBing/rime-wubi86-jidian，Apache-2.0）生成，另有 16 个字的码来自并入的 rime-wubi 行（LGPL-3.0，按 GPL-3.0 分发），来源、生成方法和 Apache-2.0 全文见下文的 `resources/helpcodes/NOTICE-wubi86.md`。部署到公开站点前请确认这些表在目标渠道的分发是否可接受；不能接受时，用 `npx @msime/web-engine copy <目录> --no-helpcode` 不复制它们，SDK 的辅助码随之不可用，其余功能不受影响。
+前三张表复现的是各家已发表的输入方案，权利归各方案作者；**它们都没有拿到明确的再分发授权，本项目的 GPL-3.0 不覆盖这些表的内容。** 来源和分发限制的原文是下文「仓库内的许可证全文」里的 `resources/helpcodes/ENGINE-NOTICE.md`，与各平台安装包随表附带的说明相同。`wubi86` 不同：它由本项目从极点 86 五笔码表（KyleBing/rime-wubi86-jidian，Apache-2.0）生成，另有 16 个字的码来自并入的 rime-wubi 行（LGPL-3.0，按 GPL-3.0 分发），来源、生成方法和 Apache-2.0 全文见下文的 `resources/helpcodes/NOTICE-wubi86.md`。部署到公开站点前请确认这些表在目标渠道的分发是否可接受；不能接受时，用 `npx @msime/web-engine copy <目录> --no-helpcode` 不复制它们，SDK 的辅助码随之不可用，其余功能不受影响。
 
 ## 不包含的数据
 
@@ -2936,7 +2936,7 @@ Note
 
 ### `resources/helpcodes/ENGINE-NOTICE.md`
 
-辅助码表 helpcode-lantian、helpcode-ziranma、helpcode-shouyou2_0、helpcode-xiaohe（只在 npm 包里）的来源与权利说明
+辅助码表 helpcode-ziranma、helpcode-shouyou2_0、helpcode-xiaohe（只在 npm 包里）的来源与权利说明
 
 ````text
 # 来源与授权说明
@@ -2947,7 +2947,6 @@ Note
 
 | 文件 | 方案 | 来源与权利归属 |
 | --- | --- | --- |
-| `helpcode.txt` | `lantian` | 蓝天小雨点辅助码，权利归方案作者 |
 | `zrm_helpcode_big_unique.txt` | `ziranma` | 自然码辅助码，整理自 [copperay/ZRM_Aux-code](https://github.com/copperay/ZRM_Aux-code)（上游**未声明许可**） |
 | `shouyou2_0_helpcode.txt` | `shouyou2_0` | 首右 2.0 辅助码，权利归方案作者 |
 | `xiaohe_helpcode.txt` | `xiaohe` | 小鹤形码，权利归小鹤方案作者 |

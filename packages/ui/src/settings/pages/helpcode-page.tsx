@@ -42,7 +42,6 @@ const packKeys = {
 } as const;
 
 const englishSchemaNames: Partial<Record<HelpcodeSchema, string>> = {
-  lantian: "Lantian Xiaoyudian",
   ziranma: "Ziranma",
   shouyou2_0: "Shouyou 2.0",
   xiaohe: "Xiaohe",

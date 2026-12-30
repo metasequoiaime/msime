@@ -106,7 +106,7 @@ cp resources/licenses/cantonese-shuangpin-scheme-NOTICE.txt "$assets/"
 cp shared/emoji-combinations/emoji-combinations*.txt "$assets/"
 # 辅助码表不在词库发布里，由仓库自带在 resources/helpcodes。Bootstrap 把它们解到资源目录下的 helpcodes/，Engine 从那里读（crates/engine/src/assets.rs 列出五个文件），安装包每次变化都会替换它们。
 mkdir -p "$assets/helpcodes"
-for table in helpcode.txt zrm_helpcode_big_unique.txt shouyou2_0_helpcode.txt xiaohe_helpcode.txt wubi86_helpcode.txt; do
+for table in zrm_helpcode_big_unique.txt shouyou2_0_helpcode.txt xiaohe_helpcode.txt wubi86_helpcode.txt; do
   cp "resources/helpcodes/$table" "$assets/helpcodes/$table"
 done
 cp resources/helpcodes/ENGINE-NOTICE.md "$assets/helpcodes/NOTICE.md"

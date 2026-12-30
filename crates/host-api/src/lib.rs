@@ -989,7 +989,12 @@ impl HostSession {
         // 繁体输出开着时拆字行按繁体字形去重；改这个偏好同样会让 Engine 在空闲时重建。
         options.chaizi_traditional_output = preferences.traditional_chinese_output;
         // 先定下辅助码设置：插件表的戳要看当前方案的辅助码是否打开、选了哪个辅助码表包。
-        let helpcode = helpcode_for_scheme(&preferences, scheme);
+        let helpcode = helpcode_for_scheme(
+            &preferences,
+            scheme,
+            Path::new(&options.resources),
+            options.custom_helpcode_root.as_deref().map(Path::new),
+        );
         options.helpcode = helpcode.enabled;
         options.strict_quanpin_helpcode = helpcode.strict_filter;
         options.helpcode_demote_first = helpcode.demote_first;
@@ -2435,6 +2440,8 @@ fn shuangpin_helpcode_modes(
 fn helpcode_for_scheme(
     preferences: &Preferences,
     scheme: InputScheme,
+    resources: &Path,
+    user_root: Option<&Path>,
 ) -> msime_client_core::preferences::HelpcodePreferences {
     let mut helpcode = if scheme == preferences.scheme {
         preferences.active_helpcode()
@@ -2450,8 +2457,13 @@ fn helpcode_for_scheme(
         _ => &preferences.plugins.helpcode_pack_quanpin,
     };
     if helpcode.schema.is_retired() && pack.is_empty() {
-        helpcode.enabled = false;
-        helpcode.grid = false;
+        let same_name = format!("custom/{}", helpcode.schema.as_str());
+        if msime_engine::load_helpcode_keymap_in(resources, &same_name, user_root).is_ok() {
+            helpcode.schema = msime_client_core::preferences::HelpcodeSchema::Custom(same_name);
+        } else {
+            helpcode.enabled = false;
+            helpcode.grid = false;
+        }
     }
     helpcode
 }
@@ -2696,7 +2708,12 @@ impl HostOptions {
             &dictionaries,
             edition.default_scheme,
         );
-        let helpcode = helpcode_for_scheme(&self.preferences, scheme);
+        let helpcode = helpcode_for_scheme(
+            &self.preferences,
+            scheme,
+            Path::new(&self.resources),
+            state_root.as_deref(),
+        );
         let helpcode_fallback_resources = helpcode_fallback_resources(
             self.helpcode_fallback_resources,
             Path::new(&self.resources),

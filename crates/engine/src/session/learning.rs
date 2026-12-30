@@ -1007,7 +1007,7 @@ mod tests {
     }
 
     impl Fixture {
-        /// Pinyin rows `(key, word, weight)` and wubi rows `(code, word, weight)` in the shipped schemas, plus the lantian helpcode table the default options load.
+        /// Pinyin rows `(key, word, weight)` and wubi rows `(code, word, weight)` in the shipped schemas, plus the ziranma helpcode table the default options load.
         fn new(pinyin: &[(&str, &str, i64)], wubi: &[(&str, &str, i64)]) -> Self {
             let root = tempfile::tempdir().unwrap();
             let paths = RuntimePaths {
@@ -1025,7 +1025,13 @@ mod tests {
                 std::fs::create_dir_all(directory).unwrap();
             }
             std::fs::create_dir_all(paths.resources.join("helpcodes")).unwrap();
-            std::fs::write(paths.resources.join("helpcodes/helpcode.txt"), "你=ab\n").unwrap();
+            std::fs::write(
+                paths
+                    .resources
+                    .join("helpcodes/zrm_helpcode_big_unique.txt"),
+                "你=ab\n",
+            )
+            .unwrap();
             let main = Connection::open(paths.dictionary(assets::MAIN_DICTIONARY)).unwrap();
             for (key, word, weight) in pinyin {
                 let table = crate::user_dictionary::journal::pinyin_table(key).unwrap();
@@ -1066,7 +1072,7 @@ mod tests {
             let mut options = SessionOptions::new(self.paths.clone());
             // 按参照实现的默认值打开辅助码（引擎库默认关，见 `SessionOptions::new`）。
             options.helpcode = true;
-            options.helpcode_schema = "lantian".to_owned();
+            options.helpcode_schema = "ziranma".to_owned();
             adjust(&mut options);
             Session::new(options).unwrap()
         }
@@ -1455,7 +1461,11 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let resources = root.path().join("resources");
         std::fs::create_dir_all(resources.join("helpcodes")).unwrap();
-        std::fs::write(resources.join("helpcodes/helpcode.txt"), "你=ab\n").unwrap();
+        std::fs::write(
+            resources.join("helpcodes/zrm_helpcode_big_unique.txt"),
+            "你=ab\n",
+        )
+        .unwrap();
         Connection::open(resources.join(assets::MAIN_DICTIONARY))
             .unwrap()
             .execute_batch(
@@ -1484,7 +1494,7 @@ mod tests {
             .unwrap();
             let mut options = SessionOptions::new(paths);
             options.helpcode = true;
-            options.helpcode_schema = "lantian".to_owned();
+            options.helpcode_schema = "ziranma".to_owned();
             options.frequency = frequency(FrequencyAdjustmentMode::Pin, 1, 1);
             options.scheme = SchemeType::Wubi;
             Session::new(options).unwrap()

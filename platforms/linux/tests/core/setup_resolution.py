@@ -97,8 +97,8 @@ def main() -> int:
         # 链接目标不写入；既有叶子链接则被原子替换，不改链接指向的文件。
         outside = root / "outside"
         outside.write_text("unchanged")
-        (target / "helpcode.txt").unlink()
-        (target / "helpcode.txt").symlink_to(outside)
+        (target / "wubi86_helpcode.txt").unlink()
+        (target / "wubi86_helpcode.txt").symlink_to(outside)
         setup.install_helpcodes(prefix, resources)
         assert outside.read_text() == "unchanged"
         linked = root / "linked"

@@ -501,8 +501,7 @@ pub struct HostCapabilities {
 }
 
 /// Android 输入页列出的内置辅助码方案。不含郑码：仓库里还没有带授权的郑码码表。
-const ANDROID_HELPCODE_SCHEMAS: [&str; 5] =
-    ["ziranma", "xiaohe", "lantian", "shouyou2_0", "wubi86"];
+const ANDROID_HELPCODE_SCHEMAS: [&str; 4] = ["ziranma", "xiaohe", "shouyou2_0", "wubi86"];
 
 /// 设置页需要知道的版本信息。
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

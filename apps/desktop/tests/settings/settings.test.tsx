@@ -2115,7 +2115,7 @@ test("helpcode schemes save independently and retain disabled selections", async
     screen.getByRole("switch", { name: "在候选窗口中显示全拼辅助码" }),
   ] as HTMLInputElement[];
   expect(quanpin.value).toBe("ziranma");
-  expect(shuangpin.value).toBe("lantian");
+  expect(shuangpin.value).toBe("ziranma");
   expect(displays.map((display) => display.checked)).toEqual([true, false]);
   fireEvent.change(quanpin, { target: { value: "xiaohe" } });
   fireEvent.click(screen.getByRole("switch", { name: "全拼辅助码" }));
@@ -8179,13 +8179,13 @@ const referenceOptions: {
     page: "input",
     button: "输入",
     control: "双拼辅助码方案",
-    options: ["蓝天小雨点", "自然码", "首右2.0", "小鹤", "五笔 86"],
+    options: ["自然码", "首右2.0", "小鹤", "五笔 86"],
   },
   {
     page: "input",
     button: "输入",
     control: "全拼辅助码方案",
-    options: ["蓝天小雨点", "自然码", "首右2.0", "小鹤", "五笔 86"],
+    options: ["自然码", "首右2.0", "小鹤", "五笔 86"],
   },
   {
     // 参考窗口的「工具栏缩放」（75–150%）和「图标尺寸」（16–28）合成这一个大小；175% 是 150% 缩放加 28 的图标，最大尺寸和参考窗口相同。

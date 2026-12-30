@@ -177,9 +177,9 @@ print(json.loads(f.read(n))["__metadata__"]["attribution"])
 
 ## 自带辅助码表（`resources/helpcodes/`）
 
-这些表不在上面两个锁文件的覆盖范围里，所以单列一节。`lantian`、`ziranma`、`shouyou2_0`、`xiaohe` 四套原先随 Engine 归档而来，来源说明是从 Engine 原样带过来的 [`resources/helpcodes/ENGINE-NOTICE.md`](../resources/helpcodes/ENGINE-NOTICE.md)：它们没有拿到明确的再分发授权，**本仓库的 GPL-3.0 不覆盖它们的内容**。
+这些表不在上面两个锁文件的覆盖范围里，所以单列一节。`ziranma`、`shouyou2_0`、`xiaohe` 三套原先随 Engine 归档而来，来源说明是从 Engine 原样带过来的 [`resources/helpcodes/ENGINE-NOTICE.md`](../resources/helpcodes/ENGINE-NOTICE.md)：它们没有拿到明确的再分发授权，**本仓库的 GPL-3.0 不覆盖它们的内容**。
 
-首右 plus（`shouyouplus`）和加加（`jiajia`）两张表已经移除：前者方案作者的许可不允许打包进其他软件发布，后者部分条目取自商业软件的数据表。名字仍被接受（见 [data-formats.md §17](data-formats.md#17-辅助码表)），用户可以在设置里导入自己的码表。
+蓝天小雨点（`lantian`）的表已经移除：没有查到来源和再分发许可。首右 plus（`shouyouplus`）和加加（`jiajia`）两张表也已经移除：前者方案作者的许可不允许打包进其他软件发布，后者部分条目取自商业软件的数据表。名字仍被接受（见 [data-formats.md §17](data-formats.md#17-辅助码表)），用户可以在设置里导入自己的码表。
 
 五笔 86（`wubi86`）不同：它由本仓库从 msime-dictionary 的 86 五笔码表生成，上游许可明确（极点码表 Apache-2.0，另有 16 个字的码来自并入的 rime-wubi 行，LGPL-3.0，按 GPL-3.0 分发），可以随包分发。来源、生成命令、摘要和 Apache-2.0 全文在 [`resources/helpcodes/NOTICE-wubi86.md`](../resources/helpcodes/NOTICE-wubi86.md)。
 

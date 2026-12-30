@@ -299,7 +299,7 @@ test.each([true, false])("鸿蒙辅助码选项与进行中的导入跟随语言
   if (!mobile) fireEvent.click(screen.getByRole("tab", { name: "Advanced" }));
 
   const group = within(await screen.findByRole("region", { name: "Auxiliary Codes" }));
-  expect(group.getAllByText("Lantian Xiaoyudian").length).toBeGreaterThan(0);
+  expect(group.getAllByText("Ziranma").length).toBeGreaterThan(0);
   const importButton = group.getByRole("button", {
     name: "Import Double Pinyin auxiliary code table",
   });

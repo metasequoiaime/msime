@@ -26,11 +26,11 @@ test("merges helper-code patches into the latest draft", () => {
   const setDraft = vi.fn();
   const actions = createHelpcodeSettingsActions({ setDraft });
 
-  actions.onChange({ shuangpin_helpcode: { enabled: true, schema: "lantian" } });
+  actions.onChange({ shuangpin_helpcode: { enabled: true, schema: "ziranma" } });
 
   const updater = setDraft.mock.calls[0][0] as (value: Preferences) => Preferences;
   expect(updater({ ...draft, candidate_page_size: 9 })).toMatchObject({
     candidate_page_size: 9,
-    shuangpin_helpcode: { enabled: true, schema: "lantian" },
+    shuangpin_helpcode: { enabled: true, schema: "ziranma" },
   });
 });

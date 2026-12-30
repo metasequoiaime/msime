@@ -87,7 +87,7 @@ export const defaultHelpcode: Readonly<Record<HelpcodeKey, HelpcodePreferences>>
   },
   shuangpin_helpcode: {
     enabled: true,
-    schema: "lantian",
+    schema: "ziranma",
     show_in_candidate_window: true,
     strict_filter: false,
     modes: defaultShuangpinHelpcodeModes,
@@ -95,7 +95,6 @@ export const defaultHelpcode: Readonly<Record<HelpcodeKey, HelpcodePreferences>>
 };
 
 export const helpcodeSchemaOptions: readonly (readonly [HelpcodeSchema, string])[] = [
-  ["lantian", "蓝天小雨点"],
   ["ziranma", "自然码"],
   ["shouyou2_0", "首右2.0"],
   ["xiaohe", "小鹤"],
@@ -105,6 +104,7 @@ export const helpcodeSchemaOptions: readonly (readonly [HelpcodeSchema, string])
 export const retiredHelpcodeSchemaNames: Partial<
   Record<HelpcodeSchema, readonly [string, string]>
 > = {
+  lantian: ["蓝天小雨点（不再附带，可导入）", "Lantian (not bundled, import your own)"],
   shouyouplus: ["首右plus（已移除）", "Shouyou Plus (removed)"],
   jiajia: ["加加（已移除）", "Jiajia (removed)"],
 };

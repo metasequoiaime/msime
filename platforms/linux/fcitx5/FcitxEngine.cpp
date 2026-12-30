@@ -1034,10 +1034,10 @@ public:
     const auto scheme = msime::linux_host::strict_json_value(view_, "scheme", 0u);
     if (!session_ || (scheme != 0 && scheme != 1) || restricted() || privateInput())
       return false;
-    static constexpr std::array schemas = {"lantian", "ziranma", "shouyou2_0", "xiaohe", "wubi86"};
+    static constexpr std::array schemas = {"ziranma", "shouyou2_0", "xiaohe", "wubi86"};
     const auto section = scheme == 1 ? "shuangpin_helpcode" : "quanpin_helpcode";
     const auto current = preferences_.value(section, Json::object()).value(
-        "schema", scheme == 1 ? std::string("lantian") : std::string("ziranma"));
+        "schema", std::string("ziranma"));
     const auto it = std::find(schemas.begin(), schemas.end(), current);
     // 辅助码表包生效时，第一次点按先回到存着的那个内置方案（停用插件），之后再按顺序轮换。存着的不是已知方案时回到第一个方案，不把无效值写回去。
     const auto next = !msime::linux_host::helpcode_pack(preferences_, scheme == 1 ? "shuangpin" : "quanpin").empty()

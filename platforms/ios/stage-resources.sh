@@ -31,7 +31,7 @@ cargo run --quiet -p msime-client-core --example verify_resources --locked -- ${
 helpcodes="$repo_root/resources/helpcodes"
 rm -rf "$destination/helpcodes"
 mkdir -p "$destination/helpcodes"
-for table in helpcode.txt zrm_helpcode_big_unique.txt shouyou2_0_helpcode.txt xiaohe_helpcode.txt wubi86_helpcode.txt; do
+for table in zrm_helpcode_big_unique.txt shouyou2_0_helpcode.txt xiaohe_helpcode.txt wubi86_helpcode.txt; do
   cp "$helpcodes/$table" "$destination/helpcodes/$table"
 done
 cp "$helpcodes/ENGINE-NOTICE.md" "$destination/helpcodes/NOTICE.md"

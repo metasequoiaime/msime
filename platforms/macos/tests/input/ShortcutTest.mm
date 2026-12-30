@@ -1211,7 +1211,7 @@ static void TestIndependentAssistancePreferences() {
     assert([[prefs helpcodeOptionsForScheme:@"quanpin"] isEqual:
         (@{@"schema": @"ziranma", @"show_in_candidate_window": @NO})]);
     assert([[prefs helpcodeOptionsForScheme:@"shuangpin"] isEqual:
-        (@{@"schema": @"lantian", @"show_in_candidate_window": @YES})]);
+        (@{@"schema": @"ziranma", @"show_in_candidate_window": @YES})]);
     ModeController *controller = [ModeController alloc];
     [controller setValue:prefs forKey:@"appearance"];
     NSButton *quanpin = (id)PreferenceControl(prefs, @selector(quanpinHelpcodeChanged:));
@@ -1258,8 +1258,8 @@ static void TestIndependentAssistancePreferences() {
     for (NSString *scheme in @[@"quanpin", @"shuangpin"]) {
         NSPopUpButton *schemas = schemaControls[scheme];
         NSButton *display = displayControls[scheme];
-        assert(([schemas.itemTitles isEqual:@[@"蓝天小雨点", @"自然码", @"首右2.0", @"首右plus（已移除）", @"小鹤", @"加加（已移除）", @"五笔 86"]]));
-        assert([schemas itemAtIndex:3].hidden && [schemas itemAtIndex:5].hidden);
+        assert(([schemas.itemTitles isEqual:@[@"蓝天小雨点（不再附带，可导入）", @"自然码", @"首右2.0", @"首右plus（已移除）", @"小鹤", @"加加（已移除）", @"五笔 86"]]));
+        assert([schemas itemAtIndex:0].hidden && [schemas itemAtIndex:3].hidden && [schemas itemAtIndex:5].hidden);
         for (NSUInteger index = 0; index < identifiers.count; ++index) {
             [schemas selectItemAtIndex:index];
             [NSApp sendAction:schemas.action to:schemas.target from:schemas];

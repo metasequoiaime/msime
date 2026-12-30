@@ -17,8 +17,8 @@ const CANTONESE = new Set(["jyutping", "cantonese_shuangpin"]);
 // 能就地切换的方案归在同一组（同一份词库），其余方案各自一组。
 const family = (scheme) => (PINYIN.has(scheme) ? "pinyin" : CANTONESE.has(scheme) ? "cantonese" : scheme);
 // 辅助码方案，顺序和名字同引擎的 assets::HELPCODES（crates/engine-wasm/tests/helpcodes.rs 核对）。
-export const HELPCODES = Object.freeze(["lantian", "ziranma", "shouyou2_0", "xiaohe", "wubi86"]);
-const RETIRED_HELPCODES = Object.freeze(["shouyouplus", "jiajia"]);
+export const HELPCODES = Object.freeze(["ziranma", "shouyou2_0", "xiaohe", "wubi86"]);
+const RETIRED_HELPCODES = Object.freeze(["lantian", "shouyouplus", "jiajia"]);
 
 export class MsimeError extends Error {
   constructor(code, message, phase = "runtime") {

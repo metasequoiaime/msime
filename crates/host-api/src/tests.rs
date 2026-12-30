@@ -5717,7 +5717,7 @@ fn helpcode_defaults_follow_preferences_for_each_pinyin_scheme() {
     SESSIONS.with(|sessions| {
         let session = &sessions.borrow()[&handle];
         assert!(!session.options.helpcode);
-        assert_eq!(session.options.helpcode_schema, "lantian");
+        assert_eq!(session.options.helpcode_schema, "ziranma");
         assert!(session.options.show_helpcode);
     });
     read(msime_client_destroy(handle));
@@ -26315,6 +26315,7 @@ fn a_retired_helpcode_schema_counts_as_unselected_until_an_imported_table_replac
     for (scheme, schema) in [
         (InputScheme::Quanpin, HelpcodeSchema::Jiajia),
         (InputScheme::Shuangpin, HelpcodeSchema::Shouyouplus),
+        (InputScheme::Shuangpin, HelpcodeSchema::Lantian),
     ] {
         let dir = tempfile::tempdir().unwrap();
         let mut preferences = chinese_preferences();
@@ -26354,4 +26355,25 @@ fn a_retired_helpcode_schema_counts_as_unselected_until_an_imported_table_replac
         });
         read(msime_client_destroy(handle));
     }
+}
+
+#[test]
+fn a_retired_helpcode_schema_uses_the_custom_table_of_the_same_name() {
+    use msime_client_core::preferences::HelpcodeSchema;
+    let dir = tempfile::tempdir().unwrap();
+    let custom = dir.path().join("helpcodes/custom");
+    std::fs::create_dir_all(&custom).unwrap();
+    std::fs::write(custom.join("lantian.txt"), "你=ab\n").unwrap();
+    let mut preferences = chinese_preferences();
+    preferences.scheme = InputScheme::Shuangpin;
+    preferences.shuangpin_helpcode.enabled = true;
+    preferences.shuangpin_helpcode.schema = HelpcodeSchema::Lantian;
+    let handle = statistics_test_host(dir.path(), preferences);
+    SESSIONS.with(|sessions| {
+        let sessions = sessions.borrow();
+        let options = &sessions[&handle].options;
+        assert!(options.helpcode);
+        assert_eq!(options.helpcode_schema, "custom/lantian");
+    });
+    read(msime_client_destroy(handle));
 }

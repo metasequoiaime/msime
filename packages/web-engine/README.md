@@ -155,17 +155,16 @@ attachInput(textarea, engine, { skin: "wechat", layout: "vertical", dark: "auto"
 
 帧里每个候选的 `hint` 是它的辅助码提示，例如 `(cD)`：单字是它的两码，词是首字和末字的首码；全拼全大写，双拼只大写第二码。关闭辅助码时为空串。默认候选栏有提示就显示在候选后（`::part(code)`）。
 
-内置五套辅助码表，`HELPCODES` 导出它们的名字。任何一套都能配全拼和任何一种双拼，通常按习惯配对：
+内置四套辅助码表，`HELPCODES` 导出它们的名字。任何一套都能配全拼和任何一种双拼，通常按习惯配对：
 
 | 名字 | 方案 | 常见搭配 |
 | --- | --- | --- |
-| `lantian` | 蓝天小雨点 | 不限双拼 |
 | `ziranma` | 自然码辅助码 | 自然码双拼 |
 | `shouyou2_0` | 首右 2.0 | 不限双拼 |
 | `xiaohe` | 小鹤形码 | 小鹤双拼 |
 | `wubi86` | 五笔 86：每字取 86 五笔全码的前两码 | 不限双拼，会五笔的人用 |
 
-首右 plus（`shouyouplus`）和加加（`jiajia`）两张辅助码表因为再分发授权问题已经移除。传入这两个旧名字时按没选辅助码处理。
+首右 plus（`shouyouplus`）和加加（`jiajia`）两张辅助码表因为再分发授权问题已经移除。蓝天小雨点（`lantian`）的辅助码表没有查到来源和再分发许可，也不再附带。传入这些旧名字时按没选辅助码处理。
 
 ```js
 const engine = await createMsimeEngine({ scheme: "xiaohe", helpcode: "xiaohe" });

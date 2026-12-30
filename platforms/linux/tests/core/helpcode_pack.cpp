@@ -24,7 +24,7 @@ int main() {
   assert(helpcode_status_label(preferences, "quanpin") == "辅助码：插件 radicals");
   assert(helpcode_status_label(preferences, "shuangpin") == "辅助码：小鹤");
   assert(helpcode_status_label(Json::object(), "quanpin") == "辅助码：自然码");
-  assert(helpcode_status_label(Json::object(), "shuangpin") == "辅助码：蓝天小雨点");
+  assert(helpcode_status_label(Json::object(), "shuangpin") == "辅助码：自然码");
 
   // 在菜单里选内置方案与设置页同一约定：写方案的同时停用这个方案的包，于是 Engine 改按刚选的方案出辅助码；另一个方案的包和其它插件设置不动。
   auto chosen = Json::parse(R"json({

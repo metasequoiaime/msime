@@ -2173,7 +2173,7 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
 }
 - (NSDictionary *)helpcodeOptionsForScheme:(NSString *)scheme {
     BOOL shuangpin = [scheme isEqualToString:@"shuangpin"];
-    NSMutableDictionary *values = [@{@"schema": shuangpin ? @"lantian" : @"ziranma",
+    NSMutableDictionary *values = [@{@"schema": @"ziranma",
         @"show_in_candidate_window": @(shuangpin)} mutableCopy];
     id stored = [_defaults dictionaryForKey:HelpcodeOptionsKey][scheme];
     if ([stored isKindOfClass:NSDictionary.class])
@@ -4301,6 +4301,9 @@ static NSString *SkinFilesIdentity(const std::vector<std::string> &paths) {
             item.title = [item.title stringByAppendingString:@"（已移除）"];
             item.hidden = YES;
         }
+        NSMenuItem *unbundled = [schemas itemAtIndex:[HelpcodeSchemas() indexOfObject:@"lantian"]];
+        unbundled.title = [unbundled.title stringByAppendingString:@"（不再附带，可导入）"];
+        unbundled.hidden = YES;
         schemas.identifier = scheme;
         schemas.target = self;
         schemas.action = @selector(helpcodeSchemaChanged:);

@@ -7,7 +7,7 @@
 int main() {
   assert(msime::linux_host::default_helpcode_schema("quanpin") == "ziranma");
   assert(!msime::linux_host::default_show_helpcode("quanpin"));
-  assert(msime::linux_host::default_helpcode_schema("shuangpin") == "lantian");
+  assert(msime::linux_host::default_helpcode_schema("shuangpin") == "ziranma");
   assert(msime::linux_host::default_show_helpcode("shuangpin"));
 
   auto word_character =

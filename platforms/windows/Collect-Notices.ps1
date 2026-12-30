@@ -23,7 +23,7 @@ foreach ($notice in @(
     @('resources/licenses/llama-cpp-MIT.txt', 'llama.cpp 本地翻译推理库，MIT'),
     @('resources/licenses/plamo-community-license.txt', 'PLaMo 离线翻译模型，PLaMo Community License'),
     @('resources/licenses/msime-engine-dictionary-NOTICE.md', 'Dictionary data (msime-pinyin.db, msime-wubi.db, msime-english.db, msime-others.db, msime-bigram.bin, msime-trigram.bin)'),
-    @('resources/helpcodes/ENGINE-NOTICE.md', 'Helpcode tables (lantian, ziranma, shouyou2_0, xiaohe)'),
+    @('resources/helpcodes/ENGINE-NOTICE.md', 'Helpcode tables (ziranma, shouyou2_0, xiaohe)'),
     @('resources/licenses/pinyin-data-MIT.txt', 'Single-character readings of msime-pinyin.db, corrected against mozillazg/pinyin-data, and per-character readings of the emoji, kaomoji and symbol keywords in msime-others.db from the pinyin crate''s copy of the same data, MIT'),
     @('resources/licenses/ECDICT-MIT.txt', 'English-Chinese glosses of msime-english.db, skywind3000/ECDICT ecdict.csv @ bc015ed2e24a7abef49fc6dbbb7fe32c1dadaf8b, MIT'),
     @('resources/licenses/rime_kaomoji_dict-MIT.txt', 'Kaomoji of msime-others.db, aoguai/rime_kaomoji_dict, MIT'),

@@ -40,7 +40,7 @@ REFERENCE = reference_root(ROOT)
 # 本项目自己加的辅助码方案，参考实现没有：它们不和参考实现比对，只要求各处写法一致。
 OWN_SCHEMES = {"wubi86"}
 # 内置码表已移除的方案。macOS 按下标同步辅助码方案，列表里必须保留它们的位置（菜单项隐藏），比对时不算可选方案。
-RETIRED_SCHEMES = {"shouyouplus", "jiajia"}
+RETIRED_SCHEMES = {"lantian", "shouyouplus", "jiajia"}
 
 
 def reference_labels() -> tuple[dict[str, str], str, str] | None:

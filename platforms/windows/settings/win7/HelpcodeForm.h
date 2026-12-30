@@ -109,7 +109,7 @@ public:
       SendMessageW(family.show, BM_SETCHECK, group.at("show_in_candidate_window").get<bool>() ? BST_CHECKED : BST_UNCHECKED, 0);
       SendMessageW(family.strict, BM_SETCHECK, group.value("strict_filter", false) ? BST_CHECKED : BST_UNCHECKED, 0);
       SendMessageW(family.demote, BM_SETCHECK, group.value("demote_first", false) ? BST_CHECKED : BST_UNCHECKED, 0);
-      family.options = {{"lantian", L"蓝天小雨点"}, {"ziranma", L"自然码"},
+      family.options = {{"ziranma", L"自然码"},
           {"shouyou2_0", L"首右2.0"},
           {"xiaohe", L"小鹤"}, {"wubi86", L"五笔 86"}};
       family.options.insert(family.options.end(), sources.custom.begin(), sources.custom.end());
@@ -119,7 +119,9 @@ public:
         return std::any_of(family.options.begin(), family.options.end(), [&](const HelpcodeOption& option) { return option.value == value; });
       };
       // 资源暂时缺失时仍展示当前选项，进入页面不能替用户换方案。
-      if (!contains(schema)) family.options.push_back({schema, control_text::wide(schema)});
+      if (!contains(schema))
+        family.options.push_back({schema, schema == "lantian" ? std::wstring(L"蓝天小雨点（不再附带，可导入）")
+                                                              : control_text::wide(schema)});
       for (const auto& option : sources.packs)
         family.options.push_back({"pack:" + option.value, option.label + L"（插件）"});
       if (!pack.empty() && !contains("pack:" + pack))

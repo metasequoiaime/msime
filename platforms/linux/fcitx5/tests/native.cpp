@@ -5539,10 +5539,10 @@ int main(int argc, char **argv) {
               "the helpcode schema menu returns to xiaohe");
       require(state->cycleScheme() && state->view_.value("scheme", 0u) == 1, "status bar to shuangpin");
       const auto storedShuangpin = loadStore().at("preferences").value("shuangpin_helpcode", Json::object())
-                                       .value("schema", std::string("lantian"));
-      require(storedShuangpin == "lantian" && !state->helpcode_schema_override_ &&
+                                       .value("schema", std::string("ziranma"));
+      require(storedShuangpin == "ziranma" && !state->helpcode_schema_override_ &&
                   state->preferences_.value("shuangpin_helpcode", Json::object())
-                          .value("schema", std::string("lantian")) == storedShuangpin,
+                          .value("schema", std::string("ziranma")) == storedShuangpin,
               "shuangpin keeps the store's helpcode schema, not quanpin's status bar choice");
       // A helpcode pack picked on the settings page outranks the schema, so the status bar names the pack, and its first click returns to the stored built-in schema by clearing the pack in the store, as the settings page does. The store stays the authority for the pack in new sessions, a pack picked later replaces the status bar schema, and a failed save of that first click keeps the choice until its retry lands.
       const auto settingsPageSetsPack = [&](const std::string &pack, bool mirror) {
