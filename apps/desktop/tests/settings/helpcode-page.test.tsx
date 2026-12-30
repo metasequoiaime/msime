@@ -15,7 +15,7 @@ test("helper-code settings expose independent scheme updates", () => {
     <HelpcodeSettingsPage
       value={{
         quanpin_helpcode: { enabled: true, schema: "ziranma", show_in_candidate_window: false },
-        shuangpin_helpcode: { enabled: true, schema: "lantian", show_in_candidate_window: true },
+        shuangpin_helpcode: { enabled: true, schema: "ziranma", show_in_candidate_window: true },
       }}
       mobile={false}
       showShiftEntry
@@ -42,7 +42,7 @@ test("helper-code settings include discovered custom schemas", () => {
     <HelpcodeSettingsPage
       value={{
         quanpin_helpcode: { enabled: true, schema: "ziranma", show_in_candidate_window: false },
-        shuangpin_helpcode: { enabled: true, schema: "lantian", show_in_candidate_window: true },
+        shuangpin_helpcode: { enabled: true, schema: "ziranma", show_in_candidate_window: true },
       }}
       mobile={false}
       showShiftEntry
@@ -105,7 +105,7 @@ test("helper-code settings offer installed helpcode packs per scheme", () => {
   const onChange = vi.fn();
   const helpcode = {
     quanpin_helpcode: { enabled: true, schema: "ziranma", show_in_candidate_window: false },
-    shuangpin_helpcode: { enabled: true, schema: "lantian", show_in_candidate_window: true },
+    shuangpin_helpcode: { enabled: true, schema: "ziranma", show_in_candidate_window: true },
   } as const;
   const view = render(
     <HelpcodeSettingsPage
@@ -194,7 +194,7 @@ test("辅助码前导键按全拼和双拼独立保存，并保留当前方案",
     <HelpcodeSettingsPage
       value={{
         quanpin_helpcode: { enabled: true, schema: "xiaohe", trigger_key: ";" },
-        shuangpin_helpcode: { enabled: true, schema: "lantian", trigger_key: "/" },
+        shuangpin_helpcode: { enabled: true, schema: "ziranma", trigger_key: "/" },
       }}
       mobile={false}
       showShiftEntry={false}
@@ -220,7 +220,7 @@ test("辅助码前导键按全拼和双拼独立保存，并保留当前方案",
   expect(onChange).toHaveBeenLastCalledWith({
     shuangpin_helpcode: {
       enabled: true,
-      schema: "lantian",
+      schema: "ziranma",
       trigger_key: "",
       show_in_candidate_window: true,
       strict_filter: false,
@@ -252,7 +252,7 @@ test("未报告前导键能力的宿主不显示配置", () => {
 
 test("Tab 手动辅助码开关保留其它触发方式", () => {
   const onChange = vi.fn();
-  const value = { shuangpin_helpcode: { enabled: true, schema: "lantian" as const } };
+  const value = { shuangpin_helpcode: { enabled: true, schema: "ziranma" as const } };
   const { rerender } = render(
     <HelpcodeSettingsPage
       value={value}
@@ -305,7 +305,7 @@ test("末尾直接或逐音节直接打开时，末尾间接触发三行置灰�
   const onChange = vi.fn();
   const page = (modes: Record<string, boolean>) => (
     <HelpcodeSettingsPage
-      value={{ shuangpin_helpcode: { enabled: true, schema: "lantian", modes } as never }}
+      value={{ shuangpin_helpcode: { enabled: true, schema: "ziranma", modes } as never }}
       mobile={false}
       showShiftEntry
       onChange={onChange}
@@ -334,4 +334,48 @@ test("末尾直接或逐音节直接打开时，末尾间接触发三行置灰�
   rerender(page({ direct: false, direct_helpcode: true, trigger_uppercase: true }));
   expect(triggerSwitches().map((row) => row.disabled)).toEqual([true, true, true]);
   expect(triggerSwitches().map((row) => row.checked)).toEqual([true, false, true]);
+});
+
+test.each([
+  ["lantian", "蓝天小雨点（不再附带，可导入）"],
+  ["shouyouplus", "首右plus（已移除）"],
+  ["jiajia", "加加（已移除）"],
+] as const)("a stored retired scheme %s shows as removed and can be replaced", (schema, label) => {
+  const onChange = vi.fn();
+
+  render(
+    <HelpcodeSettingsPage
+      value={{
+        quanpin_helpcode: { enabled: true, schema, show_in_candidate_window: false },
+        shuangpin_helpcode: { enabled: true, schema: "ziranma", show_in_candidate_window: true },
+      }}
+      mobile={false}
+      showShiftEntry
+      onChange={onChange}
+    />,
+  );
+
+  const quanpin = screen.getByRole<HTMLSelectElement>("combobox", { name: "全拼辅助码方案" });
+  expect(quanpin.value).toBe(schema);
+  const retired = Array.from(quanpin.options).find((option) => option.value === schema);
+  expect(retired?.textContent).toBe(label);
+  expect(retired?.disabled).toBe(true);
+  const shuangpin = screen.getByRole<HTMLSelectElement>("combobox", { name: "双拼辅助码方案" });
+  expect(Array.from(shuangpin.options, (option) => option.value)).toEqual([
+    "ziranma",
+    "shouyou2_0",
+    "xiaohe",
+    "wubi86",
+  ]);
+  expect(onChange).not.toHaveBeenCalled();
+
+  fireEvent.change(quanpin, { target: { value: "xiaohe" } });
+  expect(onChange).toHaveBeenCalledWith({
+    quanpin_helpcode: {
+      enabled: true,
+      schema: "xiaohe",
+      show_in_candidate_window: false,
+      strict_filter: false,
+    },
+  });
 });

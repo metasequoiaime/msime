@@ -1030,14 +1030,11 @@ if(MSIME_EMOJI_RESOURCES)
   install(DIRECTORY "${MSIME_EMOJI_RESOURCES}/"
           DESTINATION "${CMAKE_INSTALL_DATADIR}/${MSIME_CLIENT_DIRECTORY}/emoji")
 endif()
-# 辅助码表不在词库发布里，由仓库自带在 resources/helpcodes，Engine 从资源目录下的 helpcodes/ 读它们（crates/engine/src/assets.rs 列出七个文件）。宿主的校验放行真实的 helpcodes/ 目录。它们的来源声明与下面其他声明一起安装。
+# 辅助码表不在词库发布里，由仓库自带在 resources/helpcodes，Engine 从资源目录下的 helpcodes/ 读它们（crates/engine/src/assets.rs 列出四个文件）。宿主的校验放行真实的 helpcodes/ 目录。它们的来源声明与下面其他声明一起安装。
 install(FILES
-          "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/helpcodes/helpcode.txt"
           "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/helpcodes/zrm_helpcode_big_unique.txt"
           "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/helpcodes/shouyou2_0_helpcode.txt"
-          "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/helpcodes/shouyouplus_helpcode.txt"
           "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/helpcodes/xiaohe_helpcode.txt"
-          "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/helpcodes/jiajia_helpcode.txt"
           "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/helpcodes/wubi86_helpcode.txt"
         DESTINATION "${CMAKE_INSTALL_DATADIR}/${MSIME_CLIENT_DIRECTORY}/resources/helpcodes")
 if(MSIME_ENGINE_RESOURCES)
@@ -1564,7 +1561,7 @@ endif()
 # 拆字反查表改编自 kfcd/chaizi（CC BY 3.0，附署名与改动说明），读音、排序和繁体变体取自 Unihan（Unicode License V3）；粤拼、注音、笔画数据分别来自 rime-cantonese（CC BY 4.0）、libchewing-data（LGPL-2.1-or-later）和 rime-stroke（LGPL-3.0，附 CNS11643 署名），即使平台不提供这些方案，也随引擎分发声明。
 # msime-linux-setup 下载的词库也须附 MIT 与 Apache-2.0 许可证全文：拼音单字读音来自 mozillazg/pinyin-data，中英释义来自 skywind3000/ECDICT，颜文字与关键词读音来自 aoguai/rime_kaomoji_dict 和 mozillazg/python-pinyin，86 五笔来自 KyleBing/rime-wubi86-jidian（Apache-2.0）。
 # 带新世纪表的 msime-wubi.db 从 byujiang/wubi06_rime 取单字编码，其 GPL-3.0 与整包一致，由 copyright 覆盖，不往下面的独立许可证列表再加一项。拼音与笔画库改编自 amzxyz/rime-wanxiang 的排序权重附署名、改动说明与 CC BY 4.0 全文。
-# 词库来源总声明从 msime-engine 原样带入，固定副本为 resources/licenses/msime-engine-dictionary-NOTICE.md，所有平台都分发；辅助码来源声明包括引擎带来的五种（ENGINE-NOTICE.md）和 jiajia（NOTICE.md）。
+# 词库来源总声明从 msime-engine 原样带入，固定副本为 resources/licenses/msime-engine-dictionary-NOTICE.md，所有平台都分发；辅助码来源声明包括引擎带来的四种（ENGINE-NOTICE.md）和五笔 86（NOTICE-wubi86.md）。
 set(MSIME_NOTICE_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/licenses/llama-cpp-MIT.txt"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/licenses/llama-cpp-rs-Apache-2.0.txt"
@@ -1573,7 +1570,6 @@ set(MSIME_NOTICE_SOURCES
   "${CMAKE_CURRENT_SOURCE_DIR}/data/THIRD_PARTY_NOTICES.txt"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/licenses/msime-engine-dictionary-NOTICE.md"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/helpcodes/ENGINE-NOTICE.md"
-  "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/helpcodes/NOTICE.md"
   # 五笔 86 辅助码表的来源与生成方法，附它所派生的极点码表的 Apache-2.0 全文。
   "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/helpcodes/NOTICE-wubi86.md"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../resources/licenses/Zinnia-LICENSE.txt"
@@ -1606,7 +1602,6 @@ set(MSIME_NOTICE_NAMES
   THIRD_PARTY_NOTICES.txt
   msime-engine-dictionary-NOTICE.md
   msime-engine-helpcode-NOTICE.md
-  msime-helpcode-jiajia-NOTICE.md
   msime-helpcode-wubi86-NOTICE.md
   Zinnia-LICENSE.txt
   Administrative-divisions-of-China-WTFPL.txt

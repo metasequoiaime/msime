@@ -3,8 +3,8 @@
 
 namespace msime::linux_host {
 inline constexpr std::string_view default_helpcode_schema(
-    std::string_view scheme) {
-  return scheme == "shuangpin" ? "lantian" : "ziranma";
+    std::string_view) {
+  return "ziranma";
 }
 
 inline constexpr bool default_show_helpcode(std::string_view scheme) {

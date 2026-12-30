@@ -107,7 +107,7 @@ jobs:
               crates/engine-wasm/*|packages/web-engine/*|scripts/build-web-engine.sh|scripts/web-engine-notice.sh|resources/licenses/web-engine-NOTICE.md)
                 web=true ;;
               # web-engine-NOTICE.md 逐字复制这几份许可证与来源说明（见 scripts/web-engine-notice.sh 的 repo 段），改了它们却不重新生成，NOTICE 就过期了；#6696 只改 LICENSE，没有任何作业被触发，过期的 NOTICE 进了 develop。引擎的 crates/engine/LICENSE 也在 repo 段里，它落在下面的 crates/*，共享路径本来就带上 web 作业。
-              LICENSE|resources/licenses/*|resources/helpcodes/ENGINE-NOTICE.md|resources/helpcodes/NOTICE.md|plugins/phrase_table/LICENSE)
+              LICENSE|resources/licenses/*|resources/helpcodes/ENGINE-NOTICE.md|plugins/phrase_table/LICENSE)
                 web=true ;;
               # 拆字表和符号模式的分组表编进每个平台的引擎，它们的锁变了，提交的表就过期了。九键音节频度表同理：引擎单测 `include_str!` 桌面词库锁、要求表头等于锁里 msime-pinyin.db 的 sha256，引擎作业还按锁重新生成表体比较。
               shared/*|crates/*|packages/*|apps/*|scripts/*|.github/workflows/ci-platforms.yml|resources/chaizi.lock.json|resources/character-glosses.lock.json|resources/opencc.lock.json|resources/symbol-groups.lock.json|resources/desktop-dictionary.lock.json)

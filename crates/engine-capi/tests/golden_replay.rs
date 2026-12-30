@@ -1651,7 +1651,7 @@ fn every_option_the_json_carries_is_written_out() {
     assert_eq!(json["fuzzy_pinyin"], json!(["z_zh", "s_sh"]));
     assert_eq!(
         json["helpcode"],
-        json!({"enabled": true, "schema": "lantian"})
+        json!({"enabled": true, "schema": "ziranma"})
     );
     assert_eq!(json["wubi"]["mixed_pinyin"], true);
     assert_eq!(json["vietnamese"]["input_method"], "vni");

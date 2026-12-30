@@ -544,7 +544,7 @@ Rime 上游的 octagram 语法模型格式（[lotem/librime-octagram](https://gi
 
 ## 17. 辅助码表
 
-内置方案和文件（`assets::HELPCODES`，相对 `resources`）：`lantian` → `helpcodes/helpcode.txt`，`ziranma` → `helpcodes/zrm_helpcode_big_unique.txt`，`shouyou2_0` → `helpcodes/shouyou2_0_helpcode.txt`，`shouyouplus` → `helpcodes/shouyouplus_helpcode.txt`，`xiaohe` → `helpcodes/xiaohe_helpcode.txt`，`jiajia` → `helpcodes/jiajia_helpcode.txt`，`wubi86` → `helpcodes/wubi86_helpcode.txt`。自定义方案 `custom/<名字>` 读 `helpcodes/custom/<名字>.txt`（扩展名大小写不限，名字不能含路径分隔符、不能以 `.` 开头），先在宿主给的用户目录（`EngineOptions::custom_helpcode_root`，host-api 填状态根 `preferences_directory`）下找，没有时再找 `resources` 下的。`resources` 是安装包或词库代次，升级和在线词库更新会换掉它，所以用户的表放在状态根下；host-api 准备和刷新运行时配置时把还留在资源目录里的表复制过去（不覆盖、不删源文件），Windows 安装器在删 `server` 目录之前也搬一次（#10707）。
+内置方案和文件（`assets::HELPCODES`，相对 `resources`）：`ziranma` → `helpcodes/zrm_helpcode_big_unique.txt`，`shouyou2_0` → `helpcodes/shouyou2_0_helpcode.txt`，`xiaohe` → `helpcodes/xiaohe_helpcode.txt`，`wubi86` → `helpcodes/wubi86_helpcode.txt`。`lantian`、`shouyouplus` 和 `jiajia`（`assets::RETIRED_HELPCODE_SCHEMAS`）的内置表已移除：名字仍被接受，读到空表，不读资源目录里残留的旧文件；host-api 在没有选辅助码表包时把这样的方案当作辅助码关闭，偏好里存的值原样保留；本机有同名自定义表 `helpcodes/custom/<名字>.txt` 时 host-api 改读它。没有存过方案时默认 `ziranma`。自定义方案 `custom/<名字>` 读 `helpcodes/custom/<名字>.txt`（扩展名大小写不限，名字不能含路径分隔符、不能以 `.` 开头），先在宿主给的用户目录（`EngineOptions::custom_helpcode_root`，host-api 填状态根 `preferences_directory`）下找，没有时再找 `resources` 下的。`resources` 是安装包或词库代次，升级和在线词库更新会换掉它，所以用户的表放在状态根下；host-api 准备和刷新运行时配置时把还留在资源目录里的表复制过去（不覆盖、不删源文件），Windows 安装器在删 `server` 目录之前也搬一次（#10707）。
 
 格式：UTF-8，首行可带 BOM，按 `\n` 分行并去掉行尾 `\r`；`#` 开头的行跳过；每行在第一个 `=` 处分成 `字=码`，`字` 不能为空，码取 `=` 后的头一到两个字节且必须都是 `a`-`z`，否则跳过这行；同一个字后面的行覆盖前面的。文件上限 1 MiB。内置表缺失或读不了时是空表（会话照常建立），自定义表缺失报 `Unknown helpcode schema`。
 
@@ -609,10 +609,10 @@ dict-builder 的其他子命令（`places`、`hanja`、`syllable-frequency`）�
 | octagram `.gram` | 按模型：rime-wanxiang-data CC-BY-4.0、rime-octagram-data LGPL-3.0、rime-frost GPL-3.0 |
 | `handwriting-zh_CN.model` | LGPL-2.1，附 `HandwritingModel-LICENSE.txt` |
 | `helpcodes/wubi86_helpcode.txt` | 见 `resources/helpcodes/NOTICE-wubi86.md` |
-| 其余六张辅助码表 | 见下 |
+| 其余三张辅助码表 | 见下 |
 | `custom_translations.txt`（随包那份） | 未核实 |
 
-**辅助码表。** `lantian`、`ziranma`、`shouyou2_0`、`shouyouplus`、`xiaohe`、`jiajia` 六张表都没有明确的再分发授权（`resources/helpcodes/NOTICE.md`），**没有再分发授权的辅助码表不属于任何数据发布**：它们只随 msime 自己的产品分发，任何面向第三方的数据发布都不包含它们，采用方需要时自备。只有 `wubi86` 有自己的来源与许可说明。
+**辅助码表。** `ziranma`、`shouyou2_0`、`xiaohe` 三张表都没有明确的再分发授权（`resources/helpcodes/ENGINE-NOTICE.md`），**没有再分发授权的辅助码表不属于任何数据发布**：它们只随 msime 自己的产品分发，任何面向第三方的数据发布都不包含它们，采用方需要时自备。只有 `wubi86` 有自己的来源与许可说明。
 
 ## 22. 不在本规格内的文件
 

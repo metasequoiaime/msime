@@ -253,8 +253,8 @@ jq --arg version "$version" '.version = $version' "$sdk/package.json" > "$npm_pk
 # 辅助码表（全拼和双拼的辅助码，SDK 只在打开辅助码时下载）只进 npm 包，不进 dist：dist 的清单和校验和是 TapTapGo 钉住、release 逐个上传的那一套，release-web-engine.yml 也按角色核对清单，而辅助码只有 SDK 用得到。方案名和文件与引擎的 `assets::HELPCODES`（crates/engine/src/assets.rs）一一对应，tests/helpcodes.rs 核对这一点；和词库一样 gzip -9n，结果可复现。辅助码表的来源和分发限制写在 NOTICE 里。
 helpcodes_jsonl="$npm_dir/helpcodes.jsonl"
 : > "$helpcodes_jsonl"
-for entry in lantian:helpcodes/helpcode.txt ziranma:helpcodes/zrm_helpcode_big_unique.txt shouyou2_0:helpcodes/shouyou2_0_helpcode.txt \
-  shouyouplus:helpcodes/shouyouplus_helpcode.txt xiaohe:helpcodes/xiaohe_helpcode.txt jiajia:helpcodes/jiajia_helpcode.txt \
+for entry in ziranma:helpcodes/zrm_helpcode_big_unique.txt shouyou2_0:helpcodes/shouyou2_0_helpcode.txt \
+  xiaohe:helpcodes/xiaohe_helpcode.txt \
   wubi86:helpcodes/wubi86_helpcode.txt; do
   schema="${entry%%:*}"
   table="resources/${entry#*:}"

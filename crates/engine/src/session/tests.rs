@@ -686,7 +686,11 @@ impl Fixture {
             .expect("fixture msime-pinyin.db");
         let helpcodes = directory.path().join("helpcodes");
         std::fs::create_dir_all(&helpcodes).expect("helpcode directory");
-        std::fs::write(helpcodes.join("helpcode.txt"), "你=ab\n拟=cd\n好=ef\n").expect("helpcodes");
+        std::fs::write(
+            helpcodes.join("zrm_helpcode_big_unique.txt"),
+            "你=ab\n拟=cd\n好=ef\n",
+        )
+        .expect("helpcodes");
         Self {
             directory,
             bundle: None,
@@ -729,9 +733,9 @@ impl Fixture {
 
     fn options(&self) -> SessionOptions {
         let mut options = SessionOptions::new(self.paths());
-        // 这些测试按参照实现的默认值写成：辅助码开、表名 `lantian`（引擎库默认关，见 `SessionOptions::new`）。
+        // 这些测试按参照实现的默认值写成：辅助码开、表名 `ziranma`（引擎库默认关，见 `SessionOptions::new`）。
         options.helpcode = true;
-        options.helpcode_schema = "lantian".to_owned();
+        options.helpcode_schema = "ziranma".to_owned();
         // Frequency learning off, as the reference session tests configured it, so only the behaviour under test moves the order.
         options.frequency = FrequencyAdjustmentOptions {
             mode: FrequencyAdjustmentMode::Disabled,
@@ -7047,7 +7051,7 @@ fn a_new_helpcode_table_drops_the_online_rows_of_an_earlier_composition() {
     type_text(&mut session, "ni");
     assert!(words(&session).contains(&"本会话建议".to_owned()));
     session.command(Command::Cancel);
-    assert!(session.set_helpcode_schema("lantian"));
+    assert!(session.set_helpcode_schema("ziranma"));
     type_text(&mut session, "ni");
     let snapshot = session.snapshot();
     assert!(!snapshot.candidates.is_empty());
@@ -7095,7 +7099,11 @@ CREATE TABLE quick_parases(key TEXT,value TEXT,weight INTEGER);\
 INSERT INTO quick_parases VALUES('x','{own}短语',10);"
     ));
     let helpcodes = fixture.path().join("helpcodes");
-    std::fs::write(helpcodes.join("helpcode.txt"), format!("{own}=aa\n拟=cc\n")).unwrap();
+    std::fs::write(
+        helpcodes.join("zrm_helpcode_big_unique.txt"),
+        format!("{own}=aa\n拟=cc\n"),
+    )
+    .unwrap();
     std::fs::write(
         helpcodes.join("xiaohe_helpcode.txt"),
         format!("{own}=cc\n拟=aa\n"),
@@ -7136,7 +7144,7 @@ fn sessions_on_different_roots_stay_isolated() {
     a.command(Command::Cancel);
     b.command(Command::Cancel);
 
-    assert!(a.set_helpcode_schema("lantian"));
+    assert!(a.set_helpcode_schema("ziranma"));
     assert!(b.set_helpcode_schema("xiaohe"));
     type_text(&mut a, "niC");
     type_text(&mut b, "niC");
@@ -15626,7 +15634,7 @@ fn literal_symbol_keeps_mode_content_and_sentence_punctuation_boundaries() {
 fn custom_helpcode_trigger_filters_both_pinyin_schemes_like_shift() {
     let fixture = isolation_root("你", "甲");
     std::fs::write(
-        fixture.path().join("helpcodes/helpcode.txt"),
+        fixture.path().join("helpcodes/zrm_helpcode_big_unique.txt"),
         "你=rx\n拟=fr\n",
     )
     .unwrap();
@@ -15689,7 +15697,7 @@ fn custom_helpcode_trigger_filters_both_pinyin_schemes_like_shift() {
 fn custom_helpcode_trigger_backspace_and_exit_boundaries() {
     let fixture = isolation_root("你", "甲");
     std::fs::write(
-        fixture.path().join("helpcodes/helpcode.txt"),
+        fixture.path().join("helpcodes/zrm_helpcode_big_unique.txt"),
         "你=rx\n拟=fr\n",
     )
     .unwrap();
@@ -15799,7 +15807,7 @@ fn custom_helpcode_trigger_preserves_microsoft_final_and_other_input_modes() {
 fn custom_helpcode_trigger_is_visible_while_it_waits_for_codes() {
     let fixture = isolation_root("你", "甲");
     std::fs::write(
-        fixture.path().join("helpcodes/helpcode.txt"),
+        fixture.path().join("helpcodes/zrm_helpcode_big_unique.txt"),
         "你=rx\n拟=fr\n",
     )
     .unwrap();

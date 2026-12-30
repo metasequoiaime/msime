@@ -114,7 +114,7 @@ class Harness:
         prepare = self.prefix / "bin/msime-linux-prepare"
         prepare.write_text(PREPARE_STUB)
         prepare.chmod(0o755)
-        # 安装包无条件提供七套内置辅助码，独立于下载的词库。
+        # 安装包无条件提供五套内置辅助码，独立于下载的词库。
         tables = self.prefix / "share/msime-client/resources/helpcodes"
         tables.mkdir(parents=True)
         for table in (ROOT.parents[1] / "resources/helpcodes").glob("*.txt"):

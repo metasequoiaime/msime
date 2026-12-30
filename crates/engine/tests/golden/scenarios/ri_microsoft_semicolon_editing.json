@@ -14,7 +14,7 @@
   },
   "files": {
    "custom_translations.txt": "hello\t你翻译\n",
-   "helpcodes/helpcode.txt": "你=aa\n拟=cc\n",
+   "helpcodes/zrm_helpcode_big_unique.txt": "你=aa\n拟=cc\n",
    "helpcodes/xiaohe_helpcode.txt": "你=cc\n拟=aa\n",
    "msime-japanese.dat": "MSJPDT1\u0000\u0001\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000\u0000\u00008\u0000\u0000\u0000\u0000\u0000\u0000\u0000L\u0000\u0000\u0000\u0000\u0000\u0000\u0000N\u0000\u0000\u0000\u0000\u0000\u0000\u0000\t\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0000\u0006\u0000\u0006\u0000\u0000\u0000\u0003\u0000\u0000\u0000\u0000\u0000\u0001\u0000\u0000\u0000\u0000\u0000かな甲"
   }

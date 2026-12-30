@@ -6,10 +6,8 @@
 
 | 文件 | 方案 | 来源与权利归属 |
 | --- | --- | --- |
-| `helpcode.txt` | `lantian` | 蓝天小雨点辅助码，权利归方案作者 |
 | `zrm_helpcode_big_unique.txt` | `ziranma` | 自然码辅助码，整理自 [copperay/ZRM_Aux-code](https://github.com/copperay/ZRM_Aux-code)（上游**未声明许可**） |
 | `shouyou2_0_helpcode.txt` | `shouyou2_0` | 首右 2.0 辅助码，权利归方案作者 |
-| `shouyouplus_helpcode.txt` | `shouyouplus` | 首右 plus 辅助码，权利归方案作者 |
 | `xiaohe_helpcode.txt` | `xiaohe` | 小鹤形码，权利归小鹤方案作者 |
 
 ## 下游影响

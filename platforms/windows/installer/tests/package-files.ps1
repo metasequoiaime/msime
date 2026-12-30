@@ -69,8 +69,8 @@ try {
         'target/language-dictionaries/msime-libchewing_data_LICENSE.txt',
         'target/language-dictionaries/msime-stroke.db',
         'target/language-dictionaries/msime-rime_stroke_LICENSE.txt',
-        'resources/helpcodes/helpcode.txt',
-        'resources/helpcodes/NOTICE.md',
+        'resources/helpcodes/zrm_helpcode_big_unique.txt',
+        'resources/helpcodes/NOTICE-wubi86.md',
         'resources/sound-packs/default/plugin.toml',
         'resources/sound-packs/default/key.wav',
         'target/plugin-packs/script/uuid/plugin.toml',
@@ -260,7 +260,7 @@ try {
                          'server_exe/wordbooks/wordbooks-NOTICE.txt',
                          'server_exe/rerank-model/lm_step.ort', 'server_exe/rerank-model/model.json', 'server_exe/rerank-model/vocab.json',
                          'server_exe/rerank-model-small/lm_step.ort', 'server_exe/rerank-model-small/model.json', 'server_exe/rerank-model-small/vocab.json',
-                         'app_data/helpcodes/helpcode.txt',
+                         'app_data/helpcodes/zrm_helpcode_big_unique.txt',
                          'app_data/sound-packs/default/plugin.toml', 'app_data/sound-packs/default/key.wav',
                          'server_exe/plugin-packs/script/uuid/plugin.toml',
                          'server_exe/plugin-packs/script/uuid/uuid.wasm',
@@ -282,7 +282,7 @@ try {
     [IO.File]::WriteAllText($rerankSource, 'synthetic rerank-model lm_step.ort')
     # 读音和英文释义表只随授权声明一起装：夹具里 word-glosses 没有声明，就不装。
     if (Test-Path (Join-Path $installer 'server_exe/word-glosses')) { throw 'Packaged word glosses without their notice' }
-    if (Test-Path (Join-Path $installer 'app_data/helpcodes/NOTICE.md')) { throw 'Staged a helpcode notice as a table' }
+    if (Test-Path (Join-Path $installer 'app_data/helpcodes/NOTICE-wubi86.md')) { throw 'Staged a helpcode notice as a table' }
     # 现代 Windows 包把语言词库放进按需资源包；完整词库构建通过环境变量明确要求暂存。即使暂存了词库自带的授权文本，LICENSE.txt 仍是仓库的 GPL 文本。
     if ([IO.File]::ReadAllText((Join-Path $installer 'LICENSE.txt')) -ne 'GNU GENERAL PUBLIC LICENSE fixture') { throw 'LICENSE.txt is not the repository LICENSE' }
     if (Test-Path (Join-Path $installer 'server_exe/language-dictionaries')) { throw 'Modern package staged language dictionaries without an explicit requirement' }

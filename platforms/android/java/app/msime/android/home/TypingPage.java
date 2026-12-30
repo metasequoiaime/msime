@@ -59,8 +59,8 @@ public final class TypingPage extends ReloadingDetailPage {
     public static final String ARG_ADD_LANGUAGE = "add_language";
 
     private static final String[][] HELPCODE_DEFAULTS = {
-        {"ziranma", "自然码"}, {"xiaohe", "小鹤"}, {"lantian", "蓝天小雨点"}, {"shouyou2_0", "首右2.0"},
-        {"shouyouplus", "首右plus"}, {"jiajia", "加加"}, {"wubi86", "五笔 86"},
+        {"ziranma", "自然码"}, {"xiaohe", "小鹤"}, {"shouyou2_0", "首右2.0"},
+        {"wubi86", "五笔 86"},
     };
     private static final String[][] TARGET_LANGUAGES = {
         {"en", "英语"}, {"ja", "日语"}, {"ko", "韩语"}, {"fr", "法语"}, {"de", "德语"}, {"es", "西班牙语"}, {"ru", "俄语"},
@@ -253,6 +253,7 @@ public final class TypingPage extends ReloadingDetailPage {
 
     private static String helpcodeLabel(String id) {
         for (String[] entry : HELPCODE_DEFAULTS) if (entry[0].equals(id)) return entry[1];
+        if ("lantian".equals(id)) return HelpcodeChoicePolicy.LANTIAN_REMOVED;
         return "zhengma".equals(id) ? "郑码" : id;
     }
 
@@ -402,7 +403,7 @@ public final class TypingPage extends ReloadingDetailPage {
         boolean shuangpin = SHUANGPIN.contains(applied);
         String family = shuangpin ? "shuangpin_helpcode" : "quanpin_helpcode";
         JSONObject helpcode = preferences.optJSONObject(family);
-        String schema = helpcode == null ? (shuangpin ? "lantian" : "ziranma") : helpcode.optString("schema", "ziranma");
+        String schema = helpcode == null ? "ziranma" : helpcode.optString("schema", "ziranma");
         boolean helpcodeOn = helpcode == null || helpcode.optBoolean("enabled", true);
         GroupCard aux = GroupCard.add(sectionColumn(target, "辅助码"), "辅助码");
         aux.toggle(UiText.label("启用辅助码"), null,
@@ -411,7 +412,7 @@ public final class TypingPage extends ReloadingDetailPage {
             JSONObject plugins = preferences.optJSONObject("plugins");
             String selectedPack = plugins == null ? "" : plugins.optString(HelpcodeChoicePolicy.packKey(shuangpin), "");
             aux.nav(UiText.label("辅助码方案"), shuangpin ? "双拼" : "全拼",
-                HelpcodeChoicePolicy.rowValue(state.helpcodePacks(), selectedPack, labelOf(state.helpcodeSchemas(), schema)),
+                HelpcodeChoicePolicy.rowValue(state.helpcodePacks(), selectedPack, "lantian".equals(schema) ? HelpcodeChoicePolicy.LANTIAN_REMOVED : labelOf(state.helpcodeSchemas(), schema)),
                 () -> pickHelpcode(family, shuangpin, state, schema, selectedPack));
             // 共享设置页的同一个开关（#6997）：只关显示，Shift 筛选照常可用。缺整个对象时按各自默认（双拼显示、全拼不显示），对象里缺这一项时按 serde 的默认显示。
             boolean shownInCandidates = helpcode == null ? shuangpin : helpcode.optBoolean("show_in_candidate_window", true);
@@ -986,7 +987,7 @@ public final class TypingPage extends ReloadingDetailPage {
         if (helpcode == null) {
             helpcode = new JSONObject()
                 .put("enabled", true)
-                .put("schema", shuangpin ? "lantian" : "ziranma")
+                .put("schema", "ziranma")
                 .put("show_in_candidate_window", shuangpin)
                 .put("strict_filter", false);
             values.put(family, helpcode);

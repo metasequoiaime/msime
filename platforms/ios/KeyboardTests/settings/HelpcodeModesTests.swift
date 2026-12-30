@@ -91,7 +91,7 @@ final class HelpcodeModesTests: XCTestCase {
     var empty: [String: Any] = [:]
     HelpcodeSettingsView.mergeMode("direct", false, document: &empty)
     let created = empty["shuangpin_helpcode"] as? [String: Any]
-    XCTAssertEqual(created?["schema"] as? String, "lantian")
+    XCTAssertEqual(created?["schema"] as? String, "ziranma")
     XCTAssertEqual(created?["modes"] as? [String: Bool], ["direct": false])
   }
 

@@ -17,14 +17,14 @@ struct HelpcodeSettingsView: View {
   }
 
   // 导入和删除在主线程之外改共享文档，要用到这两份方案和 `merge`，所以它们不归主线程。
-  nonisolated static let shuangpin = Scheme(key: "shuangpin_helpcode", label: "双拼", defaultSchema: "lantian", defaultShown: true)
+  nonisolated static let shuangpin = Scheme(key: "shuangpin_helpcode", label: "双拼", defaultSchema: "ziranma", defaultShown: true)
   nonisolated static let quanpin = Scheme(key: "quanpin_helpcode", label: "全拼", defaultSchema: "ziranma", defaultShown: false)
   static let schemes = [shuangpin, quanpin]
 
   /// 引擎自带的辅助码表，形式为 (schema id, title)。「输入」页的「辅助码方案」一行列出的是同一批。
   static let schemas: [(String, String)] = [
-    ("lantian", "蓝天小雨点"), ("ziranma", "自然码"), ("shouyou2_0", "首右2.0"),
-    ("shouyouplus", "首右plus"), ("xiaohe", "小鹤"), ("jiajia", "加加"), ("wubi86", "五笔 86"),
+    ("ziranma", "自然码"), ("shouyou2_0", "首右2.0"),
+    ("xiaohe", "小鹤"), ("wubi86", "五笔 86"),
   ]
 
   @State private var enabled: [String: Bool] = [:]
@@ -66,6 +66,7 @@ struct HelpcodeSettingsView: View {
             .accessibilityIdentifier("\(scheme.key).enabled")
           Picker("辅助码方案", selection: choice(scheme)) {
             ForEach(Self.schemas, id: \.0) { Text($0.1).tag($0.0) }
+            if schema[scheme.key] == "lantian" { Text("蓝天小雨点（不再附带，可导入）").tag("lantian") }
             ForEach(HelpcodeChoicePolicy.packOptions(packs, selectedPack: selectedPack[scheme.key] ?? ""), id: \.value) {
               Text($0.label).tag($0.value)
             }

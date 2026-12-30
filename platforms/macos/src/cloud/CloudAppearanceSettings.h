@@ -26,7 +26,7 @@ static inline NSArray<NSString *> *MSIMECloudHelpcodeSchemas() {
 }
 
 static inline NSInteger MSIMECloudHelpcodeSchemaIndex(NSUserDefaults *defaults, NSString *scheme) {
-    NSString *fallback = [scheme isEqual:@"shuangpin"] ? @"lantian" : @"ziranma";
+    NSString *fallback = @"ziranma";
     NSDictionary *all = [defaults dictionaryForKey:@"MSIMEClientHelpcodeOptions"];
     NSDictionary *stored = [all isKindOfClass:NSDictionary.class] && [all[scheme] isKindOfClass:NSDictionary.class] ? all[scheme] : nil;
     NSString *schema = [stored[@"schema"] isKindOfClass:NSString.class] ? stored[@"schema"] : fallback;

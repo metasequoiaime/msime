@@ -10,7 +10,7 @@ fn xiaohe_helpcode_demotes_the_previous_first_only_when_enabled() {
          INSERT INTO tbl_1_s VALUES('shi','s','是',200),('shi','s','时',100);",
     );
     std::fs::write(
-        fixture.path().join("helpcodes/helpcode.txt"),
+        fixture.path().join("helpcodes/zrm_helpcode_big_unique.txt"),
         "合=rk\n何=rk\n是=or\n时=oc\n",
     )
     .unwrap();
@@ -73,7 +73,7 @@ fn mid_sentence_helpcode_can_demote_a_lone_whole_phrase() {
          INSERT INTO tbl_2_n VALUES('ni''he','nh','你合',100000);",
     );
     std::fs::write(
-        fixture.path().join("helpcodes/helpcode.txt"),
+        fixture.path().join("helpcodes/zrm_helpcode_big_unique.txt"),
         "合=rk\n何=rk\n和=hk\n",
     )
     .unwrap();

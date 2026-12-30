@@ -40,15 +40,14 @@ pub const GENERATION_READY: &str = ".ready";
 pub const NEURAL_MODEL_KEYBOARD: &str = "sentence-model.safetensors";
 
 /// Built-in helpcode schemas and their files under the resource root.
-pub const HELPCODES: [(&str, &str); 7] = [
-    ("lantian", "helpcodes/helpcode.txt"),
+pub const HELPCODES: [(&str, &str); 4] = [
     ("ziranma", "helpcodes/zrm_helpcode_big_unique.txt"),
     ("shouyou2_0", "helpcodes/shouyou2_0_helpcode.txt"),
-    ("shouyouplus", "helpcodes/shouyouplus_helpcode.txt"),
     ("xiaohe", "helpcodes/xiaohe_helpcode.txt"),
-    ("jiajia", "helpcodes/jiajia_helpcode.txt"),
     ("wubi86", "helpcodes/wubi86_helpcode.txt"),
 ];
+
+pub const RETIRED_HELPCODE_SCHEMAS: [&str; 3] = ["lantian", "shouyouplus", "jiajia"];
 
 /// `custom/<stem>` 方案从 `helpcodes/custom` 加载，扩展名支持 `.txt` 的 ASCII 大小写变体。
 pub const CUSTOM_HELPCODE_PREFIX: &str = "custom/";

@@ -202,7 +202,7 @@ try {
   await assert.rejects(engine.keys(letters("a")), (e) => e.code === "disposed");
   assert.equal(errors, 0);
 
-  // 3a. 手到、微软双拼和辅助码。包里每个辅助码方案都有一张表，解压后和 assets.js 记的大小一致；行为用包里真实的小鹤形码表：尼的两码打在 ni 后面（第三键小写、第四键按 Shift），筛出码相同的字。
+  // 3a. 手到、微软双拼和辅助码。包里每个辅助码方案都有一张表，解压后和 assets.js 记的大小一致；行为用包里真实的自然码表：尼的两码打在 ni 后面（第三键小写、第四键按 Shift），筛出码相同的字。
   assert.deepEqual(Object.keys(helpcodeFiles), [...sdk.HELPCODES]);
   const helpcodeAssets = Object.fromEntries(
     Object.entries(helpcodeFiles).map(([schema, file]) => {
@@ -211,25 +211,25 @@ try {
       return [schema, { url: `${origin}/pkg/${file.name}`, size: file.size, rawSize: file.rawSize }];
     }),
   );
-  const xiaoheCodes = new Map(
-    gunzipSync(readFileSync(join(pkgDir, "assets", helpcodeFiles.xiaohe.name)))
+  const ziranmaCodes = new Map(
+    gunzipSync(readFileSync(join(pkgDir, "assets", helpcodeFiles.ziranma.name)))
       .toString("utf8")
       .split("\n")
       .map((line) => line.trim().split("="))
       .filter((pair) => pair.length === 2),
   );
-  const ni = xiaoheCodes.get("尼")?.slice(0, 2);
-  assert.match(ni ?? "", /^[a-z]{2}$/, "the xiaohe table has a two-letter code for 尼");
-  const sameCode = ["你", "呢", "尼"].filter((c) => xiaoheCodes.get(c)?.slice(0, 2) === ni);
+  const ni = ziranmaCodes.get("尼")?.slice(0, 2);
+  assert.match(ni ?? "", /^[a-z]{2}$/, "the ziranma table has a two-letter code for 尼");
+  const sameCode = ["你", "呢", "尼"].filter((c) => ziranmaCodes.get(c)?.slice(0, 2) === ni);
   const helpcodeKeys = [...letters(`ni${ni[0]}`), packKey(KeyKind.ShiftLetter, ni.toUpperCase().charCodeAt(1))];
   const shuangpin = await sdk.createMsimeEngine({
     worker: () => new InProcessWorker(),
     scheme: "shoudao",
-    helpcode: "xiaohe",
+    helpcode: "ziranma",
     assets: { ...assets(), helpcodes: helpcodeAssets },
   });
   assert.equal(shuangpin.scheme, "shoudao");
-  assert.equal(shuangpin.helpcode, "xiaohe");
+  assert.equal(shuangpin.helpcode, "ziranma");
   // 手到的 ao 在 d。
   assert.equal((await shuangpin.keys(letters("nihd"))).page[0]?.text, "你好");
   assert.deepEqual((await shuangpin.keys(packKey(KeyKind.Space))).out, [{ t: "commit", text: "你好", seat: 0 }]);
@@ -242,7 +242,7 @@ try {
   await shuangpin.keys(packKey(KeyKind.Escape));
   // 换到微软双拼保留辅助码；微软的 `;` 是 ing。
   await shuangpin.setScheme("microsoft");
-  assert.equal(shuangpin.helpcode, "xiaohe");
+  assert.equal(shuangpin.helpcode, "ziranma");
   assert.equal((await shuangpin.keys([...letters("b"), packKey(KeyKind.Punct, ";".charCodeAt(0))])).page[0]?.text, "冰");
   await shuangpin.keys(packKey(KeyKind.Escape));
   assert.deepEqual((await shuangpin.keys(helpcodeKeys)).page.map((row) => row.text), sameCode);
@@ -253,32 +253,45 @@ try {
   assert.ok((await shuangpin.keys(letters("ni"))).page.every((row) => row.hint === ""));
   await shuangpin.keys(packKey(KeyKind.Escape));
   // 换一张表；未知的方案、缺表和下载失败都只让这次调用 reject，引擎照常可用，设置不变。
-  await shuangpin.setHelpcode("lantian");
-  assert.equal(shuangpin.helpcode, "lantian");
+  await shuangpin.setHelpcode("wubi86");
+  assert.equal(shuangpin.helpcode, "wubi86");
   await assert.rejects(shuangpin.setHelpcode("nope"), (e) => e.code === "engine");
   shuangpin.dispose();
+  const single = await sdk.createMsimeEngine({
+    worker: () => new InProcessWorker(),
+    scheme: "quanpin",
+    assets: { ...assets(), helpcodes: { ziranma: helpcodeAssets.ziranma } },
+  });
+  await assert.rejects(single.setHelpcode("wubi86"), (e) => e.code === "unsupported");
+  single.dispose();
   const partial = await sdk.createMsimeEngine({
     worker: () => new InProcessWorker(),
     scheme: "quanpin",
-    assets: { ...assets(), helpcodes: { xiaohe: helpcodeAssets.xiaohe, lantian: { ...helpcodeAssets.lantian, url: `${origin}/missing.txt.gz` } } },
+    assets: { ...assets(), helpcodes: { ziranma: helpcodeAssets.ziranma, wubi86: { ...helpcodeAssets.wubi86, url: `${origin}/missing.txt.gz` } } },
   });
   assert.equal(partial.helpcode, null);
-  await assert.rejects(partial.setHelpcode("jiajia"), (e) => e.code === "unsupported");
-  await assert.rejects(partial.setHelpcode("lantian"), (e) => e.code === "network" && /HTTP 404/.test(e.message));
+  for (const retired of ["lantian", "shouyouplus", "jiajia"]) {
+    await partial.setHelpcode(retired);
+    assert.equal(partial.helpcode, null);
+    const chosen = await sdk.createMsimeEngine({ worker: () => new InProcessWorker(), scheme: "quanpin", helpcode: retired, assets: { ...assets(), helpcodes: helpcodeAssets } });
+    assert.equal(chosen.helpcode, null);
+    chosen.dispose();
+  }
+  await assert.rejects(partial.setHelpcode("wubi86"), (e) => e.code === "network" && /HTTP 404/.test(e.message));
   assert.equal(partial.helpcode, null);
   // 全拼的辅助码是音节后的大写字母。
-  await partial.setHelpcode("xiaohe");
+  await partial.setHelpcode("ziranma");
   const quanpinFiltered = await partial.keys([...letters("ni"), ...[...ni.toUpperCase()].map((c) => packKey(KeyKind.ShiftLetter, c.charCodeAt(0)))]);
   assert.deepEqual(quanpinFiltered.page.map((row) => row.text), sameCode);
   partial.dispose();
   // 五笔没有辅助码：选项被忽略，不下载表。
-  const wubi = await sdk.createMsimeEngine({ worker: () => new InProcessWorker(), scheme: "wubi86", helpcode: "xiaohe", assets: { ...assets(), helpcodes: helpcodeAssets } });
+  const wubi = await sdk.createMsimeEngine({ worker: () => new InProcessWorker(), scheme: "wubi86", helpcode: "ziranma", assets: { ...assets(), helpcodes: helpcodeAssets } });
   assert.equal(wubi.helpcode, null);
-  await wubi.setHelpcode("lantian");
+  await wubi.setHelpcode("wubi86");
   assert.equal(wubi.helpcode, null);
   wubi.dispose();
   await assert.rejects(sdk.createMsimeEngine({ worker: () => new InProcessWorker(), helpcode: "nope", assets: assets() }), /unknown helpcode/);
-  console.log(`smoke: shoudao nihd -> 你好, microsoft b; -> 冰, helpcode xiaohe ni${ni[0]}${ni[1].toUpperCase()} -> ${sameCode.join("")}`);
+  console.log(`smoke: shoudao nihd -> 你好, microsoft b; -> 冰, helpcode ziranma ni${ni[0]}${ni[1].toUpperCase()} -> ${sameCode.join("")}`);
 
   // 3b. 韩文只下载 wasm：不导入词库也能拼音节，Shift 打双辅音，空格先上屏音节再打出自己。
   const korean = await sdk.createMsimeEngine({
@@ -349,7 +362,7 @@ try {
   await cantonese.setScheme("jyutping");
   await assert.rejects(cantonese.setScheme("quanpin"), (e) => e.code === "unsupported");
   // 粤语方案不用辅助码：设了也什么都不做。
-  await cantonese.setHelpcode("xiaohe");
+  await cantonese.setHelpcode("ziranma");
   assert.equal(cantonese.helpcode, null);
   cantonese.dispose();
   console.log("smoke: jyutping neihou + Space -> 你好, cantonese_shuangpin sxcr -> 上 + 傳, b; -> 兵");
@@ -381,7 +394,7 @@ try {
   const bare = join(tmp, "site/bare");
   execFileSync(process.execPath, [join(pkgDir, "bin/msime-web-engine.mjs"), "copy", bare, "--no-helpcode"], { stdio: "pipe" });
   assert.deepEqual(readdirSync(join(bare, "assets")).filter((name) => name.startsWith("helpcode-")), [], "--no-helpcode still copied helpcode tables");
-  assert.match(execFileSync(process.execPath, [join(pkgDir, "bin/msime-web-engine.mjs"), "info"], { encoding: "utf8" }), /helpcode-jiajia\.txt\.gz/);
+  assert.match(execFileSync(process.execPath, [join(pkgDir, "bin/msime-web-engine.mjs"), "info"], { encoding: "utf8" }), /helpcode-ziranma\.txt\.gz/);
   // 带数据的包里粤语词库和许可证一起复制，--no-cantonese 时都不复制；不带数据的包两种都没有。
   const { cantonese: cantoneseFile } = await import(pathToFileURL(join(pkgDir, "assets.js")).href);
   assert.equal(cantoneseFile !== null, existsSync(join(pkgDir, "assets/msime-cantonese.db.gz")));

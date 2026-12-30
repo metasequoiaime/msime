@@ -6,7 +6,9 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::assets::{CUSTOM_HELPCODE_DIRECTORY, CUSTOM_HELPCODE_PREFIX, HELPCODES};
+use crate::assets::{
+    CUSTOM_HELPCODE_DIRECTORY, CUSTOM_HELPCODE_PREFIX, HELPCODES, RETIRED_HELPCODE_SCHEMAS,
+};
 use crate::diagnostics::UNKNOWN_HELPCODE_SCHEMA;
 use crate::error::{EngineError, Result};
 use crate::text::{count_han_chars, first_han_char, last_han_char};
@@ -86,7 +88,9 @@ fn built_in_helpcode_file(schema: &str) -> Option<&'static str> {
 
 /// A built-in schema name, or `custom/<stem>` with a stem that cannot escape the custom directory (helpcode_utils.cpp:26-41). The file's existence is checked by `load_helpcode_keymap`, not here.
 pub fn is_supported_helpcode_schema(schema: &str) -> bool {
-    built_in_helpcode_file(schema).is_some() || custom_schema_stem(schema).is_some()
+    built_in_helpcode_file(schema).is_some()
+        || RETIRED_HELPCODE_SCHEMAS.contains(&schema)
+        || custom_schema_stem(schema).is_some()
 }
 
 /// 查找资源目录里的方案文件，不支持的名称返回 `UNKNOWN_HELPCODE_SCHEMA`。
@@ -119,6 +123,9 @@ pub fn helpcode_path(resources: &Path, schema: &str) -> Result<PathBuf> {
 
 /// Parse a helpcode table (helpcode_utils.cpp:54-88): BOM and `\r` stripped, `#` lines skipped, `left=right` with the first up-to-two `a-z` letters of `right`, later lines overwrite. A missing custom file fails with `UNKNOWN_HELPCODE_SCHEMA`.
 pub fn load_helpcode_keymap(resources: &Path, schema: &str) -> Result<HelpcodeKeymap> {
+    if RETIRED_HELPCODE_SCHEMAS.contains(&schema) {
+        return Ok(HelpcodeKeymap::default());
+    }
     let path = helpcode_path(resources, schema)?;
     let built_in = built_in_helpcode_file(schema).is_some();
     if !built_in {
@@ -146,7 +153,7 @@ pub fn load_helpcode_keymap(resources: &Path, schema: &str) -> Result<HelpcodeKe
             Some(bytes) => bytes,
             None => return Ok(HelpcodeKeymap::default()),
         },
-        // The C++ reads the table through an `ifstream` that is never checked (helpcode_utils.cpp:57-67), so any open or read failure (a resource tree without the built-in file, which fixtures and hosts rely on for the default `lantian` schema, a directory in its place, no permission, a Windows sharing violation on a custom table being edited, an I/O error) gives an empty table and the session is still created.
+        // The C++ reads the table through an `ifstream` that is never checked (helpcode_utils.cpp:57-67), so any open or read failure (a resource tree without the built-in file, which fixtures and hosts rely on for the default `ziranma` schema, a directory in its place, no permission, a Windows sharing violation on a custom table being edited, an I/O error) gives an empty table and the session is still created.
         Err(_) => return Ok(HelpcodeKeymap::default()),
     };
     Ok(HelpcodeKeymap::from_codes(parse_helpcode_table(&bytes)))
@@ -551,6 +558,35 @@ mod tests {
     }
 
     #[test]
+    fn retired_schemas_stay_accepted_and_read_no_table_even_when_the_file_is_left_behind() {
+        let resources = tempfile::tempdir().unwrap();
+        let state = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(resources.path().join("helpcodes")).unwrap();
+        for (schema, file) in [
+            ("lantian", "helpcodes/helpcode.txt"),
+            ("shouyouplus", "helpcodes/shouyouplus_helpcode.txt"),
+            ("jiajia", "helpcodes/jiajia_helpcode.txt"),
+        ] {
+            std::fs::write(resources.path().join(file), "你=ab\n").unwrap();
+            assert!(is_supported_helpcode_schema(schema), "{schema}");
+            assert!(
+                !HELPCODES.iter().any(|(name, _)| *name == schema),
+                "{schema}"
+            );
+            let loaded = load_helpcode_keymap(resources.path(), schema).unwrap();
+            assert!(loaded.is_empty(), "{schema}");
+            let loaded = load_helpcode_keymap_with_fallback(
+                resources.path(),
+                schema,
+                Some(resources.path()),
+                Some(state.path()),
+            )
+            .unwrap();
+            assert!(loaded.is_empty(), "{schema}");
+        }
+    }
+
+    #[test]
     fn schema_names() {
         for schema in [
             "lantian",
@@ -620,10 +656,10 @@ mod tests {
     #[test]
     fn an_unreadable_table_is_an_empty_table() {
         let resources = tempfile::tempdir().unwrap();
-        let built_in = helpcode_path(resources.path(), "lantian").unwrap();
+        let built_in = helpcode_path(resources.path(), "ziranma").unwrap();
         std::fs::create_dir_all(&built_in).unwrap();
         assert_eq!(
-            load_helpcode_keymap(resources.path(), "lantian")
+            load_helpcode_keymap(resources.path(), "ziranma")
                 .unwrap()
                 .len(),
             0
@@ -749,7 +785,7 @@ mod tests {
         let resources = tempfile::tempdir().unwrap();
         // A missing built-in table is an empty table, as the unchecked C++ stream gives.
         assert_eq!(
-            load_helpcode_keymap(resources.path(), "lantian")
+            load_helpcode_keymap(resources.path(), "ziranma")
                 .unwrap()
                 .len(),
             0
@@ -772,9 +808,15 @@ mod tests {
         let loaded = load_helpcode_keymap(resources.path(), "custom/synthetic").unwrap();
         assert_eq!(loaded.code("你"), Some("aa"));
         assert_eq!(loaded.len(), 1);
-        std::fs::write(resources.path().join("helpcodes/helpcode.txt"), "你=ab\n").unwrap();
+        std::fs::write(
+            resources
+                .path()
+                .join("helpcodes/zrm_helpcode_big_unique.txt"),
+            "你=ab\n",
+        )
+        .unwrap();
         assert_eq!(
-            load_helpcode_keymap(resources.path(), "lantian")
+            load_helpcode_keymap(resources.path(), "ziranma")
                 .unwrap()
                 .code("你"),
             Some("ab")
@@ -906,17 +948,6 @@ mod tests {
                 .to_string(),
             UNKNOWN_HELPCODE_SCHEMA
         );
-    }
-
-    // engine-bridge/src/tests.rs:512-545: the carried jiajia table loads whole.
-    #[test]
-    fn the_carried_jiajia_table_loads_whole() {
-        let resources = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../resources");
-        let loaded = load_helpcode_keymap(&resources, "jiajia").unwrap();
-        assert_eq!(loaded.len(), 21327);
-        for (character, code) in [("好", "nz"), ("你", "de"), ("中", "ks"), ("国", "ky")] {
-            assert_eq!(loaded.code(character), Some(code));
-        }
     }
 
     // 仓库里的五笔 86 码表（由 dict-builder 的 wubi86-helpcode 生成）整表载入，表头的 `#` 行不算数，码是全码的前两码。

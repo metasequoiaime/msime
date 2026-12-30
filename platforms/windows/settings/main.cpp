@@ -15896,11 +15896,14 @@ private:
     const auto schema = document_.String(schema_key, schema_fallback);
     const auto selected_pack = document_.String(pack_key, L"");
     std::vector<Option> options{
-        {L"lantian", L"蓝天小雨点"}, {L"ziranma", L"自然码"},
-        {L"shouyou2_0", L"首右2.0"}, {L"shouyouplus", L"首右plus"},
-        {L"xiaohe", L"小鹤"}, {L"jiajia", L"加加"}, {L"wubi86", L"五笔 86"}};
+        {L"ziranma", L"自然码"},
+        {L"shouyou2_0", L"首右2.0"},
+        {L"xiaohe", L"小鹤"}, {L"wubi86", L"五笔 86"}};
     options.insert(options.end(), helpcode_custom_schemas_.begin(),
                    helpcode_custom_schemas_.end());
+    // 码表不再随包附带，只在存着它时列出，说明可以自己导入。
+    if (schema == L"lantian")
+      options.push_back({schema, L"蓝天小雨点（不再附带，可导入）"});
     const auto listed = [&options](std::wstring const &value) {
       return std::any_of(options.begin(), options.end(),
                          [&value](Option const &option) { return option.value == value; });
@@ -16746,7 +16749,7 @@ private:
         document_.String(L"scheme", MSIME_EDITION_DEFAULT_SCHEME_W) == L"shuangpin";
     const auto family = [this](StackPanel const &rows, bool double_pinyin) {
       if (double_pinyin)
-        helpcode_rows(rows, L"双拼", L"shuangpin", true, L"lantian", true);
+        helpcode_rows(rows, L"双拼", L"shuangpin", true, L"ziranma", true);
       else
         helpcode_rows(rows, L"全拼", L"quanpin", true, L"ziranma", false);
     };

@@ -135,7 +135,7 @@ pub fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
 pub fn reference_options() -> SessionOptions {
     let mut options = SessionOptions::new(RuntimePaths::default());
     options.helpcode = true;
-    options.helpcode_schema = "lantian".to_owned();
+    options.helpcode_schema = "ziranma".to_owned();
     options
 }
 
@@ -885,7 +885,7 @@ mod tests {
     #[test]
     fn every_scenario_is_selected_in_name_order_without_a_filter() {
         let all = selected_scenarios_from(None);
-        assert_eq!(all.len(), 300);
+        assert_eq!(all.len(), 293);
         let mut sorted = all.clone();
         sorted.sort();
         assert_eq!(all, sorted);

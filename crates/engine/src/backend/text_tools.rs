@@ -17,14 +17,14 @@ use crate::{
     assets, validate_personal_dictionary_entry, PersonalDictionaryEntry, PersonalDictionaryKind,
 };
 
-/// The helpcode schemas the server offers. The engine also knows `jiajia` and user-supplied `custom/` tables, which have no place on a shared server.
-const HELPCODE_SCHEMAS: [&str; 5] = ["lantian", "ziranma", "shouyou2_0", "shouyouplus", "xiaohe"];
+/// The helpcode schemas the server offers. The engine also knows user-supplied `custom/` tables, which have no place on a shared server.
+const HELPCODE_SCHEMAS: [&str; 3] = ["ziranma", "shouyou2_0", "xiaohe"];
 
-/// `{"text": "(rN)", "schema": "lantian"}`: the helpcode of each character of `text` under `schema`.
+/// `{"text": "(rN)", "schema": "ziranma"}`: the helpcode of each character of `text` under `schema`.
 pub(super) fn helpcode(request: &Request, roots: Roots) -> Outcome {
     scheme(request)?;
     roots.require_resources()?;
-    let schema = request.string_or("schema", "lantian")?;
+    let schema = request.string_or("schema", "ziranma")?;
     if !HELPCODE_SCHEMAS.contains(&schema) {
         return Err(BackendError::InvalidRequest);
     }

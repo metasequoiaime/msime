@@ -170,8 +170,8 @@ def digest(path: Path) -> str:
 HELPCODE_DIRECTORY = "helpcodes"
 
 HELPCODE_FILES = (
-    "helpcode.txt", "zrm_helpcode_big_unique.txt", "shouyou2_0_helpcode.txt",
-    "shouyouplus_helpcode.txt", "xiaohe_helpcode.txt", "jiajia_helpcode.txt",
+    "zrm_helpcode_big_unique.txt", "shouyou2_0_helpcode.txt",
+    "xiaohe_helpcode.txt",
     "wubi86_helpcode.txt",
 )
 

@@ -5630,6 +5630,10 @@ impl HelpcodeSchema {
             Self::Custom(value) => value,
         }
     }
+
+    pub fn is_retired(&self) -> bool {
+        matches!(self, Self::Lantian | Self::Shouyouplus | Self::Jiajia)
+    }
 }
 
 impl Serialize for HelpcodeSchema {
@@ -5841,7 +5845,7 @@ pub fn valid_model_mirror(mirror: &str) -> bool {
 fn default_shuangpin_helpcode() -> HelpcodePreferences {
     HelpcodePreferences {
         enabled: false,
-        schema: HelpcodeSchema::Lantian,
+        schema: HelpcodeSchema::Ziranma,
         trigger_key: String::new(),
         show_in_candidate_window: true,
         strict_filter: false,

@@ -171,7 +171,7 @@ class Harness:
         for tool in TOOLS:
             (tools / tool).symlink_to(stub)
         (prefix / "bin/msime-linux-prepare").symlink_to(stub)
-        # 安装包无条件提供七套内置辅助码，独立于下载的词库。
+        # 安装包无条件提供五套内置辅助码，独立于下载的词库。
         tables = prefix / "share/msime-client/resources/helpcodes"
         tables.mkdir(parents=True)
         for table in (ROOT.parents[1] / "resources/helpcodes").glob("*.txt"):

@@ -17,7 +17,8 @@ const CANTONESE = new Set(["jyutping", "cantonese_shuangpin"]);
 // 能就地切换的方案归在同一组（同一份词库），其余方案各自一组。
 const family = (scheme) => (PINYIN.has(scheme) ? "pinyin" : CANTONESE.has(scheme) ? "cantonese" : scheme);
 // 辅助码方案，顺序和名字同引擎的 assets::HELPCODES（crates/engine-wasm/tests/helpcodes.rs 核对）。
-export const HELPCODES = Object.freeze(["lantian", "ziranma", "shouyou2_0", "shouyouplus", "xiaohe", "jiajia", "wubi86"]);
+export const HELPCODES = Object.freeze(["ziranma", "shouyou2_0", "xiaohe", "wubi86"]);
+const RETIRED_HELPCODES = Object.freeze(["lantian", "shouyouplus", "jiajia"]);
 
 export class MsimeError extends Error {
   constructor(code, message, phase = "runtime") {
@@ -87,7 +88,7 @@ function defaultWorker() {
 export function createMsimeEngine(options = {}) {
   let scheme = options.scheme ?? "quanpin";
   if (!SCHEMES.includes(scheme)) return Promise.reject(new MsimeError("engine", `unknown scheme: ${scheme}`, "fetch"));
-  const wanted = options.helpcode ?? null;
+  const wanted = RETIRED_HELPCODES.includes(options.helpcode) ? null : (options.helpcode ?? null);
   if (wanted !== null && !HELPCODES.includes(wanted)) return Promise.reject(new MsimeError("engine", `unknown helpcode: ${wanted}`, "fetch"));
   let assets;
   // 辅助码只对全拼和双拼起作用，其他方案忽略这个选项，也不下载表。
@@ -234,7 +235,7 @@ export function createMsimeEngine(options = {}) {
     },
     async setHelpcode(next) {
       if (failure) throw failure;
-      const name = next ?? null;
+      const name = RETIRED_HELPCODES.includes(next) ? null : (next ?? null);
       if (name !== null && !HELPCODES.includes(name)) throw new MsimeError("engine", `unknown helpcode: ${name}`);
       // 五笔、日语、韩文和粤语没有辅助码，记不记都一样，什么也不做。
       if (!PINYIN.has(scheme) || name === helpcode) return;
