@@ -2163,6 +2163,7 @@ final class ImePanels {
             updateClipboardBackToTop();
             return;
         }
+        if (!passwordPaste && !cloud && !confirmingClear && !selecting) renderSensitiveClipboardCard();
         if (passwordPaste) {
             notes.add(clipboardNote("密码框只支持主动粘贴，不读取或保存剪贴板内容"));
         } else if (cloud) {
@@ -2214,6 +2215,30 @@ final class ImePanels {
         s.imeStyler.applySkin();
         for (TextView note : notes) ViewPolicy.setTextColor(note, ImeStyler.fade(s.skin.keyForeground(), .6));
         s.clipboardScroll.post(this::updateClipboardBackToTop);
+    }
+
+    /** 系统剪贴板里被密码管理器标为敏感的条目：只画掩码卡片，点按插入，不计入本机历史。 */
+    private void renderSensitiveClipboardCard() {
+        MSIMEInputService.PrimaryClip clip = s.readPrimaryClip();
+        if (!SensitiveClipboardCard.available(clip)) return;
+        Button card = newClipboardCard(SensitiveClipboardCard.MASKED_TEXT, SensitiveClipboardCard.META, false,
+            this::pasteSensitiveClipboard);
+        card.setContentDescription(SensitiveClipboardCard.DESCRIPTION);
+        LinearLayout.LayoutParams params = LayoutPolicy.matchWidthWrapParams();
+        params.topMargin = s.pixels(6);
+        s.clipboardPanel.addView(card, params);
+        s.imeStyler.applySkinToView(card);
+    }
+
+    /** 插入前再读一次当前剪贴板：打开面板期间内容变了就不再插入旧内容，插入后照常收起面板。 */
+    private void pasteSensitiveClipboard() {
+        MSIMEInputService.PrimaryClip clip = s.readPrimaryClip();
+        if (!SensitiveClipboardCard.available(clip)) {
+            s.noticeUi("当前剪贴板已变化");
+            renderClipboardHistory();
+            return;
+        }
+        s.insertClipboardText(clip.text());
     }
 
     private void renderClipboardRows(java.util.List<ClipboardHistory.Item> items, int from, int to,
