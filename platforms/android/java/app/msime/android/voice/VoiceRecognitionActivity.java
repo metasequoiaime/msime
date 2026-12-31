@@ -57,6 +57,7 @@ public final class VoiceRecognitionActivity extends Activity {
     private static final String EXTRA_STREAM_PUNC = "app.msime.android.voice.STREAM_PUNC";
     private static final String EXTRA_STREAM_DDC = "app.msime.android.voice.STREAM_DDC";
     private static final String EXTRA_STREAM_BOOSTING = "app.msime.android.voice.STREAM_BOOSTING";
+    private static final String EXTRA_STREAM_QWEN = "app.msime.android.voice.STREAM_QWEN";
     private static final String EXTRA_LOCAL_MODEL = "app.msime.android.voice.LOCAL_MODEL";
     private static final String EXTRA_LOCAL_HOTWORD_TEXTS = "app.msime.android.voice.LOCAL_HOTWORD_TEXTS";
     private static final String EXTRA_LOCAL_HOTWORD_PINYIN = "app.msime.android.voice.LOCAL_HOTWORD_PINYIN";
@@ -66,6 +67,7 @@ public final class VoiceRecognitionActivity extends Activity {
     private SpeechRecognizer recognizer;
     private HttpAsrRecognizer provider;
     private DoubaoRecognizer streaming;
+    private QwenMessageRecognizer qwenStreaming;
     private LocalAsrRecognizer local;
     private ExecutorService providerWorker;
     private final VoicePolisher voicePolisher = new VoicePolisher();
@@ -103,7 +105,7 @@ public final class VoiceRecognitionActivity extends Activity {
 
     /** The streaming session, already authenticated: `headers` is flattened name/value pairs. */
     public record Streaming(String endpoint, String[] headers, boolean itn, boolean punctuation,
-                            boolean ddc, String boostingTableId) {}
+                            boolean ddc, String boostingTableId, boolean qwenMessage) {}
 
     public static void launch(Context context, String requestId, String language) {
         launch(context, requestId, language, null, null, null, null, null, null, null);
@@ -180,8 +182,9 @@ public final class VoiceRecognitionActivity extends Activity {
             intent.putExtra(EXTRA_STREAM_HEADERS, streaming.headers());
             intent.putExtra(EXTRA_STREAM_ITN, streaming.itn());
             intent.putExtra(EXTRA_STREAM_PUNC, streaming.punctuation());
-            intent.putExtra(EXTRA_STREAM_DDC, streaming.ddc());
-            intent.putExtra(EXTRA_STREAM_BOOSTING, streaming.boostingTableId());
+                intent.putExtra(EXTRA_STREAM_DDC, streaming.ddc());
+                intent.putExtra(EXTRA_STREAM_BOOSTING, streaming.boostingTableId());
+                intent.putExtra(EXTRA_STREAM_QWEN, streaming.qwenMessage());
         }
         if (polish != null) {
             intent.putExtra(EXTRA_POLISH_ENDPOINT, polish.endpoint());
@@ -274,7 +277,8 @@ public final class VoiceRecognitionActivity extends Activity {
         // destroyed. Do not leave a microphone or provider request alive behind that screen. The
         // permission prompt is also a stopped state, so only cancel once an engine was created.
         if (!isChangingConfigurations() && !isFinishing() && !finished
-                && (recognizer != null || provider != null || streaming != null || local != null)) {
+                && (recognizer != null || provider != null || streaming != null
+                    || qwenStreaming != null || local != null)) {
             cancelRecognition();
         }
     }
@@ -290,6 +294,10 @@ public final class VoiceRecognitionActivity extends Activity {
         if (streaming != null) {
             streaming.cancel();
             streaming = null;
+        }
+        if (qwenStreaming != null) {
+            qwenStreaming.cancel();
+            qwenStreaming = null;
         }
         if (provider != null) {
             // The recorder holds the microphone until it is told to stop, and a worker outliving
@@ -567,7 +575,7 @@ public final class VoiceRecognitionActivity extends Activity {
 
     /** Stream while the user speaks, then deliver the provider's final result. */
     private void startStreamingRecognition() {
-        if (streaming != null) return;
+        if (streaming != null || qwenStreaming != null) return;
         diagnostic(DiagnosticEventKind.VOICE_ENGINE_STREAMING);
         showRecordingControls();
         Intent intent = getIntent();
@@ -577,22 +585,37 @@ public final class VoiceRecognitionActivity extends Activity {
         boolean punctuation = intent.getBooleanExtra(EXTRA_STREAM_PUNC, false);
         boolean ddc = intent.getBooleanExtra(EXTRA_STREAM_DDC, false);
         String boosting = intent.getStringExtra(EXTRA_STREAM_BOOSTING);
-        streaming = new DoubaoRecognizer();
+        boolean qwen = intent.getBooleanExtra(EXTRA_STREAM_QWEN, false);
+        streaming = qwen ? null : new DoubaoRecognizer();
+        qwenStreaming = qwen ? new QwenMessageRecognizer() : null;
         if (providerWorker == null) providerWorker = Executors.newSingleThreadExecutor();
         DoubaoRecognizer running = streaming;
+        QwenMessageRecognizer runningQwen = qwenStreaming;
         providerWorker.execute(() -> {
             String text = null;
             String message = null;
             String notice = null;
             try {
-                text = running.recognize(endpoint, headers, itn, punctuation, ddc, boosting,
-                    null);
-                HttpAsrRecognizer.Failure interrupted = running.interruption();
-                if (interrupted != null) {
-                    diagnostic(VoiceFailurePolicy.diagnostic(interrupted));
-                    notice = VoiceFailurePolicy.interrupted(interrupted);
-                } else if (running.capped()) {
-                    notice = VoiceFailurePolicy.capped(DoubaoRecognizer.MAX_MILLIS);
+                if (runningQwen != null) {
+                    text = runningQwen.recognize(endpoint, headers, itn, punctuation, ddc, boosting,
+                        null);
+                    HttpAsrRecognizer.Failure interrupted = runningQwen.interruption();
+                    if (interrupted != null) {
+                        diagnostic(VoiceFailurePolicy.diagnostic(interrupted));
+                        notice = VoiceFailurePolicy.interrupted(interrupted);
+                    } else if (runningQwen.capped()) {
+                        notice = VoiceFailurePolicy.capped(QwenMessageRecognizer.MAX_MILLIS);
+                    }
+                } else {
+                    text = running.recognize(endpoint, headers, itn, punctuation, ddc, boosting,
+                        null);
+                    HttpAsrRecognizer.Failure interrupted = running.interruption();
+                    if (interrupted != null) {
+                        diagnostic(VoiceFailurePolicy.diagnostic(interrupted));
+                        notice = VoiceFailurePolicy.interrupted(interrupted);
+                    } else if (running.capped()) {
+                        notice = VoiceFailurePolicy.capped(DoubaoRecognizer.MAX_MILLIS);
+                    }
                 }
             } catch (HttpAsrRecognizer.Refused refused) {
                 diagnostic(VoiceFailurePolicy.diagnostic(refused.failure()));
@@ -633,6 +656,10 @@ public final class VoiceRecognitionActivity extends Activity {
             streaming.stop();
             return;
         }
+        if (qwenStreaming != null) {
+            qwenStreaming.stop();
+            return;
+        }
         if (provider != null) {
             provider.stop();
             return;
@@ -652,6 +679,7 @@ public final class VoiceRecognitionActivity extends Activity {
         voicePolisher.cancel();
         if (local != null) local.cancel();
         if (streaming != null) streaming.cancel();
+        if (qwenStreaming != null) qwenStreaming.cancel();
         if (provider != null) provider.cancel();
         if (recognizer != null) recognizer.cancel();
         clearRequest(getIntent().getStringExtra(EXTRA_REQUEST_ID));
@@ -665,6 +693,7 @@ public final class VoiceRecognitionActivity extends Activity {
         if (recognizer != null) recognizer.stopListening();
         if (provider != null) provider.stop();
         if (streaming != null) streaming.stop();
+        if (qwenStreaming != null) qwenStreaming.stop();
         if (local != null) local.stop();
         clearRequest(getIntent().getStringExtra(EXTRA_REQUEST_ID));
         finish();
