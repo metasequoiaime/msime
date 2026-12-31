@@ -71,6 +71,7 @@ final class ImeVoiceEntry {
     private final ArrayList<View> hidden = new ArrayList<>();
     private LocalAsrRecognizer local;
     private DoubaoRecognizer streaming;
+    private QwenMessageRecognizer qwenStreaming;
     private HttpAsrRecognizer upload;
     private SpeechRecognizer platform;
     private VoicePolisher polisher = new VoicePolisher();
@@ -213,6 +214,10 @@ final class ImeVoiceEntry {
             upload = new HttpAsrRecognizer();
             upload.levels(level -> s.main.post(() -> leveled(session, level)));
             listening.setHint("说完后点「说完了」，识别后自动上屏");
+        } else if (stream != null && stream.qwenMessage()) {
+            qwenStreaming = new QwenMessageRecognizer();
+            qwenStreaming.retainAudio(contribute);
+            qwenStreaming.levels(level -> s.main.post(() -> leveled(session, level)));
         } else {
             streaming = new DoubaoRecognizer();
             streaming.retainAudio(contribute);
@@ -220,6 +225,7 @@ final class ImeVoiceEntry {
         }
         LocalAsrRecognizer runningLocal = local;
         DoubaoRecognizer runningStream = streaming;
+        QwenMessageRecognizer runningQwen = qwenStreaming;
         HttpAsrRecognizer runningUpload = upload;
         VoicePolisher runningPolisher = polisher;
         String options = HostOptionsPolicy.readRuntimeOptions(files);
@@ -255,6 +261,18 @@ final class ImeVoiceEntry {
                         text = runningUpload.recognize(requestId, language, configured.requestFormat(),
                             configured.endpoint(), configured.model(), configured.token());
                         if (runningUpload.capped()) notice = VoiceFailurePolicy.capped(HttpAsrRecognizer.MAX_MILLIS);
+                    } else if (runningQwen != null && stream != null) {
+                        text = runningQwen.recognize(stream.endpoint(), stream.headers(), stream.itn(),
+                            stream.punctuation(), stream.ddc(), stream.boostingTableId(),
+                            (update, last) -> s.main.post(() -> heard(session, update, false)));
+                        pcm = runningQwen.retainedAudio();
+                        HttpAsrRecognizer.Failure interrupted = runningQwen.interruption();
+                        if (interrupted != null) {
+                            diagnostic(session, VoiceFailurePolicy.diagnostic(interrupted));
+                            notice = VoiceFailurePolicy.interrupted(interrupted);
+                        } else if (runningQwen.capped()) {
+                            notice = VoiceFailurePolicy.capped(QwenMessageRecognizer.MAX_MILLIS);
+                        }
                     } else if (runningStream != null && stream != null) {
                         text = runningStream.recognize(stream.endpoint(), stream.headers(), stream.itn(),
                             stream.punctuation(), stream.ddc(), stream.boostingTableId(),
@@ -625,6 +643,10 @@ final class ImeVoiceEntry {
             uploadStopped = true;
             streaming.stop();
         }
+        if (qwenStreaming != null) {
+            uploadStopped = true;
+            qwenStreaming.stop();
+        }
         if (upload != null) {
             uploadStopped = true;
             upload.stop();
@@ -661,9 +683,11 @@ final class ImeVoiceEntry {
         polisher = new VoicePolisher();
         if (local != null) local.cancel();
         if (streaming != null) streaming.cancel();
+        if (qwenStreaming != null) qwenStreaming.cancel();
         if (upload != null) upload.cancel();
         local = null;
         streaming = null;
+        qwenStreaming = null;
         upload = null;
         releasePlatform();
         dismiss();
@@ -826,6 +850,7 @@ final class ImeVoiceEntry {
         if (finishButton != null) ViewPolicy.setEnabled(finishButton, false);
         local = null;
         streaming = null;
+        qwenStreaming = null;
         upload = null;
         releasePlatform();
         if (held || locked) {

@@ -61,7 +61,10 @@ public final class VoiceConfiguration {
 
     /** The provider this request will use, or null for the platform recogniser. */
     public String provider() {
-        return streaming != null ? DoubaoAsrPolicy.PROVIDER : providerName;
+        if (streaming != null) {
+            return streaming.qwenMessage() ? QwenAsrPolicy.PROVIDER : DoubaoAsrPolicy.PROVIDER;
+        }
+        return providerName;
     }
 
     public String providerName() {
@@ -159,7 +162,14 @@ public final class VoiceConfiguration {
                     JsonPolicy.strictTrue(provider.opt("enableItn")),
                     JsonPolicy.strictTrue(provider.opt("enablePunctuation")),
                     JsonPolicy.strictTrue(provider.opt("enableDdc")),
-                    JsonPolicy.strictStringOrEmpty(provider.opt("boostingTableId"))),
+                    JsonPolicy.strictStringOrEmpty(provider.opt("boostingTableId")), false),
+                polish);
+        }
+        // 百炼的 message 模型走自己的 WebSocket 流式协议；其余模型仍走下面的整句上传。
+        if (QwenAsrPolicy.usable(name, model, endpoint, token)) {
+            return new VoiceConfiguration(name, null, null, null,
+                new VoiceRecognitionActivity.Streaming(QwenAsrPolicy.websocketEndpoint(endpoint),
+                    QwenAsrPolicy.headers(token), true, true, false, "", true),
                 polish);
         }
         if (HttpAsrPolicy.usable(requestFormat, endpoint, model, token)) {
