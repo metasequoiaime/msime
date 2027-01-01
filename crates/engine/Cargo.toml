@@ -58,7 +58,7 @@ sqlite-wasm-rs = { version = "0.6.3", default-features = false, features = ["was
 
 [dev-dependencies]
 # 片假名逐字符转换的旧行为对照，固定版本以免测试基线漂移。
-wana_kana = "=5.0.0"
+wana_kana = "=5.0.1"
 
 [lints]
 workspace = true
